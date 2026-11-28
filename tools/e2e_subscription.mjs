@@ -38,8 +38,9 @@ let pass = 0, fail = 0;
 function ok(cond, name) { if (cond) pass++; else { fail++; console.log('  FAIL ' + name); } }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const errors = [];
-// brand.json as shipped, or with a patch (texting.enabled on) for the "texting step comes back" check
-const BRAND = JSON.parse(fs.readFileSync(path.join(SITE, 'assets/brand.json'), 'utf8'));
+// brand.json as shipped, or with a patch (texting.enabled on) for the "texting step comes back" check. This suite tests the setup
+// CHECKLIST, so the setup assistant switch is served off whatever the shipped brand.json says (the chat: tools/e2e_setup_agent.mjs).
+const BRAND = { ...JSON.parse(fs.readFileSync(path.join(SITE, 'assets/brand.json'), 'utf8')), setup_agent: { enabled: false } };
 let brandPatch = null;
 async function newPage(browser) {
   const page = await browser.newPage();
@@ -47,7 +48,7 @@ async function newPage(browser) {
   await page.emulateTimezone('America/Chicago');
   await page.setRequestInterception(true);
   page.on('request', r => /fonts\.(googleapis|gstatic)\.com/.test(r.url()) ? r.respond({ status: 200, contentType: 'text/css', body: '' })
-    : brandPatch && r.url().split('?')[0] === BASE + '/assets/brand.json' ? r.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...BRAND, ...brandPatch }) })
+    : r.url().split('?')[0] === BASE + '/assets/brand.json' ? r.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...BRAND, ...(brandPatch || {}) }) })
     : r.continue());
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', e => errors.push('uncaught: ' + e.message));

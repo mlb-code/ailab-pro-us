@@ -48,9 +48,10 @@ const usd = c => '$' + (c / 100).toLocaleString('en-US');
 const pid = s => 'pri_' + s.padEnd(26, '0');
 const PRICES = { FR_STARTER: { trial: pid('startertrial'), paid: pid('starterpaid') }, FR_PRO: { trial: pid('protrial'), paid: pid('propaid') }, FR_BUSINESS: { trial: pid('biztrial'), paid: pid('bizpaid') } };
 const TOKEN = 'test_' + 'e2etoken'.repeat(3);
-const BRAND_ON = JSON.stringify({ ...brand, payments: { ...brand.payments, paddle: { ...brand.payments.paddle, enabled: true, env: 'sandbox', client_token: TOKEN, prices: PRICES } } });
-// the mock path is tested with Paddle forced off, whatever the shipped brand.json says (sandbox may be switched on)
-const BRAND_OFF = JSON.stringify({ ...brand, payments: { ...brand.payments, paddle: { ...brand.payments.paddle, enabled: false } } });
+const BRAND_ON = JSON.stringify({ ...brand, setup_agent: { enabled: false }, payments: { ...brand.payments, paddle: { ...brand.payments.paddle, enabled: true, env: 'sandbox', client_token: TOKEN, prices: PRICES } } });
+// the mock path is tested with Paddle forced off, whatever the shipped brand.json says (sandbox may be switched on); both serve the
+// setup assistant off: this suite checks the sign-up landing on the setup CHECKLIST (the chat: tools/e2e_setup_agent.mjs)
+const BRAND_OFF = JSON.stringify({ ...brand, setup_agent: { enabled: false }, payments: { ...brand.payments, paddle: { ...brand.payments.paddle, enabled: false } } });
 // stand-in for https://cdn.paddle.com/paddle/v2/paddle.js: records the calls, draws a stub where Paddle's iframe would be
 const FAKE_PADDLE = `window.__pd = { loads: (window.__pd && window.__pd.loads || 0) + 1 };
 window.Paddle = {

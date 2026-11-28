@@ -36,6 +36,7 @@ function serve() {
 }
 const BASE = `http://localhost:${PORT}`;
 const pb = JSON.parse(fs.readFileSync(path.join(SITE, 'assets/pricebook.json'), 'utf8'));
+const BRAND_OFF = JSON.stringify({ ...JSON.parse(fs.readFileSync(path.join(SITE, 'assets/brand.json'), 'utf8')), setup_agent: { enabled: false } });
 const plan = c => (pb.plans || []).find(p => p.code === c);
 let pass = 0, fail = 0;
 function ok(cond, name) { if (cond) pass++; else { fail++; console.log('  FAIL ' + name); } }
@@ -46,7 +47,10 @@ async function newPage(browser) {
   await page.setViewport({ width: 390, height: 844 });
   await page.emulateTimezone('America/Chicago');
   await page.setRequestInterception(true);
-  page.on('request', r => /fonts\.(googleapis|gstatic)\.com/.test(r.url()) ? r.respond({ status: 200, contentType: 'text/css', body: '' }) : r.continue());
+  // the setup CHECKLIST is tested here: the setup assistant switch is served off whatever the shipped brand.json says
+  page.on('request', r => /fonts\.(googleapis|gstatic)\.com/.test(r.url()) ? r.respond({ status: 200, contentType: 'text/css', body: '' })
+    : r.url().split('?')[0] === BASE + '/assets/brand.json' ? r.respond({ status: 200, contentType: 'application/json', body: BRAND_OFF })
+    : r.continue());
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', e => errors.push('uncaught: ' + e.message));
   page.on('dialog', d => { dialogs.push(d.message()); d.accept(); });
