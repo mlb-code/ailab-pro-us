@@ -27,6 +27,17 @@
   const usZone = tz => (Q.US_TZ || []).some(o => o.v === tz);
   const detectTz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } };
   const firstCharge = p => S.fmtDate(new Date(Date.now() + trialDays(p) * 86400000).toISOString());
+  // the third account type (brand.json general_business.signup, 2026-11-28): any other business; its one optional field is
+  // saved to profiles.trade (the kind of business in the owner's words, 60 characters, copied to the tenant config)
+  const gen = () => ((S.BRAND.general_business || {}).signup) || null;
+  /** the sign-up choices: the live niches of brand.json, then "Other business" */
+  function nicheChoices() {
+    const out = (S.PB._niches || []).filter(n => !n.early).map(n => ({ key: n.key, label: n.label }));
+    const g = gen();
+    if (g && g.key && !out.some(n => n.key === g.key)) out.push({ key: g.key, label: g.label });
+    return out;
+  }
+  const isGeneral = niche => !!gen() && niche === gen().key;
 
   // ------------------------------------------------------------ intent from the plan buttons (kept across the sign-in)
   const KEY = 'start_plan', PLAN_RX = /^[A-Z][A-Z0-9_]{1,40}$/;
@@ -78,7 +89,8 @@
   function show(ctx) {
     const it = intent() || {};
     st = { ctx, plan: planOf(it.plan) ? it.plan : (planOf('FR_PRO') ? 'FR_PRO' : (plans()[0] || {}).code), niche: it.niche || (ctx.profile && ctx.profile.niche) || 'home_services', trial: st && st.ctx === ctx ? st.trial : true, checkout: null };
-    if ((S.PB._niches || []).map(n => n.key).indexOf(st.niche) === -1) st.niche = 'home_services';
+    // a niche the form does not offer (an old or edited link): nothing is preselected and nothing is said; the owner picks
+    if (nicheChoices().map(n => n.key).indexOf(st.niche) === -1) st.niche = null;
     renderForm();
   }
   // consent wording: the stored proof (consentText) and the visible label (consentHtml) must stay word for word the same
@@ -110,7 +122,7 @@
     const ctx = st.ctx, pr = ctx.profile || {}, app = ctx.app;
     const tz = pr.timezone || detectTz(), tzKnown = usZone(tz);
     const phone = usE164(pr.phone) ? fmtPhone(usE164(pr.phone)) : (pr.phone || '');
-    const niches = (S.PB._niches || []).filter(n => !n.early);
+    const niches = nicheChoices(), g = gen();
     const relay = SI.isRelayEmail(pr.email) && !pr.contact_email;
     const prod = (subRules().product_names || {})[st.niche] || subRules().product || '';
     app.innerHTML = '<span class="eyebrow">Step 1 of 2 · Your business</span>' +
@@ -123,8 +135,10 @@
       field('su_name', 'Your name', '<input class="input" id="su_name" type="text" autocomplete="name" required maxlength="200" value="' + S.esc(pr.full_name || '') + '">', '', true) +
       field('su_company', 'Business name', '<input class="input" id="su_company" type="text" autocomplete="organization" required maxlength="200" value="' + S.esc(pr.company || '') + '">', '', true) +
       field('su_phone', 'Business phone', '<input class="input" id="su_phone" type="tel" inputmode="tel" autocomplete="tel" required aria-describedby="su_phone_h" placeholder="(555) 555-0100" maxlength="24" value="' + S.esc(phone) + '">', 'The number your customers call. US numbers only.') +
-      '<fieldset class="field"><legend>Type of business</legend><div class="choices choices--compact" role="radiogroup">' + niches.map(n =>
-        '<label class="choice"><input type="radio" name="su_niche" value="' + S.esc(n.key) + '"' + (n.key === st.niche ? ' checked' : '') + '><span class="choice__t">' + S.esc(n.label) + '</span></label>').join('') + '</div></fieldset>' +
+      '<fieldset class="field"><legend>Type of business</legend><div class="choices choices--compact" role="radiogroup">' + niches.map((n, i) =>
+        '<label class="choice"><input type="radio" name="su_niche" id="su_niche_' + i + '" value="' + S.esc(n.key) + '"' + (n.key === st.niche ? ' checked' : '') + '><span class="choice__t">' + S.esc(n.label) + '</span></label>').join('') + '</div></fieldset>' +
+      (g ? '<div class="field" id="suTradeField"' + (isGeneral(st.niche) ? '' : ' hidden') + '><label for="su_trade">' + S.esc(g.trade_question) + ' <span class="muted">(optional)</span></label>' +
+        '<input class="input" id="su_trade" type="text" maxlength="60" autocomplete="off" placeholder="' + S.esc(g.trade_placeholder) + '" value="' + S.esc(pr.trade || '') + '"></div>' : '') +
       (tzKnown ? '<p class="small su-tz" id="suTzLine"><span>Time zone: <b>' + S.esc((Q.US_TZ.find(o => o.v === tz) || {}).l || tz) + '</b></span> <button type="button" class="linkbtn" id="suTzChange">Change</button></p>' : '') +
       '<div class="field" id="suTzField"' + (tzKnown ? ' hidden' : '') + '><label for="su_tz">Time zone of the business</label><select class="select" id="su_tz"><option value="">Choose…</option>' +
         Q.US_TZ.map(o => '<option value="' + S.esc(o.v) + '"' + (o.v === tz ? ' selected' : '') + '>' + S.esc(o.l) + '</option>').join('') + '</select></div>' +
@@ -149,7 +163,10 @@
   function bindForm() {
     const form = S.$('#suForm');
     S.$$('input[name=su_plan]').forEach(r => r.addEventListener('change', () => { st.plan = r.value; setIntent(st.plan, st.niche); refreshPlanBits(); }));
-    S.$$('input[name=su_niche]').forEach(r => r.addEventListener('change', () => { st.niche = r.value; }));
+    S.$$('input[name=su_niche]').forEach(r => r.addEventListener('change', () => {
+      st.niche = r.value;
+      const tf = S.$('#suTradeField'); if (tf) tf.hidden = !isGeneral(st.niche);
+    }));
     const tzc = S.$('#suTzChange');
     if (tzc) tzc.addEventListener('click', () => { S.$('#suTzField').hidden = false; S.$('#suTzLine').hidden = true; S.$('#su_tz').focus(); });
     S.$('#su_phone').addEventListener('input', () => { if (!st.trial) { st.trial = true; S.$('#suTrialNote').innerHTML = ''; refreshPlanBits(); S.$('#suH').textContent = 'Start your free trial.'; } });
@@ -165,12 +182,14 @@
       if (!val('su_company')) return bad('su_company', 'Please add the business name.');
       const ph = usE164(val('su_phone'));
       if (!ph) return bad('su_phone', ERR.phone_invalid);
+      if (!st.niche) return bad('su_niche_0', 'Please pick the type of business.');
       const tz = val('su_tz');
       if (!tz) { S.$('#suTzField').hidden = false; return bad('su_tz', 'Please pick the time zone of the business.'); }
       if (!S.$('#suConsent').checked) return bad('suConsent', ERR.consent_required);
       const btn = S.$('#suGo'); btn.disabled = true; btn.textContent = 'One moment…';
       try {
         const row = { full_name: val('su_name'), company: val('su_company'), phone: fmtPhone(ph), niche: st.niche, timezone: tz };
+        if (isGeneral(st.niche) && S.$('#su_trade')) row.trade = val('su_trade').replace(/\s+/g, ' ').slice(0, 60) || null;
         if (S.$('#su_email')) row.contact_email = val('su_email').toLowerCase();
         st.ctx.profile = await B.saveProfile(row);
         if (st.ctx.onProfile) st.ctx.onProfile(st.ctx.profile);

@@ -144,6 +144,16 @@
     "$comment": "Setup assistant (AI chat in the portal's Setup tab, plan clients only; design 2026-11-27). enabled=false (default): the portal hides the chat and shows the forms, with no network call. The server has its own kill switch, private.settings.setup_agent_enabled (default false), plus a daily budget (setup_agent_daily_budget_usd, default 30) and per-user limits. The model is claude.setup_model; the API key is the Edge Function secret ANTHROPIC_API_KEY_SETUP (its own Console Workspace with a spend cap), falling back to ANTHROPIC_API_KEY.",
     "enabled": false
   },
+  "general_business": {
+    "$comment": "The general account type (business.niche general: any business that is neither a home-service trade nor real estate; runtime and database since 2026-11-28). signup: the third choice on the plan sign-up form (/start/?plan=...&niche=general preselects it) and its one optional field, saved to profiles.trade. page_public: whether the public page /business/ is advertised. false (shipped) = the page still builds but carries noindex, is not in the sitemap and nothing on the site links to it (home tile and footer show the two audiences); sign-up with niche=general works either way (direct link). true = the sitemap entry, the home tile and footer links appear. Rebuild with python3 tools/build_landing.py after flipping it.",
+    "signup": {
+      "key": "general",
+      "label": "Other business",
+      "trade_question": "What kind of business?",
+      "trade_placeholder": "For example: hair salon, insurance agency"
+    },
+    "page_public": false
+  },
   "show_founder_price": false,
   "quote_sla_text": "within 1 business day",
   "business_days_text": "Sunday–Thursday, Israel time",

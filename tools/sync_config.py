@@ -70,6 +70,14 @@ def validate_config():
     setup = brand.get('setup_agent')   # public flag for the portal's setup chat; a missing section = chat off
     if setup is not None and not (isinstance(setup, dict) and isinstance(setup.get('enabled'), bool)):
         errs.append('brand: setup_agent.enabled must be true or false')
+    gb = brand.get('general_business')   # general account type: sign-up choice + whether /business/ is public; missing = page dark
+    if gb is not None:
+        sg = gb.get('signup') if isinstance(gb, dict) else None
+        if not (isinstance(gb, dict) and isinstance(gb.get('page_public'), bool)):
+            errs.append('brand: general_business.page_public must be true or false')
+        if not (isinstance(sg, dict) and sg.get('key') == 'general' and all(isinstance(sg.get(k), str) and sg.get(k).strip() and len(sg[k]) <= 60
+                                                                            for k in ('label', 'trade_question', 'trade_placeholder'))):
+            errs.append('brand: general_business.signup needs key "general" and label / trade_question / trade_placeholder (up to 60 characters)')
     texting = brand.get('texting')   # public flag for the portal's texting step; a missing section = texting off
     if texting is not None and not (isinstance(texting, dict) and isinstance(texting.get('enabled'), bool)):
         errs.append('brand: texting.enabled must be true or false')

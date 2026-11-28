@@ -224,6 +224,62 @@ async function main() {
       ok(s && s.plan_code === code && s.status === 'trialing' && d.tenants.find(t => t.client_id === c.id).config.business.niche === 'real_estate', code + ': trial on the right plan, real-estate tenant');
     }
 
+    // the three choices (2026-11-28): home services and real estate above; "Other business" = niche general, with its one
+    // optional field saved to profiles.trade (60 characters) and a general tenant; ?niche=general preselects it
+    console.log('other business (niche general)');
+    const gs = brand.general_business.signup;
+    await signOut(page);
+    await signIn(page, '/start/?plan=FR_PRO&niche=general', 'lena@studionine.test');
+    await fill(page, { company: 'Studio Nine', phone: '(415) 555-0133' });
+    ok((await page.$$eval('input[name=su_niche]', i => i.map(x => x.value))).join() === 'home_services,real_estate,general', 'three choices: home services, real estate, other business');
+    ok((await page.$$eval('input[name=su_niche]', i => i.map(x => x.closest('label').innerText.trim()))).join('|') === ['Home services', 'Real estate', gs.label].join('|'), 'choice labels');
+    ok(await page.$eval('input[name=su_niche][value=general]', e => e.checked), '?niche=general preselects Other business');
+    ok(!(await page.$eval('#suTradeField', e => e.hidden)) && (await text(page, '#suTradeField')).startsWith(gs.trade_question) && /optional/.test(await text(page, '#suTradeField')), 'the one optional field: ' + gs.trade_question);
+    ok((await page.$eval('#su_trade', e => [e.maxLength, e.placeholder].join('|'))) === '60|' + gs.trade_placeholder, 'trade field: 60 characters, the example placeholder');
+    ok((await overflow(page)).length === 0, 'other business: no overflow (375-1280)');
+    await shot(page, 'signup-6-other-business');
+    await page.$eval('input[name=su_niche][value=home_services]', x => x.click()); await sleep(60);
+    ok(await page.$eval('#suTradeField', e => e.hidden), 'trade field hidden for home services');
+    await page.$eval('input[name=su_niche][value=general]', x => x.click()); await sleep(60);
+    ok(!(await page.$eval('#suTradeField', e => e.hidden)), 'and back for other business');
+    await setVal(page, '#su_trade', '  Hair   salon and color studio  ');
+    await click(page, '#suConsent'); await click(page, '#suGo');
+    await page.waitForSelector('#demoPay'); await click(page, '#demoPay');
+    await page.waitForSelector('[role=tablist]', { timeout: 6000 });
+    d = await db(page);
+    {
+      const p = d.profiles.find(x => x.email === 'lena@studionine.test'), c = d.clients.find(x => x.user_id === p.id), t = d.tenants.find(x => x.client_id === c.id);
+      ok(p.niche === 'general' && p.trade === 'Hair salon and color studio', 'profile: niche general, trade saved (trimmed) [' + p.niche + ' / ' + p.trade + ']');
+      ok(t && t.config.business.niche === 'general' && t.config.business.trade === 'Hair salon and color studio' && JSON.stringify(t.config.booking.job_types) === '["Appointment"]',
+        'a general tenant: niche, trade, the neutral default service');
+    }
+    // an empty trade is fine (optional), and a home-services sign-up never sends one
+    await signOut(page);
+    await signIn(page, '/start/?plan=FR_STARTER&niche=general', 'kai@kaicoaching.test');
+    await fill(page, { company: 'Kai Coaching', phone: '(646) 555-0144' });
+    await click(page, '#suConsent'); await click(page, '#suGo');
+    await page.waitForSelector('#demoPay'); await click(page, '#demoPay');
+    await page.waitForSelector('[role=tablist]', { timeout: 6000 });
+    d = await db(page);
+    ok(d.profiles.find(x => x.email === 'kai@kaicoaching.test').trade === null && d.profiles.find(x => x.email === 'dana@coolbreeze.test').trade == null, 'trade optional; not sent for home services');
+    ok(d.tenants.find(t => t.client_id === d.clients.find(c => c.user_id === d.profiles.find(x => x.email === 'kai@kaicoaching.test').id).id).config.business.niche === 'general', 'Starter plan: a general tenant too');
+    // an unknown niche no longer becomes home services: nothing preselected, nothing wrong said, the owner picks
+    await signOut(page);
+    await signIn(page, '/start/?plan=FR_PRO&niche=hvac', 'odd@link.test');
+    await fill(page, { company: 'Odd Link LLC', phone: '(206) 555-0155' });
+    ok((await page.$$eval('input[name=su_niche]', i => i.filter(x => x.checked).length)) === 0, 'unknown ?niche=hvac: no choice preselected');
+    ok(!/hvac|not a valid|unknown/i.test(await text(page, '#suForm')) && (await text(page, '#suMsg')) === '', 'nothing said about the link');
+    ok(await page.$eval('#suTradeField', e => e.hidden), 'no trade field until Other business is picked');
+    await click(page, '#suConsent'); await click(page, '#suGo');
+    d = await db(page);
+    ok((await text(page, '#suMsg')) === 'Please pick the type of business.' && !d.billing_checkouts.some(x => x.user_id === d.profiles.find(p => p.email === 'odd@link.test').id), 'a pick is required before anything starts');
+    await page.$eval('input[name=su_niche][value=real_estate]', x => x.click()); await sleep(60);
+    await click(page, '#suGo');
+    await page.waitForSelector('#demoPay'); await click(page, '#demoPay');
+    await page.waitForSelector('[role=tablist]', { timeout: 6000 });
+    d = await db(page);
+    ok(d.profiles.find(x => x.email === 'odd@link.test').niche === 'real_estate', 'the picked niche is saved');
+
     console.log('one trial per phone');
     await signOut(page);
     await signIn(page, '/start/?plan=FR_PRO', 'copy@cat.test');

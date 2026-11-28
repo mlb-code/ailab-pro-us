@@ -86,7 +86,7 @@
       db.users.push(u);
       // mirrors private.handle_new_user(): every auth user gets a profile row
       db.profiles.push({ id: u.id, email, contact_email: null, full_name: null, company: null, phone: null, city: null, state: null, timezone: null,
-        niche: null, website: null, how_heard: null, update_lang: 'en', is_admin: email === MOCK_ADMIN_EMAIL(), created_at: now(), updated_at: now() });
+        niche: null, trade: null, website: null, how_heard: null, update_lang: 'en', is_admin: email === MOCK_ADMIN_EMAIL(), created_at: now(), updated_at: now() });
     }
     ls.set(SKEY, { uid: u.id });
     return u;
@@ -164,7 +164,9 @@
       saveProfile(patch) {
         const db = load(), u = me(db); if (!u) return fail('not_authenticated');
         const p = db.profiles.find(x => x.id === u.id); if (!p) return fail('not_found');
-        const ok = ['full_name', 'company', 'phone', 'city', 'state', 'timezone', 'niche', 'website', 'how_heard', 'update_lang', 'contact_email'];
+        const ok = ['full_name', 'company', 'phone', 'city', 'state', 'timezone', 'niche', 'trade', 'website', 'how_heard', 'update_lang', 'contact_email'];
+        if ('niche' in patch && patch.niche != null && ['home_services', 'real_estate', 'general'].indexOf(patch.niche) === -1) return fail('invalid_niche');   // public.niche enum
+        if ('trade' in patch && patch.trade != null && String(patch.trade).length > 60) return fail('profiles_trade_check');   // profiles.trade check (60)
         ok.forEach(k => { if (k in patch) p[k] = patch[k]; });   // id/email/is_admin are ignored, like profiles_guard
         if (p.contact_email != null && p.contact_email !== '' && !window.StartSignin.validEmail(p.contact_email)) return fail('invalid_contact_email');
         if (p.contact_email) p.contact_email = String(p.contact_email).trim().toLowerCase();
@@ -1427,11 +1429,13 @@
     const p = db.profiles.find(x => x.id === cl.user_id) || {};
     const q = db.questionnaires.filter(x => x.user_id === cl.user_id).sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''))[0] || {};
     const ph = usE164(phone) || usE164(p.phone);
-    const niche = (q.niche || p.niche) === 'real_estate' ? 'real_estate' : 'home_services';
-    const trade = String(((q.answers || {}).trade) || '').trim().slice(0, 60);
+    // as private.default_tenant_config (20261201100200): general stays general, the trade comes from the questionnaire or the profile
+    const niche = ({ real_estate: 'real_estate', general: 'general' })[q.niche || p.niche] || 'home_services';
+    const trade = String(String(((q.answers || {}).trade) || '').trim() || p.trade || '').trim().slice(0, 60);
     const tz = p.timezone || (ph && AREA_TZ_MOCK[ph.slice(2, 5)]) || 'America/New_York';
     const svc = Array.isArray((q.answers || {}).services) && q.answers.services.length ? q.answers.services.slice(0, 30)
-      : niche === 'real_estate' ? ['Buyer consultation', 'Listing consultation', 'Home showing'] : [(trade ? trade + ' service call' : 'Service call'), 'Estimate'];
+      : niche === 'real_estate' ? ['Buyer consultation', 'Listing consultation', 'Home showing'] : niche === 'general' ? ['Appointment']
+      : [(trade ? trade + ' service call' : 'Service call'), 'Estimate'];
     const email = String(p.contact_email || p.email || '').toLowerCase();
     const day = ['08:00', '17:00'];
     return { business: Object.assign({ name: (cl.business_name || p.company || p.full_name || 'Your business').slice(0, 120), niche, trade, timezone: tz, service_area_zips: [] }, ph ? { main_phone: ph } : {}),
