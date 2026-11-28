@@ -90,6 +90,19 @@ Deno.test("the kind of business is rebuilt from the live config, never from a st
   eq(Object.keys(fromConfig("faq", cfg, {}, "general")).filter((k) => ["trade", "niche", "location_mode", "call_rules"].includes(k)), [], "a step that never carried them writes none");
   eq(fromConfig("faq", defaultConfig("real_estate"), {}, "real_estate").niche, undefined, "never a niche key on a real-estate account");
 });
+Deno.test("the 911 line cannot be switched off from a checklist step: only words or present_danger (or null = by account type)", () => {
+  for (const bad of ["off", "none", "", false, 0, "never", ["words"]]) {
+    let code = "";
+    try { OC.patch("alerts", { life_safety: bad }, defaultConfig()); } catch (e) { code = (e as any).code; }
+    eq(code, "invalid_setting:emergency.life_safety", `life_safety ${JSON.stringify(bad)} is refused`);
+  }
+  for (const okv of ["words", "present_danger", null]) eq(OC.patch("alerts", { life_safety: okv }, defaultConfig()).emergency.life_safety, okv);
+  // the chat never sends one from the model: no topic carries the key, it comes only from the playbook (setup_account.ts)
+  for (const t of ["alerts", "on_call", "emergency"] as const) {
+    const r: any = topicToData(t, { life_safety: "off", keywords: ["flood"], number: null, emails: ["a@b.co"], mobiles: [] }, snap());
+    assert(!r.ok || !("life_safety" in r.patch), `${t}: the model's data cannot set the 911 mode`);
+  }
+});
 Deno.test("urgent words: an empty list on a general account and where the playbook allows it; at least one word otherwise", () => {
   const empty = { keywords: [] };
   eq((topicToData("emergency", empty, snap({ niche: "general" })) as any).patch, { emergency: { keywords: [] } }, "general: no urgent words");
