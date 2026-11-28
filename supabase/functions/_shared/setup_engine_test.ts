@@ -590,6 +590,66 @@ Deno.test(`[${WIRE}] a placeholder reply next to a good card is dropped; short r
   }
   eq([isPlaceholderReply("x"), isPlaceholderReply(" \"x\". "), isPlaceholderReply("Xavier's hours?"), isPlaceholderReply("✓")], [true, true, false, true]);
 });
+// ------------------------------------------------------------------ after hours vs the on-call number (live test 2026-11-28)
+const alertsJustEmail = () => propose("alerts", { emails: ["maria@lopezplumbing.com"], mobiles: [], daily_summary: "19:00" });
+async function toOnCall(t: T, model: SetupModel, emergencyFromHours: boolean) {
+  await send(t, model, { type: "resume" });
+  t.item("faq").status = "done";
+  let r = await send(t, model, msg(LIVE_HOURS));
+  r = await send(t, model, { type: "confirm", proposal_id: card(r).proposal_id });
+  if (emergencyFromHours) {
+    const ah = card(r);
+    eq([ah.topic, ah.fields[0].value], ["after_hours", "emergency_dial"], "the after-hours answer from the hours message comes back as a card");
+    eq(ah.note, "I'll ask for the on-call number to call when we get to your alerts.", "the card says the number comes later");
+    r = await send(t, model, { type: "confirm", proposal_id: ah.proposal_id });
+  } else {
+    r = await send(t, model, { type: "choose", choice_id: "after_hours:emergency_dial" });
+    assert(/^Saved\. I'll ask for the on-call number to call when we get to your alerts\./.test(lastText(r)), lastText(r));
+  }
+  eq([t.item("hours").status, t.item("hours").data.after_hours.mode], ["done", "emergency_dial"]);
+  r = await send(t, model, msg("just email"));
+  r = await send(t, model, { type: "confirm", proposal_id: card(r).proposal_id });
+  assert(/on-call number we should call for emergencies/.test(lastText(r)), lastText(r));
+  return r;
+}
+Deno.test(`[${WIRE}] after hours 'call my on-call number', then no on-call number: the chat proposes 'Take a message' and says why`, async () => {
+  const t = world();
+  const model = scriptedSetupModel([
+    turn("Here are your hours.", [liveHours(), propose("after_hours", { mode: "emergency_dial" })]),
+    turn("Alerts.", [alertsJustEmail()]),
+    turn("No on-call number.", [propose("on_call", { number: null })]),
+  ]);
+  await toOnCall(t, model, true);
+  let r = await send(t, model, msg("no on-call number"));
+  eq([card(r).topic, card(r).fields[0].text], ["on_call", "None: urgent calls become messages"]);
+  r = await send(t, model, { type: "confirm", proposal_id: card(r).proposal_id });
+  eq(t.item("alerts").data.on_call_number, null, "the on-call answer is saved");
+  const fix = card(r);
+  eq([fix.topic, fix.fields[0].value, fix.fields[0].text], ["after_hours", "message_only", "Take a message"]);
+  eq(fix.note, "No on-call number, so urgent calls become messages that alert you right away.");
+  eq((lastText(r).match(/[.!?](\s|$)/g) ?? []).length, 2, "'Saved.' plus one sentence");
+  assert(/^Saved\. Your after-hours setting says to call your on-call number, but there isn't one/.test(lastText(r)), lastText(r));
+  eq([r.body.progress.topic, t.item("hours").data.after_hours.mode], ["after_hours", "emergency_dial"], "nothing changes before the confirm");
+  r = await send(t, model, { type: "confirm", proposal_id: fix.proposal_id });
+  eq([t.item("hours").data.after_hours.mode, t.cfg().after_hours.mode, t.item("hours").status], ["message_only", "message_only", "done"]);
+  assert(/emergency/i.test(lastText(r)) && r.body.progress.topic === "emergency", "then the flow goes on");
+});
+Deno.test(`[${WIRE}] on-call skipped under 'call my on-call number' -> the same re-proposal; an on-call number given -> nothing to fix`, async () => {
+  const t = world();
+  const model = scriptedSetupModel([turn("Here are your hours.", [liveHours()]), turn("Alerts.", [alertsJustEmail()]), turn("Skipped.", [{ op: "skip", topic: "on_call" }])]);
+  await toOnCall(t, model, false);
+  let r = await send(t, model, msg("skip"));
+  eq([card(r).topic, card(r).fields[0].value], ["after_hours", "message_only"]);
+  assert(/^No problem, skipped\. Your after-hours setting says/.test(lastText(r)), lastText(r));
+
+  const t2 = world();
+  const m2 = scriptedSetupModel([turn("Here are your hours.", [liveHours()]), turn("Alerts.", [alertsJustEmail()]), turn("On-call.", [propose("on_call", { number: "713 555 0177" })])]);
+  await toOnCall(t2, m2, false);
+  r = await send(t2, m2, msg("713 555 0177"));
+  r = await send(t2, m2, { type: "confirm", proposal_id: card(r).proposal_id });
+  eq([t2.item("alerts").data.on_call_number, t2.item("hours").data.after_hours.mode, r.body.progress.topic], ["+17135550177", "emergency_dial", "emergency"]);
+  eq(cards(r).length, 0, "no after-hours card");
+});
 Deno.test(`[${WIRE}] a normal question is not mistaken for a claimed save`, async () => {
   const t = world();
   const model = scriptedSetupModel([turn("Got it. What time are you done on Fridays?", [])]);

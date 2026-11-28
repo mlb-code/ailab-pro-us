@@ -151,6 +151,31 @@ function choices(c: Ctx, id: string, options: Array<[string, string]>) {
   c.state.offered = { id, options: options.map((o) => o[0]) };
   c.blocks.push({ type: "choices", id, options: options.map(([oid, label]) => ({ id: oid, label })) });
 }
+// ------------------------------------------------------------------ after hours <-> on-call number (live test 2026-11-28)
+// "Take a message, and call my on-call number for emergencies" needs a number. The runtime dials cfg.emergency.dial for an urgent
+// call when one is set, and otherwise only takes a message and alerts the owner (runtime/app/conversation.py), so emergency_dial
+// without a number behaves as "Take a message" while saying otherwise. The topic order stays as designed (after hours is chosen
+// before the alerts step asks for the number, design 1.1, like the forms); what changes:
+//   - choosing it before a number is known says that the number is asked later (card note / one sentence);
+//   - when the on-call answer ends up "none" under a saved emergency_dial, the chat proposes "Take a message" and says why.
+const onCallNumberOf = (s: Snapshot): string | null => (topicFromConfig("on_call", s) as any)?.number ?? null;
+const ONCALL_LATER = "I'll ask for the on-call number to call when we get to your alerts.";
+const NO_ONCALL_NOTE = "No on-call number, so urgent calls become messages that alert you right away.";
+/** The card note / sentence for an emergency_dial answer given before the on-call number is known (undefined = none needed). */
+const onCallLater = (c: Ctx, td: any) => td?.mode === "emergency_dial" && !onCallNumberOf(c.snap) && !topicDone("on_call", c.snap, c.state) ? ONCALL_LATER : undefined;
+/** After the on-call answer is saved or skipped: a saved emergency_dial with no number gets a "Take a message" card and one
+ *  sentence saying why. true = the card (and its sentence) was added; the customer confirms it like any other card. */
+async function afterOnCall(c: Ctx, lead: string): Promise<boolean> {
+  if (onCallNumberOf(c.snap) || !topicDone("after_hours", c.snap, c.state)) return false;
+  if ((topicFromConfig("after_hours", c.snap) as any)?.mode !== "emergency_dial") return false;
+  c.state.revisit = "after_hours";   // a done topic shown again; confirming (or a skip/switch) clears the revisit
+  const r = await proposeFlow(c, "after_hours", { mode: "message_only" }, NO_ONCALL_NOTE);
+  if (!r.ok) { c.state.revisit = null; log(c, "setup_after_hours_recheck_failed", { reason: reasonCode(r.reason) }); return false; }
+  log(c, "setup_after_hours_recheck", { from: "emergency_dial", to: "message_only" });
+  c.text.push(`${lead ? lead + " " : ""}Your after-hours setting says to call your on-call number, but there isn't one, so after hours the receptionist would take a message instead and alert you right away.`);
+  return true;
+}
+
 /** Ask for (or show) the current topic. Drafts the model kept for this topic become the card at once. */
 async function askNext(c: Ctx, lead = ""): Promise<void> {
   const s = c.snap, topic = currentTopic(s, c.state);
@@ -168,7 +193,7 @@ async function askNext(c: Ctx, lead = ""): Promise<void> {
   const draft = c.state.drafts?.[topic];
   if (draft && DATA_TOPICS.includes(topic)) {
     delete c.state.drafts[topic];
-    const r = await proposeFlow(c, topic, draft);
+    const r = await proposeFlow(c, topic, draft, topic === "after_hours" ? onCallLater(c, draft) : undefined);
     if (r.ok) { say("From what you told me earlier:"); return; }
   }
   const email = (s.cfg?.notify?.email ?? [])[0];
@@ -329,6 +354,7 @@ async function confirmFlow(c: Ctx, proposalId: string, typed: boolean): Promise<
     connectCalendar(c, "calendly");
     return true;
   }
+  if (topic === "on_call" && await afterOnCall(c, "Saved.")) return true;
   await askNext(c, "Saved.");
   return true;
 }
@@ -355,7 +381,11 @@ async function choose(c: Ctx, choiceId: string) {
     await reload(c);
     return true;
   };
-  if (group === "after_hours") { if (await direct("after_hours", { after_hours: { mode: value } }, null)) return askNext(c, "Saved."); return; }
+  if (group === "after_hours") {
+    const later = onCallLater(c, { mode: value });   // before the write: "on-call not answered yet" is read from the same snapshot
+    if (await direct("after_hours", { after_hours: { mode: value } }, null)) return askNext(c, later ? `Saved. ${later}` : "Saved.");
+    return;
+  }
   if (group === "calendar") {
     if (value === "google") { c.text.push("You'll sign in with Google and allow calendar events only. We never see your password."); return connectCalendar(c, "google"); }
     if (value === "calendly") { c.state.calendar_choice = "calendly"; c.text.push("What's your Calendly booking link? It looks like https://calendly.com/your-name/visit"); return; }
@@ -531,7 +561,7 @@ async function message(c: Ctx, text: string, raw: string): Promise<"ok" | SetupM
       case "propose":
         if (topic && op.topic === topic) {
           if (failed) break;   // still rejected after the repair: fixed text below
-          const p = await proposeFlow(c, op.topic, op.data);
+          const p = await proposeFlow(c, op.topic, op.data, op.topic === "after_hours" ? onCallLater(c, op.data) : undefined);
           if (p.ok) proposed = true; else failed = p.reason;
         } else if (DATA_TOPICS.includes(op.topic) && topicsFor(c.snap.niche).includes(op.topic) && !topicDone(op.topic, c.snap, c.state)) {
           (c.state.drafts ??= {})[op.topic] = op.data;   // kept until that topic comes up, and checked then
@@ -546,6 +576,7 @@ async function message(c: Ctx, text: string, raw: string): Promise<"ok" | SetupM
         (c.state.skipped ??= []).push(op.topic);
         if (c.state.revisit === op.topic) c.state.revisit = null;
         c.state.last_card = null;
+        if (op.topic === "on_call" && await afterOnCall(c, "No problem, skipped.")) { handled = true; break; }
         await askNext(c, "No problem, skipped."); handled = true;
         break;
       case "set_carrier":
