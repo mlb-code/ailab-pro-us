@@ -1,0 +1,342 @@
+{
+  "$comment": "Setup assistant playbooks, family file. Schema: playbook.schema.json. A playbook = base merged with one entry of playbooks (objects merge key by key, lists and plain values are replaced, guardrails and gaps are joined by id). Validated by supabase/functions/_shared/setup_playbooks_test.ts.",
+  "v": 1,
+  "family": {
+    "id": "multi_team",
+    "label": "Larger businesses with teams or locations",
+    "kind": "message_desk",
+    "shape": "A front desk that sorts callers by team and takes a clean message. No transfers by department yet."
+  },
+  "base": {
+    "niche": "home_services",
+    "fit": "not_yet",
+    "gaps": [],
+    "topics": {},
+    "guardrails": [],
+    "extra_questions": [],
+    "wished_questions": []
+  },
+  "playbooks": [
+    {
+      "id": "multi_team",
+      "label": "A larger business with teams or locations",
+      "trade_label": "",
+      "detect": {
+        "keywords": [
+          "departments",
+          "multiple locations",
+          "several locations",
+          "front desk",
+          "call center",
+          "franchise*",
+          "dealership*",
+          "head office",
+          "corporate office",
+          "extensions"
+        ],
+        "examples": [
+          "Riverside Toyota dealership",
+          "Apex Supply Co, three departments"
+        ]
+      },
+      "audience": {
+        "who_calls": "New customers, existing customers with an order, a service issue or a bill, vendors and sales reps, job seekers, and people asking for a named employee.",
+        "first_20_seconds": "Can I speak to sales, service or billing, or to a person by name. Am I calling the right location.",
+        "never": [
+          "Give out an employee's direct number, mobile, email or schedule",
+          "Confirm that a named person works there, or anything about staff",
+          "Look up or discuss an order, an account or an invoice",
+          "Promise a call back from a team by a time the owner did not state"
+        ]
+      },
+      "brief": "A larger business with teams: callers ask for a department or a person. Today the receptionist is one front desk with one schedule, one calendar and one on-call number, so it cannot transfer by department. It works as a triage desk: it finds out which team the call is for (the list of services is the list of teams), takes a clear message with name, number and one line of detail, and alerts the shared inboxes. It never gives out staff details or confirms who works there.",
+      "topics": {
+        "services": {
+          "mode": "ask",
+          "ask": "Which teams do callers ask for? List them the way a caller would say them, like sales, service, billing. The receptionist will tag every message with one.",
+          "hint": "List the teams, separated by commas",
+          "example": "sales, service, parts, billing, everything else",
+          "suggest": {
+            "items": [
+              "Sales call back",
+              "Service request",
+              "Billing question",
+              "Support call back",
+              "General message"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use these",
+              "text": "use these: Sales call back, Service request, Billing question, Support call back, General message"
+            }
+          ],
+          "why": "This list is how messages get sorted. Every message is tagged with one of them."
+        },
+        "area": {
+          "mode": "optional",
+          "ask": "Is there an area you serve? Cities or ZIP codes are fine. If you serve everywhere or it differs by location, say skip.",
+          "hint": "For example: Columbus, Dublin, 43017",
+          "example": "skip",
+          "chips": [
+            {
+              "label": "Skip",
+              "text": "skip"
+            }
+          ]
+        },
+        "hours": {
+          "mode": "ask",
+          "ask": "What are your main office hours? There's one schedule for the whole line today; if teams keep different hours, give me the widest and put the rest in the answers.",
+          "hint": "For example: Mon-Fri 8 to 6, Sat 9 to 2",
+          "example": "mon-fri 8 to 6, saturday 9 to 2"
+        },
+        "after_hours": {
+          "mode": "ask",
+          "ask": "After hours, what should happen when someone calls? Most larger offices take a message, and ring an on-call manager for emergencies.",
+          "recommend": "after_hours:emergency_dial"
+        },
+        "prices": {
+          "mode": "ask",
+          "ask": "Should the receptionist say any prices? Larger businesses usually say none and let each team quote.",
+          "hint": "For example: no prices on the phone",
+          "example": "no prices",
+          "chips": [
+            {
+              "label": "No prices on the phone",
+              "text": "No prices on the phone"
+            }
+          ],
+          "price_names": []
+        },
+        "faq": {
+          "mode": "ask",
+          "ask": "What do callers ask your front desk most? Give me a question and your answer. For each team, how fast they call back is a good one.",
+          "hint": "A question, then your answer",
+          "example": "how do i reach billing - leave a message here, they call back within one business day",
+          "caller_questions": [
+            "What are your hours?",
+            "Where are you located?",
+            "How do I reach billing?",
+            "How do I check on my order or service?",
+            "Are you hiring?",
+            "Who do I talk to about a new account?",
+            "Do you have other locations?",
+            "How do I reach a specific person?"
+          ]
+        },
+        "alerts": {
+          "mode": "ask",
+          "ask": "Which inboxes should get every lead and message alert? Up to five emails; shared team inboxes work best."
+        },
+        "on_call": {
+          "mode": "ask",
+          "ask": "Which one number should we ring when a caller asks for a person while you're open? It's also the number for emergencies. A front desk or duty manager line works best.",
+          "chips": [
+            {
+              "label": "No number, just take messages",
+              "text": "no on-call number"
+            }
+          ],
+          "why": "There is one live number for the whole line today, not one per team."
+        },
+        "emergency": {
+          "mode": "ask",
+          "ask": "Which words should count as an emergency for your business? Larger offices often pick \"safety issue\", \"system is down\", \"need a manager now\". Tell me yours, or say \"use those\".",
+          "suggest": {
+            "keywords": [
+              "it's an emergency",
+              "safety issue",
+              "system is down",
+              "someone is hurt",
+              "need a manager now"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use those",
+              "text": "use these: it's an emergency, safety issue, system is down, someone is hurt, need a manager now"
+            }
+          ],
+          "why": "If a caller says one of these the on-call person is alerted right away."
+        },
+        "calendar": {
+          "mode": "ask",
+          "ask": "Should the receptionist book appointments on one shared calendar, or only take messages for each team? With several teams, messages only is usually safer.",
+          "recommend": "calendar:messages_only"
+        },
+        "tools": {
+          "mode": "ask",
+          "ask": "Do you use a CRM or help desk? With a Zapier webhook, every message can go there with its team tag, so each team sees its own."
+        }
+      },
+      "extra_questions": [
+        {
+          "id": "callback_times",
+          "ask": "For each team, how fast do they call back? I'll save one answer per team.",
+          "faq_q": "How soon will someone call me back?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "named_person",
+          "ask": "When a caller asks for an employee by name, what should the receptionist say? It will never give out direct numbers.",
+          "faq_q": "How do I reach a specific person?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "locations",
+          "ask": "If you have more than one location, which address and hours should callers hear for each?",
+          "faq_q": "Where are you located?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "jobs",
+          "ask": "What should job seekers be told?",
+          "faq_q": "Are you hiring?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        }
+      ],
+      "wished_questions": [
+        {
+          "gap": "departments_routing",
+          "ask": "For each team: which number should a live call be transferred to, and during which hours?"
+        },
+        {
+          "gap": "departments_routing",
+          "ask": "For each team: who gets the alerts?"
+        },
+        {
+          "gap": "multi_location",
+          "ask": "Which locations do you have, and should each have its own hours and area?"
+        },
+        {
+          "gap": "staff_calendars",
+          "ask": "Should each team or person have their own calendar?"
+        }
+      ],
+      "guardrails": [
+        {
+          "id": "ai_disclosure",
+          "layer": "receptionist",
+          "status": "runtime_today",
+          "rule": "Says it is an AI assistant on every call and never claims to be a person."
+        },
+        {
+          "id": "facts_only",
+          "layer": "receptionist",
+          "status": "runtime_today",
+          "rule": "Answers only from the hours, services, prices and questions the owner set up. Anything else becomes a message for the owner."
+        },
+        {
+          "id": "no_unlisted_prices",
+          "layer": "receptionist",
+          "status": "runtime_today",
+          "rule": "Says a price only if the owner listed it, exactly as listed. No discounts, coupons or deals."
+        },
+        {
+          "id": "no_advice",
+          "layer": "receptionist",
+          "status": "runtime_today",
+          "rule": "Gives no medical, legal, financial or safety advice. If someone may be in danger it says to call 911."
+        },
+        {
+          "id": "no_false_booking",
+          "layer": "receptionist",
+          "status": "runtime_today",
+          "rule": "Never says something is booked unless the calendar booking went through."
+        },
+        {
+          "id": "health_and_children",
+          "layer": "receptionist",
+          "status": "runtime_today",
+          "rule": "Does not ask about health and does not save health details. Takes no personal details from a child under 13."
+        },
+        {
+          "id": "no_sensitive_numbers",
+          "layer": "setup",
+          "status": "setup_assistant",
+          "rule": "Never ask the owner for passwords, card numbers, Social Security numbers or bank details, and do not save them in any answer."
+        },
+        {
+          "id": "owner_words_only",
+          "layer": "setup",
+          "status": "setup_assistant",
+          "rule": "Suggested services, questions and urgent words are suggestions the owner accepts or edits. Never invent a price, an hour, an address, a license number or an answer."
+        },
+        {
+          "id": "specific_urgent_words",
+          "layer": "setup",
+          "status": "setup_assistant",
+          "rule": "Urgent words are matched anywhere in what a caller says, so prefer clear phrases of two or more words. Talk the owner out of everyday words like today, help or call."
+        },
+        {
+          "id": "no_staff_details",
+          "layer": "receptionist",
+          "status": "needs_runtime",
+          "rule": "Never gives out an employee's direct line, mobile, email, schedule or whereabouts, and never confirms that a named person works there. It offers to take a message for them.",
+          "owner_flag": "Callers who ask for staff by name are sometimes fishing for information. The receptionist takes a message and confirms nothing about your people.",
+          "gap": "rule_packs"
+        },
+        {
+          "id": "no_account_lookup",
+          "layer": "receptionist",
+          "status": "runtime_general",
+          "rule": "Never looks up or discusses an order, an account, an invoice or a balance. It takes a message for the right team."
+        },
+        {
+          "id": "employment_and_legal",
+          "layer": "receptionist",
+          "status": "needs_runtime",
+          "rule": "Employment verification, references, press, legal papers and complaints are taken as messages for the owner. Nothing is confirmed.",
+          "gap": "rule_packs"
+        },
+        {
+          "id": "vendors",
+          "layer": "receptionist",
+          "status": "runtime_general",
+          "rule": "Sales and vendor calls get a short message taken. No names of buyers or decision makers are given."
+        },
+        {
+          "id": "no_callback_promise",
+          "layer": "receptionist",
+          "status": "runtime_general",
+          "rule": "Says a call-back time only if the owner gave one for that team."
+        },
+        {
+          "id": "honest_about_routing",
+          "layer": "setup",
+          "status": "setup_assistant",
+          "rule": "Tell the owner plainly that calls are not transferred by department today: messages are tagged by team and sent to the shared inboxes.",
+          "owner_flag": "Today the receptionist can't transfer a caller to a department or an extension, and it has one schedule and one on-call number. It sorts messages by team and alerts your inboxes. Department routing is on our list."
+        }
+      ],
+      "niche": "home_services",
+      "fit": "not_yet",
+      "gaps": [
+        "departments_routing",
+        "multi_location",
+        "staff_calendars",
+        "general_niche",
+        "fixed_texts_trade_wording",
+        "keyword_substring_match",
+        "rule_packs"
+      ]
+    }
+  ]
+}

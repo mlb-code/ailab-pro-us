@@ -1,0 +1,1129 @@
+{
+  "$comment": "Setup assistant playbooks, family file. Schema: playbook.schema.json. A playbook = base merged with one entry of playbooks (objects merge key by key, lists and plain values are replaced, guardrails and gaps are joined by id). Validated by supabase/functions/_shared/setup_playbooks_test.ts.",
+  "v": 1,
+  "family": {
+    "id": "field_emergency",
+    "label": "Emergency-driven field trades",
+    "kind": "on_site",
+    "shape": "A stressed caller with a broken thing. Book the visit fast, say only listed prices, and escalate real emergencies to an on-call person."
+  },
+  "base": {
+    "niche": "home_services",
+    "fit": "ready",
+    "gaps": [
+      "trade_write",
+      "keyword_substring_match"
+    ],
+    "topics": {
+      "hours": {
+        "mode": "ask",
+        "ask": "When is someone usually there to answer?",
+        "hint": "For example: Mon-Fri 8 to 5, Sat 9 to 1",
+        "example": "mon-fri 8 to 5, saturday 9 to 1"
+      },
+      "alerts": {
+        "mode": "ask"
+      },
+      "tools": {
+        "mode": "optional"
+      },
+      "services": {
+        "mode": "ask",
+        "hint": "List the jobs, separated by commas",
+        "example": "drains, water heaters, leaks. also remodels but those need an estimate",
+        "why": "The receptionist can only book the jobs on this list. Anything else becomes a message for you."
+      },
+      "area": {
+        "mode": "optional",
+        "ask": "Where do you work? Cities or ZIP codes are fine.",
+        "hint": "For example: Houston, Bellaire, 77005",
+        "example": "houston, bellaire, west u, 77005 77401",
+        "why": "Callers outside your area get a polite no and you get the message."
+      },
+      "after_hours": {
+        "mode": "ask",
+        "ask": "After hours, what should happen when someone calls? Many owners take a message and get a call only for real emergencies."
+      },
+      "prices": {
+        "mode": "ask",
+        "hint": "For example: service call is 89",
+        "example": "service call is 89, nothing else",
+        "chips": [
+          {
+            "label": "No prices on the phone",
+            "text": "No prices on the phone"
+          }
+        ],
+        "why": "It only says prices you list. For anything else it says your team will give the exact price."
+      },
+      "faq": {
+        "mode": "ask",
+        "ask": "What do callers ask you most? Give me a question and your answer. A few is plenty.",
+        "hint": "A question, then your answer",
+        "example": "are you licensed - yes. do you charge for estimates - no, estimates are free"
+      },
+      "on_call": {
+        "mode": "optional",
+        "ask": "Is there an on-call number we should call for emergencies? While you're open, it's also who we ring if a caller asks for a person.",
+        "chips": [
+          {
+            "label": "No on-call number",
+            "text": "No on-call number"
+          }
+        ],
+        "why": "Without one, urgent calls still reach you right away as an alert."
+      },
+      "emergency": {
+        "mode": "ask",
+        "why": "If a caller says one of these you're alerted right away. Anyone in danger is told to call 911 first."
+      },
+      "calendar": {
+        "mode": "ask",
+        "ask": "Now your calendar, so the receptionist can book visits. Which do you use?",
+        "recommend": "calendar:google"
+      }
+    },
+    "guardrails": [
+      {
+        "id": "ai_disclosure",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Says it is an AI assistant on every call and never claims to be a person."
+      },
+      {
+        "id": "facts_only",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Answers only from the hours, services, prices and questions the owner set up. Anything else becomes a message for the owner."
+      },
+      {
+        "id": "no_unlisted_prices",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Says a price only if the owner listed it, exactly as listed. No discounts, coupons or deals."
+      },
+      {
+        "id": "no_advice",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Gives no medical, legal, financial or safety advice. If someone may be in danger it says to call 911."
+      },
+      {
+        "id": "no_false_booking",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Never says something is booked unless the calendar booking went through."
+      },
+      {
+        "id": "health_and_children",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Does not ask about health and does not save health details. Takes no personal details from a child under 13."
+      },
+      {
+        "id": "no_sensitive_numbers",
+        "layer": "setup",
+        "status": "setup_assistant",
+        "rule": "Never ask the owner for passwords, card numbers, Social Security numbers or bank details, and do not save them in any answer."
+      },
+      {
+        "id": "owner_words_only",
+        "layer": "setup",
+        "status": "setup_assistant",
+        "rule": "Suggested services, questions and urgent words are suggestions the owner accepts or edits. Never invent a price, an hour, an address, a license number or an answer."
+      },
+      {
+        "id": "specific_urgent_words",
+        "layer": "setup",
+        "status": "setup_assistant",
+        "rule": "Urgent words are matched anywhere in what a caller says, so prefer clear phrases of two or more words. Talk the owner out of everyday words like today, help or call."
+      },
+      {
+        "id": "no_arrival_promise",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Never promises an arrival time or a same-day visit unless that slot was booked."
+      },
+      {
+        "id": "no_diagnosis",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Does not diagnose a problem or tell a caller how to fix it. It says a technician will check it."
+      },
+      {
+        "id": "danger_911",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Gas smell, smoke, fire, sparks or carbon monoxide: tells the caller to hang up and call 911, and alerts the owner."
+      },
+      {
+        "id": "license_from_owner",
+        "layer": "setup",
+        "status": "setup_assistant",
+        "rule": "Mention a license or insurance only if the owner gives the exact wording. License rules differ by state and city; we are not lawyers.",
+        "owner_flag": "If you want callers to hear that you're licensed or insured, give me the exact wording and number. Rules differ by state."
+      }
+    ],
+    "extra_questions": [],
+    "wished_questions": []
+  },
+  "playbooks": [
+    {
+      "id": "plumbing",
+      "label": "Plumbing",
+      "trade_label": "plumbing",
+      "detect": {
+        "keywords": [
+          "plumb*",
+          "drain*",
+          "rooter",
+          "sewer*",
+          "septic",
+          "water heater*",
+          "leak detection"
+        ],
+        "examples": [
+          "Lopez Plumbing",
+          "Ace Rooter & Drain",
+          "Bayou City Septic"
+        ]
+      },
+      "audience": {
+        "who_calls": "Homeowners, renters, property managers and small businesses with something leaking, clogged or out of hot water. Many call in a panic, some after hours.",
+        "first_20_seconds": "How soon can someone come, do you handle this problem, and roughly what it costs to show up.",
+        "never": [
+          "Tell a caller how to shut off gas or fix a leak themselves beyond what the owner wrote",
+          "Promise a price for a repair nobody has seen",
+          "Promise an arrival time that is not booked"
+        ]
+      },
+      "brief": "Plumbing: callers are often stressed and want to know how soon someone can come. Owners usually share only a service-call or drain-cleaning price. Estimates for remodels, repipes and sewer work are visits, not phone quotes. Real emergencies are water that will not stop, sewage, and no water.",
+      "topics": {
+        "services": {
+          "ask": "What jobs should the receptionist book for you? Plumbers usually list things like drain cleaning, water heater repair, leak repair.",
+          "suggest": {
+            "items": [
+              "Drain cleaning",
+              "Water heater repair",
+              "Leak repair",
+              "Toilet repair",
+              "Faucet or fixture install",
+              "Sewer line inspection",
+              "Garbage disposal repair",
+              "Repipe estimate"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use these",
+              "text": "use these: Drain cleaning, Water heater repair, Leak repair, Toilet repair, Faucet or fixture install, Sewer line inspection, Garbage disposal repair, Repipe estimate"
+            }
+          ]
+        },
+        "after_hours": {
+          "recommend": "after_hours:emergency_dial"
+        },
+        "prices": {
+          "ask": "Should the receptionist say any prices? Plumbers often share only one or two, such as service-call fee or drain cleaning.",
+          "price_names": [
+            "Service-call fee",
+            "Drain cleaning",
+            "Camera inspection",
+            "After-hours fee"
+          ]
+        },
+        "faq": {
+          "caller_questions": [
+            "How soon can you come out?",
+            "Do you charge to come out and look?",
+            "Are you licensed and insured?",
+            "Do you work on tankless water heaters?",
+            "Do you do sewer camera inspections?",
+            "Do you work weekends or after hours?",
+            "Do you give a warranty on your work?",
+            "What payment do you take?"
+          ]
+        },
+        "emergency": {
+          "ask": "Which words should count as an emergency? For plumbers, callers often say \"flooding\", \"burst pipe\", \"sewage backup\", \"no water\". Tell me yours, or say \"use those\".",
+          "suggest": {
+            "keywords": [
+              "flooding",
+              "burst pipe",
+              "sewage backup",
+              "no water",
+              "water won't stop",
+              "water heater leaking",
+              "overflowing toilet"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use those",
+              "text": "use these: flooding, burst pipe, sewage backup, no water, water won't stop, water heater leaking, overflowing toilet"
+            }
+          ]
+        }
+      },
+      "extra_questions": [
+        {
+          "id": "estimate_fee",
+          "ask": "Do you charge to come out and look, and does that go toward the repair?",
+          "faq_q": "Do you charge for an estimate?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "brands",
+          "ask": "Any water heater brands or types you don't work on?",
+          "faq_q": "Which water heaters do you work on?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "warranty",
+          "ask": "Do you give a warranty on your work? How would you say it to a caller?",
+          "faq_q": "Do you guarantee your work?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        }
+      ],
+      "wished_questions": [
+        {
+          "gap": "intake_questions",
+          "ask": "Should the receptionist always ask whether the water is shut off?"
+        }
+      ],
+      "guardrails": []
+    },
+    {
+      "id": "hvac",
+      "label": "Heating & air",
+      "trade_label": "heating and air conditioning",
+      "detect": {
+        "keywords": [
+          "hvac",
+          "heating",
+          "cooling",
+          "air condition*",
+          "furnace*",
+          "heat pump*",
+          "a/c"
+        ],
+        "examples": [
+          "Comfort Zone Heating & Cooling",
+          "Polar Air HVAC"
+        ]
+      },
+      "audience": {
+        "who_calls": "Homeowners and businesses with no heat or no cooling, people booking a seasonal tune-up, and people shopping for a new system.",
+        "first_20_seconds": "Can you come today, do you service my brand, and what a diagnostic visit costs.",
+        "never": [
+          "Guess what is wrong with the system",
+          "Quote a new system or a repair by phone",
+          "Tell a caller a gas or carbon monoxide situation is safe"
+        ]
+      },
+      "brief": "Heating and air: calls spike in heat waves and cold snaps. Three kinds of caller: a breakdown (wants today), a tune-up or maintenance plan (wants a date), a replacement quote (wants a free estimate visit). Owners usually share the diagnostic fee and tune-up price only. No heat or no cooling with a baby, an older person or extreme weather is urgent.",
+      "topics": {
+        "services": {
+          "ask": "What jobs should the receptionist book for you? HVAC companies usually list things like ac repair, furnace repair, heat pump repair.",
+          "suggest": {
+            "items": [
+              "AC repair",
+              "Furnace repair",
+              "Heat pump repair",
+              "Seasonal tune-up",
+              "New system estimate",
+              "Thermostat install",
+              "Duct cleaning",
+              "Indoor air quality visit"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use these",
+              "text": "use these: AC repair, Furnace repair, Heat pump repair, Seasonal tune-up, New system estimate, Thermostat install, Duct cleaning, Indoor air quality visit"
+            }
+          ]
+        },
+        "after_hours": {
+          "recommend": "after_hours:emergency_dial"
+        },
+        "prices": {
+          "ask": "Should the receptionist say any prices? HVAC companies often share only one or two, such as diagnostic fee or seasonal tune-up.",
+          "price_names": [
+            "Diagnostic fee",
+            "Seasonal tune-up",
+            "Maintenance plan",
+            "After-hours fee"
+          ]
+        },
+        "faq": {
+          "caller_questions": [
+            "Can someone come out today?",
+            "What do you charge for a diagnostic visit?",
+            "Do you service my brand?",
+            "Do you offer financing on a new system?",
+            "Do you have a maintenance plan?",
+            "Are estimates for a new system free?",
+            "Do you work on commercial units?",
+            "Are you licensed and insured?"
+          ]
+        },
+        "emergency": {
+          "ask": "Which words should count as an emergency? For hvac companies, callers often say \"no heat\", \"no cooling\", \"furnace not working\", \"air conditioning not working\". Tell me yours, or say \"use those\".",
+          "suggest": {
+            "keywords": [
+              "no heat",
+              "no cooling",
+              "furnace not working",
+              "air conditioning not working",
+              "no air conditioning",
+              "water leaking from the unit",
+              "frozen unit"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use those",
+              "text": "use these: no heat, no cooling, furnace not working, air conditioning not working, no air conditioning, water leaking from the unit, frozen unit"
+            }
+          ]
+        }
+      },
+      "extra_questions": [
+        {
+          "id": "brands",
+          "ask": "Which brands do you service? Any you don't?",
+          "faq_q": "Which brands do you service?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "financing",
+          "ask": "Do you offer financing on new systems? Say it the way a caller should hear it.",
+          "faq_q": "Do you offer financing?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "plan",
+          "ask": "Do you have a maintenance plan? What does it include, in a sentence?",
+          "faq_q": "Do you have a maintenance plan?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        }
+      ],
+      "wished_questions": [
+        {
+          "gap": "intake_questions",
+          "ask": "Should the receptionist always ask the system's age and brand?"
+        }
+      ],
+      "guardrails": []
+    },
+    {
+      "id": "electrical",
+      "label": "Electrical",
+      "trade_label": "electrical",
+      "detect": {
+        "keywords": [
+          "electric*",
+          "wiring",
+          "ev charger*",
+          "generator*",
+          "lighting install*"
+        ],
+        "examples": [
+          "Bright Spark Electric",
+          "Volt Electrical Services"
+        ]
+      },
+      "audience": {
+        "who_calls": "Homeowners with something not working or unsafe (breaker, outlet, lights), people adding something (EV charger, panel, fan, generator) and contractors or realtors needing a fast fix.",
+        "first_20_seconds": "Is this dangerous, how soon can you come, and do you do this kind of job.",
+        "never": [
+          "Tell a caller to open a panel, reset anything or touch wiring",
+          "Say something is safe",
+          "Quote a panel or rewiring job by phone"
+        ]
+      },
+      "brief": "Electrical: safety first. The receptionist never tells a caller to open a panel or touch wiring. Sparks, burning smells and smoke get the 911 line automatically. Owners usually share a service-call or diagnostic fee; panels, rewiring, EV chargers and generators are estimate visits. Permit and license questions are common.",
+      "topics": {
+        "services": {
+          "ask": "What jobs should the receptionist book for you? Electricians usually list things like troubleshooting visit, outlet or switch repair, panel upgrade estimate.",
+          "suggest": {
+            "items": [
+              "Troubleshooting visit",
+              "Outlet or switch repair",
+              "Panel upgrade estimate",
+              "EV charger install estimate",
+              "Lighting install",
+              "Ceiling fan install",
+              "Generator install estimate",
+              "Safety inspection"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use these",
+              "text": "use these: Troubleshooting visit, Outlet or switch repair, Panel upgrade estimate, EV charger install estimate, Lighting install, Ceiling fan install, Generator install estimate, Safety inspection"
+            }
+          ]
+        },
+        "after_hours": {
+          "recommend": "after_hours:emergency_dial"
+        },
+        "prices": {
+          "ask": "Should the receptionist say any prices? Electricians often share only one or two, such as service-call fee or diagnostic fee.",
+          "price_names": [
+            "Service-call fee",
+            "Diagnostic fee",
+            "Hourly rate",
+            "After-hours fee"
+          ]
+        },
+        "faq": {
+          "caller_questions": [
+            "How soon can you come out?",
+            "Do you charge for estimates?",
+            "Are you licensed and insured?",
+            "Do you install EV chargers?",
+            "Do you pull the permit?",
+            "Do you do commercial work?",
+            "Do you work weekends?",
+            "Can you fix a breaker that keeps tripping?"
+          ]
+        },
+        "emergency": {
+          "ask": "Which words should count as an emergency? For electricians, callers often say \"power is out\", \"no power\", \"outlet is hot\", \"breaker keeps tripping\". Tell me yours, or say \"use those\".",
+          "suggest": {
+            "keywords": [
+              "power is out",
+              "no power",
+              "outlet is hot",
+              "breaker keeps tripping",
+              "exposed wire",
+              "buzzing panel",
+              "lights flickering"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use those",
+              "text": "use these: power is out, no power, outlet is hot, breaker keeps tripping, exposed wire, buzzing panel, lights flickering"
+            }
+          ]
+        }
+      },
+      "extra_questions": [
+        {
+          "id": "permits",
+          "ask": "Do you handle permits when a job needs one? How should the receptionist say it?",
+          "faq_q": "Do you take care of permits?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "commercial",
+          "ask": "Homes only, or commercial work too?",
+          "faq_q": "Do you do commercial work?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "small_jobs",
+          "ask": "Is there a job too small or a minimum charge?",
+          "faq_q": "Do you do small jobs?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        }
+      ],
+      "wished_questions": [],
+      "guardrails": []
+    },
+    {
+      "id": "roofing",
+      "label": "Roofing",
+      "trade_label": "roofing",
+      "detect": {
+        "keywords": [
+          "roof*",
+          "gutter*",
+          "shingle*",
+          "siding"
+        ],
+        "examples": [
+          "Summit Roofing",
+          "Lone Star Roof & Gutter"
+        ]
+      },
+      "audience": {
+        "who_calls": "Homeowners with a leak or storm damage, people wanting a free inspection or a replacement quote, and people in the middle of an insurance claim.",
+        "first_20_seconds": "Can someone look at it soon, is the inspection free, and do you work with my insurance.",
+        "never": [
+          "Say whether insurance will cover the damage",
+          "Offer to pay or waive a deductible",
+          "Quote a roof by phone",
+          "Tell anyone to climb on a roof"
+        ]
+      },
+      "brief": "Roofing: three kinds of caller. An active leak or storm damage (urgent: tarp or emergency visit), an inspection or replacement estimate (book a visit), an insurance claim question. The receptionist never says whether insurance will cover something and never talks about deductibles; that is between the homeowner, the insurer and the roofer. Estimates are visits, not phone prices.",
+      "topics": {
+        "services": {
+          "ask": "What jobs should the receptionist book for you? Roofers usually list things like roof inspection, leak repair, storm damage inspection.",
+          "suggest": {
+            "items": [
+              "Roof inspection",
+              "Leak repair",
+              "Storm damage inspection",
+              "Roof replacement estimate",
+              "Emergency tarp",
+              "Gutter repair or install",
+              "Skylight repair"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use these",
+              "text": "use these: Roof inspection, Leak repair, Storm damage inspection, Roof replacement estimate, Emergency tarp, Gutter repair or install, Skylight repair"
+            }
+          ]
+        },
+        "after_hours": {
+          "recommend": "after_hours:emergency_dial"
+        },
+        "prices": {
+          "ask": "Should the receptionist say any prices? Roofers often share only one or two, such as inspection fee or emergency tarp.",
+          "price_names": [
+            "Inspection fee",
+            "Emergency tarp",
+            "Minimum repair charge"
+          ]
+        },
+        "faq": {
+          "caller_questions": [
+            "Is the inspection free?",
+            "Do you work with insurance claims?",
+            "How soon can someone come look?",
+            "Do you do repairs or only full roofs?",
+            "What kinds of roofs do you install?",
+            "Do you offer a warranty?",
+            "Do you offer financing?",
+            "Are you licensed and insured?"
+          ]
+        },
+        "emergency": {
+          "ask": "Which words should count as an emergency? For roofers, callers often say \"roof is leaking\", \"water coming in\", \"ceiling is leaking\", \"tree on the roof\". Tell me yours, or say \"use those\".",
+          "suggest": {
+            "keywords": [
+              "roof is leaking",
+              "water coming in",
+              "ceiling is leaking",
+              "tree on the roof",
+              "storm damage",
+              "hole in the roof",
+              "shingles blew off"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use those",
+              "text": "use these: roof is leaking, water coming in, ceiling is leaking, tree on the roof, storm damage, hole in the roof, shingles blew off"
+            }
+          ]
+        }
+      },
+      "extra_questions": [
+        {
+          "id": "insurance",
+          "ask": "When a caller asks \"do you work with insurance claims?\", what should the receptionist say? Keep it to what you do, not what the insurer will pay.",
+          "faq_q": "Do you work with insurance claims?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "roof_types",
+          "ask": "Which roof types do you work on: shingle, metal, tile, flat?",
+          "faq_q": "What kinds of roofs do you work on?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "warranty",
+          "ask": "What warranty do you give, in one sentence?",
+          "faq_q": "Do you offer a warranty?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        }
+      ],
+      "wished_questions": [],
+      "guardrails": [
+        {
+          "id": "no_coverage_talk",
+          "layer": "receptionist",
+          "status": "runtime_general",
+          "rule": "Never says whether an insurance company will pay for damage, and never offers to cover, waive or rebate a deductible.",
+          "owner_flag": "The receptionist won't tell callers what insurance will cover or talk about deductibles. Many states restrict what roofers may say or offer there. This isn't legal advice."
+        },
+        {
+          "id": "no_storm_claims_in_faq",
+          "layer": "setup",
+          "status": "setup_assistant",
+          "rule": "Do not save answers that promise insurance will pay, a free roof, or a covered deductible. Suggest wording about what the roofer does instead."
+        }
+      ]
+    },
+    {
+      "id": "garage_door",
+      "label": "Garage doors",
+      "trade_label": "garage door repair",
+      "detect": {
+        "keywords": [
+          "garage door*",
+          "overhead door*",
+          "door opener*"
+        ],
+        "examples": [
+          "Precision Garage Door of Katy",
+          "A1 Overhead Door"
+        ]
+      },
+      "audience": {
+        "who_calls": "Homeowners whose door will not open or close, often with a car stuck inside or the house left open, plus people wanting a new door or opener.",
+        "first_20_seconds": "Can you come today, can you fix a broken spring, and what the service call costs.",
+        "never": [
+          "Tell a caller how to release, lift or adjust a door or spring",
+          "Quote a new door by phone",
+          "Promise same-day service that is not booked"
+        ]
+      },
+      "brief": "Garage doors: most calls are urgent to the caller because a car is stuck or the house is open. Springs and cables are dangerous; the receptionist never explains how to release or lift a door. Owners usually share a service-call fee; new doors and openers are estimate visits.",
+      "topics": {
+        "services": {
+          "ask": "What jobs should the receptionist book for you? Garage door companies usually list things like broken spring repair, door off track, opener repair.",
+          "suggest": {
+            "items": [
+              "Broken spring repair",
+              "Door off track",
+              "Opener repair",
+              "New opener install",
+              "New door estimate",
+              "Cable repair",
+              "Tune-up and safety check"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use these",
+              "text": "use these: Broken spring repair, Door off track, Opener repair, New opener install, New door estimate, Cable repair, Tune-up and safety check"
+            }
+          ]
+        },
+        "after_hours": {
+          "recommend": "after_hours:emergency_dial"
+        },
+        "prices": {
+          "ask": "Should the receptionist say any prices? Garage door companies often share only one or two, such as service-call fee or spring replacement.",
+          "price_names": [
+            "Service-call fee",
+            "Spring replacement",
+            "Tune-up",
+            "After-hours fee"
+          ]
+        },
+        "faq": {
+          "caller_questions": [
+            "Can you come today?",
+            "Do you fix broken springs?",
+            "What does a service call cost?",
+            "Do you work on my opener brand?",
+            "Do you sell and install new doors?",
+            "Do you offer a warranty on parts?",
+            "Do you do commercial doors?",
+            "Do you work weekends?"
+          ]
+        },
+        "emergency": {
+          "ask": "Which words should count as an emergency? For garage door companies, callers often say \"car is stuck\", \"door won't close\", \"door won't open\", \"broken spring\". Tell me yours, or say \"use those\".",
+          "suggest": {
+            "keywords": [
+              "car is stuck",
+              "door won't close",
+              "door won't open",
+              "broken spring",
+              "door fell",
+              "door off track",
+              "can't get out of the garage"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use those",
+              "text": "use these: car is stuck, door won't close, door won't open, broken spring, door fell, door off track, can't get out of the garage"
+            }
+          ]
+        }
+      },
+      "extra_questions": [
+        {
+          "id": "same_day",
+          "ask": "Do you usually offer same-day service? How should the receptionist put it without promising?",
+          "faq_q": "Do you offer same-day service?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "brands",
+          "ask": "Which opener and door brands do you work on?",
+          "faq_q": "Which brands do you work on?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "commercial",
+          "ask": "Homes only, or commercial doors too?",
+          "faq_q": "Do you do commercial doors?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        }
+      ],
+      "wished_questions": [],
+      "guardrails": []
+    },
+    {
+      "id": "appliance_repair",
+      "label": "Appliance repair",
+      "trade_label": "appliance repair",
+      "detect": {
+        "keywords": [
+          "appliance*",
+          "refrigerator repair",
+          "washer repair",
+          "dryer repair",
+          "dishwasher repair",
+          "oven repair"
+        ],
+        "examples": [
+          "Mr. Fix-It Appliance Repair",
+          "Northside Appliance Service"
+        ]
+      },
+      "audience": {
+        "who_calls": "Homeowners, landlords and property managers with a broken fridge, washer, dryer, oven or dishwasher who want to know if it is worth fixing.",
+        "first_20_seconds": "Do you fix my brand, what the diagnostic costs, and how soon you can come.",
+        "never": [
+          "Guess the fault or say whether a repair is worth it",
+          "Quote a repair before the diagnostic",
+          "Tell a caller how to open or test an appliance"
+        ]
+      },
+      "brief": "Appliance repair: callers lead with the appliance and the brand. Owners usually share a diagnostic fee and whether it goes toward the repair. Parts availability and brands serviced are the big questions. A fridge or freezer that stopped cooling is urgent because food spoils.",
+      "topics": {
+        "services": {
+          "ask": "What jobs should the receptionist book for you? Appliance repair shops usually list things like refrigerator repair, washer repair, dryer repair.",
+          "suggest": {
+            "items": [
+              "Refrigerator repair",
+              "Washer repair",
+              "Dryer repair",
+              "Dishwasher repair",
+              "Oven or range repair",
+              "Freezer repair",
+              "Ice maker repair",
+              "Microwave repair"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use these",
+              "text": "use these: Refrigerator repair, Washer repair, Dryer repair, Dishwasher repair, Oven or range repair, Freezer repair, Ice maker repair, Microwave repair"
+            }
+          ]
+        },
+        "after_hours": {
+          "recommend": "after_hours:book_next_day"
+        },
+        "prices": {
+          "ask": "Should the receptionist say any prices? Appliance repair shops often share only one or two, such as diagnostic fee or trip charge.",
+          "price_names": [
+            "Diagnostic fee",
+            "Trip charge",
+            "After-hours fee"
+          ]
+        },
+        "faq": {
+          "caller_questions": [
+            "Do you work on my brand?",
+            "What does the diagnostic cost?",
+            "Does the diagnostic fee go toward the repair?",
+            "How soon can you come?",
+            "Do you carry parts on the truck?",
+            "Do you offer a warranty on repairs?",
+            "Do you work on high-end or built-in appliances?",
+            "Do you take home warranty jobs?"
+          ]
+        },
+        "emergency": {
+          "ask": "Which words should count as an emergency? For appliance repair shops, callers often say \"fridge not cooling\", \"refrigerator not working\", \"freezer is thawing\", \"water leaking\". Tell me yours, or say \"use those\".",
+          "suggest": {
+            "keywords": [
+              "fridge not cooling",
+              "refrigerator not working",
+              "freezer is thawing",
+              "water leaking",
+              "oven won't turn off",
+              "dryer smells like burning"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use those",
+              "text": "use these: fridge not cooling, refrigerator not working, freezer is thawing, water leaking, oven won't turn off, dryer smells like burning"
+            }
+          ]
+        }
+      },
+      "extra_questions": [
+        {
+          "id": "brands",
+          "ask": "Which brands do you service? Any you don't touch?",
+          "faq_q": "Which brands do you service?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "diag_credit",
+          "ask": "Does the diagnostic fee go toward the repair if they go ahead?",
+          "faq_q": "Does the diagnostic fee go toward the repair?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "home_warranty",
+          "ask": "Do you take home warranty or manufacturer warranty jobs?",
+          "faq_q": "Do you take home warranty jobs?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        }
+      ],
+      "wished_questions": [
+        {
+          "gap": "intake_questions",
+          "ask": "Should the receptionist always ask the brand and what the appliance is doing?"
+        }
+      ],
+      "guardrails": []
+    },
+    {
+      "id": "locksmith",
+      "label": "Locksmith",
+      "trade_label": "locksmith",
+      "detect": {
+        "keywords": [
+          "locksmith*",
+          "lock and key",
+          "lock & key",
+          "rekey*",
+          "car key*"
+        ],
+        "examples": [
+          "QuickKey Locksmith",
+          "Metro Lock & Key"
+        ]
+      },
+      "audience": {
+        "who_calls": "People locked out of a home, car or business right now, people needing locks rekeyed or changed after a move or break-in, and people needing a car key made.",
+        "first_20_seconds": "How fast can you get here and what it costs.",
+        "never": [
+          "Quote a total by phone unless the owner listed it",
+          "Help anyone get into a place or car without the owner's own check that it is theirs",
+          "Keep taking details when a child or pet is locked in a hot car instead of saying call 911"
+        ]
+      },
+      "brief": "Locksmith: speed and an honest price are everything; lockouts are urgent by nature. Owners should decide exactly which prices may be said, because vague phone quotes are a known complaint in this trade. The locksmith, not the receptionist, checks that the caller has the right to get in. A child or pet locked in a car is a 911 call first.",
+      "topics": {
+        "services": {
+          "ask": "What jobs should the receptionist book for you? Locksmiths usually list things like home lockout, car lockout, business lockout.",
+          "suggest": {
+            "items": [
+              "Home lockout",
+              "Car lockout",
+              "Business lockout",
+              "Rekey locks",
+              "Lock change or install",
+              "Car key replacement",
+              "Safe opening",
+              "Smart lock install"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use these",
+              "text": "use these: Home lockout, Car lockout, Business lockout, Rekey locks, Lock change or install, Car key replacement, Safe opening, Smart lock install"
+            }
+          ]
+        },
+        "after_hours": {
+          "recommend": "after_hours:emergency_dial"
+        },
+        "prices": {
+          "ask": "Should the receptionist say any prices? Locksmiths often share only one or two, such as service-call fee or home lockout.",
+          "price_names": [
+            "Service-call fee",
+            "Home lockout",
+            "Car lockout",
+            "Rekey per lock",
+            "After-hours fee"
+          ]
+        },
+        "faq": {
+          "caller_questions": [
+            "How fast can you get here?",
+            "How much is a lockout?",
+            "Can you make a car key for my car?",
+            "Do you rekey or change locks?",
+            "Are you available 24/7?",
+            "Are you licensed?",
+            "Do you need proof it's my home or car?",
+            "What payment do you take?"
+          ]
+        },
+        "emergency": {
+          "ask": "Which words should count as an emergency? For locksmiths, callers often say \"locked out\", \"locked in the car\", \"keys locked in\", \"broken into\". Tell me yours, or say \"use those\".",
+          "suggest": {
+            "keywords": [
+              "locked out",
+              "locked in the car",
+              "keys locked in",
+              "broken into",
+              "break-in",
+              "key broke off",
+              "can't lock my door"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use those",
+              "text": "use these: locked out, locked in the car, keys locked in, broken into, break-in, key broke off, can't lock my door"
+            }
+          ]
+        }
+      },
+      "extra_questions": [
+        {
+          "id": "id_check",
+          "ask": "What should callers hear about proving it's their home or car?",
+          "faq_q": "Do I need to show ID?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "car_keys",
+          "ask": "Which car makes or key types can you do, and which can't you?",
+          "faq_q": "Can you make a key for my car?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "eta",
+          "ask": "How should the receptionist describe your usual response time without promising a time?",
+          "faq_q": "How fast can you get here?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        }
+      ],
+      "wished_questions": [],
+      "guardrails": [
+        {
+          "id": "locked_in_911",
+          "layer": "receptionist",
+          "status": "needs_runtime",
+          "rule": "A child, a pet or a person in distress locked in a car or room: tells the caller to call 911 first, then alerts the owner.",
+          "owner_flag": "Tell your on-call person that \"locked in the car\" alerts can be a child or pet. The receptionist's 911 line today is tuned for fire, gas and smoke.",
+          "gap": "life_safety_scope"
+        },
+        {
+          "id": "no_entry_help",
+          "layer": "receptionist",
+          "status": "runtime_general",
+          "rule": "Never gives instructions for getting into a lock, car or safe."
+        },
+        {
+          "id": "clear_prices_only",
+          "layer": "setup",
+          "status": "setup_assistant",
+          "rule": "Save lockout prices only as the owner states them, with what they include. Do not save \"starting at\" prices without the owner saying what changes the total.",
+          "owner_flag": "Some states license locksmiths and many have rules on advertised prices. Give prices exactly as you charge them. This isn't legal advice."
+        }
+      ],
+      "gaps": [
+        "life_safety_scope"
+      ]
+    }
+  ]
+}

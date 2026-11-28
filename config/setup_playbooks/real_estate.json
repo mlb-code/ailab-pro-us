@@ -1,0 +1,570 @@
+{
+  "$comment": "Setup assistant playbooks, family file. Schema: playbook.schema.json. A playbook = base merged with one entry of playbooks (objects merge key by key, lists and plain values are replaced, guardrails and gaps are joined by id). Validated by supabase/functions/_shared/setup_playbooks_test.ts.",
+  "v": 1,
+  "family": {
+    "id": "real_estate",
+    "label": "Property and real estate",
+    "kind": "leads",
+    "shape": "Every caller is a lead to screen lightly and hand to a licensed person. Fair housing shapes every question and every answer."
+  },
+  "base": {
+    "niche": "real_estate",
+    "fit": "ready",
+    "gaps": [
+      "emergency_optional",
+      "keyword_substring_match"
+    ],
+    "topics": {
+      "hours": {
+        "mode": "ask",
+        "ask": "When is someone usually there to answer?",
+        "hint": "For example: every day 9 to 7",
+        "example": "mon-sat 9 to 6, sunday 12 to 5"
+      },
+      "alerts": {
+        "mode": "ask"
+      },
+      "tools": {
+        "mode": "optional"
+      },
+      "after_hours": {
+        "mode": "ask",
+        "ask": "After hours, what should happen when someone calls? Most agents let it book the next open slot so a lead never waits.",
+        "recommend": "after_hours:book_next_day"
+      },
+      "faq": {
+        "mode": "ask",
+        "ask": "What do callers ask you most? Give me a question and your answer. A few is plenty.",
+        "hint": "A question, then your answer",
+        "example": "do you work with first-time buyers - yes, all the time"
+      },
+      "calendar": {
+        "mode": "ask",
+        "ask": "Now your calendar, so the receptionist can book meetings and showings. Which do you use?",
+        "recommend": "calendar:google"
+      }
+    },
+    "guardrails": [
+      {
+        "id": "ai_disclosure",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Says it is an AI assistant on every call and never claims to be a person."
+      },
+      {
+        "id": "facts_only",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Answers only from the hours, services, prices and questions the owner set up. Anything else becomes a message for the owner."
+      },
+      {
+        "id": "no_unlisted_prices",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Says a price only if the owner listed it, exactly as listed. No discounts, coupons or deals."
+      },
+      {
+        "id": "no_advice",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Gives no medical, legal, financial or safety advice. If someone may be in danger it says to call 911."
+      },
+      {
+        "id": "no_false_booking",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Never says something is booked unless the calendar booking went through."
+      },
+      {
+        "id": "health_and_children",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Does not ask about health and does not save health details. Takes no personal details from a child under 13."
+      },
+      {
+        "id": "no_sensitive_numbers",
+        "layer": "setup",
+        "status": "setup_assistant",
+        "rule": "Never ask the owner for passwords, card numbers, Social Security numbers or bank details, and do not save them in any answer."
+      },
+      {
+        "id": "owner_words_only",
+        "layer": "setup",
+        "status": "setup_assistant",
+        "rule": "Suggested services, questions and urgent words are suggestions the owner accepts or edits. Never invent a price, an hour, an address, a license number or an answer."
+      },
+      {
+        "id": "specific_urgent_words",
+        "layer": "setup",
+        "status": "setup_assistant",
+        "rule": "Urgent words are matched anywhere in what a caller says, so prefer clear phrases of two or more words. Talk the owner out of everyday words like today, help or call."
+      },
+      {
+        "id": "fair_housing",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Fair housing: never asks about, mentions or hints at a protected characteristic, never asks why someone is moving, never describes an area as good or bad for a kind of person, never comments on schools, crime or who lives somewhere, and never steers.",
+        "owner_flag": "We never ask about race or color, religion, national origin, sex, family status, disability or source of income, or why someone is moving, and the assistant never steers callers toward or away from an area (fair housing). State and city laws add more protected groups. This isn't legal advice."
+      },
+      {
+        "id": "pass_every_lead",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Never tells a caller they do not qualify, never scores or turns away a lead. Every lead goes to the agent."
+      },
+      {
+        "id": "no_value_opinion",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Never states or guesses a property's price, value, offers, condition, HOA or commission, and never negotiates."
+      },
+      {
+        "id": "no_lending_advice",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "No legal, tax, financing or mortgage advice. It says the agent or a lender can walk them through it."
+      },
+      {
+        "id": "other_agent",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "A caller already working with another agent gets a message taken. No attempt to win them over."
+      },
+      {
+        "id": "fh_screening_only",
+        "layer": "setup",
+        "status": "setup_assistant",
+        "rule": "Offer only the built-in screening questions. Do not add questions about family, children, age, health, religion, origin, income source or why the caller is moving, even if the owner asks for them."
+      },
+      {
+        "id": "fh_faq_check",
+        "layer": "setup",
+        "status": "setup_assistant",
+        "rule": "Do not save an answer that describes who an area or a home is good for, or that rates schools, safety or neighbors. Offer to point callers to public sources instead."
+      }
+    ],
+    "extra_questions": [],
+    "wished_questions": []
+  },
+  "playbooks": [
+    {
+      "id": "real_estate_agent",
+      "label": "Real estate agent or team",
+      "trade_label": "real estate",
+      "detect": {
+        "keywords": [
+          "realty",
+          "realtor*",
+          "real estate",
+          "brokerage",
+          "homes group",
+          "properties"
+        ],
+        "examples": [
+          "Maple & Main Realty",
+          "The Harper Homes Group",
+          "Keller Coastal Real Estate"
+        ]
+      },
+      "audience": {
+        "who_calls": "Buyers asking about a listing or wanting to see homes, sellers wanting to know what their home is worth, renters, investors, and other agents setting up showings.",
+        "first_20_seconds": "Is this home still available, can I see it, and can I talk to the agent.",
+        "never": [
+          "Give an opinion on price, value or an offer",
+          "Describe a neighborhood, its schools or its safety",
+          "Tell a caller they don't qualify or screen anyone out",
+          "Try to win over a caller who already has an agent"
+        ]
+      },
+      "brief": "Real estate agents: every call is a lead and speed wins. The receptionist finds out whether the caller is buying, selling or renting, asks the screening questions the agent switched on, then books a consultation or showing or takes a message. It never talks price, value or neighborhoods. Fair housing rules apply to every word.",
+      "topics": {
+        "services": {
+          "mode": "preset",
+          "ask": "Which meetings should the receptionist book? I've started with the usual ones.",
+          "suggest": {
+            "items": [
+              "Buyer consultation",
+              "Listing consultation",
+              "Home showing"
+            ]
+          },
+          "why": "These are the meetings it can put on your calendar. Keep them, rename them or add yours."
+        },
+        "re_leads": {
+          "mode": "ask",
+          "ask": "Which leads call you: buyers, sellers, renters, investors?",
+          "suggest": {
+            "types": [
+              "buyers",
+              "sellers"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Buyers and sellers",
+              "text": "Buyers and sellers"
+            },
+            {
+              "label": "All four",
+              "text": "buyers, sellers, renters and investors"
+            }
+          ],
+          "why": "If you don't take renters, a renter still gets a polite message taken for your team."
+        },
+        "area": {
+          "mode": "optional",
+          "ask": "Which areas do you cover? Cities, neighborhoods or ZIP codes are fine.",
+          "hint": "For example: Austin, Round Rock, 78704",
+          "example": "austin, round rock, cedar park",
+          "why": "It only limits where meetings are booked. The assistant never tells a caller where they should or shouldn't look."
+        },
+        "re_screening": {
+          "mode": "ask",
+          "ask": "What should every caller be asked? For example their timeline, pre-approval, budget, the neighborhoods they want, or the address they're selling.",
+          "suggest": {
+            "ask": [
+              "timeline",
+              "preapproval",
+              "areas",
+              "property"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Timeline and pre-approval",
+              "text": "Timeline and pre-approval"
+            },
+            {
+              "label": "All of them",
+              "text": "timeline, pre-approval, budget, neighborhoods and the property address"
+            }
+          ],
+          "why": "Short screening means more callers finish. It always asks whether they're buying, selling or renting, and whether they already have an agent."
+        },
+        "faq": {
+          "caller_questions": [
+            "Is this listing still available?",
+            "Can I see the home this week?",
+            "Do you work with first-time buyers?",
+            "What areas do you cover?",
+            "How do I find out what my home is worth?",
+            "Do you help with rentals?",
+            "When is the open house?",
+            "Do I need to be pre-approved before a showing?"
+          ]
+        },
+        "on_call": {
+          "mode": "optional",
+          "ask": "If a caller asks for a person while you're open, is there a number we should ring? We also call it if something is urgent.",
+          "chips": [
+            {
+              "label": "No, just take messages",
+              "text": "no on-call number"
+            }
+          ]
+        },
+        "emergency": {
+          "mode": "optional",
+          "ask": "Is there anything a caller might say that you'd want to hear about right away? Agents often pick \"offer deadline\", \"closing today\", \"lockbox won't open\". Tell me yours, or say \"use those\".",
+          "suggest": {
+            "keywords": [
+              "offer deadline",
+              "closing today",
+              "lockbox won't open",
+              "locked out of the showing",
+              "showing in an hour"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use those",
+              "text": "use these: offer deadline, closing today, lockbox won't open, locked out of the showing"
+            }
+          ],
+          "why": "If a caller says one of these you're alerted right away."
+        }
+      },
+      "extra_questions": [
+        {
+          "id": "first_time",
+          "ask": "Do you work with first-time buyers, and is there anything they should know?",
+          "faq_q": "Do you work with first-time buyers?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "valuation",
+          "ask": "When someone asks what their home is worth, what should the receptionist offer? For example a free in-person valuation.",
+          "faq_q": "How can I find out what my home is worth?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "open_houses",
+          "ask": "Where should callers look for your current listings and open houses?",
+          "faq_q": "Where can I see your listings?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        }
+      ],
+      "wished_questions": [
+        {
+          "gap": "re_agent_name_setup",
+          "ask": "What name should the assistant use for you on calls? (Today this is set in the My receptionist tab.)"
+        }
+      ],
+      "gaps": [
+        "re_agent_name_setup"
+      ],
+      "guardrails": [
+        {
+          "id": "license_wording",
+          "layer": "setup",
+          "status": "setup_assistant",
+          "rule": "If the owner wants a license number or brokerage name said, save it exactly as given. Advertising rules for licensees differ by state.",
+          "owner_flag": "Many states require your brokerage name in advertising and have rules on what assistants may say. Keep answers factual. This isn't legal advice."
+        }
+      ]
+    },
+    {
+      "id": "property_manager",
+      "label": "Property manager",
+      "trade_label": "property management",
+      "fit": "small_additions",
+      "gaps": [
+        "re_tenant_calls",
+        "intake_questions",
+        "rule_packs"
+      ],
+      "detect": {
+        "keywords": [
+          "property manag*",
+          "apartment*",
+          "leasing",
+          "rental homes",
+          "residential management"
+        ],
+        "examples": [
+          "Bluebird Property Management",
+          "Parkside Apartments Leasing Office"
+        ]
+      },
+      "audience": {
+        "who_calls": "Current tenants with a maintenance problem or a rent question, people looking for a rental, property owners wanting management, and vendors.",
+        "first_20_seconds": "Tenants: my heat is out, who is coming. Prospects: is the unit available, what's the rent, when can I see it. Owners: what do you charge.",
+        "never": [
+          "Tell a prospect whether they qualify, or state screening criteria as a yes or no for them",
+          "Discuss a tenant's balance, lease, notice or eviction",
+          "Say a repair will be done by a time, or tell a tenant to fix something themselves",
+          "Turn away an assistance-animal question with the pet policy"
+        ]
+      },
+      "brief": "Property managers get three kinds of call: tenants (maintenance, rent, lockouts), rental prospects, and owners who want management. Today the receptionist is built for leads, so a tenant's maintenance call becomes a message, and an urgent one (water, no heat, lockout) alerts the on-call person. It never discusses a tenant's account or lease, never says whether a prospect qualifies, and fair housing applies to every prospect call.",
+      "topics": {
+        "services": {
+          "mode": "preset",
+          "ask": "Which meetings should the receptionist book? For property managers I'd start with these.",
+          "suggest": {
+            "items": [
+              "Rental showing",
+              "Owner consultation",
+              "Move-in appointment"
+            ]
+          },
+          "why": "Maintenance requests are taken as messages today, not booked. These are the meetings it can put on your calendar."
+        },
+        "re_leads": {
+          "mode": "ask",
+          "ask": "Which leads call you? For property managers it's usually renters and property owners (pick investors for owners).",
+          "suggest": {
+            "types": [
+              "renters",
+              "investors"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Renters and owners",
+              "text": "renters and investors"
+            }
+          ],
+          "why": "Renters must be switched on, or rental prospects only get a message taken."
+        },
+        "area": {
+          "mode": "optional",
+          "ask": "Which areas are your rentals in? Cities, neighborhoods or ZIP codes are fine.",
+          "hint": "For example: Tampa, Brandon, 33606",
+          "example": "tampa, brandon, riverview",
+          "why": "It only limits where showings are booked. The assistant never tells a caller where they should or shouldn't look."
+        },
+        "re_screening": {
+          "mode": "ask",
+          "ask": "What should every rental prospect be asked? I'd keep it to their move-in timeline, budget and the areas they want.",
+          "suggest": {
+            "ask": [
+              "timeline",
+              "budget",
+              "areas"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Timeline, budget and areas",
+              "text": "Timeline, budget and areas"
+            }
+          ],
+          "why": "Nothing about family, income source or why they're moving is ever asked. Your written criteria stay with your office."
+        },
+        "after_hours": {
+          "ask": "After hours, what should happen when someone calls? Most property managers take a message and get a call for real emergencies.",
+          "recommend": "after_hours:emergency_dial"
+        },
+        "faq": {
+          "caller_questions": [
+            "Is this unit still available?",
+            "How do I apply?",
+            "What is the application fee?",
+            "How do I submit a maintenance request?",
+            "How do I pay rent?",
+            "What is your pet policy?",
+            "What are your office hours?",
+            "What do you charge to manage a property?",
+            "Who do I call for an after-hours emergency?"
+          ]
+        },
+        "on_call": {
+          "mode": "ask",
+          "ask": "What's the number for after-hours maintenance emergencies? While you're open, it's also who we ring if a caller asks for a person.",
+          "chips": [
+            {
+              "label": "No on-call number",
+              "text": "No on-call number"
+            }
+          ],
+          "why": "Tenants with water pouring in need a person. Without a number, urgent calls reach you as an alert only."
+        },
+        "emergency": {
+          "mode": "ask",
+          "ask": "Which words from a tenant should count as an emergency? Property managers often use \"flooding\", \"no heat\", \"locked out\", \"sewage\". Tell me yours, or say \"use those\".",
+          "suggest": {
+            "keywords": [
+              "flooding",
+              "water leak",
+              "no heat",
+              "no hot water",
+              "locked out",
+              "sewage",
+              "break-in",
+              "no power"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use those",
+              "text": "use these: flooding, water leak, no heat, no hot water, locked out, sewage, break-in, no power"
+            }
+          ],
+          "why": "If a caller says one of these you're alerted right away. Anyone in danger is told to call 911 first."
+        }
+      },
+      "extra_questions": [
+        {
+          "id": "maintenance_how",
+          "ask": "How should tenants send a normal, non-urgent maintenance request? A portal, an email, a phone line?",
+          "faq_q": "How do I submit a maintenance request?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "apply_how",
+          "ask": "How does someone apply, and where do they find your written rental criteria?",
+          "faq_q": "How do I apply?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "rent_pay",
+          "ask": "How do tenants pay rent?",
+          "faq_q": "How do I pay rent?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "owner_fee",
+          "ask": "What should an owner hear when they ask what you charge? Or should that wait for a consultation?",
+          "faq_q": "What do you charge to manage a property?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        }
+      ],
+      "wished_questions": [
+        {
+          "gap": "re_tenant_calls",
+          "ask": "For maintenance calls, should the receptionist always get the unit address, the problem and permission to enter?"
+        },
+        {
+          "gap": "departments_routing",
+          "ask": "Should maintenance calls and leasing calls alert different people?"
+        }
+      ],
+      "guardrails": [
+        {
+          "id": "no_qualify_statement",
+          "layer": "receptionist",
+          "status": "runtime_today",
+          "rule": "Never tells a rental prospect whether they qualify and never restates screening criteria as a decision. It points to the written criteria and passes the lead on."
+        },
+        {
+          "id": "tenant_account_private",
+          "layer": "receptionist",
+          "status": "needs_runtime",
+          "rule": "Never discusses a tenant's balance, lease terms, notices or eviction, and never confirms who lives in a unit. It takes a message.",
+          "gap": "rule_packs"
+        },
+        {
+          "id": "assistance_animals",
+          "layer": "receptionist",
+          "status": "needs_runtime",
+          "rule": "A question about a service or support animal is never answered with the pet policy. It is passed to the office.",
+          "owner_flag": "A pet policy doesn't apply to assistance animals under fair housing rules. The receptionist will pass those questions to your office. Ask your attorney for the wording you want. This isn't legal advice.",
+          "gap": "rule_packs"
+        },
+        {
+          "id": "fh_policy_answers",
+          "layer": "setup",
+          "status": "setup_assistant",
+          "rule": "Do not save answers such as no vouchers, no Section 8, adults only, no children, or income rules worded as a refusal. Point to the owner's written criteria instead.",
+          "owner_flag": "Source of income is protected in many states and cities, and family status everywhere. I won't save answers that turn those callers away. This isn't legal advice."
+        },
+        {
+          "id": "habitability",
+          "layer": "receptionist",
+          "status": "needs_runtime",
+          "rule": "Does not tell a tenant a repair is not an emergency or can wait. It takes the report and alerts the right person.",
+          "gap": "rule_packs"
+        }
+      ]
+    }
+  ]
+}

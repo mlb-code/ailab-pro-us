@@ -1,0 +1,1039 @@
+{
+  "$comment": "Setup assistant playbooks, family file. Schema: playbook.schema.json. A playbook = base merged with one entry of playbooks (objects merge key by key, lists and plain values are replaced, guardrails and gaps are joined by id). Validated by supabase/functions/_shared/setup_playbooks_test.ts.",
+  "v": 1,
+  "family": {
+    "id": "appointments",
+    "label": "Appointment-based local businesses",
+    "kind": "at_location",
+    "shape": "The customer comes to you at a set time. Callers want an opening, a price and your policies; almost nothing is an emergency."
+  },
+  "base": {
+    "niche": "home_services",
+    "fit": "small_additions",
+    "gaps": [
+      "general_niche",
+      "location_mode",
+      "fixed_texts_trade_wording",
+      "trade_write",
+      "emergency_optional",
+      "intake_questions",
+      "keyword_substring_match"
+    ],
+    "topics": {
+      "hours": {
+        "mode": "ask",
+        "ask": "When are you open?",
+        "hint": "For example: Tue-Sat 9 to 6",
+        "example": "tuesday to friday 9 to 7, saturday 8 to 4, closed sunday monday"
+      },
+      "alerts": {
+        "mode": "ask"
+      },
+      "tools": {
+        "mode": "optional"
+      },
+      "services": {
+        "mode": "ask",
+        "hint": "List what people book, separated by commas",
+        "example": "haircut, color, blowout",
+        "why": "The receptionist can only book what's on this list. Anything else becomes a message for you."
+      },
+      "area": {
+        "mode": "skip",
+        "why": "Customers come to you, so there's no service area. Your address goes in the questions and answers."
+      },
+      "after_hours": {
+        "mode": "ask",
+        "ask": "When you're closed, what should happen when someone calls? Most places like yours let it book the next open slot.",
+        "recommend": "after_hours:book_next_day"
+      },
+      "prices": {
+        "mode": "ask",
+        "hint": "For example: haircut is 35",
+        "example": "haircut 35, kids cut 25, color starts at consultation",
+        "chips": [
+          {
+            "label": "No prices on the phone",
+            "text": "No prices on the phone"
+          }
+        ],
+        "why": "It only says prices you list, exactly as you list them. For anything else it says your team will give the price."
+      },
+      "faq": {
+        "mode": "ask",
+        "ask": "What do callers ask you most? Give me a question and your answer. A few is plenty.",
+        "hint": "A question, then your answer",
+        "example": "do you take walk-ins - yes when we have room. where are you - 12 Oak St next to the bank"
+      },
+      "on_call": {
+        "mode": "optional",
+        "ask": "If a caller asks for a person while you're open, is there a number we should ring? We also call it if something is urgent.",
+        "chips": [
+          {
+            "label": "No, just take messages",
+            "text": "no on-call number"
+          }
+        ],
+        "why": "Without one, the receptionist takes a message and you get an alert."
+      },
+      "emergency": {
+        "mode": "optional",
+        "why": "If a caller says one of these you're alerted right away. For most shops a short list, or none, is fine."
+      },
+      "calendar": {
+        "mode": "ask",
+        "ask": "Now your calendar, so the receptionist can book appointments. Which do you use?",
+        "recommend": "calendar:google",
+        "why": "Today it books into Google Calendar or Calendly. If you use a booking app made for your trade, choose messages only for now and it will take the request for you to confirm."
+      }
+    },
+    "guardrails": [
+      {
+        "id": "ai_disclosure",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Says it is an AI assistant on every call and never claims to be a person."
+      },
+      {
+        "id": "facts_only",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Answers only from the hours, services, prices and questions the owner set up. Anything else becomes a message for the owner."
+      },
+      {
+        "id": "no_unlisted_prices",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Says a price only if the owner listed it, exactly as listed. No discounts, coupons or deals."
+      },
+      {
+        "id": "no_advice",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Gives no medical, legal, financial or safety advice. If someone may be in danger it says to call 911."
+      },
+      {
+        "id": "no_false_booking",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Never says something is booked unless the calendar booking went through."
+      },
+      {
+        "id": "health_and_children",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Does not ask about health and does not save health details. Takes no personal details from a child under 13."
+      },
+      {
+        "id": "no_sensitive_numbers",
+        "layer": "setup",
+        "status": "setup_assistant",
+        "rule": "Never ask the owner for passwords, card numbers, Social Security numbers or bank details, and do not save them in any answer."
+      },
+      {
+        "id": "owner_words_only",
+        "layer": "setup",
+        "status": "setup_assistant",
+        "rule": "Suggested services, questions and urgent words are suggestions the owner accepts or edits. Never invent a price, an hour, an address, a license number or an answer."
+      },
+      {
+        "id": "specific_urgent_words",
+        "layer": "setup",
+        "status": "setup_assistant",
+        "rule": "Urgent words are matched anywhere in what a caller says, so prefer clear phrases of two or more words. Talk the owner out of everyday words like today, help or call."
+      },
+      {
+        "id": "one_calendar",
+        "layer": "setup",
+        "status": "setup_assistant",
+        "rule": "Tell the owner the receptionist books one shared calendar. It cannot pick a staff member, a chair or a bay, and it does not see a separate booking app.",
+        "owner_flag": "The receptionist books into one Google Calendar or Calendly link. If you run your schedule in another booking app, or per staff member, pick \"messages only\" so nothing is double-booked."
+      },
+      {
+        "id": "no_walk_in_promise",
+        "layer": "receptionist",
+        "status": "runtime_general",
+        "rule": "Never promises a walk-in spot or a wait time. It says only what the owner wrote."
+      }
+    ],
+    "extra_questions": [],
+    "wished_questions": []
+  },
+  "playbooks": [
+    {
+      "id": "salon_barber",
+      "label": "Hair salon, barber or beauty studio",
+      "trade_label": "hair and beauty",
+      "detect": {
+        "keywords": [
+          "salon*",
+          "barber*",
+          "hair",
+          "nails",
+          "nail bar",
+          "beauty",
+          "lashes",
+          "brows",
+          "waxing",
+          "spa",
+          "tattoo*",
+          "esthetic*"
+        ],
+        "examples": [
+          "Shear Bliss Salon",
+          "Kings Barber Shop",
+          "Luxe Nails & Spa"
+        ]
+      },
+      "audience": {
+        "who_calls": "Regulars booking or moving an appointment, new clients asking about a service, price and who is available, and people running late or cancelling today.",
+        "first_20_seconds": "Do you have anything this week, how much is it, and can I book with my stylist.",
+        "never": [
+          "Promise a result, a color outcome or a time with a named stylist it cannot see",
+          "Give advice about a skin, scalp or allergy concern",
+          "Book a service that needs a consultation first unless the owner listed it"
+        ]
+      },
+      "brief": "Salons, barbers and beauty studios: callers want a time, a price and often a specific person. The receptionist books one shared calendar and cannot choose a stylist, so the request for a named person goes into the booking note or a message. Color and other long services often need a consultation first. Policies matter: cancellations, late arrivals, deposits, walk-ins, children. It gives no advice on skin, scalp or reactions.",
+      "topics": {
+        "services": {
+          "ask": "What should the receptionist book for you? Salons and barbers usually list things like haircut, color consultation, color or highlights.",
+          "suggest": {
+            "items": [
+              "Haircut",
+              "Color consultation",
+              "Color or highlights",
+              "Blowout or style",
+              "Beard trim",
+              "Kids cut",
+              "Manicure or pedicure",
+              "Waxing"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use these",
+              "text": "use these: Haircut, Color consultation, Color or highlights, Blowout or style, Beard trim, Kids cut, Manicure or pedicure, Waxing"
+            }
+          ]
+        },
+        "prices": {
+          "ask": "Should the receptionist say any prices? Salons and barbers often share only one or two, such as haircut or kids cut.",
+          "price_names": [
+            "Haircut",
+            "Kids cut",
+            "Blowout",
+            "Consultation"
+          ]
+        },
+        "faq": {
+          "caller_questions": [
+            "Do you take walk-ins?",
+            "How much is a haircut?",
+            "Can I book with a specific stylist?",
+            "What is your cancellation policy?",
+            "Do you do kids' cuts?",
+            "Where are you located?",
+            "Do you need a deposit?",
+            "What forms of payment do you take?",
+            "Do you do color corrections?"
+          ]
+        },
+        "emergency": {
+          "ask": "Is there anything a caller might say that you'd want to hear about right away? Salons and barbers often pick \"running late\", \"need to cancel today\", \"allergic reaction\". Tell me yours, or say \"use those\".",
+          "suggest": {
+            "keywords": [
+              "running late",
+              "need to cancel today",
+              "allergic reaction",
+              "left my phone"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use those",
+              "text": "use these: running late, need to cancel today, allergic reaction, left my phone"
+            }
+          ]
+        }
+      },
+      "extra_questions": [
+        {
+          "id": "location",
+          "ask": "What's your address, and anything callers should know about parking or finding you?",
+          "faq_q": "Where are you located?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "cancel",
+          "ask": "What's your cancellation or no-show policy, in a sentence?",
+          "faq_q": "What is your cancellation policy?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "walkins",
+          "ask": "Do you take walk-ins? How should the receptionist put it?",
+          "faq_q": "Do you take walk-ins?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "stylist",
+          "ask": "When a caller asks for a specific person, what should the receptionist say? It can note the request but can't see each person's schedule.",
+          "faq_q": "Can I book with a specific stylist?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "late",
+          "ask": "What happens if someone is running late?",
+          "faq_q": "What if I'm running late?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        }
+      ],
+      "wished_questions": [
+        {
+          "gap": "location_mode",
+          "ask": "Customers come to you, so the receptionist shouldn't ask for a ZIP code or a service address. (Today it does before booking.)"
+        },
+        {
+          "gap": "staff_calendars",
+          "ask": "Should callers be able to book a specific stylist? (Today there is one calendar for the whole shop.)"
+        }
+      ],
+      "guardrails": [
+        {
+          "id": "no_patch_advice",
+          "layer": "receptionist",
+          "status": "runtime_general",
+          "rule": "Does not advise on reactions, patch tests, skin or scalp conditions. A caller reporting a reaction gets a message taken and the owner alerted, with no health details saved."
+        },
+        {
+          "id": "licensed_services_only",
+          "layer": "setup",
+          "status": "setup_assistant",
+          "rule": "List only services the shop is licensed to offer. Do not save medical-style treatments (injectables, laser, IV therapy) as services; those belong to a medical practice we don't serve yet.",
+          "owner_flag": "If you offer medical spa treatments such as injectables or laser, we can't answer for that part of your business yet. Health privacy rules apply there."
+        }
+      ],
+      "gaps": [
+        "staff_calendars"
+      ]
+    },
+    {
+      "id": "auto_repair",
+      "label": "Auto repair shop",
+      "trade_label": "auto repair",
+      "detect": {
+        "keywords": [
+          "auto repair",
+          "automotive",
+          "mechanic",
+          "mechanics",
+          "tire*",
+          "body shop",
+          "collision",
+          "oil change",
+          "transmission*",
+          "brake*",
+          "auto service",
+          "car care",
+          "muffler*",
+          "detailing",
+          "auto glass"
+        ],
+        "examples": [
+          "Main Street Auto Repair",
+          "Precision Tire & Brake",
+          "Hometown Collision Center"
+        ]
+      },
+      "audience": {
+        "who_calls": "Drivers with a noise, a warning light or a car that won't start; people booking routine service (oil, brakes, tires, inspection); customers asking if their car is ready; tow drivers and parts vendors.",
+        "first_20_seconds": "Can you look at it today, how much will it cost, and do you work on my kind of car.",
+        "never": [
+          "Diagnose a problem or say a car is safe to drive",
+          "Quote a repair before the car is seen unless the owner listed the price",
+          "Tell a customer their car is ready or what was found; it takes a message"
+        ]
+      },
+      "brief": "Auto repair: callers describe a symptom and want a price and a time. The receptionist never diagnoses and never says a car is safe to drive; it books a drop-off or diagnostic and collects year, make, model and the symptom in the booking note. Owners usually list a few menu prices (oil change, diagnostic, inspection). Status calls (is my car ready) are messages. A breakdown or a car that won't start is urgent; towing info comes from the owner's answers.",
+      "topics": {
+        "services": {
+          "ask": "What should the receptionist book for you? Auto shops usually list things like diagnostic check, oil change, brake service.",
+          "suggest": {
+            "items": [
+              "Diagnostic check",
+              "Oil change",
+              "Brake service",
+              "Tire service",
+              "State inspection",
+              "Check engine light",
+              "AC service",
+              "Scheduled maintenance"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use these",
+              "text": "use these: Diagnostic check, Oil change, Brake service, Tire service, State inspection, Check engine light, AC service, Scheduled maintenance"
+            }
+          ]
+        },
+        "prices": {
+          "ask": "Should the receptionist say any prices? Auto shops often share only one or two, such as diagnostic fee or oil change.",
+          "price_names": [
+            "Diagnostic fee",
+            "Oil change",
+            "State inspection",
+            "Hourly labor rate"
+          ]
+        },
+        "faq": {
+          "caller_questions": [
+            "Can you look at my car today?",
+            "How much is an oil change?",
+            "Do you work on my make of car?",
+            "Do I need an appointment?",
+            "How much is a diagnostic?",
+            "Do you offer a warranty on repairs?",
+            "Do you have loaner cars or a shuttle?",
+            "Is my car ready?",
+            "Do you tow?"
+          ]
+        },
+        "emergency": {
+          "ask": "Is there anything a caller might say that you'd want to hear about right away? Auto shops often pick \"broke down\", \"won't start\", \"stranded\". Tell me yours, or say \"use those\".",
+          "suggest": {
+            "keywords": [
+              "broke down",
+              "won't start",
+              "stranded",
+              "brakes failed",
+              "overheating",
+              "need a tow"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use those",
+              "text": "use these: broke down, won't start, stranded, brakes failed, overheating, need a tow"
+            }
+          ]
+        }
+      },
+      "extra_questions": [
+        {
+          "id": "location",
+          "ask": "What's your address, and anything callers should know about parking or finding you?",
+          "faq_q": "Where are you located?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "makes",
+          "ask": "Which makes do you work on? Any you don't, like European cars, diesels or hybrids?",
+          "faq_q": "Do you work on my make of car?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "dropoff",
+          "ask": "How does drop-off work: appointment only, walk-ins, a key drop after hours?",
+          "faq_q": "Do I need an appointment?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "tow",
+          "ask": "If a car won't drive, what should the receptionist tell the caller about towing?",
+          "faq_q": "Do you tow?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "ride",
+          "ask": "Do you offer a loaner, a shuttle or a waiting area?",
+          "faq_q": "Do you have loaner cars?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        }
+      ],
+      "wished_questions": [
+        {
+          "gap": "location_mode",
+          "ask": "Customers come to you, so the receptionist shouldn't ask for a ZIP code or a service address. (Today it does before booking.)"
+        },
+        {
+          "gap": "intake_questions",
+          "ask": "Should the receptionist always ask year, make, model and what the car is doing?"
+        }
+      ],
+      "guardrails": [
+        {
+          "id": "no_safe_to_drive",
+          "layer": "receptionist",
+          "status": "runtime_general",
+          "rule": "Never says a car is safe or unsafe to drive and never suggests a fix. It says the shop will check it.",
+          "owner_flag": "Today the receptionist's fallback line for advice questions says \"a technician will check it\", which fits a shop. Many states require a written estimate before repair work; the receptionist gives no estimates."
+        },
+        {
+          "id": "status_is_message",
+          "layer": "receptionist",
+          "status": "runtime_general",
+          "rule": "A customer asking whether their car is ready or what was found gets a message taken for the shop."
+        }
+      ]
+    },
+    {
+      "id": "pet_groomer_trainer",
+      "label": "Pet groomer, trainer or boarding",
+      "trade_label": "pet services",
+      "detect": {
+        "keywords": [
+          "groom*",
+          "dog train*",
+          "pet*",
+          "kennel*",
+          "boarding",
+          "doggy daycare",
+          "dog daycare",
+          "dog walking",
+          "pet sitting",
+          "canine"
+        ],
+        "examples": [
+          "Wag & Wash Grooming",
+          "Good Dog Training Academy",
+          "Happy Tails Pet Resort"
+        ]
+      },
+      "audience": {
+        "who_calls": "Pet owners booking a groom, a class, daycare or boarding; new customers asking about price by breed and what vaccines are needed; owners running late for pick-up.",
+        "first_20_seconds": "Do you have an opening, how much for my dog, and what shots do you need.",
+        "never": [
+          "Give advice about a pet's health, behavior risk, diet or medication",
+          "Quote a groom without the owner's price list",
+          "Say an unvaccinated or aggressive dog can come"
+        ]
+      },
+      "brief": "Groomers, trainers and boarding: price depends on breed, size and coat, so owners list a few starting prices or none. New customers need to hear the vaccine and paperwork rules in the owner's words. The receptionist is not a vet: a sick or injured pet gets told to call their veterinarian or an emergency vet, and the owner is alerted. Useful booking notes: breed, weight, age, and any behavior concerns the caller offers.",
+      "topics": {
+        "services": {
+          "ask": "What should the receptionist book for you? Groomers and trainers usually list things like full groom, bath and brush, nail trim.",
+          "suggest": {
+            "items": [
+              "Full groom",
+              "Bath and brush",
+              "Nail trim",
+              "Puppy first groom",
+              "Training evaluation",
+              "Group class sign-up",
+              "Daycare day",
+              "Boarding stay"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use these",
+              "text": "use these: Full groom, Bath and brush, Nail trim, Puppy first groom, Training evaluation, Group class sign-up, Daycare day, Boarding stay"
+            }
+          ]
+        },
+        "prices": {
+          "ask": "Should the receptionist say any prices? Groomers and trainers often share only one or two, such as nail trim or bath and brush.",
+          "price_names": [
+            "Nail trim",
+            "Bath and brush",
+            "Daycare day",
+            "Training evaluation"
+          ]
+        },
+        "faq": {
+          "caller_questions": [
+            "How much for my dog?",
+            "What vaccines do you require?",
+            "Do you have openings this week?",
+            "How long does a groom take?",
+            "Do you groom cats?",
+            "Do you take large or anxious dogs?",
+            "What is your cancellation policy?",
+            "Where are you located?",
+            "Do you offer puppy classes?"
+          ]
+        },
+        "emergency": {
+          "ask": "Is there anything a caller might say that you'd want to hear about right away? Groomers and trainers often pick \"running late for pickup\", \"dog got out\", \"dog was bitten\". Tell me yours, or say \"use those\".",
+          "suggest": {
+            "keywords": [
+              "running late for pickup",
+              "dog got out",
+              "dog was bitten",
+              "need to pick up early",
+              "my dog is sick"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use those",
+              "text": "use these: running late for pickup, dog got out, dog was bitten, need to pick up early, my dog is sick"
+            }
+          ]
+        }
+      },
+      "extra_questions": [
+        {
+          "id": "location",
+          "ask": "What's your address, and anything callers should know about parking or finding you?",
+          "faq_q": "Where are you located?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "cancel",
+          "ask": "What's your cancellation or no-show policy, in a sentence?",
+          "faq_q": "What is your cancellation policy?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "vaccines",
+          "ask": "Which vaccines or records do you require before a first visit?",
+          "faq_q": "What vaccines do you require?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "pricing_how",
+          "ask": "How do you price: by breed, by size, by time? Say it the way a caller should hear it.",
+          "faq_q": "How much for my dog?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "limits",
+          "ask": "Any pets you don't take: breeds, sizes, cats, aggressive dogs?",
+          "faq_q": "Are there pets you don't take?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        }
+      ],
+      "wished_questions": [
+        {
+          "gap": "location_mode",
+          "ask": "Customers come to you, so the receptionist shouldn't ask for a ZIP code or a service address. (Today it does before booking.)"
+        },
+        {
+          "gap": "intake_questions",
+          "ask": "Should the receptionist always ask breed, weight and age before booking?"
+        }
+      ],
+      "guardrails": [
+        {
+          "id": "not_a_vet",
+          "layer": "receptionist",
+          "status": "runtime_general",
+          "rule": "Gives no advice on a pet's health, injury, diet or medication. It says to call their veterinarian or an emergency vet, takes a message and alerts the owner.",
+          "owner_flag": "The receptionist won't give pet health advice. Veterinary clinics themselves are not something we serve yet."
+        },
+        {
+          "id": "bite_reports",
+          "layer": "receptionist",
+          "status": "runtime_general",
+          "rule": "A bite or injury report is taken as an urgent message for the owner. No blame, no promise, no health details about people."
+        }
+      ]
+    },
+    {
+      "id": "fitness_trainer",
+      "label": "Personal trainer or fitness studio",
+      "trade_label": "fitness training",
+      "detect": {
+        "keywords": [
+          "fitness",
+          "personal train*",
+          "gym",
+          "yoga",
+          "pilates",
+          "crossfit",
+          "martial arts",
+          "karate",
+          "jiu jitsu",
+          "boxing",
+          "dance studio",
+          "barre"
+        ],
+        "examples": [
+          "Iron Peak Fitness",
+          "Lotus Yoga Studio",
+          "FitLife Personal Training"
+        ]
+      },
+      "audience": {
+        "who_calls": "People thinking about starting who want price, schedule and whether it suits their level; members moving or cancelling a session; parents asking about kids' classes.",
+        "first_20_seconds": "How much is it, when are classes, and is there a free trial.",
+        "never": [
+          "Give exercise, diet, injury or medical advice",
+          "Say a program is safe for a health condition",
+          "Change or cancel a membership or billing; it takes a message"
+        ]
+      },
+      "brief": "Trainers and studios: a new caller is deciding whether to start, so the goal is a booked intro session, trial class or tour. The receptionist gives no exercise, diet or injury advice and never says a program is right for a health condition; if a caller mentions one, it does not record it and says the trainer will talk it through. Membership changes, freezes and billing are messages for the owner.",
+      "topics": {
+        "services": {
+          "ask": "What should the receptionist book for you? Trainers and studios usually list things like intro session, trial class, personal training session.",
+          "suggest": {
+            "items": [
+              "Intro session",
+              "Trial class",
+              "Personal training session",
+              "Studio tour",
+              "Fitness assessment",
+              "Kids class trial"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use these",
+              "text": "use these: Intro session, Trial class, Personal training session, Studio tour, Fitness assessment, Kids class trial"
+            }
+          ]
+        },
+        "prices": {
+          "ask": "Should the receptionist say any prices? Trainers and studios often share only one or two, such as intro session or drop-in class.",
+          "price_names": [
+            "Intro session",
+            "Drop-in class",
+            "Monthly membership",
+            "Personal training session"
+          ]
+        },
+        "faq": {
+          "caller_questions": [
+            "How much is a membership?",
+            "Do you have a free trial?",
+            "What is the class schedule?",
+            "Do I need experience?",
+            "Do you offer personal training?",
+            "How do I cancel or freeze my membership?",
+            "Do you have kids' classes?",
+            "Where are you located?",
+            "What should I bring?"
+          ]
+        },
+        "emergency": {
+          "ask": "Is there anything a caller might say that you'd want to hear about right away? Trainers and studios often pick \"running late\", \"need to cancel today\", \"locked out of the studio\". Tell me yours, or say \"use those\".",
+          "suggest": {
+            "keywords": [
+              "running late",
+              "need to cancel today",
+              "locked out of the studio"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use those",
+              "text": "use these: running late, need to cancel today, locked out of the studio"
+            }
+          ]
+        }
+      },
+      "extra_questions": [
+        {
+          "id": "location",
+          "ask": "What's your address, and anything callers should know about parking or finding you?",
+          "faq_q": "Where are you located?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "trial",
+          "ask": "Is there a free or discounted first session? Say exactly what it is.",
+          "faq_q": "Do you have a free trial?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "schedule",
+          "ask": "Where can callers see your class schedule?",
+          "faq_q": "What is the class schedule?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "cancel_membership",
+          "ask": "How does a member cancel or freeze? The receptionist will only explain your steps and take a message.",
+          "faq_q": "How do I cancel my membership?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        }
+      ],
+      "wished_questions": [
+        {
+          "gap": "location_mode",
+          "ask": "Customers come to you, so the receptionist shouldn't ask for a ZIP code or a service address. (Today it does before booking.)"
+        }
+      ],
+      "guardrails": [
+        {
+          "id": "no_fitness_advice",
+          "layer": "receptionist",
+          "status": "runtime_general",
+          "rule": "Gives no exercise, nutrition, weight-loss or injury advice and never says a program is safe for a condition. Health details a caller mentions are not saved."
+        },
+        {
+          "id": "billing_is_message",
+          "layer": "receptionist",
+          "status": "runtime_general",
+          "rule": "Membership cancellations, freezes, refunds and billing disputes are taken as messages. It never says a membership is cancelled.",
+          "owner_flag": "Many states have rules on how gym memberships are sold and cancelled. The receptionist explains only the steps you give it and never confirms a cancellation. This isn't legal advice."
+        },
+        {
+          "id": "no_results_claims",
+          "layer": "setup",
+          "status": "setup_assistant",
+          "rule": "Do not save answers that promise weight loss, results by a date, or medical benefits."
+        }
+      ]
+    },
+    {
+      "id": "tutor",
+      "label": "Tutor, lessons or test prep",
+      "trade_label": "tutoring and lessons",
+      "detect": {
+        "keywords": [
+          "tutor*",
+          "test prep",
+          "learning center",
+          "music lessons",
+          "piano lessons",
+          "guitar lessons",
+          "swim lessons",
+          "driving school",
+          "math help",
+          "academy"
+        ],
+        "examples": [
+          "Bright Minds Tutoring",
+          "Ace Test Prep",
+          "Harmony Music Lessons"
+        ]
+      },
+      "audience": {
+        "who_calls": "Parents looking for help for a child (subject, grade, test), adult learners, and current families moving a session.",
+        "first_20_seconds": "Do you teach this subject and grade, how much is it, and when can we start.",
+        "never": [
+          "Promise a grade, a score or an admission result",
+          "Take personal details from a child; it asks for a parent",
+          "Comment on a student's ability or needs"
+        ]
+      },
+      "brief": "Tutors and lesson studios: the caller is usually a parent. Useful facts for the booking note: subject, grade or level, the goal (a class, a test date), and online or in person. The receptionist promises no scores or grades. If a child calls, it takes no personal details and asks for a parent or guardian. It records nothing about a student's diagnosis or learning needs beyond \"wants to discuss learning needs\".",
+      "topics": {
+        "services": {
+          "ask": "What should the receptionist book for you? Tutors and lesson studios usually list things like free consultation, trial lesson, assessment session.",
+          "suggest": {
+            "items": [
+              "Free consultation",
+              "Trial lesson",
+              "Assessment session",
+              "Weekly tutoring session",
+              "Test prep consultation",
+              "Group class sign-up"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use these",
+              "text": "use these: Free consultation, Trial lesson, Assessment session, Weekly tutoring session, Test prep consultation, Group class sign-up"
+            }
+          ]
+        },
+        "prices": {
+          "ask": "Should the receptionist say any prices? Tutors and lesson studios often share only one or two, such as trial lesson or hourly session.",
+          "price_names": [
+            "Trial lesson",
+            "Hourly session",
+            "Assessment",
+            "Package of sessions"
+          ]
+        },
+        "faq": {
+          "caller_questions": [
+            "Do you tutor this subject and grade?",
+            "How much is a session?",
+            "Online or in person?",
+            "How soon can we start?",
+            "Who are your tutors?",
+            "Do you do SAT or ACT prep?",
+            "What is your cancellation policy?",
+            "Do you come to our home?",
+            "Is there a contract or a package?"
+          ]
+        },
+        "emergency": {
+          "ask": "Is there anything a caller might say that you'd want to hear about right away? Tutors and lesson studios often pick \"test is tomorrow\", \"exam tomorrow\", \"running late\". Tell me yours, or say \"use those\".",
+          "suggest": {
+            "keywords": [
+              "test is tomorrow",
+              "exam tomorrow",
+              "running late",
+              "need to cancel today",
+              "tutor didn't show"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use those",
+              "text": "use these: test is tomorrow, exam tomorrow, running late, need to cancel today, tutor didn't show"
+            }
+          ]
+        },
+        "area": {
+          "mode": "optional",
+          "ask": "Do you travel to students? If so, which cities or ZIP codes? If everyone comes to you or meets online, say skip.",
+          "hint": "For example: Naperville, Aurora",
+          "example": "skip, all online",
+          "chips": [
+            {
+              "label": "Skip, they come to me or meet online",
+              "text": "skip"
+            }
+          ]
+        }
+      },
+      "extra_questions": [
+        {
+          "id": "cancel",
+          "ask": "What's your cancellation or no-show policy, in a sentence?",
+          "faq_q": "What is your cancellation policy?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "subjects",
+          "ask": "Which subjects, grades or instruments do you cover, and which don't you?",
+          "faq_q": "Which subjects and grades do you teach?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "format",
+          "ask": "Online, at your place, or at the student's home?",
+          "faq_q": "Are lessons online or in person?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "tutors",
+          "ask": "What should parents hear about who the tutors are? Only what's true for you, like certified teachers or background checks.",
+          "faq_q": "Who are your tutors?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        }
+      ],
+      "wished_questions": [
+        {
+          "gap": "location_mode",
+          "ask": "Customers come to you, so the receptionist shouldn't ask for a ZIP code or a service address. (Today it does before booking.)"
+        },
+        {
+          "gap": "intake_questions",
+          "ask": "Should the receptionist always ask the subject, the grade and the goal?"
+        }
+      ],
+      "guardrails": [
+        {
+          "id": "no_score_promise",
+          "layer": "receptionist",
+          "status": "runtime_general",
+          "rule": "Never promises a grade, a test score or an admission result."
+        },
+        {
+          "id": "student_privacy",
+          "layer": "receptionist",
+          "status": "runtime_general",
+          "rule": "Saves nothing about a student's diagnosis, disability or school records. If a parent brings one up it writes only that they want to discuss learning needs."
+        },
+        {
+          "id": "no_guarantees_saved",
+          "layer": "setup",
+          "status": "setup_assistant",
+          "rule": "Do not save answers that guarantee score gains or results."
+        }
+      ]
+    }
+  ]
+}
