@@ -60,18 +60,20 @@ def test_go_live_checks_pass_for_insurance_and_plumber():
         assert out["passed"], [c for c in out["checks"] if not c["ok"]]
 
 
-def test_go_live_checks_for_the_salon_pass_except_the_booking_window_issue():
+def test_go_live_checks_for_the_salon_pass():
     out = golive.run_checks(row("salon", "fake"), now=MON_10)
     failed = [c["name"] for c in out["checks"] if not c["ok"]]
-    assert failed in ([], ["booking"]), failed
+    assert failed == [], failed
 
 
-@pytest.mark.xfail(strict=True, reason="pre-existing, all account types: booking.windows keep the sign-up default (08:00-12:00, "
-                   "12:00-16:00) when the owner's hours start later (the salon opens at 09:00), and the go-live booking call "
-                   "is refused. Not changed by this release; see the release report.")
 def test_go_live_booking_check_with_hours_that_start_after_the_first_booking_window():
+    # The salon opens at 09:00 and keeps the sign-up windows 08:00-12:00 / 12:00-16:00. The check calls at 10:00 (an hour
+    # after opening); with the 2 h lead time the first time offered is 12 PM, right at the lead-time limit, and the booking
+    # two minutes later used to be refused ("that time was just taken"). Fixed in the calendar layer (OFFER_HOLD).
     out = golive.run_checks(row("salon", "fake"), now=MON_10)
     assert out["passed"], [c for c in out["checks"] if not c["ok"]]
+    booking = next(c for c in out["checks"] if c["name"] == "booking")
+    assert booking["ok"] and booking["detail"] == "booked", booking
 
 
 def test_the_salon_books_by_name_only_neutral_words_and_present_danger(tmp_path):

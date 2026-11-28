@@ -11,9 +11,15 @@ conversation engine already uses:
 The booking rules live here, once, so every provider enforces them the same way:
 - slots are the tenant's arrival windows (`booking.windows`) on open days, in the tenant's
   timezone, at least `lead_time_hours` ahead and at most `days_ahead` days out;
+- a slot lies inside BOTH an arrival window and that day's opening hours (`hours`): a window
+  that only partly overlaps the hours is clipped to them (dropped when less than
+  `MIN_CLIPPED_SLOT` remains), a window outside the hours and a closed day offer nothing;
+- a time offered on a call stays bookable for `OFFER_HOLD` against the lead-time rule (the
+  caller needs a minute or two to say yes); every other rule is re-checked at booking;
 - a window is full after `max_per_window` jobs (our bookings + the owner's own busy events);
   an owner event that covers the whole window blocks it;
-- a booking must use a slot that availability returns *right now* (re-checked under a lock);
+- a booking must use a slot that availability returns *right now* (re-checked under a lock; only the
+  lead time allows the OFFER_HOLD above);
 - one booking per phone number per local day (duplicate guard);
 - only events we created can be cancelled or moved (the AI never deletes or moves the owner's events).
 
@@ -42,6 +48,15 @@ log = logging.getLogger("rt.calendar")
 
 BOOKED_BY = "Booked by AI receptionist"
 LEDGER_KEEP_DAYS = 2  # ledger entries are dropped this long after their window ended
+# What is left of an arrival window after it is clipped to the opening hours is offered only when at least this long.
+# The schema accepts any window with start < end (tenants._check_span), so a window the owner set short is kept as set;
+# only a remainder made shorter by the clipping is dropped: a few minutes before closing is not an arrival window.
+MIN_CLIPPED_SLOT = timedelta(minutes=30)
+# A time offered on a call can still be booked this long after it was offered, although by then it is a little less than
+# `lead_time_hours` ahead: without it a window that starts right at the lead-time limit when offered ("12 PM" offered
+# at 10:00 with a 2 h lead time) is refused a minute later ("that time was just taken"). Longer than the longest voice call
+# (voice.MAX_CALL, 6 minutes); capacity, busy time, hours and the duplicate guard are re-checked at booking as before.
+OFFER_HOLD = timedelta(minutes=10)
 
 AlertFn = Callable[[str, dict[str, Any]], None]
 
@@ -59,6 +74,7 @@ class Window:
     slot_id: str
     start: datetime
     end: datetime
+    window_id: str = ""  # the configured window this slot comes from (== slot_id unless clipped to the hours)
 
     @property
     def local_day(self) -> str:
@@ -89,23 +105,55 @@ def phone_hash(phone: str) -> str:
     return hashlib.sha256((phone or "").encode()).hexdigest()[:16]
 
 
-def candidate_windows(cfg: TenantConfig, now: datetime, date_from: date | None = None) -> list[Window]:
-    """All arrival windows that satisfy hours, lead time and the booking horizon (tenant timezone)."""
+def day_windows(cfg: TenantConfig, day: date) -> list[Window]:
+    """The arrival windows of one local day, each clipped to that day's opening hours (tenant timezone).
+
+    Closed day -> []. A window outside the hours -> left out. A window partly outside -> its part inside the hours,
+    left out when shorter than MIN_CLIPPED_SLOT. The slot id names the times the caller is booked for; `window_id`
+    keeps the configured window (bookings made before clipping existed are counted against it too)."""
+    span = getattr(cfg.hours, DAYS[day.weekday()])
+    if span is None:
+        return []
+    tz = ZoneInfo(cfg.business.timezone)
+    opens = datetime.combine(day, time.fromisoformat(span[0]), tz)
+    closes = datetime.combine(day, time.fromisoformat(span[1]), tz)
+    out: list[Window] = []
+    for w_start, w_end in cfg.booking.windows:
+        ws = datetime.combine(day, time.fromisoformat(w_start), tz)
+        we = datetime.combine(day, time.fromisoformat(w_end), tz)
+        start, end = max(ws, opens), min(we, closes)
+        if end <= start:
+            continue  # the window lies outside the opening hours of this day
+        clipped = (start, end) != (ws, we)
+        if clipped and end - start < MIN_CLIPPED_SLOT:
+            continue
+        window_id = f"{day.isoformat()}T{w_start}-{w_end}"
+        slot_id = f"{day.isoformat()}T{start:%H:%M}-{end:%H:%M}" if clipped else window_id
+        out.append(Window(slot_id, start, end, window_id))
+    return out
+
+
+def candidate_windows(cfg: TenantConfig, now: datetime, date_from: date | None = None,
+                      hold: timedelta = timedelta(0)) -> list[Window]:
+    """All slots that satisfy windows, hours, lead time and the booking horizon (tenant timezone). `hold`: how much
+    earlier than the lead-time limit a slot may start (OFFER_HOLD when booking a slot offered a moment ago, else 0)."""
     tz = ZoneInfo(cfg.business.timezone)
     local_now = now.astimezone(tz)
-    earliest = local_now + timedelta(hours=cfg.booking.lead_time_hours)
+    earliest = local_now + timedelta(hours=cfg.booking.lead_time_hours) - hold
     day = max(date_from or local_now.date(), local_now.date())
     last_day = local_now.date() + timedelta(days=cfg.booking.days_ahead)
     out: list[Window] = []
     while day <= last_day:
-        if getattr(cfg.hours, DAYS[day.weekday()]) is not None:
-            for w_start, w_end in cfg.booking.windows:
-                start = datetime.combine(day, time.fromisoformat(w_start), tz)
-                end = datetime.combine(day, time.fromisoformat(w_end), tz)
-                if start >= earliest:
-                    out.append(Window(f"{day.isoformat()}T{w_start}-{w_end}", start, end))
+        out += [w for w in day_windows(cfg, day) if w.start >= earliest]
         day += timedelta(days=1)
     return out
+
+
+def has_bookable_window(cfg: TenantConfig) -> bool:
+    """False when no arrival window overlaps the opening hours on any day of the week (or every day is closed): the
+    configuration itself leaves nothing a caller could book, whatever the calendar says."""
+    monday = date(2026, 1, 5)  # any Monday: hours and windows depend on the weekday only
+    return any(day_windows(cfg, monday + timedelta(days=i)) for i in range(7))
 
 
 def _overlaps(a0: datetime, a1: datetime, b0: datetime, b1: datetime) -> bool:
@@ -188,11 +236,11 @@ class CalendarProvider(ABC):
         return self._slots(tenant_id, cfg, now, date_from, limit)[0]
 
     def _slots(self, tenant_id: str, cfg: TenantConfig, now: datetime, date_from: date | None,
-               limit: int) -> tuple[list[dict[str, Any]], str | None]:
+               limit: int, hold: timedelta = timedelta(0)) -> tuple[list[dict[str, Any]], str | None]:
         """(slots, problem); problem is None, 'auth' (flagged) or 'down' (temporary)."""
         if self.needs_reconnect(tenant_id):
             return [], "auth"
-        windows = candidate_windows(cfg, now, date_from)
+        windows = candidate_windows(cfg, now, date_from, hold)
         if not windows:
             return [], None
         try:
@@ -204,10 +252,10 @@ class CalendarProvider(ABC):
             log.warning("calendar %s unavailable: %s", self.name, str(exc)[:120])
             return [], "down"
         ours = [r for r in self.ledger(tenant_id) if r.get("status") == "booked"]
-        earliest = now + timedelta(hours=cfg.booking.lead_time_hours)
+        earliest = now + timedelta(hours=cfg.booking.lead_time_hours) - hold
         out: list[dict[str, Any]] = []
         for w in windows:
-            taken = sum(1 for r in ours if r["slot_id"] == w.slot_id)
+            taken = sum(1 for r in ours if r["slot_id"] in (w.slot_id, w.window_id))
             foreign = [b for b in info.busy if _overlaps(w.start, w.end, b[0], b[1])]
             if any(b[0] <= w.start and b[1] >= w.end for b in foreign):
                 continue  # the owner blocked the whole window
@@ -233,7 +281,7 @@ class CalendarProvider(ABC):
     def _book_locked(self, tenant_id: str, cfg: TenantConfig, now: datetime, slot_id: str,
                      details: dict[str, Any], replaces: str | None = None) -> dict[str, Any]:
         """`replaces`: the event a reschedule moves away from (not counted by the one-per-day duplicate guard)."""
-        found, problem = self._slots(tenant_id, cfg, now, None, 500)
+        found, problem = self._slots(tenant_id, cfg, now, None, 500, OFFER_HOLD)
         if problem:
             return {"ok": False, "reason": "calendar_unavailable"}
         slot = {s["slot_id"]: s for s in found}.get(slot_id)

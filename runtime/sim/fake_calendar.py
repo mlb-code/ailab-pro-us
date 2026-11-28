@@ -1,9 +1,11 @@
 """Fake calendar for the simulator (SQLite, in memory by default).
 
 Applies the booking rules from SPEC 6.4 so the simulator behaves like the real providers
-will (B5 wraps this behind the shared provider contract):
-- slots only inside `booking.windows`, only on days the business is open,
-- at least `lead_time_hours` from now, at most `max_per_window` bookings per window,
+(the slots come from the same function the providers use, `app.calendar.base.candidate_windows`):
+- slots only inside `booking.windows` AND the opening hours of the day (a window partly outside
+  the hours is clipped to them), only on days the business is open,
+- at least `lead_time_hours` from now (a slot offered a moment ago stays bookable for
+  `OFFER_HOLD`), at most `max_per_window` bookings per window,
 - a booking must use a slot id that availability returns right now,
 - one booking per phone number per local day (duplicate guard).
 """
@@ -13,10 +15,10 @@ import json
 import sqlite3
 import threading
 import uuid
-from datetime import date, datetime, time, timedelta, timezone
-from zoneinfo import ZoneInfo
+from datetime import date, datetime, timedelta, timezone
 
-from app.tenants import DAYS, TenantConfig
+from app.calendar.base import OFFER_HOLD, candidate_windows, label
+from app.tenants import TenantConfig
 
 
 class FakeCalendar:
@@ -34,31 +36,24 @@ class FakeCalendar:
 
     def availability(self, tenant_id: str, cfg: TenantConfig, now: datetime,
                      date_from: date | None = None, limit: int = 6) -> list[dict]:
-        tz = ZoneInfo(cfg.business.timezone)
-        local_now = now.astimezone(tz)
-        earliest = local_now + timedelta(hours=cfg.booking.lead_time_hours)
-        day = max(date_from or local_now.date(), local_now.date())
-        last_day = local_now.date() + timedelta(days=cfg.booking.days_ahead)
+        return self._available(tenant_id, cfg, now, date_from, limit)
+
+    def _available(self, tenant_id: str, cfg: TenantConfig, now: datetime, date_from: date | None, limit: int,
+                   hold: timedelta = timedelta(0)) -> list[dict]:
         out: list[dict] = []
-        while day <= last_day and len(out) < limit:
-            if getattr(cfg.hours, DAYS[day.weekday()]) is not None:
-                for w_start, w_end in cfg.booking.windows:
-                    start = datetime.combine(day, time.fromisoformat(w_start), tz)
-                    end = datetime.combine(day, time.fromisoformat(w_end), tz)
-                    slot_id = f"{day.isoformat()}T{w_start}-{w_end}"
-                    if start < earliest or self._count(tenant_id, slot_id) >= cfg.booking.max_per_window:
-                        continue
-                    out.append({"slot_id": slot_id, "start": start.isoformat(), "end": end.isoformat(),
-                                "label": f"{start:%A %b} {start.day}, {_ampm(start)} to {_ampm(end)}"})
-                    if len(out) >= limit:
-                        break
-            day += timedelta(days=1)
+        for w in candidate_windows(cfg, now, date_from, hold):
+            if self._count(tenant_id, w.slot_id) >= cfg.booking.max_per_window:
+                continue
+            out.append({"slot_id": w.slot_id, "start": w.start.isoformat(), "end": w.end.isoformat(),
+                        "label": label(w.start, w.end)})
+            if len(out) >= limit:
+                break
         return out
 
     # --- booking ---------------------------------------------------------------
     def book(self, tenant_id: str, cfg: TenantConfig, now: datetime, slot_id: str, details: dict) -> dict:
         with self._lock:
-            slots = {s["slot_id"]: s for s in self.availability(tenant_id, cfg, now, limit=500)}
+            slots = {s["slot_id"]: s for s in self._available(tenant_id, cfg, now, None, 500, OFFER_HOLD)}
             slot = slots.get(slot_id)
             if not slot:
                 return {"ok": False, "reason": "slot_unavailable"}
@@ -109,7 +104,3 @@ class FakeCalendar:
         return [{"id": r[0], "slot_id": r[1], "start": r[2], "end": r[3], "phone": r[4], "details": json.loads(r[5])}
                 for r in rows]
 
-
-def _ampm(dt: datetime) -> str:
-    h = dt.hour % 12 or 12
-    return f"{h}{'' if dt.minute == 0 else f':{dt.minute:02d}'} {'AM' if dt.hour < 12 else 'PM'}"

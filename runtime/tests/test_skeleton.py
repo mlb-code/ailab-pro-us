@@ -443,11 +443,12 @@ def test_calendar_respects_lead_time_windows_and_closed_days(demo_raw):
     cal = FakeCalendar()
     now = datetime(2026, 10, 10, 9, 0, tzinfo=TZ)  # Saturday 9 AM
     slots = cal.availability(t.id, t.config, now)
-    # Saturday 08-12 is inside lead time (2h) -> skipped; Sunday is closed; Monday has both windows.
+    # Saturday 08-12 is inside lead time (2h) -> skipped; Saturday 12-16 is after closing (Saturday hours 08:00-12:00) ->
+    # never offered (it was, before slots were kept inside the opening hours); Sunday is closed; Monday has both windows.
     days = [s["slot_id"][:10] for s in slots]
-    assert "2026-10-11" not in days and slots[0]["slot_id"].startswith("2026-10-10T12:00")
-    assert slots[1]["slot_id"] == "2026-10-12T08:00-12:00"
-    assert "Monday Oct 12, 8 AM to 12 PM" == slots[1]["label"]
+    assert "2026-10-10" not in days and "2026-10-11" not in days
+    assert slots[0]["slot_id"] == "2026-10-12T08:00-12:00" and slots[1]["slot_id"] == "2026-10-12T12:00-16:00"
+    assert "Monday Oct 12, 8 AM to 12 PM" == slots[0]["label"]
 
 
 def test_calendar_max_per_window_and_unknown_slot(demo_raw):
