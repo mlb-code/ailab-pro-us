@@ -11,7 +11,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 
-from .base import BaseCrmClient, _Failed, json_of, note_text, split_name
+from .base import BaseCrmClient, _Failed, is_general, json_of, note_text, split_name
 
 BASE_URL = "https://api.hubapi.com"
 NOTE_TO_CONTACT = 202
@@ -80,15 +80,16 @@ class HubSpotClient(BaseCrmClient):
         return str(new_id), True
 
     # --- note / deal ------------------------------------------------------------------------------------------
-    def _note(self, token: str, cid: str, lead: dict[str, Any], event: str) -> str | None:
+    def _note(self, token: str, cid: str, lead: dict[str, Any], event: str, general: bool = False) -> str | None:
         resp = self._request("POST", self._url("/crm/v3/objects/notes"), token, json={
-            "properties": {"hs_note_body": note_text(lead, event), "hs_timestamp": _ms(None)},
+            "properties": {"hs_note_body": note_text(lead, event, general), "hs_timestamp": _ms(None)},
             "associations": _assoc(cid, NOTE_TO_CONTACT)})
         return json_of(resp).get("id")
 
-    def _deal(self, token: str, cid: str, lead: dict[str, Any]) -> str | None:
+    def _deal(self, token: str, cid: str, lead: dict[str, Any], general: bool = False) -> str | None:
         booking = lead.get("booking") or {}
-        name = " - ".join(x for x in (lead.get("job_type") or "Service call", lead.get("name") or "") if x)
+        name = " - ".join(x for x in (lead.get("job_type") or ("Appointment" if general else "Service call"),
+                                      lead.get("name") or "") if x)
         resp = self._request("POST", self._url("/crm/v3/objects/deals"), token, json={
             "properties": {"dealname": name, "closedate": _ms(booking.get("start")), "dealstage": "appointmentscheduled",
                            "pipeline": "default"},
@@ -99,9 +100,10 @@ class HubSpotClient(BaseCrmClient):
     def _sync(self, tenant: Any, token: str, event: str, lead: dict[str, Any]) -> dict[str, Any]:
         cid, created = self._upsert_contact(token, lead)
         out: dict[str, Any] = {"status": "sent", "contact_id": cid, "created": created}
-        out["note_id"] = self._note(token, cid, lead, event)
+        general = is_general(tenant)
+        out["note_id"] = self._note(token, cid, lead, event, general)
         if event == "booking.created":
-            out["deal_id"] = self._deal(token, cid, lead)
+            out["deal_id"] = self._deal(token, cid, lead, general)
         return out
 
     def _check(self, token: str) -> dict[str, Any]:

@@ -36,7 +36,7 @@ from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
 from ..store import StateStore, Store, StoreError
-from ..tenants import DAYS, TenantConfig
+from ..tenants import DAYS, TenantConfig, visits_customer
 
 log = logging.getLogger("rt.calendar")
 
@@ -326,9 +326,12 @@ class CalendarProvider(ABC):
         return {"ok": True}
 
 
-def event_text(details: dict[str, Any]) -> tuple[str, str]:
-    """(summary, description) for a calendar event, with every job detail."""
-    job = details.get("job_type") or "Service call"
+def event_text(details: dict[str, Any], cfg: Any = None) -> tuple[str, str]:
+    """(summary, description) for a calendar event, with every job detail. `cfg` (the tenant config) only changes the
+    words for a general account: "Service" instead of "Job type", "Appointment" when no type is known, and no Address
+    line when its appointments are not at the customer's place."""
+    general = cfg is not None and cfg.business.niche == "general"
+    job = details.get("job_type") or ("Appointment" if general else "Service call")
     name = details.get("name") or "Customer"
     urgent = str(details.get("urgency") or "normal").lower() == "urgent"
     summary = f"{'URGENT: ' if urgent else ''}{job}: {name}"
@@ -336,8 +339,8 @@ def event_text(details: dict[str, Any]) -> tuple[str, str]:
         f"Customer: {name}",
         f"Phone: {details.get('phone') or '-'}",
         *([f"Alternate phone: {details['alt_phone']}"] if details.get("alt_phone") else []),
-        f"Address: {details.get('address') or '-'}",
-        f"Job type: {job}",
+        *([f"Address: {details.get('address') or '-'}"] if not general or visits_customer(cfg) else []),
+        f"{'Service' if general else 'Job type'}: {job}",
         f"Urgency: {details.get('urgency') or 'normal'}",
         f"Notes: {details.get('notes') or '-'}",
         "",

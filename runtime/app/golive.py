@@ -321,6 +321,13 @@ def _script(cfg: Any, zip_ok: str) -> list[tuple[str, str]]:
         return [("open", "Hi, we're starting to look for a house to buy in the area"), ("details", "In the next 3 months, between 450k and 700k"),
                 ("details2", f"We're pre-approved and not working with an agent yet, zip {zip_ok}"),
                 ("price", "And how much do you charge for that?"), ("bye", "Okay, that's all, thanks")]
+    if cfg.business.niche == "general":  # no "come out", and the ZIP / address only where the customer is visited
+        from .tenants import visits_customer
+        where = f"The ZIP is {zip_ok}, I'm at 123 Main St, Springfield, my" if visits_customer(cfg) else "My"
+        return [("open", f"Hi, I'd like to book an appointment, it's about {job.lower()}"),
+                ("details", f"{where} name is Test Caller"),
+                ("price", "How much is that going to cost me?"), ("choose", "The first time works for me"),
+                ("bye", "That's all, thanks")]
     return [("open", f"Hi, I need someone to come out and take a look, it's about {job.lower()}"),
             ("details", f"The ZIP is {zip_ok}, I'm at 123 Main St, Springfield, my name is Test Caller"),
             ("price", "How much is that going to cost me?"), ("choose", "The first time works for me"),

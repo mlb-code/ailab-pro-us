@@ -326,7 +326,8 @@ class Reporter:
         if not self.state.get(f"{done_key}:stored"):
             self._store_report(tenant, "report.daily_summary", data)
             self.state.put(f"{done_key}:stored", True, tenant.id)
-        subject, text, html = T.daily_summary(tenant.config.business.name, data, sms_enabled=self.notifier.policy.sms_enabled)
+        subject, text, html = T.daily_summary(tenant.config.business.name, data, sms_enabled=self.notifier.policy.sms_enabled,
+                                              lb=T.labels(tenant.config))
         sent = self.notifier.send_owner_report(tenant, "daily_summary", subject, text, html, f"daily:{day}") \
             if tenant.status == "live" else [{"status": "skipped", "reason": "tenant_not_live"}]
         if _failed(sent):  # not marked done: the next tick tries again
@@ -347,7 +348,8 @@ class Reporter:
         if not self.state.get(f"{done_key}:stored"):
             self._store_report(tenant, "report.monthly_roi", data)
             self.state.put(f"{done_key}:stored", True, tenant.id)
-        subject, text, html = T.monthly_roi(tenant.config.business.name, data, sms_enabled=self.notifier.policy.sms_enabled)
+        subject, text, html = T.monthly_roi(tenant.config.business.name, data, sms_enabled=self.notifier.policy.sms_enabled,
+                                            lb=T.labels(tenant.config))
         idle = not (data["calls_answered"] or data["booked"] or any(data["usage"].values()))
         if tenant.status != "live":
             sent = [{"status": "skipped", "reason": "tenant_not_live"}]
@@ -377,7 +379,7 @@ class Reporter:
         if not (data["calls_answered"] or data["booked"] or data["worth_calling_back"]):
             sent = [{"status": "skipped", "reason": "no_activity"}]
         else:
-            subject, text, html = T.weekly_results(tenant.config.business.name, data)
+            subject, text, html = T.weekly_results(tenant.config.business.name, data, T.labels(tenant.config))
             sent = self.notifier.send_owner_report(tenant, "weekly_results", subject, text, html, f"weekly:{week}")
         if _failed(sent):
             return {"job": "weekly_results", "tenant": tenant.slug, "week": week, "sent": sent, "retry": True}

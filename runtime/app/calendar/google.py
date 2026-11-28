@@ -74,7 +74,7 @@ class GoogleCalendarProvider(CalendarProvider):
         return FreeInfo(busy=busy)
 
     def _create_event(self, tenant_id, cfg, slot, details):
-        summary, description = event_text(details)
+        summary, description = event_text(details, cfg)
         tz = cfg.business.timezone
         body = {
             "summary": summary,

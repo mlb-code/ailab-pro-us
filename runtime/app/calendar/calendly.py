@@ -80,14 +80,14 @@ class CalendlyProvider(CalendarProvider):
     def _create_event(self, tenant_id, cfg, slot, details):
         if not cfg.notify.email:
             raise CalendarError("calendly booking needs an owner e-mail in notify.email")
-        summary, description = event_text(details)
+        summary, description = event_text(details, cfg)
         body = {
             "event_type": self.event_type(tenant_id, cfg),
             "start_time": _z(datetime.fromisoformat(slot["provider_start"])),
             "invitee": {"name": str(details.get("name") or "Customer")[:80], "email": cfg.notify.email[0],
                         "timezone": cfg.business.timezone},
             "location": {"kind": "physical", "location": str(details.get("address") or "")[:200] or "Phone"},
-            "questions_and_answers": [{"question": "Job details", "answer": f"{summary}\n{description}"[:1000],
+            "questions_and_answers": [{"question": "Details" if cfg.business.niche == "general" else "Job details", "answer": f"{summary}\n{description}"[:1000],
                                        "position": 0}],
         }
         res = self.api.call(tenant_id, "POST", "/invitees", json=body).get("resource") or {}
