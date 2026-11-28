@@ -126,6 +126,8 @@
 .calls__get li{display:flex;align-items:center;gap:10px;font-size:.94rem;color:var(--fg)}
 .calls__get .calls__ic{width:32px;height:32px;border-radius:10px}
 .calls__get .calls__ic svg{width:18px;height:18px}
+.fit{display:grid;align-content:start;gap:14px}
+.fit .small a{color:var(--wd-blue);font-weight:600}
 @media (max-width:900px){
   .hero--fr .oncall{grid-column:1/-1}
   .pricetile{grid-column:span 5}.caltile{grid-column:span 7}

@@ -1,8 +1,9 @@
 """Build the public landing pages from config + content. Stdlib only. Never edit the generated HTML by hand.
 
-Inputs : config/brand.json, config/pricebook.json, site/_content/{_shared,home,firstring,home-services,real-estate,website,reviews}.json
+Inputs : config/brand.json, config/pricebook.json, site/_content/{_shared,home,firstring,home-services,real-estate,general,website,reviews}.json
 Outputs: site/index.html (AI Lab Pro house-brand home, home.json), site/firstring/ (FirstRing product page, firstring.json),
-         site/home-services/, site/real-estate/, site/website/, site/demo/, site/sitemap.xml, site/robots.txt,
+         site/home-services/, site/real-estate/, site/business/ (other businesses, general.json), site/website/, site/demo/,
+         site/sitemap.xml, site/robots.txt,
          site/assets/og/*.png (only with --og or when missing)
 
 usage:
@@ -826,8 +827,12 @@ def plan_feature_keys(c, plan, niche):
 
 
 def plan_feature_label(c, key, niche):
+    """Price-book label (label_by_niche, else label). A content page may reword a feature for its own audience
+    (general.json plan_labels: "appointments" instead of "visits"); the feature list itself always comes from the
+    price book."""
     f = c.pb['plan_features'][key]
-    return (f.get('label_by_niche') or {}).get(niche) or f['label']
+    own = (getattr(c, 'plan_labels', None) or {}).get(niche, {}).get(key)
+    return own or (f.get('label_by_niche') or {}).get(niche) or f['label']
 
 
 def go_live_label(days):
@@ -1277,6 +1282,90 @@ def firstring_page(c, fr, contents, year, *, path='/firstring/'):
     return '\n'.join(body)
 
 
+def setup_agent_mode(c):
+    """'on' only when config/brand.json setup_agent.enabled is true (the portal's AI setup chat, the same flag the portal
+    reads from /assets/brand.json), else 'off'. Copy that promises setup by chat is chosen with this at build time, so the
+    shipped pages (flag off) never promise the chat, and flipping the flag without a rebuild fails --check (make qa-fast)."""
+    return 'on' if (c.brand.get('setup_agent') or {}).get('enabled') is True else 'off'
+
+
+def general_page(c, g, year):
+    """/business/ (2026-11-28): FirstRing for businesses that are neither home-service trades nor real estate (the
+    "general" account type: neutral receptionist, no ZIP unless the business visits customers, books or takes a message).
+    Short page: hero + live call illustration, the scripted demo, what it does on a call, who it is for and who it is not
+    for (yet), how setup works, the three plans with a short FAQ, closing band. Every sign-up button carries niche=general.
+    Setup copy follows setup_agent_mode(): 'off' = the shared "How it works" steps (checklist), 'on' = g['how_on'] (chat);
+    g['variants'] = page tokens with an 'off' and an 'on' wording."""
+    key = g['key']
+    path = g['path']
+    mode = setup_agent_mode(c)
+    validate_demo(key, g['demo'])
+    labels = g.get('plan_labels') or {}
+    unknown = sorted(set(labels) - set(c.pb['plan_features']))
+    if unknown:
+        raise SystemExit(f'build_landing: {key} plan_labels for unknown plan features {unknown}')
+    c.plan_labels = {key: labels}
+    c.page = {'assistant': 'receptionist'}
+    for k, v in (g.get('variants') or {}).items():
+        c.page[k] = c.t(v[mode])
+    c.page['tagline'] = c.t(g['tagline'])
+    seo, hero, oc, who = g['seo'], g['hero'], g['on_call'], g['who']
+    title, desc = c.t(seo['title']), c.t(seo['description'])
+    cta_href, cta_label = '#pricing', TRIAL_CTA
+    faqs = faq_items(c, g['faq'], sizes=(6,))
+    canon_url = c.site_url + path
+    ld = {'@context': 'https://schema.org', '@graph': [
+        org_ld(c), plans_ld(c, g['product'], desc, canon_url, seo['service_type'], seo['audience']), faq_ld(faqs)]}
+    tiles = ''.join(f'<li class="t"><span class="calls__ic">{ICONS[x["icon"]]}</span><h3>{c.h(x["title"])}</h3><p>{c.h(x["text"])}</p></li>'
+                    for x in oc['items'])
+    gets = ''.join(f'<li><span class="calls__ic">{ICONS[x["icon"]]}</span>{c.h(x["text"])}</li>' for x in oc['you_get'])
+    fit = ''.join(f'<li>{c.h(x)}</li>' for x in who['fit'])
+    not_fit = ''.join(f'<li>{c.h(x)}</li>' for x in who['not_fit'])
+    later = ''.join(f'<li>{c.h(x)}</li>' for x in who['later'])
+    others = ' · '.join(f'<a href="{esc(x["href"])}">{c.h(x["label"])}</a>' for x in who['others']['links'])
+    how = g['how_on'] if mode == 'on' else c.shared['how']
+    faq_list = ''.join(f'<details><summary>{esc(q)}</summary><div><p>{esc(a)}</p></div></details>' for q, a in faqs)
+    contents = {key: g}
+    d = g['demo']
+    body = [
+        head(c, title=title, desc=desc, path=path, og_image=f'/assets/og/{g["slug"]}.png', og_title=c.t(seo['og_title']), jsonld=ld),
+        nav(c, path, {'label': cta_label, 'href': cta_href}),
+        '<main id="main" class="m-compact">',
+        f'''<section class="hero"><div class="wrap hero__grid">
+<div class="hero__copy">
+<p class="eyebrow">{c.h(hero['eyebrow'])}</p>
+<h1>{c.h(hero['title'])}</h1>
+<p class="lead">{c.h(hero['lead'])}</p>
+{plans_line(c)}
+<div class="btn-row"><a class="btn btn--primary" href="{esc(cta_href)}">{cta_label}</a><a class="btn btn--ghost" href="#demo" data-ev="demo_start">Try the demo</a></div>
+<p class="hero__fine">{c.h(hero['fine'])}</p>
+</div>
+{clock(c, g['clock'], c.plain(g['clock']['label']), d)}
+</div></section>''',
+        section_demo(c, key, contents, cta_href, cta_label),
+        f'''<section class="section" id="on-a-call"><div class="wrap">
+<div class="shead"><p class="eyebrow">{c.h(oc['eyebrow'])}</p><h2>{c.h(oc['title'])}</h2></div>
+<div class="calls-wrap"><ol class="calls">{tiles}</ol>
+<div class="t calls__get"><p class="calls__k">{c.h(oc['you_get_title'])}</p><ul>{gets}</ul></div></div>
+</div></section>''',
+        f'''<section class="section" id="who"><div class="wrap">
+<div class="shead"><p class="eyebrow">{c.h(who['eyebrow'])}</p><h2>{c.h(who['title'])}</h2></div>
+<div class="pricing">
+<div class="t fit"><h3>{c.h(who['fit_title'])}</h3><ul class="ticks">{fit}</ul><p class="small">{c.h(who['others']['lead'])} {others}</p></div>
+<div class="t fit" id="not-for"><h3>{c.h(who['not_fit_title'])}</h3><p class="small muted">{c.h(who['not_fit_lead'])}</p><ul class="ticks ticks--no">{not_fit}</ul>
+<h4 class="fold__sub">{c.h(who['later_title'])}</h4><ul class="ticks ticks--no">{later}</ul></div>
+</div>
+</div></section>''',
+        section_how(c, how),
+        section_plans(c, g['pricing'], niche=key, link_niche=key, product=g['product'],
+                      after=f'''<div class="pricing pricing--after"><div class="faq" id="faq">{faq_list}</div>
+<div class="pricing__side">{trust_side(c, c.shared['trust'])}{video_call_box(c)}</div></div>'''),
+        section_band(c, cta_href, cta_label),
+        '</main>', plans_mbar(c, cta_href), footer(c, year), '</body>\n</html>\n']
+    c.plan_labels = {}
+    return '\n'.join(body)
+
+
 AREA_ICONS = {
     'service': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13v-1a8 8 0 0116 0v1"/><rect x="3" y="13" width="4" height="6" rx="1.5"/><rect x="17" y="13" width="4" height="6" rx="1.5"/><path d="M19 19c0 1.5-2 2.5-5 2.5"/></svg>',
     'sales': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>',
@@ -1495,6 +1584,7 @@ def build(c):
     website = load(os.path.join(CONTENT, 'website.json'))
     home = load(os.path.join(CONTENT, 'home.json'))
     firstring = load(os.path.join(CONTENT, 'firstring.json'))
+    general = load(os.path.join(CONTENT, 'general.json'))
     c.reviews = load(os.path.join(CONTENT, 'reviews.json'))
     year = c.pb.get('updated', '2026')[:4]
     pages = {
@@ -1502,15 +1592,17 @@ def build(c):
         'firstring/index.html': firstring_page(c, firstring, contents, year),
         'home-services/index.html': niche_page(c, 'home_services', contents, path='/home-services/', year=year),
         'real-estate/index.html': niche_page(c, 'real_estate', contents, path='/real-estate/', year=year),
+        general['path'].strip('/') + '/index.html': general_page(c, general, year),
         'website/index.html': website_page(c, website, year),
         'demo/index.html': demo_page(c, contents, year),
     }
-    indexed = ['/', '/firstring/', '/home-services/', '/real-estate/', '/website/', '/demo/']
+    indexed = ['/', '/firstring/', '/home-services/', '/real-estate/', general['path'], '/website/', '/demo/']
     pages['sitemap.xml'] = sitemap(c, indexed)
     pages['robots.txt'] = robots(c)
     og = [(contents[k]['slug'], c.t(contents[k]['seo']['og_kicker']), c.t(contents[k]['seo']['og_title']), 'PLANS') for k in NICHE_FILES]
     og.append(('website', c.t(website['seo']['og_kicker']), c.t(website['seo']['og_title']), 'WEB'))
     og.append(('firstring', c.t(firstring['seo']['og_kicker']), c.t(firstring['seo']['og_title']), 'PLANS'))
+    og.append((general['slug'], c.t(general['seo']['og_kicker']), c.t(general['seo']['og_title']), 'PLANS'))
     og.append(('home', c.t(home['hero']['eyebrow']), c.t(home['seo']['og_title']), None))
     return pages, og
 
