@@ -55,6 +55,8 @@
     // setup assistant (public.setup_agent_alert, 20261201100000_us_setup_agent.sql): one per kind per day, like its admin e-mail
     setup_agent_budget: 'Setup assistant: spend limit or daily budget reached', setup_agent_auth: 'Setup assistant: API key refused',
     setup_agent_down: 'Setup assistant: AI provider not answering', setup_agent_request: 'Setup assistant: the AI provider refused our request',
+    // setup assistant playbooks (public.setup_agent_set_playbook, 20261201100300): stopped for an audience we don't serve yet
+    setup_agent_excluded: 'Setup assistant: stopped, a business type we don’t serve yet (contact the owner)',
     setup_retention_run: 'Setup assistant: old conversations deleted' };
   const EVT_PREFIX = { sms: 'SMS', voice: 'Call', calendar: 'Calendar', zapier: 'Zapier', notify: 'Alert', email: 'Email', booking: 'Booking', alert: 'Alert', delivery: 'Delivery' };
   // every event type gets a label: known map, else "<area>: <type>" for runtime dotted types, else "System event"
