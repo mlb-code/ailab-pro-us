@@ -1,0 +1,453 @@
+{
+  "$comment": "Setup assistant playbooks: the registry. One playbook is chosen per conversation and only that one reaches the model. Family files hold the playbooks; this file holds how one is chosen, which audiences we do not serve, and the list of product gaps the playbooks refer to. Validated by supabase/functions/_shared/setup_playbooks_test.ts against playbook.schema.json and against the real setup rules and tenant config schema.",
+  "v": 1,
+  "updated": "2026-11-28",
+  "families": [
+    "field_emergency",
+    "field_scheduled",
+    "field_project",
+    "real_estate",
+    "advisory",
+    "appointments",
+    "independent",
+    "personal",
+    "multi_team",
+    "generic"
+  ],
+  "detection": {
+    "order": [
+      "excluded",
+      "signup_niche",
+      "business_name",
+      "opening_question",
+      "fallback"
+    ],
+    "match": "Lower-case the text. A keyword matches on word boundaries; a trailing * also matches any ending (plumb* matches plumbing and plumber). An excluded audience wins over every playbook. Among playbooks of the account's niche the longest matching keyword wins; a tie goes to the first in family order.",
+    "signup_niche": {
+      "real_estate": "real_estate_agent",
+      "home_services": null
+    },
+    "opening_question": {
+      "ask": "Before we start: what kind of work do you do? A few words is fine, like plumbing, a hair salon or bookkeeping.",
+      "hint": "For example: roofing, dog grooming, insurance agency",
+      "confirm": "Got it. I'll set this up the way {label} businesses usually need; tell me if anything doesn't fit.",
+      "from_name": "From your business name I'm guessing {label}. I'll set this up that way; tell me if that's off."
+    },
+    "fallback": "generic",
+    "on_excluded": {
+      "action": "request_help",
+      "say": "Thanks for telling me. We don't set up the receptionist for medical, therapy, veterinary, legal or debt collection offices yet, because calls to those offices are covered by special rules we can't meet today. I've asked our team to contact you about your options."
+    }
+  },
+  "prompt_block": {
+    "max_chars": 2600,
+    "$comment": "Upper size of the playbook text placed in the model's system prompt (about 650 tokens). The test builds the block for every playbook and enforces this."
+  },
+  "excluded": [
+    {
+      "id": "healthcare",
+      "label": "Medical, dental and other health practices",
+      "includes": [
+        "doctors and clinics",
+        "dentists and orthodontists (the front desk too)",
+        "chiropractors and physical therapists",
+        "optometrists",
+        "med spas",
+        "home health and hospice",
+        "pharmacies"
+      ],
+      "keywords": [
+        "medical",
+        "clinic",
+        "clinics",
+        "dental",
+        "dentist*",
+        "orthodont*",
+        "doctor*",
+        "physician*",
+        "chiropract*",
+        "physical therapy",
+        "pediatric*",
+        "urgent care",
+        "pharmacy",
+        "med spa",
+        "medspa",
+        "optometr*",
+        "dermatolog*",
+        "home health",
+        "hospice",
+        "nursing",
+        "rehab",
+        "family practice"
+      ],
+      "examples": [
+        "Smile Bright Dental",
+        "Lakeview Family Practice",
+        "Glow Med Spa"
+      ],
+      "why": "A patient's name next to an appointment at a health practice is protected health information, so even a non-clinical front desk is covered by HIPAA. Calls are recorded, transcribed and processed by several providers, and we have no business associate agreements with them. The receptionist is also built to drop health details, which is the opposite of what a clinic needs.",
+      "required_to_include": [
+        "Business associate agreements with every provider that touches a call or a transcript (AI model, telephony, hosting, database, email)",
+        "A HIPAA-ready setup at each provider, with retention and access logging we can show",
+        "A written risk analysis and a breach process",
+        "A health playbook and call rules reviewed by a health-care attorney"
+      ],
+      "evidence": "runtime/app/tenants.py: health care was removed as a niche on 2026-10-12 (no HIPAA BAAs); brain.py HEALTH_RULE and guard.scrub_health remove health details."
+    },
+    {
+      "id": "mental_health",
+      "label": "Therapy, counseling and addiction services",
+      "includes": [
+        "therapists and counselors",
+        "psychologists and psychiatrists",
+        "massage therapists who bill insurance",
+        "substance use programs"
+      ],
+      "keywords": [
+        "therap*",
+        "counseling",
+        "counselor*",
+        "psych*",
+        "mental health",
+        "behavioral health",
+        "recovery center",
+        "addiction"
+      ],
+      "examples": [
+        "Harbor Counseling Center",
+        "Mindful Path Therapy"
+      ],
+      "why": "Everything in the health entry applies, with stricter confidentiality (and federal rules for substance use records). Callers may be in crisis, and an AI line with no clinical protocol is the wrong first contact.",
+      "required_to_include": [
+        "Everything listed for health practices",
+        "A crisis protocol agreed with clinicians (for example pointing callers to 988) and tested",
+        "Rules for substance use treatment records where they apply"
+      ],
+      "evidence": "Same as healthcare. Judgment, not a legal opinion."
+    },
+    {
+      "id": "legal",
+      "label": "Law firms and legal services",
+      "includes": [
+        "attorneys and law firms",
+        "paralegal and document services",
+        "immigration consultants",
+        "bail bonds"
+      ],
+      "keywords": [
+        "law",
+        "law firm",
+        "law office*",
+        "law group",
+        "attorney*",
+        "lawyer*",
+        "legal",
+        "paralegal",
+        "immigration",
+        "bail bond*",
+        "esq"
+      ],
+      "examples": [
+        "Morgan & Reyes Law Firm",
+        "Liberty Bail Bonds",
+        "Sunrise Immigration Services"
+      ],
+      "why": "Callers describe their legal problem in the first sentence. That is confidential and may be privileged; a recorded AI line run by outside providers puts that at risk. Lawyers must supervise vendors, check conflicts before hearing details, and follow state bar rules on intake. Non-lawyer legal services add the risk of unauthorized practice of law.",
+      "required_to_include": [
+        "A confidentiality agreement written for law firms, and control over recording and retention per firm",
+        "An intake flow that takes names for a conflict check before any facts",
+        "A legal playbook and call rules reviewed against state bar ethics rules",
+        "The owner's decision that the firm, not us, is responsible for bar compliance"
+      ],
+      "evidence": "Owner decision: avoid lawyers for now. Judgment, not a legal opinion."
+    },
+    {
+      "id": "veterinary",
+      "label": "Veterinary clinics",
+      "includes": [
+        "vet clinics and animal hospitals",
+        "mobile vets"
+      ],
+      "keywords": [
+        "veterinar*",
+        "vet clinic",
+        "animal hospital",
+        "animal clinic",
+        "pet hospital"
+      ],
+      "examples": [
+        "Oak Hill Veterinary Care",
+        "Northside Animal Hospital"
+      ],
+      "why": "Not covered by HIPAA, but many calls are medical triage for an animal and the receptionist gives no medical advice. Without an emergency referral rule a caller with a poisoned dog would only get a message taken.",
+      "required_to_include": [
+        "An urgent-care rule: recognized emergency wording sends the caller to the clinic's emergency number at once",
+        "A veterinary playbook reviewed by a practicing vet",
+        "A check of state rules on veterinary records"
+      ],
+      "evidence": "runtime/app/brain.py: no medical advice; guard.py LIFE_SAFETY has no animal emergencies. Judgment."
+    },
+    {
+      "id": "collections_credit",
+      "label": "Debt collection and credit repair",
+      "includes": [
+        "collection agencies",
+        "credit repair and debt settlement"
+      ],
+      "keywords": [
+        "debt collect*",
+        "collections",
+        "collection agency",
+        "credit repair",
+        "debt relief",
+        "debt settlement"
+      ],
+      "examples": [
+        "Apex Collection Agency",
+        "FreshStart Credit Repair"
+      ],
+      "why": "Every word to a consumer is regulated (required disclosures, call times, what may be said to third parties). A general receptionist cannot meet that.",
+      "required_to_include": [
+        "A purpose-built, attorney-reviewed script and rule set",
+        "Proof of state licensing from the customer"
+      ],
+      "evidence": "Judgment, not a legal opinion."
+    }
+  ],
+  "product_gaps": [
+    {
+      "id": "trade_write",
+      "title": "Save the kind of business from the setup chat",
+      "area": [
+        "engine",
+        "sql"
+      ],
+      "size": "S",
+      "severity": "polish",
+      "summary": "The receptionist introduces the business as \"a <trade> business\". The field exists but the setup chat and the forms cannot write it, so plan customers are introduced as \"a home services business\".",
+      "evidence": "runtime/app/tenants.py Business.trade is read by brain.py; private.onboarding_patch has no key for it.",
+      "config_path": "business.trade",
+      "path_status": "exists_not_writable"
+    },
+    {
+      "id": "general_niche",
+      "title": "A third kind of account for businesses that are not trades or real estate",
+      "area": [
+        "runtime",
+        "sql",
+        "signup"
+      ],
+      "size": "L",
+      "severity": "needed",
+      "summary": "Today every account is home_services or real_estate. The home-services script asks what is wrong, then a ZIP code, then a service address, and talks about technicians and visits. Offices, shops, studios and independents need a neutral script.",
+      "evidence": "runtime/app/tenants.py Business.niche is Literal[home_services, real_estate]; brain.py _voice_prompt and _prompt; private.default_tenant_config."
+    },
+    {
+      "id": "location_mode",
+      "title": "Booking without a ZIP code or a service address",
+      "area": [
+        "runtime"
+      ],
+      "size": "M",
+      "severity": "needed",
+      "summary": "When customers come to the business or meet by phone or video, the receptionist should not ask where the caller lives. Today get_availability needs a ZIP and book_slot needs an address.",
+      "evidence": "runtime/app/brain.py tools(): get_availability.zip and book_slot.address are required.",
+      "config_path": "booking.location_mode",
+      "path_status": "missing"
+    },
+    {
+      "id": "fixed_texts_trade_wording",
+      "title": "Neutral wording for the fixed fallback sentences",
+      "area": [
+        "runtime"
+      ],
+      "size": "S",
+      "severity": "needed",
+      "summary": "Three fixed sentences are written for trades: \"Our team will give you an exact price on site\", \"A technician will check it when they arrive\" and \"connecting you with our on-call technician\".",
+      "evidence": "runtime/app/guard.py PRICE_TEXT and the advice fallback in check_reply; conversation.py URGENT_DIAL_TEXT."
+    },
+    {
+      "id": "rule_packs",
+      "title": "Profession rules the receptionist enforces on calls",
+      "area": [
+        "runtime"
+      ],
+      "size": "M",
+      "severity": "needed",
+      "summary": "The receptionist has general rules (facts only, no advice, listed prices only) and a fair housing rule that runs only for real estate accounts. Insurance, lending, accounting, property management and larger offices need their own short rule set, chosen by playbook.",
+      "evidence": "runtime/app/brain.py hard rules; guard.py check_reply applies fair_housing only when business.niche is real_estate.",
+      "config_path": "guard.rule_pack",
+      "path_status": "missing"
+    },
+    {
+      "id": "emergency_optional",
+      "title": "Let an owner say there are no urgent words",
+      "area": [
+        "engine",
+        "portal"
+      ],
+      "size": "S",
+      "severity": "polish",
+      "summary": "The setup chat and the form require at least one urgent word. The database and the receptionist accept an empty list. Until this changes the assistant suggests one or two specific phrases.",
+      "evidence": "supabase/functions/_shared/setup_rules.ts topicToData(emergency); site/start/assets/portal-b.js collect(); private.onboarding_patch accepts an empty array."
+    },
+    {
+      "id": "keyword_substring_match",
+      "title": "Match urgent words on word boundaries",
+      "area": [
+        "runtime"
+      ],
+      "size": "S",
+      "severity": "polish",
+      "summary": "Urgent words are matched as plain text anywhere in what the caller says, so a short word can fire inside another word. Playbooks suggest specific phrases to stay clear of this.",
+      "evidence": "runtime/app/guard.py detect_emergency: k.lower() in low."
+    },
+    {
+      "id": "life_safety_scope",
+      "title": "Tune the built-in 911 line per kind of business",
+      "area": [
+        "runtime"
+      ],
+      "size": "S",
+      "severity": "polish",
+      "summary": "The 911 line is triggered by fire, smoke, gas and sparks wording in every account. It misses a child or pet locked in a car and a limb on a power line, and it can fire when an insurance client reports a past fire.",
+      "evidence": "runtime/app/guard.py LIFE_SAFETY and SMOKE patterns."
+    },
+    {
+      "id": "intake_questions",
+      "title": "Questions the receptionist always asks callers, per profession",
+      "area": [
+        "runtime",
+        "sql",
+        "engine"
+      ],
+      "size": "M",
+      "severity": "polish",
+      "summary": "Real estate has switchable screening questions. Other professions have none: the receptionist collects what the caller offers. Movers, auto shops, groomers and loan officers want two or three fixed questions before booking.",
+      "evidence": "runtime/app/tenants.py RealEstate.screening is the only caller-question setting.",
+      "config_path": "intake.questions",
+      "path_status": "missing"
+    },
+    {
+      "id": "re_tenant_calls",
+      "title": "Tenant calls for property managers",
+      "area": [
+        "runtime"
+      ],
+      "size": "M",
+      "severity": "needed",
+      "summary": "The real estate script treats every caller as a buyer, seller or renter lead. A tenant reporting a repair becomes a plain message. Property managers need a maintenance intake (unit, problem, permission to enter) and rules about tenant accounts.",
+      "evidence": "runtime/app/brain.py _re_voice_prompt; qualify_lead intent enum is buyer, seller, renter, other."
+    },
+    {
+      "id": "re_agent_name_setup",
+      "title": "Ask the agent's name in the setup chat",
+      "area": [
+        "engine"
+      ],
+      "size": "S",
+      "severity": "polish",
+      "summary": "The greeting uses the agent's name when it is set. It can be set in the My receptionist tab but the setup chat does not ask for it.",
+      "evidence": "runtime/app/voice.py default_greeting; public.update_tenant_settings accepts real_estate; private.onboarding_patch does not write agent_name.",
+      "config_path": "real_estate.agent_name",
+      "path_status": "exists_not_writable"
+    },
+    {
+      "id": "departments_routing",
+      "title": "Departments: transfer, hours and alerts per team",
+      "area": [
+        "runtime",
+        "sql",
+        "engine",
+        "portal"
+      ],
+      "size": "L",
+      "severity": "blocker",
+      "summary": "One schedule, one on-call number and one list of alert contacts per account. No transfer by department or extension.",
+      "evidence": "runtime/app/tenants.py Handoff has one number; Notify has one list; Dispatch is home_services only.",
+      "config_path": "departments",
+      "path_status": "missing"
+    },
+    {
+      "id": "multi_location",
+      "title": "More than one location",
+      "area": [
+        "runtime",
+        "sql",
+        "portal"
+      ],
+      "size": "L",
+      "severity": "blocker",
+      "summary": "One address book, one area and one set of hours per account. A second location needs a second account today.",
+      "evidence": "runtime/app/tenants.py: a tenant has one Business and one Hours.",
+      "config_path": "locations",
+      "path_status": "missing"
+    },
+    {
+      "id": "staff_calendars",
+      "title": "A calendar per staff member or resource",
+      "area": [
+        "runtime",
+        "portal"
+      ],
+      "size": "M",
+      "severity": "polish",
+      "summary": "Bookings go to one calendar. Callers cannot choose a stylist, a trainer or a bay.",
+      "evidence": "runtime/app/tenants.py Booking.calendar_id is a single id.",
+      "config_path": "booking.calendars",
+      "path_status": "missing"
+    },
+    {
+      "id": "seasonal_hours",
+      "title": "Seasonal or holiday hours",
+      "area": [
+        "runtime",
+        "sql",
+        "portal"
+      ],
+      "size": "S",
+      "severity": "polish",
+      "summary": "One weekly schedule. Tax-season hours, holiday closures and summer hours are changed by hand.",
+      "evidence": "runtime/app/tenants.py Hours has seven weekdays only.",
+      "config_path": "hours_overrides",
+      "path_status": "missing"
+    },
+    {
+      "id": "personal_mode",
+      "title": "A mode for a private person's line",
+      "area": [
+        "runtime",
+        "engine"
+      ],
+      "size": "M",
+      "severity": "blocker",
+      "summary": "The greeting, the closed message and every prompt speak for a business. A private line needs a neutral greeting, strict privacy rules, a pass-through list and spam handling.",
+      "evidence": "runtime/app/voice.py default_greeting; conversation.py _user_content (\"The business is closed now\").",
+      "config_path": "business.kind",
+      "path_status": "missing"
+    },
+    {
+      "id": "plan_for_individuals",
+      "title": "A plan and price for individuals and freelancers",
+      "area": [
+        "pricing"
+      ],
+      "size": "S",
+      "severity": "polish",
+      "summary": "The three plans are sized and priced for businesses. The owner has said a cheaper plan may follow results.",
+      "evidence": "config/pricebook.json plans."
+    },
+    {
+      "id": "signup_picker",
+      "title": "Ask the kind of business at sign-up",
+      "area": [
+        "signup"
+      ],
+      "size": "S",
+      "severity": "polish",
+      "summary": "The sign-up form offers two choices. Until it offers more, the assistant detects the profession from the business name or asks one opening question.",
+      "evidence": "site/start/assets/signup.js niche radio group; config/brand.json niches.",
+      "global": true
+    }
+  ]
+}

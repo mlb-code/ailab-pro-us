@@ -1,0 +1,498 @@
+{
+  "$comment": "Setup assistant playbooks, family file. Schema: playbook.schema.json. A playbook = base merged with one entry of playbooks (objects merge key by key, lists and plain values are replaced, guardrails and gaps are joined by id). Validated by supabase/functions/_shared/setup_playbooks_test.ts.",
+  "v": 1,
+  "family": {
+    "id": "field_project",
+    "label": "Project and estimate businesses",
+    "kind": "on_site",
+    "shape": "A new caller is a lead for an estimate, not a same-day job. Collect the project facts, book the estimate, never give a number."
+  },
+  "base": {
+    "niche": "home_services",
+    "fit": "ready",
+    "gaps": [
+      "trade_write",
+      "emergency_optional",
+      "intake_questions",
+      "keyword_substring_match"
+    ],
+    "topics": {
+      "hours": {
+        "mode": "ask",
+        "ask": "When is someone usually there to answer?",
+        "hint": "For example: Mon-Fri 8 to 5, Sat 9 to 1",
+        "example": "mon-fri 8 to 5, saturday 9 to 1"
+      },
+      "alerts": {
+        "mode": "ask"
+      },
+      "tools": {
+        "mode": "optional"
+      },
+      "services": {
+        "mode": "ask",
+        "hint": "List the jobs, separated by commas",
+        "example": "weekly mowing, cleanups, mulch. tree work needs an estimate",
+        "why": "The receptionist can only book the jobs on this list. Anything else becomes a message for you."
+      },
+      "area": {
+        "mode": "ask",
+        "ask": "Where do you work? Cities or ZIP codes are fine.",
+        "hint": "For example: Plano, Frisco, 75024",
+        "example": "plano, frisco, allen, 75024",
+        "why": "Route-based work lives on the service area. Callers outside it get a polite no and you get the message."
+      },
+      "after_hours": {
+        "mode": "ask",
+        "ask": "After hours, what should happen when someone calls? Most owners in your line of work let it book the next open slot.",
+        "recommend": "after_hours:book_next_day"
+      },
+      "prices": {
+        "mode": "ask",
+        "hint": "For example: first visit is 99",
+        "example": "estimates are free, nothing else on the phone",
+        "chips": [
+          {
+            "label": "No prices on the phone",
+            "text": "No prices on the phone"
+          }
+        ],
+        "why": "It only says prices you list. For anything else it says your team will give the exact price."
+      },
+      "faq": {
+        "mode": "ask",
+        "ask": "What do callers ask you most? Give me a question and your answer. A few is plenty.",
+        "hint": "A question, then your answer",
+        "example": "do i need to be home - no. are you insured - yes"
+      },
+      "on_call": {
+        "mode": "optional",
+        "ask": "If a caller asks for a person while you're open, is there a number we should ring? We also call it if something is urgent.",
+        "chips": [
+          {
+            "label": "No, just take messages",
+            "text": "no on-call number"
+          }
+        ],
+        "why": "Without one, the receptionist takes a message and you get an alert."
+      },
+      "emergency": {
+        "mode": "optional",
+        "why": "If a caller says one of these you're alerted right away. In your line of work a short list is fine."
+      },
+      "calendar": {
+        "mode": "ask",
+        "ask": "Now your calendar, so the receptionist can book visits and estimates. Which do you use?",
+        "recommend": "calendar:google"
+      }
+    },
+    "guardrails": [
+      {
+        "id": "ai_disclosure",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Says it is an AI assistant on every call and never claims to be a person."
+      },
+      {
+        "id": "facts_only",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Answers only from the hours, services, prices and questions the owner set up. Anything else becomes a message for the owner."
+      },
+      {
+        "id": "no_unlisted_prices",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Says a price only if the owner listed it, exactly as listed. No discounts, coupons or deals."
+      },
+      {
+        "id": "no_advice",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Gives no medical, legal, financial or safety advice. If someone may be in danger it says to call 911."
+      },
+      {
+        "id": "no_false_booking",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Never says something is booked unless the calendar booking went through."
+      },
+      {
+        "id": "health_and_children",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Does not ask about health and does not save health details. Takes no personal details from a child under 13."
+      },
+      {
+        "id": "no_sensitive_numbers",
+        "layer": "setup",
+        "status": "setup_assistant",
+        "rule": "Never ask the owner for passwords, card numbers, Social Security numbers or bank details, and do not save them in any answer."
+      },
+      {
+        "id": "owner_words_only",
+        "layer": "setup",
+        "status": "setup_assistant",
+        "rule": "Suggested services, questions and urgent words are suggestions the owner accepts or edits. Never invent a price, an hour, an address, a license number or an answer."
+      },
+      {
+        "id": "specific_urgent_words",
+        "layer": "setup",
+        "status": "setup_assistant",
+        "rule": "Urgent words are matched anywhere in what a caller says, so prefer clear phrases of two or more words. Talk the owner out of everyday words like today, help or call."
+      },
+      {
+        "id": "no_arrival_promise",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Never promises an arrival time or day unless that slot was booked."
+      },
+      {
+        "id": "no_phone_quotes",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Does not price a job nobody has seen. It books the estimate or takes a message."
+      },
+      {
+        "id": "license_from_owner",
+        "layer": "setup",
+        "status": "setup_assistant",
+        "rule": "Mention a license, bond or insurance only if the owner gives the exact wording. Rules differ by state and city; we are not lawyers.",
+        "owner_flag": "If you want callers to hear that you're licensed, bonded or insured, give me the exact wording. Rules differ by state."
+      }
+    ],
+    "extra_questions": [],
+    "wished_questions": []
+  },
+  "playbooks": [
+    {
+      "id": "contractor_remodeler",
+      "label": "Contractor / remodeler",
+      "trade_label": "remodeling and general contracting",
+      "detect": {
+        "keywords": [
+          "remodel*",
+          "contractor*",
+          "construction",
+          "renovation*",
+          "builder*",
+          "kitchen and bath",
+          "kitchen & bath",
+          "flooring",
+          "painting",
+          "painter*",
+          "fencing",
+          "fence*",
+          "concrete",
+          "decks",
+          "carpentry",
+          "cabinet*"
+        ],
+        "examples": [
+          "Oakline Remodeling",
+          "Keystone Construction",
+          "ProCoat Painting"
+        ]
+      },
+      "audience": {
+        "who_calls": "Homeowners planning a kitchen, bath, addition, floor, paint job or repair after damage; current clients with a question about their job; subs and suppliers.",
+        "first_20_seconds": "Do you do this kind of project, when can someone come look, and a rough idea of cost and timing.",
+        "never": [
+          "Give a price, a price range or a timeline for a project",
+          "Tell a current client anything about schedule, change orders or payments",
+          "Say a permit is not needed"
+        ]
+      },
+      "brief": "Contractors and remodelers: the goal of a new call is a booked estimate or design consultation, never a phone price. Useful facts to collect: what kind of project, the address, rough timing, and whether they own the home. Current clients, subs and suppliers also call; those are messages for the right person. Permit, license and insurance questions are common.",
+      "topics": {
+        "services": {
+          "ask": "What should the receptionist book for you? Remodelers usually start with a free estimate visit or a design consultation, then list the kinds of projects they take.",
+          "suggest": {
+            "items": [
+              "Free estimate visit",
+              "Kitchen remodel consultation",
+              "Bathroom remodel consultation",
+              "Flooring estimate",
+              "Interior or exterior painting estimate",
+              "Deck or fence estimate",
+              "Repair visit",
+              "Addition consultation"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use these",
+              "text": "use these: Free estimate visit, Kitchen remodel consultation, Bathroom remodel consultation, Flooring estimate, Interior or exterior painting estimate, Deck or fence estimate, Repair visit, Addition consultation"
+            }
+          ]
+        },
+        "after_hours": {
+          "recommend": "after_hours:book_next_day"
+        },
+        "prices": {
+          "ask": "Should the receptionist say any prices? Most remodelers say none by phone and book the estimate instead.",
+          "price_names": [
+            "Estimate visit",
+            "Design consultation",
+            "Minimum project size"
+          ]
+        },
+        "faq": {
+          "caller_questions": [
+            "Are estimates free?",
+            "Do you do this kind of project?",
+            "How soon can you start?",
+            "Are you licensed, bonded and insured?",
+            "Do you pull permits?",
+            "Do you offer financing?",
+            "Can I see past work or references?",
+            "Is there a minimum project size?",
+            "Do you handle design too?"
+          ]
+        },
+        "emergency": {
+          "ask": "Is there anything a caller might say that you'd want to hear about right away? Contractors often pick \"water coming in\", \"inspector is here\", \"crew didn't show\". Tell me yours, or say \"use those\".",
+          "suggest": {
+            "keywords": [
+              "water coming in",
+              "something collapsed",
+              "inspector is here",
+              "crew didn't show",
+              "job site problem"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use those",
+              "text": "use these: water coming in, something collapsed, inspector is here, crew didn't show, job site problem"
+            }
+          ]
+        }
+      },
+      "extra_questions": [
+        {
+          "id": "min_size",
+          "ask": "Is there a project that's too small for you, or a minimum?",
+          "faq_q": "Is there a minimum project size?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "lead_time",
+          "ask": "How should the receptionist answer \"how soon can you start?\" without promising a date?",
+          "faq_q": "How soon can you start?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "permits",
+          "ask": "Do you handle permits and inspections?",
+          "faq_q": "Do you pull the permits?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "portfolio",
+          "ask": "Where can callers see your past work?",
+          "faq_q": "Where can I see your work?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        }
+      ],
+      "wished_questions": [
+        {
+          "gap": "intake_questions",
+          "ask": "Should the receptionist always ask the project type, rough timing and whether they own the home?"
+        }
+      ],
+      "guardrails": [
+        {
+          "id": "no_project_numbers",
+          "layer": "receptionist",
+          "status": "runtime_today",
+          "rule": "Never says a dollar price or range for a project; only prices the owner listed."
+        },
+        {
+          "id": "current_clients",
+          "layer": "receptionist",
+          "status": "runtime_general",
+          "rule": "A current client asking about schedule, changes or payments gets a message taken for the owner, marked as a current client."
+        },
+        {
+          "id": "no_permit_advice",
+          "layer": "receptionist",
+          "status": "runtime_general",
+          "rule": "Never says whether a permit, license or inspection is needed.",
+          "owner_flag": "Contractor licensing, required contract wording and deposit limits differ by state. The receptionist won't discuss them; make sure your own wording in the answers is right. This isn't legal advice."
+        }
+      ]
+    },
+    {
+      "id": "moving_company",
+      "label": "Moving company",
+      "trade_label": "moving",
+      "detect": {
+        "keywords": [
+          "moving",
+          "movers",
+          "mover",
+          "relocation"
+        ],
+        "examples": [
+          "Two Brothers Moving",
+          "Lone Star Movers",
+          "EasyGo Relocation"
+        ]
+      },
+      "audience": {
+        "who_calls": "People planning a move who are comparing two or three movers, people moving this week who need help now, and customers on move day asking where the truck is.",
+        "first_20_seconds": "Are you available on my date, a rough cost, and are you licensed and insured.",
+        "never": [
+          "Give a binding price or a total by phone",
+          "Promise a date or crew that is not booked",
+          "Discuss a damage claim; it takes the message and alerts the owner"
+        ]
+      },
+      "brief": "Moving companies: callers compare movers on date, price and trust. The useful facts are the move date, from and to cities or ZIPs, home size, stairs or elevator, and special items. Prices are hourly rates or an estimate; the receptionist never gives a binding total. Move-day calls (truck late, crew question) and damage claims are urgent messages for the owner. Licensing questions are common.",
+      "topics": {
+        "services": {
+          "ask": "What should the receptionist book for you? Movers usually start with a local move estimate, a long-distance estimate and packing.",
+          "suggest": {
+            "items": [
+              "Local move estimate",
+              "Long-distance move estimate",
+              "In-home or video estimate",
+              "Packing service",
+              "Loading or unloading help",
+              "Storage",
+              "Piano or specialty item move"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use these",
+              "text": "use these: Local move estimate, Long-distance move estimate, In-home or video estimate, Packing service, Loading or unloading help, Storage, Piano or specialty item move"
+            }
+          ]
+        },
+        "after_hours": {
+          "recommend": "after_hours:book_next_day"
+        },
+        "prices": {
+          "ask": "Should the receptionist say any prices? Moving companies often share only one or two, such as hourly rate or minimum hours.",
+          "price_names": [
+            "Hourly rate",
+            "Minimum hours",
+            "Travel fee",
+            "Packing materials"
+          ]
+        },
+        "faq": {
+          "caller_questions": [
+            "Are you available on my date?",
+            "How much will my move cost?",
+            "Are you licensed and insured?",
+            "Do you do long-distance moves?",
+            "Do you pack too?",
+            "Is there a minimum number of hours?",
+            "Do you require a deposit?",
+            "Do you move pianos or safes?",
+            "What is your cancellation policy?"
+          ]
+        },
+        "emergency": {
+          "ask": "Is there anything a caller might say that you'd want to hear about right away? Movers often pick \"movers didn't show\", \"truck is late\", \"something was damaged\". Tell me yours, or say \"use those\".",
+          "suggest": {
+            "keywords": [
+              "movers didn't show",
+              "truck is late",
+              "moving today",
+              "something was damaged",
+              "locked out of storage"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use those",
+              "text": "use these: movers didn't show, truck is late, moving today, something was damaged, locked out of storage"
+            }
+          ]
+        }
+      },
+      "extra_questions": [
+        {
+          "id": "coverage",
+          "ask": "Which cities or areas do you move from and to? For long-distance, which states?",
+          "maps_to": {
+            "topic": "area",
+            "item_key": "service_area",
+            "config_path": "business.service_area_places"
+          }
+        },
+        {
+          "id": "how_priced",
+          "ask": "How do you price: hourly with a minimum, or a flat estimate after a walkthrough? Say it the way a caller should hear it.",
+          "faq_q": "How do you price a move?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "deposit",
+          "ask": "Do you take a deposit, and what's your cancellation policy?",
+          "faq_q": "Do you require a deposit?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "licensing",
+          "ask": "What should callers hear about your license and insurance? Give exact wording and numbers if you want them said.",
+          "faq_q": "Are you licensed and insured?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        }
+      ],
+      "wished_questions": [
+        {
+          "gap": "intake_questions",
+          "ask": "Should the receptionist always ask the move date, from and to ZIP codes, home size and stairs?"
+        }
+      ],
+      "guardrails": [
+        {
+          "id": "no_binding_estimate",
+          "layer": "receptionist",
+          "status": "runtime_today",
+          "rule": "Never gives a binding estimate, a total or a guaranteed price. It says the owner's listed rates or books the estimate."
+        },
+        {
+          "id": "no_valuation_advice",
+          "layer": "receptionist",
+          "status": "runtime_general",
+          "rule": "Does not explain valuation coverage, liability limits or claims rules. It takes a message.",
+          "owner_flag": "Interstate movers have federal rules on estimates, valuation and required paperwork, and states regulate local moves. The receptionist won't explain them. If you want your USDOT or state number said, give it to me exactly. This isn't legal advice."
+        }
+      ]
+    }
+  ]
+}

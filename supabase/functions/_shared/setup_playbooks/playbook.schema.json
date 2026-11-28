@@ -1,0 +1,1019 @@
+{
+  "$comment": "Setup assistant playbooks (config/setup_playbooks). Written in the JSON Schema subset that supabase/functions/_shared/setup_schema.ts checks. FamilyFile = one family file as stored. Playbook = one playbook after its family base is merged in: this is what the engine loads for a conversation. Index = index.json. Field notes: topics.<topic>.mode: ask = ask the question; optional = ask, and a skip is fine; preset = show `suggest` as a filled-in card to confirm; skip = do not raise the topic. `ask` replaces the engine's default question; `hint` is the composer placeholder; `chips` become quick replies that send their text as the owner's own message; `suggest` is topic data in the engine's own shape (never a price, an hour or any number); `recommend` marks one option of a choice question; faq.caller_questions are questions callers ask (the owner supplies every answer); prices.price_names are names of price lines owners often share (never amounts). extra_questions map to an existing setting through maps_to. wished_questions need a product change named by `gap`. guardrails: layer receptionist = a rule on calls, layer setup = a rule for the setup assistant itself; status runtime_today = enforced by the receptionist today, runtime_general = covered in practice by its general rules, needs_runtime = needs the product change in `gap`, setup_assistant = followed while interviewing.",
+  "$defs": {
+    "Topic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "mode": {
+          "enum": [
+            "ask",
+            "optional",
+            "preset",
+            "skip"
+          ]
+        },
+        "ask": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "hint": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "example": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "why": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "chips": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "label",
+              "text"
+            ],
+            "properties": {
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              }
+            }
+          },
+          "minItems": 0,
+          "maxItems": 4
+        },
+        "suggest": {
+          "type": "object"
+        },
+        "recommend": {
+          "type": "string",
+          "pattern": "^(after_hours|calendar):[a-z_]+$"
+        },
+        "caller_questions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "minItems": 1,
+          "maxItems": 12
+        },
+        "price_names": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "minItems": 0,
+          "maxItems": 8
+        }
+      }
+    },
+    "MapsTo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "topic",
+        "item_key",
+        "config_path"
+      ],
+      "properties": {
+        "topic": {
+          "enum": [
+            "services",
+            "area",
+            "prices",
+            "re_leads",
+            "re_screening",
+            "faq",
+            "hours",
+            "after_hours",
+            "alerts",
+            "on_call",
+            "emergency",
+            "calendar",
+            "tools"
+          ]
+        },
+        "item_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "config_path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        }
+      }
+    },
+    "Guardrail": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "layer",
+        "status",
+        "rule"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{2,39}$"
+        },
+        "layer": {
+          "enum": [
+            "receptionist",
+            "setup"
+          ]
+        },
+        "status": {
+          "enum": [
+            "runtime_today",
+            "runtime_general",
+            "needs_runtime",
+            "setup_assistant"
+          ]
+        },
+        "rule": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "owner_flag": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "gap": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{2,39}$"
+        }
+      }
+    },
+    "Partial": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{2,39}$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "trade_label": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "niche": {
+          "enum": [
+            "home_services",
+            "real_estate"
+          ]
+        },
+        "fit": {
+          "enum": [
+            "ready",
+            "small_additions",
+            "not_yet"
+          ]
+        },
+        "gaps": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{2,39}$"
+          },
+          "minItems": 0,
+          "maxItems": 20
+        },
+        "detect": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "keywords",
+            "examples"
+          ],
+          "properties": {
+            "keywords": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "minItems": 0,
+              "maxItems": 40
+            },
+            "examples": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "minItems": 0,
+              "maxItems": 6
+            }
+          }
+        },
+        "audience": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "who_calls",
+            "first_20_seconds",
+            "never"
+          ],
+          "properties": {
+            "who_calls": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            "first_20_seconds": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "never": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 240
+              },
+              "minItems": 1,
+              "maxItems": 6
+            }
+          }
+        },
+        "brief": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 700
+        },
+        "topics": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [],
+          "properties": {
+            "services": {
+              "$ref": "#/$defs/Topic"
+            },
+            "area": {
+              "$ref": "#/$defs/Topic"
+            },
+            "prices": {
+              "$ref": "#/$defs/Topic"
+            },
+            "re_leads": {
+              "$ref": "#/$defs/Topic"
+            },
+            "re_screening": {
+              "$ref": "#/$defs/Topic"
+            },
+            "faq": {
+              "$ref": "#/$defs/Topic"
+            },
+            "hours": {
+              "$ref": "#/$defs/Topic"
+            },
+            "after_hours": {
+              "$ref": "#/$defs/Topic"
+            },
+            "alerts": {
+              "$ref": "#/$defs/Topic"
+            },
+            "on_call": {
+              "$ref": "#/$defs/Topic"
+            },
+            "emergency": {
+              "$ref": "#/$defs/Topic"
+            },
+            "calendar": {
+              "$ref": "#/$defs/Topic"
+            },
+            "tools": {
+              "$ref": "#/$defs/Topic"
+            }
+          }
+        },
+        "extra_questions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "ask",
+              "maps_to"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]{2,39}$"
+              },
+              "ask": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "faq_q": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "maps_to": {
+                "$ref": "#/$defs/MapsTo"
+              }
+            }
+          },
+          "minItems": 0,
+          "maxItems": 8
+        },
+        "wished_questions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "gap",
+              "ask"
+            ],
+            "properties": {
+              "gap": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]{2,39}$"
+              },
+              "ask": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            }
+          },
+          "minItems": 0,
+          "maxItems": 8
+        },
+        "guardrails": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Guardrail"
+          },
+          "minItems": 0,
+          "maxItems": 40
+        }
+      }
+    },
+    "Playbook": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "label",
+        "trade_label",
+        "niche",
+        "fit",
+        "gaps",
+        "detect",
+        "audience",
+        "brief",
+        "topics",
+        "extra_questions",
+        "wished_questions",
+        "guardrails"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{2,39}$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "trade_label": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "niche": {
+          "enum": [
+            "home_services",
+            "real_estate"
+          ]
+        },
+        "fit": {
+          "enum": [
+            "ready",
+            "small_additions",
+            "not_yet"
+          ]
+        },
+        "gaps": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{2,39}$"
+          },
+          "minItems": 0,
+          "maxItems": 20
+        },
+        "detect": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "keywords",
+            "examples"
+          ],
+          "properties": {
+            "keywords": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "minItems": 0,
+              "maxItems": 40
+            },
+            "examples": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "minItems": 0,
+              "maxItems": 6
+            }
+          }
+        },
+        "audience": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "who_calls",
+            "first_20_seconds",
+            "never"
+          ],
+          "properties": {
+            "who_calls": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            "first_20_seconds": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "never": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 240
+              },
+              "minItems": 1,
+              "maxItems": 6
+            }
+          }
+        },
+        "brief": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 700
+        },
+        "topics": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [],
+          "properties": {
+            "services": {
+              "$ref": "#/$defs/Topic"
+            },
+            "area": {
+              "$ref": "#/$defs/Topic"
+            },
+            "prices": {
+              "$ref": "#/$defs/Topic"
+            },
+            "re_leads": {
+              "$ref": "#/$defs/Topic"
+            },
+            "re_screening": {
+              "$ref": "#/$defs/Topic"
+            },
+            "faq": {
+              "$ref": "#/$defs/Topic"
+            },
+            "hours": {
+              "$ref": "#/$defs/Topic"
+            },
+            "after_hours": {
+              "$ref": "#/$defs/Topic"
+            },
+            "alerts": {
+              "$ref": "#/$defs/Topic"
+            },
+            "on_call": {
+              "$ref": "#/$defs/Topic"
+            },
+            "emergency": {
+              "$ref": "#/$defs/Topic"
+            },
+            "calendar": {
+              "$ref": "#/$defs/Topic"
+            },
+            "tools": {
+              "$ref": "#/$defs/Topic"
+            }
+          }
+        },
+        "extra_questions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "ask",
+              "maps_to"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]{2,39}$"
+              },
+              "ask": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "faq_q": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "maps_to": {
+                "$ref": "#/$defs/MapsTo"
+              }
+            }
+          },
+          "minItems": 0,
+          "maxItems": 8
+        },
+        "wished_questions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "gap",
+              "ask"
+            ],
+            "properties": {
+              "gap": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]{2,39}$"
+              },
+              "ask": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            }
+          },
+          "minItems": 0,
+          "maxItems": 8
+        },
+        "guardrails": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Guardrail"
+          },
+          "minItems": 0,
+          "maxItems": 40
+        }
+      }
+    },
+    "FamilyFile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "$comment",
+        "v",
+        "family",
+        "base",
+        "playbooks"
+      ],
+      "properties": {
+        "$comment": {
+          "type": "string"
+        },
+        "v": {
+          "const": 1
+        },
+        "family": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "label",
+            "kind",
+            "shape"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{2,39}$"
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "kind": {
+              "enum": [
+                "on_site",
+                "at_location",
+                "office_or_remote",
+                "leads",
+                "message_desk",
+                "unknown"
+              ]
+            },
+            "shape": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            }
+          }
+        },
+        "base": {
+          "$ref": "#/$defs/Partial"
+        },
+        "playbooks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Partial"
+          },
+          "minItems": 1,
+          "maxItems": 20
+        }
+      }
+    },
+    "Gap": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "area",
+        "size",
+        "severity",
+        "summary",
+        "evidence"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{2,39}$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "area": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "engine",
+              "runtime",
+              "sql",
+              "signup",
+              "portal",
+              "pricing"
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 6
+        },
+        "size": {
+          "enum": [
+            "S",
+            "M",
+            "L"
+          ]
+        },
+        "severity": {
+          "enum": [
+            "polish",
+            "needed",
+            "blocker"
+          ]
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "evidence": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "config_path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "path_status": {
+          "enum": [
+            "missing",
+            "exists_not_writable"
+          ]
+        },
+        "global": {
+          "type": "boolean"
+        }
+      }
+    },
+    "Excluded": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "label",
+        "includes",
+        "keywords",
+        "examples",
+        "why",
+        "required_to_include",
+        "evidence"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{2,39}$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "includes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "minItems": 1,
+          "maxItems": 12
+        },
+        "keywords": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "minItems": 1,
+          "maxItems": 40
+        },
+        "examples": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "minItems": 1,
+          "maxItems": 6
+        },
+        "why": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 700
+        },
+        "required_to_include": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "minItems": 1,
+          "maxItems": 8
+        },
+        "evidence": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        }
+      }
+    },
+    "Index": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "$comment",
+        "v",
+        "updated",
+        "families",
+        "detection",
+        "prompt_block",
+        "excluded",
+        "product_gaps"
+      ],
+      "properties": {
+        "$comment": {
+          "type": "string"
+        },
+        "v": {
+          "const": 1
+        },
+        "updated": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 10
+        },
+        "families": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{2,39}$"
+          },
+          "minItems": 1,
+          "maxItems": 30
+        },
+        "detection": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "order",
+            "match",
+            "signup_niche",
+            "opening_question",
+            "fallback",
+            "on_excluded"
+          ],
+          "properties": {
+            "order": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "minItems": 1,
+              "maxItems": 8
+            },
+            "match": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 600
+            },
+            "signup_niche": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "real_estate",
+                "home_services"
+              ],
+              "properties": {
+                "real_estate": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "home_services": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            },
+            "opening_question": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "ask",
+                "hint",
+                "confirm",
+                "from_name"
+              ],
+              "properties": {
+                "ask": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                },
+                "hint": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "confirm": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                },
+                "from_name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                }
+              }
+            },
+            "fallback": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{2,39}$"
+            },
+            "on_excluded": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "action",
+                "say"
+              ],
+              "properties": {
+                "action": {
+                  "const": "request_help"
+                },
+                "say": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 600
+                }
+              }
+            }
+          }
+        },
+        "prompt_block": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "max_chars",
+            "$comment"
+          ],
+          "properties": {
+            "max_chars": {
+              "type": "integer",
+              "minimum": 500,
+              "maximum": 6000
+            },
+            "$comment": {
+              "type": "string"
+            }
+          }
+        },
+        "excluded": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Excluded"
+          },
+          "minItems": 0,
+          "maxItems": 20
+        },
+        "product_gaps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Gap"
+          },
+          "minItems": 0,
+          "maxItems": 60
+        }
+      }
+    }
+  }
+}

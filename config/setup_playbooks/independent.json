@@ -177,11 +177,14 @@
           "headshot*",
           "portrait*",
           "film studio",
-          "drone"
+          "drone",
+          "wedding photograph*",
+          "wedding videograph*"
         ],
         "examples": [
           "Golden Hour Photography",
-          "Riverbend Photo & Film"
+          "Riverbend Photo & Film",
+          "Ever After Wedding Photography"
         ]
       },
       "audience": {

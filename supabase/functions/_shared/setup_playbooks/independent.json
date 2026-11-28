@@ -1,0 +1,641 @@
+{
+  "$comment": "Setup assistant playbooks, family file. Schema: playbook.schema.json. A playbook = base merged with one entry of playbooks (objects merge key by key, lists and plain values are replaced, guardrails and gaps are joined by id). Validated by supabase/functions/_shared/setup_playbooks_test.ts.",
+  "v": 1,
+  "family": {
+    "id": "independent",
+    "label": "Creative, event and independent professionals",
+    "kind": "office_or_remote",
+    "shape": "One person or a small crew whose phone rings while they're working. Capture the lead with the date and the project in one line, book a call, and never quote or hold a date."
+  },
+  "base": {
+    "niche": "home_services",
+    "fit": "small_additions",
+    "gaps": [
+      "general_niche",
+      "location_mode",
+      "fixed_texts_trade_wording",
+      "trade_write",
+      "emergency_optional",
+      "intake_questions",
+      "keyword_substring_match"
+    ],
+    "topics": {
+      "hours": {
+        "mode": "ask",
+        "ask": "When do you want calls answered as \"open\"? Outside those hours callers hear that you're closed.",
+        "hint": "For example: Mon-Fri 9 to 6",
+        "example": "weekdays 10 to 6"
+      },
+      "alerts": {
+        "mode": "ask"
+      },
+      "tools": {
+        "mode": "optional"
+      },
+      "services": {
+        "mode": "ask",
+        "hint": "List what people book, separated by commas",
+        "example": "intro call, portrait session, wedding consult",
+        "why": "The receptionist can only book what's on this list. Anything else becomes a message for you."
+      },
+      "area": {
+        "mode": "optional",
+        "ask": "Is there an area you work in or travel to? Cities or ZIP codes are fine, or say skip if it doesn't matter.",
+        "hint": "For example: Denver, Boulder",
+        "example": "denver metro, will travel",
+        "chips": [
+          {
+            "label": "Skip, anywhere",
+            "text": "skip"
+          }
+        ]
+      },
+      "after_hours": {
+        "mode": "ask",
+        "ask": "Outside those hours, what should happen when someone calls? Most independents let it book the next open slot so they never miss a lead.",
+        "recommend": "after_hours:book_next_day"
+      },
+      "prices": {
+        "mode": "ask",
+        "hint": "For example: sessions start at 250",
+        "example": "no prices on the phone, i send a guide",
+        "chips": [
+          {
+            "label": "No prices on the phone",
+            "text": "No prices on the phone"
+          }
+        ],
+        "why": "It only says prices you list, exactly as you list them. For anything else it offers a call with you."
+      },
+      "faq": {
+        "mode": "ask",
+        "ask": "What do callers ask you most? Give me a question and your answer. A few is plenty.",
+        "hint": "A question, then your answer",
+        "example": "are you available june 14 - i'll check and call back. do you travel - yes"
+      },
+      "on_call": {
+        "mode": "optional",
+        "ask": "If a caller asks for you in person while you're open, should we ring a number? Many solo owners say no and take messages, since the receptionist is covering their own phone.",
+        "chips": [
+          {
+            "label": "No, just take messages",
+            "text": "no on-call number"
+          }
+        ],
+        "why": "If your business line already rings your mobile, a second number isn't needed."
+      },
+      "emergency": {
+        "mode": "optional",
+        "why": "If a caller says one of these you're alerted right away. A short list, or none, is fine."
+      },
+      "calendar": {
+        "mode": "ask",
+        "ask": "Now your calendar, so the receptionist can book calls and sessions. Which do you use?",
+        "recommend": "calendar:google"
+      }
+    },
+    "guardrails": [
+      {
+        "id": "ai_disclosure",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Says it is an AI assistant on every call and never claims to be a person."
+      },
+      {
+        "id": "facts_only",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Answers only from the hours, services, prices and questions the owner set up. Anything else becomes a message for the owner."
+      },
+      {
+        "id": "no_unlisted_prices",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Says a price only if the owner listed it, exactly as listed. No discounts, coupons or deals."
+      },
+      {
+        "id": "no_advice",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Gives no medical, legal, financial or safety advice. If someone may be in danger it says to call 911."
+      },
+      {
+        "id": "no_false_booking",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Never says something is booked unless the calendar booking went through."
+      },
+      {
+        "id": "health_and_children",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Does not ask about health and does not save health details. Takes no personal details from a child under 13."
+      },
+      {
+        "id": "no_sensitive_numbers",
+        "layer": "setup",
+        "status": "setup_assistant",
+        "rule": "Never ask the owner for passwords, card numbers, Social Security numbers or bank details, and do not save them in any answer."
+      },
+      {
+        "id": "owner_words_only",
+        "layer": "setup",
+        "status": "setup_assistant",
+        "rule": "Suggested services, questions and urgent words are suggestions the owner accepts or edits. Never invent a price, an hour, an address, a license number or an answer."
+      },
+      {
+        "id": "specific_urgent_words",
+        "layer": "setup",
+        "status": "setup_assistant",
+        "rule": "Urgent words are matched anywhere in what a caller says, so prefer clear phrases of two or more words. Talk the owner out of everyday words like today, help or call."
+      },
+      {
+        "id": "no_date_hold",
+        "layer": "receptionist",
+        "status": "runtime_general",
+        "rule": "Never says a date is available or held. It notes the date and books a call or takes a message."
+      },
+      {
+        "id": "no_scope_or_quote",
+        "layer": "receptionist",
+        "status": "runtime_general",
+        "rule": "Does not scope or quote custom work. It collects one or two lines about the project and books the call."
+      }
+    ],
+    "extra_questions": [],
+    "wished_questions": []
+  },
+  "playbooks": [
+    {
+      "id": "photographer",
+      "label": "Photographer or videographer",
+      "trade_label": "photography",
+      "detect": {
+        "keywords": [
+          "photo*",
+          "videograph*",
+          "headshot*",
+          "portrait*",
+          "film studio",
+          "drone",
+          "wedding photograph*",
+          "wedding videograph*"
+        ],
+        "examples": [
+          "Golden Hour Photography",
+          "Riverbend Photo & Film",
+          "Ever After Wedding Photography"
+        ]
+      },
+      "audience": {
+        "who_calls": "Couples and families checking a date and a price, businesses needing headshots or product shots, and current clients asking when their photos will be ready.",
+        "first_20_seconds": "Are you available on my date, what are your packages, and how do I book.",
+        "never": [
+          "Say a date is free or hold it",
+          "Quote a custom package",
+          "Promise a delivery date for photos",
+          "Discuss rights or usage beyond the owner's answer"
+        ]
+      },
+      "brief": "Photographers and videographers: the call is about a date, a style and a package. The receptionist cannot see whether a wedding date is free, so it notes the date, the kind of shoot and the place, then books a consult call. Owners usually share a starting price or send a guide. Clients waiting for their gallery get the owner's stated timeline or a message. A shoot happening today or tomorrow is the only real urgency.",
+      "topics": {
+        "services": {
+          "ask": "What should the receptionist book for you? Photographers usually list things like intro call, wedding consultation, portrait session.",
+          "suggest": {
+            "items": [
+              "Intro call",
+              "Wedding consultation",
+              "Portrait session",
+              "Headshot session",
+              "Family session",
+              "Event coverage consult",
+              "Commercial shoot consult"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use these",
+              "text": "use these: Intro call, Wedding consultation, Portrait session, Headshot session, Family session, Event coverage consult, Commercial shoot consult"
+            }
+          ]
+        },
+        "prices": {
+          "ask": "Should the receptionist say any prices? Photographers often share only one or two, such as portrait session or headshot session.",
+          "price_names": [
+            "Portrait session",
+            "Headshot session",
+            "Wedding packages start at",
+            "Mini session"
+          ]
+        },
+        "faq": {
+          "caller_questions": [
+            "Are you available on my date?",
+            "What are your packages and prices?",
+            "How do I book you?",
+            "Do you travel?",
+            "When will I get my photos?",
+            "Do you require a deposit?",
+            "Do you do video too?",
+            "Do you have a studio?",
+            "Can I see more of your work?"
+          ]
+        },
+        "emergency": {
+          "ask": "Is there anything a caller might say that you'd want to hear about right away? Photographers often pick \"wedding is tomorrow\", \"event is today\", \"photographer didn't show\". Tell me yours, or say \"use those\".",
+          "suggest": {
+            "keywords": [
+              "wedding is tomorrow",
+              "event is today",
+              "photographer didn't show",
+              "shoot is today",
+              "running late"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use those",
+              "text": "use these: wedding is tomorrow, event is today, photographer didn't show, shoot is today, running late"
+            }
+          ]
+        }
+      },
+      "extra_questions": [
+        {
+          "id": "booking_how",
+          "ask": "How does someone lock in a date: a contract, a deposit? One sentence.",
+          "faq_q": "How do I book you?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "delivery",
+          "ask": "How long until clients get their photos or film?",
+          "faq_q": "When will I get my photos?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "portfolio",
+          "ask": "Where should callers look to see your work and prices?",
+          "faq_q": "Where can I see your work?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        }
+      ],
+      "wished_questions": [
+        {
+          "gap": "intake_questions",
+          "ask": "Should the receptionist always ask the date, the kind of shoot and the location?"
+        }
+      ],
+      "guardrails": []
+    },
+    {
+      "id": "event_services",
+      "label": "Event services",
+      "trade_label": "event services",
+      "detect": {
+        "keywords": [
+          "event*",
+          "dj",
+          "djs",
+          "cater*",
+          "wedding*",
+          "party rental*",
+          "tent rental*",
+          "florist*",
+          "flowers",
+          "balloon*",
+          "photo booth*",
+          "bartend*",
+          "venue",
+          "banquet*",
+          "bounce house*",
+          "entertainment"
+        ],
+        "examples": [
+          "Soundwave DJ & Lighting",
+          "Savory Table Catering",
+          "Big Top Party Rentals"
+        ]
+      },
+      "audience": {
+        "who_calls": "People planning a wedding, a party or a company event who are checking date, price and what's included; current customers with a change; and on event day, a customer or venue with a problem right now.",
+        "first_20_seconds": "Are you available on my date, how much for my headcount, and what's included.",
+        "never": [
+          "Say a date is available or hold it",
+          "Quote an event without the owner's price list",
+          "Promise anything about allergies or special diets",
+          "Confirm a change to a booked event; it takes a message"
+        ]
+      },
+      "brief": "Event services (DJs, caterers, rentals, florists, planners, venues): the facts that matter are the event date, the kind of event, the place and the headcount. The receptionist cannot see date availability, so it books a consult or takes a message with those facts. Event-day calls are the real emergencies: a late truck, a missing order, a no-show. For caterers, allergy and diet questions get only the owner's exact answer, never a promise that food is safe.",
+      "topics": {
+        "services": {
+          "ask": "What should the receptionist book for you? Event businesses usually list things like event consultation, tasting appointment, venue tour.",
+          "suggest": {
+            "items": [
+              "Event consultation",
+              "Tasting appointment",
+              "Venue tour",
+              "Quote call",
+              "Rental pickup or delivery booking",
+              "Final details meeting"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use these",
+              "text": "use these: Event consultation, Tasting appointment, Venue tour, Quote call, Rental pickup or delivery booking, Final details meeting"
+            }
+          ]
+        },
+        "prices": {
+          "ask": "Should the receptionist say any prices? Event businesses often share only one or two, such as consultation or tasting.",
+          "price_names": [
+            "Consultation",
+            "Tasting",
+            "Delivery fee",
+            "Minimum order"
+          ]
+        },
+        "faq": {
+          "caller_questions": [
+            "Are you available on my date?",
+            "How much does it cost?",
+            "What's included?",
+            "Do you require a deposit?",
+            "How far do you travel?",
+            "Is there a minimum?",
+            "What is your cancellation policy?",
+            "Can you handle allergies or special diets?",
+            "Are you insured?",
+            "How far ahead should I book?"
+          ]
+        },
+        "emergency": {
+          "ask": "Is there anything a caller might say that you'd want to hear about right away? Event businesses often pick \"event is today\", \"event is tonight\", \"didn't show up\". Tell me yours, or say \"use those\".",
+          "suggest": {
+            "keywords": [
+              "event is today",
+              "event is tonight",
+              "didn't show up",
+              "order is wrong",
+              "truck is late",
+              "power went out"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use those",
+              "text": "use these: event is today, event is tonight, didn't show up, order is wrong, truck is late, power went out"
+            }
+          ],
+          "mode": "ask"
+        },
+        "on_call": {
+          "mode": "ask",
+          "ask": "On an event day, what number should we call if a customer or venue has a problem? While you're open it's also who we ring if a caller asks for a person.",
+          "chips": [
+            {
+              "label": "No on-call number",
+              "text": "No on-call number"
+            }
+          ],
+          "why": "Event-day problems can't wait for an email."
+        },
+        "area": {
+          "mode": "ask",
+          "ask": "How far do you travel? Cities or ZIP codes are fine.",
+          "hint": "For example: Nashville, Franklin, Brentwood",
+          "example": "nashville and 40 miles around: franklin, murfreesboro"
+        }
+      },
+      "extra_questions": [
+        {
+          "id": "minimums",
+          "ask": "Is there a minimum order, headcount or hours?",
+          "faq_q": "Is there a minimum?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "deposit",
+          "ask": "What deposit do you take, and what's the cancellation policy?",
+          "faq_q": "Do you require a deposit?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "allergy",
+          "ask": "If you serve food: what exactly should callers hear about allergies and special diets? The receptionist will say only this.",
+          "faq_q": "Can you handle allergies or special diets?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "day_of",
+          "ask": "Who should a customer or venue reach on the day of an event if something goes wrong?",
+          "faq_q": "Who do I contact on the day of my event?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        }
+      ],
+      "wished_questions": [
+        {
+          "gap": "intake_questions",
+          "ask": "Should the receptionist always ask the event date, the kind of event, the place and the headcount?"
+        }
+      ],
+      "guardrails": [
+        {
+          "id": "allergy_wording",
+          "layer": "receptionist",
+          "status": "runtime_general",
+          "rule": "For allergy and diet questions it gives only the owner's exact answer and never says food is safe for someone.",
+          "owner_flag": "Allergy answers should be exactly what your kitchen can stand behind. The receptionist won't add to them."
+        },
+        {
+          "id": "no_alcohol_talk",
+          "layer": "receptionist",
+          "status": "runtime_general",
+          "rule": "Does not answer questions about serving alcohol, licenses or age checks beyond the owner's answer."
+        },
+        {
+          "id": "event_day_urgent",
+          "layer": "receptionist",
+          "status": "runtime_general",
+          "rule": "On the day of an event, a problem call is taken as an urgent message and the owner is alerted. It never promises a fix or a refund."
+        }
+      ]
+    },
+    {
+      "id": "freelancer",
+      "label": "Freelancer or independent professional",
+      "trade_label": "independent professional",
+      "detect": {
+        "keywords": [
+          "freelanc*",
+          "design*",
+          "web develop*",
+          "developer*",
+          "copywrit*",
+          "writer",
+          "editor",
+          "marketing",
+          "translator*",
+          "virtual assistant",
+          "notary",
+          "interior design*",
+          "architect*",
+          "engineer*",
+          "surveyor*",
+          "appraiser*",
+          "inspector*",
+          "home inspection*"
+        ],
+        "examples": [
+          "Nova Web Design",
+          "J. Carter Copywriting",
+          "Sunrise Mobile Notary"
+        ]
+      },
+      "audience": {
+        "who_calls": "Prospects with a project who want to know if you do it, what it costs and when you're free; current clients with a change or a deadline; recruiters and vendors.",
+        "first_20_seconds": "Do you do this kind of work, are you available, and what's your rate.",
+        "never": [
+          "Scope or quote a project",
+          "Promise a start date or a deadline",
+          "Talk about another client's work",
+          "Agree to a change on a current project"
+        ]
+      },
+      "brief": "Freelancers and independents: you are the business, and the receptionist covers the phone while you work. It asks what the project is in a sentence, the timing and how to reach the caller, then books an intro call or takes a message. It never scopes, quotes or agrees to deadlines. Current clients get a message marked as a client. Spam and sales calls are common; they get a short message taken, nothing more.",
+      "topics": {
+        "services": {
+          "ask": "What should the receptionist book for you? Freelancers usually list things like intro call, project discussion, client check-in call.",
+          "suggest": {
+            "items": [
+              "Intro call",
+              "Project discussion",
+              "Client check-in call"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use these",
+              "text": "use these: Intro call, Project discussion, Client check-in call"
+            }
+          ]
+        },
+        "prices": {
+          "ask": "Should the receptionist say any prices? Freelancers often share only one or two, such as intro call or hourly rate.",
+          "price_names": [
+            "Intro call",
+            "Hourly rate",
+            "Day rate",
+            "Minimum project"
+          ]
+        },
+        "faq": {
+          "caller_questions": [
+            "Do you do this kind of work?",
+            "What's your rate?",
+            "Are you taking new projects?",
+            "How soon could you start?",
+            "Can I see samples?",
+            "Do you work with clients in my industry?",
+            "How do you bill?"
+          ]
+        },
+        "emergency": {
+          "ask": "Is there anything a caller might say that you'd want to hear about right away? Freelancers often pick \"deadline today\", \"site is down\", \"launch is today\". Tell me yours, or say \"use those\".",
+          "suggest": {
+            "keywords": [
+              "deadline today",
+              "site is down",
+              "launch is today",
+              "need it today"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use those",
+              "text": "use these: deadline today, site is down, launch is today, need it today"
+            }
+          ]
+        }
+      },
+      "extra_questions": [
+        {
+          "id": "what",
+          "ask": "In a sentence or two, what do you do and who for? This is what a new caller hears.",
+          "faq_q": "What do you do?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "availability",
+          "ask": "How should the receptionist answer \"are you taking new projects?\"",
+          "faq_q": "Are you taking new projects?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "samples",
+          "ask": "Where can callers see your work?",
+          "faq_q": "Where can I see samples?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        }
+      ],
+      "wished_questions": [],
+      "guardrails": [
+        {
+          "id": "client_confidential",
+          "layer": "receptionist",
+          "status": "runtime_general",
+          "rule": "Never names or discusses the owner's other clients or projects."
+        },
+        {
+          "id": "notary_scope",
+          "layer": "setup",
+          "status": "setup_assistant",
+          "rule": "If the owner is a notary, inspector, appraiser, architect or engineer, keep answers to booking and fees the owner states. Do not save anything that explains a document, a law or a finding.",
+          "owner_flag": "If your work is licensed (notary, inspection, appraisal, design), the receptionist only books and repeats the fees you state. Notaries: it will never explain or advise on a document. This isn't legal advice."
+        }
+      ]
+    }
+  ]
+}

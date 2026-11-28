@@ -1,0 +1,271 @@
+{
+  "$comment": "Setup assistant playbooks, family file. Schema: playbook.schema.json. A playbook = base merged with one entry of playbooks (objects merge key by key, lists and plain values are replaced, guardrails and gaps are joined by id). Validated by supabase/functions/_shared/setup_playbooks_test.ts.",
+  "v": 1,
+  "family": {
+    "id": "personal",
+    "label": "A private person's own line",
+    "kind": "message_desk",
+    "shape": "A careful message-taker for one person. No booking, no prices, no business facts; privacy is the whole job."
+  },
+  "base": {
+    "niche": "home_services",
+    "fit": "not_yet",
+    "gaps": [],
+    "topics": {},
+    "guardrails": [],
+    "extra_questions": [],
+    "wished_questions": []
+  },
+  "playbooks": [
+    {
+      "id": "private_individual",
+      "label": "A private person's own line",
+      "trade_label": "personal line",
+      "detect": {
+        "keywords": [
+          "personal line",
+          "personal use",
+          "private line",
+          "my own phone",
+          "just me",
+          "family line",
+          "not a business"
+        ],
+        "examples": [
+          "personal line for Dana Whitfield"
+        ]
+      },
+      "audience": {
+        "who_calls": "Friends, family, a school or a doctor's office, delivery drivers, contractors, recruiters, and a lot of sales, robocalls and scam callers.",
+        "first_20_seconds": "Is this the right person, can I leave a message, when will they call back.",
+        "never": [
+          "Say where the owner is, whether they are home or away, their address, their schedule or any other number",
+          "Confirm personal details to a caller who claims to be a bank, the government, a carrier or tech support",
+          "Agree to anything, give a code, or acknowledge a debt on the owner's behalf",
+          "Say why the owner can't answer"
+        ]
+      },
+      "brief": "A private person, not a business: the receptionist is a careful message-taker. It gets who is calling, a call-back number and one line about why, and promises nothing. It never reveals where the owner is, their schedule, address or other numbers, and never confirms personal details to anyone. Callers claiming to be a bank, the government or tech support get a message taken and nothing confirmed. No booking, no prices.",
+      "topics": {
+        "services": {
+          "mode": "preset",
+          "ask": "A personal line doesn't book jobs, so I've set the one thing callers can ask for: a call back. OK?",
+          "suggest": {
+            "items": [
+              "Call back"
+            ]
+          },
+          "why": "The receptionist needs at least one thing on this list. For a personal line, a call back is enough."
+        },
+        "area": {
+          "mode": "skip"
+        },
+        "hours": {
+          "mode": "ask",
+          "ask": "When are you usually reachable? Outside those hours callers hear that you're unavailable and can leave a message. It never says why.",
+          "hint": "For example: every day 8 to 8",
+          "example": "every day 9 to 8"
+        },
+        "after_hours": {
+          "mode": "ask",
+          "ask": "Outside those hours, what should happen when someone calls? For a personal line I'd take a message.",
+          "recommend": "after_hours:message_only"
+        },
+        "prices": {
+          "mode": "preset",
+          "ask": "There are no prices on a personal line, so I've set that to none. OK?",
+          "suggest": {
+            "mention": false,
+            "items": []
+          }
+        },
+        "faq": {
+          "mode": "ask",
+          "ask": "A personal line needs only one or two answers. For example: when do you usually call people back? Give me the question and your answer.",
+          "hint": "A question, then your answer",
+          "example": "when will they call back - usually the same day",
+          "caller_questions": [
+            "When will I get a call back?",
+            "Can I leave a message?",
+            "Is there a better way to reach them?",
+            "Can I send a text instead?"
+          ]
+        },
+        "alerts": {
+          "mode": "ask"
+        },
+        "on_call": {
+          "mode": "optional",
+          "ask": "Is there a second number we should ring when something is urgent, like a partner or a family member? Only add one if that person agreed.",
+          "chips": [
+            {
+              "label": "No second number",
+              "text": "no on-call number"
+            }
+          ],
+          "why": "Without one, urgent calls still reach you right away as an alert."
+        },
+        "emergency": {
+          "mode": "optional",
+          "ask": "Is there anything a caller might say that you'd want to hear about right away? People often pick \"it's an emergency\" and \"calling from the school\". Tell me yours, or say \"use those\".",
+          "suggest": {
+            "keywords": [
+              "it's an emergency",
+              "it's urgent",
+              "been in an accident",
+              "calling from the school"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use those",
+              "text": "use these: it's an emergency, it's urgent, been in an accident, calling from the school"
+            }
+          ],
+          "why": "If a caller says one of these you're alerted right away. Anyone in danger is told to call 911 first."
+        },
+        "calendar": {
+          "mode": "ask",
+          "ask": "Do you want callers to be able to book time on your calendar, or just leave messages? For a personal line I'd take messages only.",
+          "recommend": "calendar:messages_only"
+        },
+        "tools": {
+          "mode": "skip"
+        }
+      },
+      "extra_questions": [
+        {
+          "id": "callback",
+          "ask": "When do you usually return calls? The receptionist will say exactly this and promise nothing more.",
+          "faq_q": "When will I get a call back?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        }
+      ],
+      "wished_questions": [
+        {
+          "gap": "personal_mode",
+          "ask": "How should the receptionist greet callers: with your name, or just \"you've reached this number\"?"
+        },
+        {
+          "gap": "personal_mode",
+          "ask": "Who should always be put straight through to you (family, a school)?"
+        },
+        {
+          "gap": "personal_mode",
+          "ask": "Should unknown callers who won't say why they're calling be dropped without a message?"
+        }
+      ],
+      "guardrails": [
+        {
+          "id": "ai_disclosure",
+          "layer": "receptionist",
+          "status": "runtime_today",
+          "rule": "Says it is an AI assistant on every call and never claims to be a person."
+        },
+        {
+          "id": "facts_only",
+          "layer": "receptionist",
+          "status": "runtime_today",
+          "rule": "Answers only from the hours, services, prices and questions the owner set up. Anything else becomes a message for the owner."
+        },
+        {
+          "id": "no_unlisted_prices",
+          "layer": "receptionist",
+          "status": "runtime_today",
+          "rule": "Says a price only if the owner listed it, exactly as listed. No discounts, coupons or deals."
+        },
+        {
+          "id": "no_advice",
+          "layer": "receptionist",
+          "status": "runtime_today",
+          "rule": "Gives no medical, legal, financial or safety advice. If someone may be in danger it says to call 911."
+        },
+        {
+          "id": "no_false_booking",
+          "layer": "receptionist",
+          "status": "runtime_today",
+          "rule": "Never says something is booked unless the calendar booking went through."
+        },
+        {
+          "id": "health_and_children",
+          "layer": "receptionist",
+          "status": "runtime_today",
+          "rule": "Does not ask about health and does not save health details. Takes no personal details from a child under 13."
+        },
+        {
+          "id": "no_sensitive_numbers",
+          "layer": "setup",
+          "status": "setup_assistant",
+          "rule": "Never ask the owner for passwords, card numbers, Social Security numbers or bank details, and do not save them in any answer."
+        },
+        {
+          "id": "owner_words_only",
+          "layer": "setup",
+          "status": "setup_assistant",
+          "rule": "Suggested services, questions and urgent words are suggestions the owner accepts or edits. Never invent a price, an hour, an address, a license number or an answer."
+        },
+        {
+          "id": "specific_urgent_words",
+          "layer": "setup",
+          "status": "setup_assistant",
+          "rule": "Urgent words are matched anywhere in what a caller says, so prefer clear phrases of two or more words. Talk the owner out of everyday words like today, help or call."
+        },
+        {
+          "id": "whereabouts",
+          "layer": "receptionist",
+          "status": "needs_runtime",
+          "rule": "Never says where the owner is, whether they are home, away or travelling, when they will be back, their address or any other number.",
+          "owner_flag": "Today the receptionist is written for businesses: it greets with the name you signed up with and says \"the business is closed\". A personal mode that hides more is on our list.",
+          "gap": "personal_mode"
+        },
+        {
+          "id": "no_confirming_identity",
+          "layer": "receptionist",
+          "status": "needs_runtime",
+          "rule": "Never confirms the owner's full name, birthday, address, employer, family members or account details to a caller, whoever they say they are.",
+          "gap": "personal_mode"
+        },
+        {
+          "id": "impersonators",
+          "layer": "receptionist",
+          "status": "needs_runtime",
+          "rule": "A caller claiming to be a bank, the IRS, Medicare, a utility, tech support or a carrier gets a message taken. Nothing is confirmed, no code is read out, nothing is agreed.",
+          "gap": "personal_mode"
+        },
+        {
+          "id": "no_commitments",
+          "layer": "receptionist",
+          "status": "runtime_general",
+          "rule": "Never agrees to a purchase, an appointment, a payment or a debt on the owner's behalf."
+        },
+        {
+          "id": "recording_notice",
+          "layer": "setup",
+          "status": "setup_assistant",
+          "rule": "Tell the owner every caller hears that they are speaking with an AI assistant and that the call may be recorded and transcribed, including friends and family.",
+          "owner_flag": "Everyone who calls, including friends and family, hears that an AI assistant is answering and that the call may be recorded and transcribed. That notice can't be switched off."
+        },
+        {
+          "id": "no_private_facts_saved",
+          "layer": "setup",
+          "status": "setup_assistant",
+          "rule": "Do not save home address, travel plans, family members' names or daily routine as answers, even if the owner offers them."
+        }
+      ],
+      "niche": "home_services",
+      "fit": "not_yet",
+      "gaps": [
+        "personal_mode",
+        "general_niche",
+        "fixed_texts_trade_wording",
+        "emergency_optional",
+        "plan_for_individuals",
+        "keyword_substring_match"
+      ]
+    }
+  ]
+}

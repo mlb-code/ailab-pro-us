@@ -8,7 +8,9 @@ Also writes site/CNAME = brand.json "domain" (GitHub Pages custom domain), then 
 (tools/asset_version.py) so pages never point at an old copy.
 Also: supabase/functions/_shared/{pricing,quote_view}.mjs -> site/assets/ (one pricing + public-view module for server, admin, quote mock),
       supabase/functions/_shared/setup_contract.json -> site/assets/setup_contract.json (setup assistant contract, portal + iOS),
-      runtime/app/tenant_schema.json -> site/assets/tenant_schema.json (tenant config validation in the portal/admin, B7).
+      runtime/app/tenant_schema.json -> site/assets/tenant_schema.json (tenant config validation in the portal/admin, B7),
+      config/setup_playbooks/*.json -> supabase/functions/_shared/setup_playbooks/ (setup assistant playbooks; setup_playbooks.ts
+      imports them statically so the hosted function bundle carries them; a stale extra file there is drift too).
 
 usage:
   python3 tools/sync_config.py           validate, then write copies
@@ -35,6 +37,8 @@ MODULES = [('supabase/functions/_shared/pricing.mjs', ['site/assets/pricing.mjs'
            ('runtime/app/tenant_schema.json', ['site/assets/tenant_schema.json']),
            # setup assistant (2026-12-01): the request/response contract of the setup-agent function, for the portal + iOS
            ('supabase/functions/_shared/setup_contract.json', ['site/assets/setup_contract.json'])]
+# Folders copied file by file (every *.json of the source): source -> target. Same drift check, plus extra files in the target.
+DIRS = [('config/setup_playbooks', 'supabase/functions/_shared/setup_playbooks')]
 BRAND_REQUIRED = ['name', 'domain', 'site_url', 'support_email', 'senders', 'claude', 'niches', 'disclaimers']
 
 
@@ -173,6 +177,31 @@ def main(argv):
                 with open(dst, 'wb') as fh:
                     fh.write(src)
                 print(f'wrote   {rel}')
+    for src_rel, dst_rel in DIRS:
+        src_dir, dst_dir = os.path.join(ROOT, src_rel), os.path.join(ROOT, dst_rel)
+        names = sorted(n for n in os.listdir(src_dir) if n.endswith('.json'))
+        for n in names:
+            src, dst = read(os.path.join(src_dir, n)), os.path.join(dst_dir, n)
+            rel = os.path.relpath(dst, ROOT)
+            if os.path.exists(dst) and read(dst) == src:
+                print(f'ok      {rel}')
+            elif check:
+                drift += 1
+                print(f'DRIFT   {rel} ({"missing" if not os.path.exists(dst) else "differs from " + src_rel + "/" + n})')
+            else:
+                os.makedirs(dst_dir, exist_ok=True)
+                with open(dst, 'wb') as fh:
+                    fh.write(src)
+                print(f'wrote   {rel}')
+        extra = sorted(n for n in (os.listdir(dst_dir) if os.path.isdir(dst_dir) else []) if n.endswith('.json') and n not in names)
+        for n in extra:
+            rel = os.path.relpath(os.path.join(dst_dir, n), ROOT)
+            if check:
+                drift += 1
+                print(f'DRIFT   {rel} (not in {src_rel})')
+            else:
+                os.remove(os.path.join(dst_dir, n))
+                print(f'removed {rel}')
     # GitHub Pages custom domain, derived from brand.json
     cname = (json.loads(read(os.path.join(ROOT, 'config', 'brand.json')))['domain'].strip() + '\n').encode()
     dst = os.path.join(ROOT, 'site', 'CNAME')

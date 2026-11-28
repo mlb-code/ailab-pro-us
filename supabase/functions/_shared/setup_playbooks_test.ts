@@ -9,14 +9,14 @@
 //   contract    chips and hints fit the composer limits of setup_contract.json
 //   detection   keywords are unique, every example business resolves to its own playbook, excluded audiences win
 //   cost        the text one playbook adds to the model's system prompt stays under index.json prompt_block.max_chars
-// The three helpers below (resolvePlaybook, detectPlaybook, playbookBlock) are the reference for the engine change described
-// in the internal design note (setup-agent-playbooks-design-2026-11-28): the engine can lift them as they are.
+// The engine's helpers (resolvePlaybook, detectPlaybook, playbookBlock) live in setup_playbooks.ts and are tested here.
 // deno-lint-ignore-file no-explicit-any
 import {
   AFTER_HOURS, ALL_TOPICS, DATA_TOPICS, emptyProv, ITEM_PATHS, type Niche, provenance, SKIPPABLE, type Snapshot, type Topic, TOPIC_ITEM, TOPIC_KEYS,
   topicsFor, topicToData,
 } from "./setup_rules.ts";
 import { SETUP_TURN_SCHEMA } from "./setup_prompt.ts";
+import { customerText, detectPlaybook as detectIn, INDEX as SHIPPED_INDEX, ownerFlags, playbookBlock, PLAYBOOKS as SHIPPED, resolvePlaybook, topicPlan } from "./setup_playbooks.ts";
 import { validate } from "./setup_schema.ts";
 import { assert, eq } from "./test_util.ts";
 
@@ -28,58 +28,9 @@ const TENANT = readJson(new URL("../../../runtime/app/tenant_schema.json", impor
 const CONTRACT = readJson(new URL("./setup_contract.json", import.meta.url));
 const check = (def: string, v: unknown) => validate(SCHEMA.$defs[def], v, SCHEMA);
 
-// ------------------------------------------------------------------ reference helpers (what the engine needs)
-const BY_ID = new Set(["guardrails"]);          // lists joined by id (a playbook entry replaces a base entry with the same id)
-const JOINED = new Set(["gaps"]);               // lists joined, no duplicates
-/** base + one playbook entry: objects merge key by key, lists and plain values are replaced, guardrails and gaps are joined. */
-export function resolvePlaybook(base: any, entry: any): any {
-  const merge = (a: any, b: any, key = ""): any => {
-    if (Array.isArray(a) && Array.isArray(b)) {
-      if (JOINED.has(key)) return [...new Set([...a, ...b])];
-      if (BY_ID.has(key)) return [...a.filter((x) => !b.some((y) => y.id === x.id)), ...b];
-      return structuredClone(b);
-    }
-    if (a && b && typeof a === "object" && typeof b === "object" && !Array.isArray(a) && !Array.isArray(b)) {
-      const out: any = structuredClone(a);
-      for (const [k, v] of Object.entries(b)) out[k] = k in a ? merge(a[k], v, k) : structuredClone(v);
-      return out;
-    }
-    return structuredClone(b);
-  };
-  return merge(base, entry);
-}
-const rx = (kw: string) => {
-  const esc = kw.replace(/\*$/, "").replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
-  return new RegExp(`(^|[^a-z0-9])${esc}${kw.endsWith("*") ? "[a-z]*" : ""}(?![a-z0-9])`);
-};
-const hits = (text: string, kws: string[]) => kws.filter((k) => rx(k).test(text.toLowerCase()));
-/** excluded audience first; then the longest keyword among playbooks of the account's niche; else the niche default; else null
- *  (= ask the opening question; an unmatched answer falls back to index.detection.fallback). */
-export function detectPlaybook(text: string, niche: Niche, index: any, playbooks: any[]): { kind: "excluded" | "playbook" | "none"; id: string | null } {
-  for (const ex of index.excluded) if (hits(text, ex.keywords).length) return { kind: "excluded", id: ex.id };
-  let best: { id: string; len: number } | null = null;
-  for (const p of playbooks.filter((x) => x.niche === niche)) {
-    for (const k of hits(text, p.detect.keywords)) if (!best || k.length > best.len) best = { id: p.id, len: k.length };
-  }
-  if (best) return { kind: "playbook", id: best.id };
-  const dflt = index.detection.signup_niche[niche];
-  return dflt ? { kind: "playbook", id: dflt } : { kind: "none", id: null };
-}
-const IN_SYSTEM_PROMPT = new Set(["no_sensitive_numbers", "owner_words_only"]);   // already said by SETUP_SYSTEM (NEVER, TRUTHFULNESS)
-/** The only playbook text the MODEL sees (one playbook per conversation, as a second cached system block). Questions, chips,
- *  presets, recommendations and the owner heads-ups (owner_flag, shown by the server as notices) cost no model tokens. */
-export function playbookBlock(p: any): string {
-  const t = p.topics, line = (label: string, v: string[] | undefined) => (v && v.length ? `${label}: ${v.join(" | ")}` : "");
-  const rules = (layer: string) => p.guardrails.filter((g: any) => g.layer === layer);
-  return [
-    `PLAYBOOK: ${p.label}`,
-    p.brief,
-    line("Callers often ask (offer two or three at a time; save only what the owner answers, in the owner's words)", t.faq?.caller_questions),
-    line("Also ask during questions and answers, one at a time", p.extra_questions.map((x: any) => x.ask)),
-    line("Price lines owners here often share (names only; never suggest an amount)", t.prices?.price_names),
-    line("Your rules for this business", rules("setup").filter((g: any) => !IN_SYSTEM_PROMPT.has(g.id)).map((g: any) => g.rule)),
-  ].filter(Boolean).join("\n");
-}
+// ------------------------------------------------------------------ the engine's helpers (setup_playbooks.ts, lifted from this file)
+// (2026-11-28 integration: resolvePlaybook, detectPlaybook and playbookBlock moved to setup_playbooks.ts unchanged; the module
+// reads the synced copies in _shared/setup_playbooks/, this test reads config/ and checks the two are the same.)
 
 // ------------------------------------------------------------------ load
 const FAMILIES: Array<{ file: string; doc: any }> = INDEX.families.map((f: string) => ({ file: `${f}.json`, doc: readJson(new URL(`${f}.json`, DIR)) }));
@@ -295,15 +246,15 @@ Deno.test("playbooks: keywords belong to one audience; examples resolve to their
   for (const p of PLAYBOOKS) {
     for (const name of p.detect.examples) {
       const want = p.detect.keywords.length ? { kind: "playbook", id: p.id } : { kind: "none", id: null };   // the fallback has no keywords
-      eq(detectPlaybook(name, p.niche, INDEX, PLAYBOOKS), want, `"${name}" (${p.niche})`);
+      eq(detectIn(name, p.niche), want, `"${name}" (${p.niche})`);
     }
     if (p.id !== INDEX.detection.fallback) assert(p.detect.keywords.length >= 3 && p.detect.examples.length >= 1, `${p.id}: keywords and an example`);
   }
   for (const ex of INDEX.excluded) for (const name of ex.examples) {
-    for (const niche of ["home_services", "real_estate"] as Niche[]) eq(detectPlaybook(name, niche, INDEX, PLAYBOOKS), { kind: "excluded", id: ex.id }, `"${name}"`);
+    for (const niche of ["home_services", "real_estate"] as Niche[]) eq(detectIn(name, niche), { kind: "excluded", id: ex.id }, `"${name}"`);
   }
   // spot checks: the owner's answer to "what kind of work do you do?", and near misses
-  const hs = (t: string) => detectPlaybook(t, "home_services", INDEX, PLAYBOOKS).id, re = (t: string) => detectPlaybook(t, "real_estate", INDEX, PLAYBOOKS).id;
+  const hs = (t: string) => detectIn(t, "home_services").id, re = (t: string) => detectIn(t, "real_estate").id;
   eq(hs("we do lawn care and mowing"), "landscaping");            // "lawn" is not "law"
   eq(hs("I'm a mortgage broker"), "mortgage_broker");
   eq(hs("insurance agency, mostly auto and home"), "insurance_agent");
@@ -329,4 +280,34 @@ Deno.test("playbooks: one playbook adds a bounded block to the model's prompt", 
     assert(block.includes(p.brief) && !block.includes("undefined"), `${p.id}: block is well formed`);
   }
   assert(worst > 600, "blocks carry real content");
+});
+
+// ------------------------------------------------------------------ what the function ships (2026-11-28 integration)
+Deno.test("playbooks: the function bundle carries exactly config/setup_playbooks (synced copies, statically imported)", () => {
+  eq(SHIPPED_INDEX, INDEX, "_shared/setup_playbooks/index.json = config/setup_playbooks/index.json (python3 tools/sync_config.py)");
+  eq(SHIPPED, PLAYBOOKS, "the module's merged playbooks = the ones built here from config/");
+  const src = Deno.readTextFileSync(new URL("./setup_playbooks.ts", import.meta.url));
+  for (const f of INDEX.families) assert(src.includes(`from "./setup_playbooks/${f}.json" with { type: "json" }`), `${f}.json is imported with a literal specifier`);
+});
+
+Deno.test("playbooks: nothing the server shows from a playbook carries a price, a time or a phone number", () => {
+  const TOPICS = Object.keys(SCHEMA.$defs.Partial.properties.topics.properties) as Topic[];
+  let shown = 0, dropped = 0;
+  for (const p of PLAYBOOKS) {
+    for (const t of TOPICS) {
+      const plan = topicPlan(p, t);
+      if (!plan) continue;
+      for (const s of [plan.ask, plan.hint, plan.why, ...plan.chips.flatMap((c) => [c.label, c.text])]) {
+        if (s === null) continue;
+        shown++;
+        assert(!/\$/.test(s) && !/\d/.test(s.replace(/\b911\b/g, "")), `${p.id}.${t}: "${s.slice(0, 60)}" reaches the customer with a number`);
+      }
+      for (const raw of [p.topics[t].ask, p.topics[t].hint, p.topics[t].why]) if (raw && customerText(raw) === null) dropped++;
+    }
+    for (const f of ownerFlags(p)) assert(f.length <= NOTICE_MAX && !/\d/.test(f.replace(/\b911\b/g, "")), `${p.id}: owner flag "${f.slice(0, 40)}"`);
+  }
+  assert(shown > 500, `the playbooks still say most things (${shown} strings shown)`);
+  assert(dropped > 0 && dropped < 100, `hints with an example number fall back to today's wording (${dropped})`);
+  eq(customerText("For example: haircut is 35"), null); eq(customerText("Mon-Fri 9 to 5"), null); eq(customerText("call (713) 555-0100"), null);
+  eq(customerText("Tell them to call 911 first."), "Tell them to call 911 first.");
 });
