@@ -108,8 +108,10 @@ check('/ above the fold: "Meet FirstRing" button only once', _hero.count('>Meet 
 # Audiences (2026-11-28): the yellow FirstRing tile names who it is for, trades first, each a link to its own page
 _for = re.search(r'<p class="feat__for small">(.*?)</p>', _hero, re.S)
 _for_links = re.findall(r'href="([^"]+)"', _for.group(1)) if _for else []
-check(f'/ FirstRing tile links the three audience pages, home services first ({_for_links})',
-      _for_links == ['/home-services/', '/real-estate/', '/business/'] and all(f'{u.strip("/")}/index.html' in pages for u in _for_links))
+# /business/ ships dark (brand.json general_business.page_public false): the tile shows the two audiences; with the switch on, three
+_want = ['/home-services/', '/real-estate/'] + (['/business/'] if ctx.brand['general_business']['page_public'] is True else [])
+check(f'/ FirstRing tile links the audience pages of this build ({len(_want)}), home services first ({_for_links})',
+      _for_links == _want and all(f'{u.strip("/")}/index.html' in pages for u in _for_links))
 check('/ and /firstring/ in the sitemap', all(f'{ctx.site_url}{p}</loc>' in pages['sitemap.xml'] for p in ('/', '/firstring/')))
 for rel, h in (('index.html', house), ('firstring/index.html', fr)):
     v = vis(h)
@@ -202,15 +204,40 @@ check('/website/: WEB price card kept, bundle card replaced by "Add FirstRing fr
       and f'Add FirstRing from {ctx.tokens["from_price"]}/mo' in web and 'href="/firstring/#pricing"' in web)
 check('/ home page has a contact email (mailto) for the payment provider review', f'href="mailto:{ctx.brand["support_email"]}"' in house)
 
+def pages_with_brand(mut):
+    orig = bl.load
+    def patched(p):
+        data = orig(p)
+        if os.path.abspath(p) == os.path.join(bl.ROOT, 'config', 'brand.json'):
+            data = copy.deepcopy(data)
+            mut(data)
+        return data
+    bl.load = patched
+    try:
+        return bl.build(bl.Ctx())[0]
+    finally:
+        bl.load = orig
+
+
 # Other businesses (/business/, 2026-11-28): the general account type. Own page, own sign-up parameter (niche=general),
 # in the sitemap with its canonical and OG image; no trade framing; an honest "not for" list; no marketing to the
 # professions held until counsel reviews their call rules; setup by chat only when brand.json setup_agent.enabled is true.
 gen = pages['business/index.html']
 gv = vis(gen)
 gen_c = json.load(open(os.path.join(bl.CONTENT, 'general.json'), encoding='utf-8'))
-check('/business/ in the sitemap', f'<loc>{ctx.site_url}/business/</loc>' in pages['sitemap.xml'])
+# Shipped dark (brand.json general_business.page_public false, 2026-11-28): the page builds (sign-up by direct link works),
+# but noindex, not in the sitemap, and no page links to it. The ON state is checked below with the switch flipped in memory.
+check('brand.json general_business.page_public is off (shipped state)', ctx.brand['general_business']['page_public'] is False)
+dark = pages_with_brand(lambda b: b['general_business'].update(page_public=False))   # the dark state, whatever brand.json says
+check('dark: /business/ not in the sitemap', '/business/' not in dark['sitemap.xml'])
+check('dark: /business/ carries noindex', '<meta name="robots" content="noindex, nofollow">' in dark['business/index.html'])
+_linking = sorted(rel for rel, h in dark.items() if rel.endswith('.html') and 'href="/business/"' in h)
+check(f'dark: no page links to /business/ ({_linking})', not _linking)
+check('dark: the footer still lists the two audiences', all('>For home services</a>' in h and '>For real estate agents</a>' in h and '>For other businesses</a>' not in h
+                                                          for rel, h in dark.items() if rel.endswith('.html')))
+check('sign-up with niche=general does not depend on the switch (signup.js never reads page_public)',
+      'page_public' not in open(os.path.join(bl.SITE, 'start', 'assets', 'signup.js'), encoding='utf-8').read())
 check('/business/ canonical + og:url', f'<link rel="canonical" href="{ctx.site_url}/business/">' in gen and f'<meta property="og:url" content="{ctx.site_url}/business/">' in gen)
-check('/business/ indexable', '<meta name="robots" content="index, follow' in gen)
 check('/business/ OG image exists', 'content="' + ctx.site_url + '/assets/og/business.png"' in gen and os.path.exists(os.path.join(bl.SITE, 'assets', 'og', 'business.png')))
 check('/business/ in tools/urls-landing.txt (overflow gate)', 'http://localhost:8787/business/' in open(os.path.join(bl.ROOT, 'tools', 'urls-landing.txt')).read().split())
 _starts = re.findall(r'href="(/start/\?[^"]*)"', gen)
@@ -242,20 +269,21 @@ for rel, h in pages.items():
         check(f'{rel}: no setup-by-chat promise with the flag off', not CHAT_RX.search(vis(h)))
 
 
-def pages_with_brand(mut):
-    orig = bl.load
-    def patched(p):
-        data = orig(p)
-        if os.path.abspath(p) == os.path.join(bl.ROOT, 'config', 'brand.json'):
-            data = copy.deepcopy(data)
-            mut(data)
-        return data
-    bl.load = patched
-    try:
-        return bl.build(bl.Ctx())[0]
-    finally:
-        bl.load = orig
-
+# /business/ public (general_business.page_public true): the sitemap entry, indexable, the home tile's third link and the
+# footer link on every page; nothing else changes, and its sign-up links still carry niche=general.
+pub = pages_with_brand(lambda b: b['general_business'].update(page_public=True))
+pg = pub['business/index.html']
+check('public: /business/ in the sitemap', f'<loc>{ctx.site_url}/business/</loc>' in pub['sitemap.xml'])
+check('public: /business/ indexable', '<meta name="robots" content="index, follow' in pg)
+_phero = re.search(r'<section class="hero hero--house">.*?</section>', pub['index.html'], re.S).group(0)
+_pfor = re.findall(r'href="([^"]+)"', re.search(r'<p class="feat__for small">(.*?)</p>', _phero, re.S).group(1))
+check(f'public: / FirstRing tile links the three audience pages, home services first ({_pfor})', _pfor == ['/home-services/', '/real-estate/', '/business/'])
+check('public: every page\'s footer links /business/', all('<li><a href="/business/">For other businesses</a></li>' in h for rel, h in pub.items() if rel.endswith('.html')))
+check('public: /business/ sign-up links carry niche=general', len(re.findall(r'href="/start/\?[^"]*&amp;niche=general"', pg)) == 3)
+_strip = lambda h: h.replace('<li><a href="/business/">For other businesses</a></li>', '').replace('<meta name="robots" content="index, follow, max-image-preview:large">', '<meta name="robots" content="noindex, nofollow">')
+check('public: the switch changes only the links, the sitemap, the tile and the robots line',
+      all(_strip(pub[rel]) == _strip(dark[rel]) for rel in dark if rel.endswith('.html') and rel != 'index.html')
+      and re.sub(r'<p class="feat__for small">.*?</p>', '', _strip(pub['index.html']), flags=re.S) == re.sub(r'<p class="feat__for small">.*?</p>', '', _strip(dark['index.html']), flags=re.S))
 
 on = pages_with_brand(lambda b: b['setup_agent'].update(enabled=True))
 ov = vis(on['business/index.html'])

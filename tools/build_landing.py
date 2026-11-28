@@ -303,7 +303,7 @@ def footer(c, year):
         return h.replace('{support_email}', mail).replace('{video_call}', video_call_href(c))
 
     def links(ls):
-        return '<ul>' + ''.join(f'<li><a href="{esc(href(x["href"]))}">{c.h(x["label"])}</a></li>' for x in ls) + '</ul>'
+        return '<ul>' + ''.join(f'<li><a href="{esc(href(x["href"]))}">{c.h(x["label"])}</a></li>' for x in public_links(c, ls)) + '</ul>'
 
     socials = ''.join(
         f'<a class="footer__social" href="{esc(u)}" rel="noopener" aria-label="{esc(SOCIAL_ICONS[k][0])}">'
@@ -1282,6 +1282,19 @@ def firstring_page(c, fr, contents, year, *, path='/firstring/'):
     return '\n'.join(body)
 
 
+def general_public(c):
+    """True only when config/brand.json general_business.page_public is true. Off (shipped): /business/ still builds (sign-up
+    with niche=general works by direct link) but carries noindex, is left out of the sitemap, and no other page links to it
+    (the home tile and the footer show the two audiences). Flipping it without a rebuild fails --check (make qa-fast)."""
+    return (c.brand.get('general_business') or {}).get('page_public') is True
+
+
+def public_links(c, ls):
+    """A link list without the general-business page while that page is dark (general_public(c) false)."""
+    dark = None if general_public(c) else getattr(c, 'general_path', None)
+    return [x for x in ls if not dark or x.get('href') != dark]
+
+
 def setup_agent_mode(c):
     """'on' only when config/brand.json setup_agent.enabled is true (the portal's AI setup chat, the same flag the portal
     reads from /assets/brand.json), else 'off'. Copy that promises setup by chat is chosen with this at build time, so the
@@ -1328,7 +1341,7 @@ def general_page(c, g, year):
     contents = {key: g}
     d = g['demo']
     body = [
-        head(c, title=title, desc=desc, path=path, og_image=f'/assets/og/{g["slug"]}.png', og_title=c.t(seo['og_title']), jsonld=ld),
+        head(c, title=title, desc=desc, path=path, index=general_public(c), og_image=f'/assets/og/{g["slug"]}.png', og_title=c.t(seo['og_title']), jsonld=ld),
         nav(c, path, {'label': cta_label, 'href': cta_href}),
         '<main id="main" class="m-compact">',
         f'''<section class="hero"><div class="wrap hero__grid">
@@ -1423,8 +1436,8 @@ def house_page(c, h, year, *, signup_href, path='/'):
     # who FirstRing is for (2026-11-28): one line of links to the audience pages, trades first
     fo = f.get('for') or {}
     for_line = ''
-    if fo.get('links'):
-        ls = [f'<a href="{esc(x["href"])}">{c.h(x["label"])}</a>' for x in fo['links']]
+    if public_links(c, fo.get('links') or []):
+        ls = [f'<a href="{esc(x["href"])}">{c.h(x["label"])}</a>' for x in public_links(c, fo['links'])]
         joined = ls[0] if len(ls) == 1 else ', '.join(ls[:-1]) + ' and ' + ls[-1]
         for_line = f'<p class="feat__for small">{c.h(fo["lead"])} {joined}.</p>'
     feature = f'''<article class="t t--sun feat{'' if card else ' feat--tall'}">
@@ -1585,6 +1598,7 @@ def build(c):
     home = load(os.path.join(CONTENT, 'home.json'))
     firstring = load(os.path.join(CONTENT, 'firstring.json'))
     general = load(os.path.join(CONTENT, 'general.json'))
+    c.general_path = general['path']   # left out of the footer, the home tile and the sitemap while the page is dark
     c.reviews = load(os.path.join(CONTENT, 'reviews.json'))
     year = c.pb.get('updated', '2026')[:4]
     pages = {
@@ -1597,6 +1611,8 @@ def build(c):
         'demo/index.html': demo_page(c, contents, year),
     }
     indexed = ['/', '/firstring/', '/home-services/', '/real-estate/', general['path'], '/website/', '/demo/']
+    if not general_public(c):
+        indexed.remove(general['path'])
     pages['sitemap.xml'] = sitemap(c, indexed)
     pages['robots.txt'] = robots(c)
     og = [(contents[k]['slug'], c.t(contents[k]['seo']['og_kicker']), c.t(contents[k]['seo']['og_title']), 'PLANS') for k in NICHE_FILES]

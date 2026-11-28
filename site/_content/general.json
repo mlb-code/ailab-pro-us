@@ -90,7 +90,7 @@
     "fit_title": "A good fit",
     "fit": [
       "Appointment businesses: salons and barbers, pet groomers, fitness studios, tutors, auto repair shops",
-      "Independent pros: photographers, event services, consultants, freelancers",
+      "Independent pros: photographers, event services, coaches, freelancers",
       "Studios and local shops where customers call to ask, book or reach you"
     ],
     "others": {
@@ -158,7 +158,7 @@
   "faq": [
     {
       "q": "Is it right for my kind of business?",
-      "a": "If customers call you to book, ask a question or reach you, most likely yes: salons and barbers, pet groomers, fitness studios, tutors, auto repair shops, photographers, event services, consultants, freelancers and local shops. It isn't for health, therapy, legal, veterinary or debt collection offices yet. Home services and real estate have their own pages."
+      "a": "If customers call you to book, ask a question or reach you, most likely yes: salons and barbers, pet groomers, fitness studios, tutors, auto repair shops, photographers, event services, coaches, freelancers and local shops. It isn't for health, therapy, legal, veterinary or debt collection offices yet. Home services and real estate have their own pages."
     },
     {
       "q": "Will it ask my callers for an address?",
