@@ -10,10 +10,7 @@
   "base": {
     "niche": "real_estate",
     "fit": "ready",
-    "gaps": [
-      "emergency_optional",
-      "keyword_substring_match"
-    ],
+    "gaps": [],
     "topics": {
       "hours": {
         "mode": "ask",
@@ -97,7 +94,7 @@
         "id": "specific_urgent_words",
         "layer": "setup",
         "status": "setup_assistant",
-        "rule": "Urgent words are matched anywhere in what a caller says, so prefer clear phrases of two or more words. Talk the owner out of everyday words like today, help or call."
+        "rule": "Urgent words are matched as whole words or phrases anywhere in what a caller says, so prefer clear phrases of two or more words. Talk the owner out of everyday words like today, help or call."
       },
       {
         "id": "fair_housing",
@@ -333,7 +330,10 @@
           "rule": "If the owner wants a license number or brokerage name said, save it exactly as given. Advertising rules for licensees differ by state.",
           "owner_flag": "Many states require your brokerage name in advertising and have rules on what assistants may say. Keep answers factual. This isn't legal advice."
         }
-      ]
+      ],
+      "life_safety": "words",
+      "location_mode": "customer_site",
+      "call_rules": []
     },
     {
       "id": "property_manager",
@@ -564,6 +564,11 @@
           "rule": "Does not tell a tenant a repair is not an emergency or can wait. It takes the report and alerts the right person.",
           "gap": "rule_packs"
         }
+      ],
+      "life_safety": "words",
+      "location_mode": "customer_site",
+      "call_rules": [
+        "fair_housing"
       ]
     }
   ]

@@ -10,10 +10,7 @@
   "base": {
     "niche": "home_services",
     "fit": "ready",
-    "gaps": [
-      "trade_write",
-      "keyword_substring_match"
-    ],
+    "gaps": [],
     "topics": {
       "hours": {
         "mode": "ask",
@@ -136,7 +133,7 @@
         "id": "specific_urgent_words",
         "layer": "setup",
         "status": "setup_assistant",
-        "rule": "Urgent words are matched anywhere in what a caller says, so prefer clear phrases of two or more words. Talk the owner out of everyday words like today, help or call."
+        "rule": "Urgent words are matched as whole words or phrases anywhere in what a caller says, so prefer clear phrases of two or more words. Talk the owner out of everyday words like today, help or call."
       },
       {
         "id": "no_arrival_promise",
@@ -303,7 +300,10 @@
           "ask": "Should the receptionist always ask whether the water is shut off?"
         }
       ],
-      "guardrails": []
+      "guardrails": [],
+      "life_safety": "words",
+      "location_mode": "customer_site",
+      "call_rules": []
     },
     {
       "id": "hvac",
@@ -439,7 +439,10 @@
           "ask": "Should the receptionist always ask the system's age and brand?"
         }
       ],
-      "guardrails": []
+      "guardrails": [],
+      "life_safety": "words",
+      "location_mode": "customer_site",
+      "call_rules": []
     },
     {
       "id": "electrical",
@@ -568,7 +571,10 @@
         }
       ],
       "wished_questions": [],
-      "guardrails": []
+      "guardrails": [],
+      "life_safety": "words",
+      "location_mode": "customer_site",
+      "call_rules": []
     },
     {
       "id": "roofing",
@@ -709,7 +715,10 @@
           "status": "setup_assistant",
           "rule": "Do not save answers that promise insurance will pay, a free roof, or a covered deductible. Suggest wording about what the roofer does instead."
         }
-      ]
+      ],
+      "life_safety": "words",
+      "location_mode": "customer_site",
+      "call_rules": []
     },
     {
       "id": "garage_door",
@@ -835,7 +844,10 @@
         }
       ],
       "wished_questions": [],
-      "guardrails": []
+      "guardrails": [],
+      "life_safety": "words",
+      "location_mode": "customer_site",
+      "call_rules": []
     },
     {
       "id": "appliance_repair",
@@ -968,7 +980,10 @@
           "ask": "Should the receptionist always ask the brand and what the appliance is doing?"
         }
       ],
-      "guardrails": []
+      "guardrails": [],
+      "life_safety": "words",
+      "location_mode": "customer_site",
+      "call_rules": []
     },
     {
       "id": "locksmith",
@@ -1123,7 +1138,10 @@
       ],
       "gaps": [
         "life_safety_scope"
-      ]
+      ],
+      "life_safety": "words",
+      "location_mode": "customer_site",
+      "call_rules": []
     }
   ]
 }

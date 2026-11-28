@@ -64,10 +64,15 @@ const rx = (kw: string) => {
 };
 const hits = (text: string, kws: string[]) => kws.filter((k) => rx(k).test(text.toLowerCase()));
 const excludedHit = (text: string): string | null => (INDEX.excluded as any[]).find((ex) => hits(text, ex.keywords).length)?.id ?? null;
-/** The playbook of the account's niche with the longest matching keyword (ties: family order), or null. */
+/** The playbooks an account can run on: a real-estate account stays on the real-estate ones (the database never moves it);
+ *  a home-services or general account picks among the home-services and general ones (the setup chat moves it between the two
+ *  account types with the profession: setup_account.ts). */
+export const poolOf = (niche: Niche): string[] => (niche === "real_estate" ? ["real_estate"] : ["home_services", "general"]);
+/** The playbook of the account's pool with the longest matching keyword (ties: family order), or null. */
 function keywordHit(text: string, niche: Niche): string | null {
   let best: { id: string; len: number } | null = null;
-  for (const p of PLAYBOOKS.filter((x) => x.niche === niche)) {
+  const pool = poolOf(niche);
+  for (const p of PLAYBOOKS.filter((x) => pool.includes(x.niche))) {
     for (const k of hits(text, p.detect.keywords)) if (!best || k.length > best.len) best = { id: p.id, len: k.length };
   }
   return best?.id ?? null;
@@ -85,18 +90,23 @@ export function detectPlaybook(text: string, niche: Niche): { kind: "excluded" |
 /** The playbook an unmatched answer gets: the niche default (real estate), else the generic fallback. */
 export const fallbackFor = (niche: Niche): string => INDEX.detection.signup_niche[niche] || INDEX.detection.fallback;
 
-export type Choice = { kind: "excluded"; id: string } | { kind: "playbook"; id: string; source: "signup_niche" | "business_name" } | { kind: "ask" };
+export type Choice = { kind: "excluded"; id: string }
+  | { kind: "playbook"; id: string; source: "signup_niche" | "business_name" | "fallback"; from?: "name" | "trade" } | { kind: "ask" };
 /** From what sign-up already told us (business name, business.trade, niche). An excluded word in the NAME stops the setup only
  *  when no playbook keyword matches too: "Smile Bright Dental" stops, "Drain Doctor" is asked the opening question, and that
- *  answer is checked for excluded audiences first again. */
+ *  answer is checked for excluded audiences first again. A general account whose sign-up "What kind of business?" answer
+ *  matches no playbook gets the generic one at once (the owner already told us; we don't ask again). */
 export function chooseFromProfile(name: string, trade: string, niche: Niche): Choice {
-  const text = [name, trade].filter((x) => String(x ?? "").trim()).join(" · ");
+  const t = String(trade ?? "").trim();
+  const text = [name, t].filter((x) => String(x ?? "").trim()).join(" · ");
   const ex = excludedHit(text), hit = keywordHit(text, niche);
   if (ex && !hit) return { kind: "excluded", id: ex };
   if (ex) return { kind: "ask" };
-  if (hit) return { kind: "playbook", id: hit, source: "business_name" };
+  if (hit) return { kind: "playbook", id: hit, source: "business_name", from: t && keywordHit(t, niche) === hit ? "trade" : "name" };
   const dflt = INDEX.detection.signup_niche[niche];
-  return dflt ? { kind: "playbook", id: dflt, source: "signup_niche" } : { kind: "ask" };
+  if (dflt) return { kind: "playbook", id: dflt, source: "signup_niche" };
+  if (niche === "general" && /\p{L}{3}/u.test(t)) return { kind: "playbook", id: INDEX.detection.fallback, source: "fallback", from: "trade" };
+  return { kind: "ask" };
 }
 /** The owner's answer to the opening question: excluded first, then keywords, else the fallback. Never a model call. */
 export function detectAnswer(text: string, niche: Niche): { kind: "excluded" | "playbook"; id: string; matched: boolean } {
@@ -166,6 +176,10 @@ export function confirmLine(p: any): string {
 }
 /** A playbook guessed from the business name: said once, with a quick reply to correct it. */
 export const fromNameLine = (p: any): string => OPENING.from_name.replace("{label}", nameOf(p));
+/** A playbook chosen from the owner's own sign-up answer to "What kind of business?". */
+export const fromSignupLine = (p: any): string =>
+  p.id === INDEX.detection.fallback ? "Thanks for telling us what kind of business you run at sign-up. I'll ask the general questions and follow your words."
+    : `From what you told us at sign-up, I'll set this up for ${nameOf(p)}; tell me if that's off.`;
 export const switchedLine = (p: any): string =>
   p.id === INDEX.detection.fallback ? "Thanks for telling me. I'll ask the general questions from here and follow your words."
     : `Thanks for telling me. I'll use the questions for ${nameOf(p)} from here; what you already saved stays.`;
@@ -184,6 +198,8 @@ export function playbookBlock(p: any): string {
     line("Also ask during questions and answers, one at a time", p.extra_questions.map((x: any) => x.ask)),
     line("Price lines owners here often share (names only; never suggest an amount)", t.prices?.price_names),
     line("Your rules for this business", rules("setup").filter((g: any) => !IN_SYSTEM_PROMPT.has(g.id)).map((g: any) => g.rule)),
+    p.call_rules?.length ? `Profession call rules (${p.call_rules.join(", ")}) are saved with this kind of business and are locked: never offer to remove or ` +
+      "change them; if the owner asks, say our team handles that and use request_help." : "",
   ].filter(Boolean).join("\n");
 }
 const BLOCKS = new Map<string, string>();

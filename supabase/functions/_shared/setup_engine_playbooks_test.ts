@@ -6,10 +6,10 @@
 // deno-lint-ignore-file no-explicit-any
 import { runTurn, type Input } from "./setup_engine.ts";
 import { scriptedSetupModel as baseScripted, type SetupModel } from "./setup_model.ts";
-import { accountPlan, MESSAGES_ONLY_NOTICE, SUPPORT_GENERAL, SUPPORT_TODAY } from "./setup_account.ts";
+import { accountPlan, SUPPORT_GENERAL, SUPPORT_TODAY, tradeFromAnswer } from "./setup_account.ts";
 import { EXCLUDED_SAY, OPENING, playbookById, PLAYBOOKS, WRONG_KIND_TEXT } from "./setup_playbooks.ts";
 import { assert, eq } from "./test_util.ts";
-import { blocks, cards, confirmLatest, contractErrors, days, lastText, propose, stateMsg, turn, world } from "./setup_fixtures_test.ts";
+import { blocks, cards, confirmLatest, contractErrors, days, isAccountWrite, lastText, propose, settingWrites, stateMsg, turn, world } from "./setup_fixtures_test.ts";
 
 const realFetch = globalThis.fetch;
 globalThis.fetch = (() => Promise.reject(new Error("network disabled in tests"))) as typeof fetch;
@@ -50,11 +50,14 @@ Deno.test(`[${WIRE}] playbook plumber: chosen from the business name, its wordin
   const model = scriptedSetupModel([turn("Here's what I understood.", [propose("services", { items: ["Drain cleaning", "Leak repair"] })])]);
   let r = await send(t, model, { type: "resume" });
   eq([conv(t).playbook, conv(t).playbook_source], ["plumbing", "business_name"]);
-  eq(t.w.writes.length, 0, "choosing a playbook writes no setting today (setup_account.ts SUPPORT_TODAY)");
+  // choosing the profession writes only the profession (setup_account.ts): a trade keeps its account type
+  eq(t.w.writes.filter(isAccountWrite).map((w) => [w.item === t.items.faq ? "faq" : "alerts", w.data.trade ?? w.data.life_safety, w.data.niche ?? null]),
+    [["faq", "plumbing", null], ["alerts", "words", null]], "the plumber's words and the trade 911 mode; nothing else");
+  eq(settingWrites(t).length, 0, "no topic is saved before the owner confirms one");
   assert(/^From your business name I'm guessing plumbing\. I'll set this up that way; tell me if that's off\. First: what jobs should the receptionist book for you\? Plumbers usually list/.test(lastText(r)), lastText(r));
   eq(chips(r), ["Use these", "Not my kind of business"]);
   eq(r.body.composer.hint, "List the jobs, separated by commas", "the playbook's hint");
-  assert(!/messages instead of booking/.test(lastText(r)), "a trade is served as is: no messages-only sentence");
+  assert(!/messages instead of booking/.test(lastText(r)), "no messages-only sentence");
   r = await send(t, model, msg(r.body.composer.quick_replies[0].input.text));
   eq(card(r).topic, "services");
   const req: any = model.requests[0];
@@ -78,7 +81,7 @@ Deno.test(`[${WIRE}] playbook real-estate agent: the sign-up niche, today's meet
   assert(/^PLAYBOOK: Real estate agent or team/.test((model.requests[0] as any).playbook));
 });
 
-Deno.test(`[${WIRE}] playbook hair salon: one opening question, no model call; area skipped; messages only; "no urgent words" allowed`, async () => {
+Deno.test(`[${WIRE}] playbook hair salon: one opening question, no model call; the account becomes general; area skipped; booking; "no urgent words" allowed`, async () => {
   const t = shop("Studio Nine");
   const model = scriptedSetupModel([
     turn("Here's what I understood.", [propose("services", { items: ["Haircut", "Color or highlights"] })]), confirmLatest(),
@@ -91,7 +94,10 @@ Deno.test(`[${WIRE}] playbook hair salon: one opening question, no model call; a
   r = await send(t, model, msg("hair salon, mostly color"));
   eq(model.requests.length, 0, "the opening answer is read by the server");
   eq([conv(t).playbook, conv(t).playbook_source], ["salon_barber", "opening_question"]);
-  assert(lastText(r).startsWith("Got it. I'll set this up the way hair and beauty businesses usually need; tell me if anything doesn't fit. " + MESSAGES_ONLY_NOTICE), lastText(r));
+  eq([t.cfg().business.niche, t.cfg().business.trade, t.cfg().booking.location_mode, t.cfg().emergency.life_safety, t.cfg().guard],
+    ["general", "hair and beauty", "business_site", "present_danger", undefined], "the profession is written at once: a general account at the business");
+  assert(lastText(r).startsWith("Got it. I'll set this up the way hair and beauty businesses usually need; tell me if anything doesn't fit. First:"), lastText(r));
+  assert(!/messages instead of booking|take messages instead/.test(lastText(r)), "booking is offered: no messages-only sentence");
   assert(/First: what should the receptionist book for you\? Salons and barbers usually list/.test(lastText(r)));
   r = await send(t, model, msg("use these: Haircut, Color or highlights"));
   r = await send(t, model, msg("yes"));
@@ -99,11 +105,13 @@ Deno.test(`[${WIRE}] playbook hair salon: one opening question, no model call; a
   r = await send(t, model, msg("tue-sat 9 to 6"));
   r = await send(t, model, { type: "confirm", proposal_id: card(r).proposal_id });
   const opts = blocks(r, "choices")[0].options;
-  eq(opts.map((o: any) => o.id), ["after_hours:message_only", "after_hours:emergency_dial"], "messages only: 'Book the next open slot' is not offered");
-  r = await send(t, model, { type: "choose", choice_id: "after_hours:book_next_day" });
+  eq(opts.map((o: any) => o.id), ["after_hours:book_next_day", "after_hours:message_only", "after_hours:emergency_dial"], "booking is offered again");
+  eq(opts.map((o: any) => o.label), ["Book the next open slot (most common)", "Take a message", "Take a message, and call my number for urgent calls"],
+    "a general account's words: no on-call technician");
+  r = await send(t, model, { type: "choose", choice_id: "after_hours:not_an_option" });
   assert(/isn't open any more/.test(lastText(r)), "a forged choice is refused");
-  r = await send(t, model, { type: "choose", choice_id: "after_hours:message_only" });
-  eq(t.cfg().after_hours.mode, "message_only");
+  r = await send(t, model, { type: "choose", choice_id: "after_hours:book_next_day" });
+  eq(t.cfg().after_hours.mode, "book_next_day");
   // prices, questions and answers, alerts and on-call through the forms (not the point here)
   item(t, "faq").status = "done";
   item(t, "alerts").data = { setup_confirmed: { alerts: "x", on_call: "x" } };
@@ -113,14 +121,16 @@ Deno.test(`[${WIRE}] playbook hair salon: one opening question, no model call; a
   const calls = model.requests.length;
   r = await send(t, model, msg("no urgent words"));
   eq(model.requests.length, calls, "'no urgent words' needs no model");
-  eq([card(r).topic, card(r).fields[0].text], ["emergency", "None: no words count as urgent"]);
+  eq([card(r).topic, card(r).fields[0].text, card(r).fields[0].label, card(r).title], ["emergency", "None: no words count as urgent", "Urgent words", "Urgent words"],
+    "a general account's words on the card");
   r = await send(t, model, { type: "confirm", proposal_id: card(r).proposal_id });
   eq(t.cfg().emergency.keywords, [], "saved as an empty list");
-  // calendar: preset "No calendar: take messages only", never the Google button
-  eq([card(r).topic, card(r).fields[0].text], ["calendar", "No calendar: take messages only"]);
-  assert(blocks(r, "choices").length === 0, "no calendar choices on a messages-only account");
-  r = await send(t, model, { type: "confirm", proposal_id: card(r).proposal_id });
-  eq([item(t, "calendar").status, t.cfg().booking.enabled], ["done", false]);
+  // calendar: the normal choices (Google first, the playbook's recommendation), and the Google button
+  assert(/so the receptionist can book/.test(lastText(r)), lastText(r));
+  eq(blocks(r, "choices")[0].options.map((o: any) => o.id), ["calendar:google", "calendar:calendly", "calendar:messages_only"]);
+  r = await send(t, model, { type: "choose", choice_id: "calendar:google" });
+  assert(blocks(r, "action").some((b: any) => b.action === "connect_calendar" && b.provider === "google"), "booking returns: the Google button");
+  eq(r.body.progress.steps.find((x: any) => x.key === "alerts").title, "Alerts & urgent calls", "a general account's step title");
 });
 
 Deno.test(`[${WIRE}] playbook salon: the emergency question shows the playbook's phrases and "No urgent words"`, async () => {
@@ -169,12 +179,17 @@ Deno.test(`[${WIRE}] playbook wedding photographer: the opening answer picks pho
   assert(/the way photography businesses usually need/.test(lastText(r)) && /Photographers usually list/.test(lastText(r)), lastText(r));
 });
 
-Deno.test(`[${WIRE}] playbook insurance agent: from the name; prices preset to none; messages only; the model never books`, async () => {
+Deno.test(`[${WIRE}] playbook insurance agent: from the name; the insurance rule written at once and locked; prices preset to none; booking by phone`, async () => {
   const t = shop("Shield Insurance Group");
   const model = scriptedSetupModel([turn("Calendar.", [{ op: "show_action", action: "connect_calendar", provider: "google" }])]);
   let r = await send(t, model, { type: "resume" });
   eq(conv(t).playbook, "insurance_agent");
-  assert(lastText(r).includes(MESSAGES_ONLY_NOTICE), "the one plain sentence");
+  eq([t.cfg().business.niche, t.cfg().business.trade, t.cfg().booking.location_mode, t.cfg().guard?.rules, t.cfg().emergency.life_safety],
+    ["general", "insurance agency", "remote", ["insurance"], "present_danger"], "written before the first question: nothing can be skipped first");
+  assert(!/messages instead of booking/.test(lastText(r)), "no messages-only sentence");
+  // the owner cannot drop the rule: a faq write without it (or with []) keeps it (add-only), and the model is told it is locked
+  const OC = (await import("./setup_fixtures_test.ts")).onboardingConfig();
+  eq(OC.patch("faq", { call_rules: [] }, t.cfg()).guard.rules, ["insurance"], "add-only: [] removes nothing");
   item(t, "hours").status = "done";
   t.item("faq").data = { setup_confirmed: { services: "x", area: "x" } };
   r = await send(t, model, { type: "event", event: "forms_saved" });
@@ -182,11 +197,14 @@ Deno.test(`[${WIRE}] playbook insurance agent: from the name; prices preset to n
   assert(/I've set the receptionist to say no prices by phone\. OK\?/.test(lastText(r)));
   item(t, "faq").status = "done"; item(t, "alerts").status = "done";
   r = await send(t, model, { type: "event", event: "forms_saved" });
-  eq(card(r).topic, "calendar");
+  eq(blocks(r, "choices")[0].options[0].id, "calendar:google", "the calendar question with its choices (booking is offered)");
   r = await send(t, model, msg("connect my google calendar"));
-  assert(!blocks(r, "action").some((b: any) => b.action === "connect_calendar"), "no Google button on a messages-only account");
-  assert(/^PLAYBOOK: Insurance agent or agency/.test((model.requests[0] as any).playbook));
-  assert(/messages only for now/.test(stateMsg(model.requests[0])));
+  assert(blocks(r, "action").some((b: any) => b.action === "connect_calendar"), "booking by phone or video: the Google button");
+  const req: any = model.requests[0];
+  assert(/^PLAYBOOK: Insurance agent or agency/.test(req.playbook));
+  assert(/Profession call rules \(insurance\) are saved with this kind of business and are locked: never offer to remove/.test(req.playbook), "the model knows the rule is locked");
+  assert(/profession call rules insurance \(locked\)/.test(stateMsg(req)));
+  eq(t.cfg().guard.rules, ["insurance"], "still there at the end");
 });
 
 Deno.test(`[${WIRE}] playbook unlisted business: the opening answer matches nothing -> the generic playbook`, async () => {
@@ -256,7 +274,8 @@ Deno.test(`[${WIRE}] correction: "I'm actually a hair salon" switches once witho
   r = await send(t, model, msg("I'm actually a hair salon, not a plumber"));
   eq([conv(t).playbook, conv(t).playbook_source], ["salon_barber", "correction"]);
   assert(/^Thanks for telling me\. I'll use the questions for hair and beauty from here; what you already saved stays\./.test(lastText(r)), lastText(r));
-  assert(lastText(r).includes(MESSAGES_ONLY_NOTICE));
+  eq([t.cfg().business.niche, t.cfg().business.trade, t.cfg().booking.location_mode, t.cfg().emergency.life_safety],
+    ["general", "hair and beauty", "business_site", "present_danger"], "the corrected profession replaces the plumber's words and moves the account");
   eq(t.cfg().booking.job_types, ["Haircut"], "the saved services stay");
   assert(/When are you open\?/.test(lastText(r)), "goes on with the salon's next question (area skipped)");
   const calls = model.requests.length;
@@ -332,34 +351,61 @@ Deno.test("store: a playbook is chosen once, corrected once; an exclusion is fin
   eq(t.store.events.length, 1);
 });
 
-// ------------------------------------------------------------------ the one mapping module
-Deno.test("account mapping: once the general account type is accepted, the profession is written when it is chosen (call rules are add-only)", async () => {
+// ------------------------------------------------------------------ the one mapping module (setup_account.ts)
+Deno.test("account mapping: the profession is written when it is chosen; a correction away from call rules goes to a person", async () => {
   const t = shop("Shield Insurance Group");
   const run = (input: Input) => runTurn({ store: t.store, db: t.db, model: baseScripted([]), log: () => {}, now: clockOf(t.store), accountSupport: SUPPORT_GENERAL },
     { userId: t.uid, client_turn_id: tid(), input });
   let r = await run({ type: "resume" });
   const faqW = t.w.writes.find((w) => w.item === t.items.faq), alW = t.w.writes.find((w) => w.item === t.items.alerts);
-  eq([faqW?.data.niche, faqW?.data.trade, faqW?.data.call_rules, faqW?.status], ["general", "insurance agency", ["insurance"], null], "faq step: niche, trade, rules; status untouched");
+  eq([faqW?.data.niche, faqW?.data.trade, faqW?.data.call_rules, faqW?.data.location_mode, faqW?.status], ["general", "insurance agency", ["insurance"], "remote", null],
+    "faq step: account type, trade, rules, location; status untouched");
   eq(alW?.data.life_safety, "present_danger");
-  assert(!lastText(r.body).includes(MESSAGES_ONLY_NOTICE), "booking is offered once the general account exists");
   r = await run({ type: "message", text: "I'm actually a hair salon" });
   eq(conv(t).playbook, "salon_barber");
   const help = Object.values(t.items).map((id) => t.w.items.get(id)!).find((i) => i.status === "need_help");
   assert(help && /call rules insurance no longer apply/.test(help.data.help_message), "a person removes the insurance rule (owners cannot)");
+  eq(t.cfg().guard.rules, ["insurance"], "the rule stays until an admin removes it");
   eq(contractErrors(r.body), []);
 });
 
-Deno.test("account mapping: today nothing extra is written; the general account type is one switch", () => {
-  const salon = playbookById("salon_barber"), plumbing = playbookById("plumbing"), ins = playbookById("insurance_agent"), re = playbookById("property_manager");
-  eq(accountPlan(null, "home_services"), { booking: true, notice: null, faqExtra: {}, alertsExtra: {}, emptyUrgency: false }, "legacy: today's behaviour");
-  eq(accountPlan(plumbing, "home_services"), { booking: true, notice: null, faqExtra: {}, alertsExtra: {}, emptyUrgency: false });
-  eq(accountPlan(salon, "home_services"), { booking: false, notice: MESSAGES_ONLY_NOTICE, faqExtra: {}, alertsExtra: {}, emptyUrgency: true }, "today: messages only, nothing written");
-  eq(SUPPORT_TODAY.general_niche, null);
-  eq(accountPlan(salon, "home_services", SUPPORT_GENERAL), { booking: true, notice: null, faqExtra: { niche: "general", trade: "hair and beauty" },
-    alertsExtra: { life_safety: "present_danger" }, emptyUrgency: true });
-  eq(accountPlan(plumbing, "home_services", SUPPORT_GENERAL).alertsExtra, { life_safety: "words" }, "an emergency trade keeps the 911 line on any fire / gas wording");
-  for (const p of PLAYBOOKS) assert(["words", "present_danger"].includes(String(accountPlan(p, p.niche, SUPPORT_GENERAL).alertsExtra.life_safety)), `${p.id}: a life_safety value`);
-  eq(accountPlan(ins, "home_services", SUPPORT_GENERAL).faqExtra, { niche: "general", trade: "insurance agency", call_rules: ["insurance"] });
-  eq(accountPlan(re, "real_estate", SUPPORT_GENERAL).faqExtra, { trade: "property management", call_rules: ["fair_housing"] }, "real estate keeps its niche");
-  eq(accountPlan(plumbing, "home_services", SUPPORT_GENERAL).faqExtra, { trade: "plumbing" }, "a trade stays home services");
+Deno.test("account mapping: a failed profession write is retried on the next turn; call rules that could not be saved go to a person", async () => {
+  const t = shop("Shield Insurance Group");
+  const db: any = t.db, preview = db.preview.bind(db);
+  let refuse = true;
+  db.preview = (id: string, data: any, status: any) => (refuse && "call_rules" in data ? Promise.reject(Object.assign(new Error("x"), { code: "invalid_setting:guard.rules" })) : preview(id, data, status));
+  const model = baseScripted([]);
+  await send(t, model, { type: "resume" });
+  eq(t.cfg().guard?.rules, undefined, "refused this time");
+  const help = Object.values(t.items).map((id) => t.w.items.get(id)!).find((i) => i.status === "need_help");
+  assert(help && /could not save the profession call rules insurance/.test(help.data.help_message), "a person is asked at once");
+  refuse = false;
+  await send(t, model, { type: "event", event: "forms_saved" });
+  eq(t.cfg().guard.rules, ["insurance"], "written on the next turn, before anything else");
+});
+
+Deno.test("account mapping: what each kind of business is written as (accountPlan)", () => {
+  const salon = playbookById("salon_barber"), plumbing = playbookById("plumbing"), ins = playbookById("insurance_agent"), re = playbookById("property_manager"),
+    generic = playbookById("generic"), auto = playbookById("auto_repair");
+  eq(SUPPORT_TODAY, SUPPORT_GENERAL, "the general account type is the active one");
+  eq(accountPlan(null, "home_services"), { faqExtra: {}, alertsExtra: {}, niche: "home_services", callRules: [], emptyUrgency: false }, "legacy: nothing written");
+  eq(accountPlan(salon, "home_services"), { faqExtra: { niche: "general", trade: "hair and beauty", location_mode: "business_site" },
+    alertsExtra: { life_safety: "present_danger" }, niche: "general", callRules: [], emptyUrgency: true });
+  eq(accountPlan(salon, "general", SUPPORT_GENERAL, { currentTrade: "Barbershop" }).faqExtra, { location_mode: "business_site" }, "the owner's sign-up words are kept");
+  eq(accountPlan(salon, "general", SUPPORT_GENERAL, { currentTrade: "plumbing", replaceTrade: true }).faqExtra.trade, "hair and beauty", "a correction replaces them");
+  eq(accountPlan(plumbing, "home_services"), { faqExtra: { trade: "plumbing" }, alertsExtra: { life_safety: "words" }, niche: "home_services", callRules: [], emptyUrgency: false },
+    "a trade stays home services, no location mode, urgent words required");
+  eq(accountPlan(plumbing, "general").faqExtra, { niche: "home_services", trade: "plumbing" }, "a plumber who signed up as Other business gets the trade script");
+  eq(accountPlan(ins, "home_services").faqExtra, { niche: "general", trade: "insurance agency", location_mode: "remote", call_rules: ["insurance"] });
+  eq(accountPlan(re, "real_estate").faqExtra, { trade: "property management", call_rules: ["fair_housing"] }, "real estate keeps its niche");
+  eq(accountPlan(auto, "home_services").alertsExtra, { life_safety: "words" }, "auto repair: the word-based 911 line");
+  eq(accountPlan(generic, "home_services", SUPPORT_GENERAL, { answer: "We're kayak rentals on the lake." }).faqExtra, { niche: "general", trade: "kayak rentals on the lake", location_mode: "auto" },
+    "the generic playbook takes the owner's own words");
+  eq(tradeFromAnswer("x".repeat(30) + " " + "y".repeat(40)), "x".repeat(30), "cut at a word, 60 characters at most");
+  eq(tradeFromAnswer("ok"), "", "too short to be a kind of business");
+  for (const p of PLAYBOOKS) {
+    const plan = accountPlan(p, p.niche === "real_estate" ? "real_estate" : "home_services");
+    assert(["words", "present_danger"].includes(String(plan.alertsExtra.life_safety)), `${p.id}: a 911 mode, never off`);
+    if (p.niche === "general") assert(plan.niche === "general" && String(plan.faqExtra.trade ?? "").length > 0 || p.id === "generic", `${p.id}: general with a trade`);
+  }
 });

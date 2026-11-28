@@ -11,10 +11,7 @@
     "niche": "home_services",
     "fit": "ready",
     "gaps": [
-      "trade_write",
-      "emergency_optional",
-      "intake_questions",
-      "keyword_substring_match"
+      "intake_questions"
     ],
     "topics": {
       "hours": {
@@ -139,7 +136,7 @@
         "id": "specific_urgent_words",
         "layer": "setup",
         "status": "setup_assistant",
-        "rule": "Urgent words are matched anywhere in what a caller says, so prefer clear phrases of two or more words. Talk the owner out of everyday words like today, help or call."
+        "rule": "Urgent words are matched as whole words or phrases anywhere in what a caller says, so prefer clear phrases of two or more words. Talk the owner out of everyday words like today, help or call."
       },
       {
         "id": "no_arrival_promise",
@@ -337,7 +334,10 @@
           "rule": "Never says whether a permit, license or inspection is needed.",
           "owner_flag": "Contractor licensing, required contract wording and deposit limits differ by state. The receptionist won't discuss them; make sure your own wording in the answers is right. This isn't legal advice."
         }
-      ]
+      ],
+      "life_safety": "words",
+      "location_mode": "customer_site",
+      "call_rules": []
     },
     {
       "id": "moving_company",
@@ -492,7 +492,10 @@
           "rule": "Does not explain valuation coverage, liability limits or claims rules. It takes a message.",
           "owner_flag": "Interstate movers have federal rules on estimates, valuation and required paperwork, and states regulate local moves. The receptionist won't explain them. If you want your USDOT or state number said, give it to me exactly. This isn't legal advice."
         }
-      ]
+      ],
+      "life_safety": "words",
+      "location_mode": "customer_site",
+      "call_rules": []
     }
   ]
 }

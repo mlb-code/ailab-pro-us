@@ -6,7 +6,7 @@ import { BRAND } from "../_shared/config.ts";
 import { scriptedSetupModel } from "../_shared/setup_model.ts";
 import { MemoryUserDb, RestUserDb } from "../_shared/setup_store.ts";
 import { assert, eq } from "../_shared/test_util.ts";
-import { addClient, contractErrors, propose, turn, world } from "../_shared/setup_fixtures_test.ts";
+import { addClient, contractErrors, propose, settingWrites, turn, world } from "../_shared/setup_fixtures_test.ts";
 import { makeHandler, parseRequest } from "./index.ts";
 
 const realFetch = globalThis.fetch;
@@ -83,7 +83,7 @@ Deno.test("http: a full card round trip through the handler; another user's JWT 
   const card = r.body.messages.flatMap((m: any) => m.blocks).find((b: any) => b.type === "summary_card");
   const other = addClient(t.w);
   const hb = await call(h, post(body({ type: "confirm", proposal_id: card.proposal_id }), other.jwt));
-  eq(hb.status, 200); eq(t.w.writes.length, 0, "B's request runs in B's own conversation: A's card is unknown there");
+  eq(hb.status, 200); eq(settingWrites(t).length, 0, "B's request runs in B's own conversation: A's card is unknown there");
   eq(t.store.proposals.get(card.proposal_id).status, "pending");
   await call(h, post(body({ type: "confirm", proposal_id: card.proposal_id }), t.jwt));
   eq(t.item("faq").data.services, ["Drain cleaning"]);

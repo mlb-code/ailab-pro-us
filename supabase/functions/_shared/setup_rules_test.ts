@@ -28,6 +28,9 @@ const CASES: Array<[string, any, any?]> = [
   ["alerts", { notify: { sms: ["+17135550111"], email: ["x@example.com"], daily_summary: null }, on_call_number: "+17135550188", emergency: { keywords: [" gas smell ", "flooding"] } }],
   ["alerts", { on_call_number: null }], ["calendar", { booking_mode: "messages_only" }], ["calendar", { provider: "calendly", booking_link: "https://calendly.com/coolbreeze/visit" }],
   ["tools", { zapier_webhook_url: "https://hooks.zapier.com/hooks/catch/1/abc/" }], ["tools", { zapier_webhook_url: null }], ["forward_calls", { business_phone: "+17135550199" }],
+  // the kind of business (2026-11-28 combined release: setup_account.ts writes these with the profession)
+  ["faq", { niche: "general", trade: "hair and beauty", location_mode: "business_site", call_rules: ["insurance"], services: ["Haircut"] }],
+  ["faq", { trade: "plumbing" }], ["alerts", { life_safety: "present_danger", emergency: { keywords: [] } }], ["alerts", { life_safety: "words" }],
 ];
 
 Deno.test("full-item invariant: patch(key, fromConfig(key, cfg), cfg) == cfg on every path the item touches (parity cases + defaults)", () => {
@@ -35,7 +38,7 @@ Deno.test("full-item invariant: patch(key, fromConfig(key, cfg), cfg) == cfg on 
   for (const [key, data, cfg = base] of CASES) configs.push([`${key} ${JSON.stringify(data).slice(0, 40)}`, OC.patch(key, data, cfg), data]);
   let checked = 0;
   for (const [name, cfg, itemData] of configs) {
-    const niche = cfg.business?.niche === "real_estate" ? "real_estate" : "home_services";
+    const niche = cfg.business?.niche === "real_estate" ? "real_estate" : cfg.business?.niche === "general" ? "general" : "home_services";
     for (const key of Object.keys(ITEM_PATHS)) {
       if (key === "calendar") continue;   // calendar keys are always written whole by the calendar topic
       const d = fromConfig(key, cfg, itemData, niche as any);
@@ -74,6 +77,33 @@ Deno.test("price lines round-trip through the server's reader; area text round-t
     const back = fromConfig("faq", cfg, {}).service_area;
     eq(OC.parseArea(back), OC.parseArea(text), "config -> text -> config is stable");
   }
+});
+Deno.test("the kind of business is rebuilt from the live config, never from a stale step (trade, account type, location, rules, 911 mode)", () => {
+  let cfg = OC.patch("faq", { niche: "general", trade: "hair and beauty", location_mode: "business_site", call_rules: ["insurance"] }, defaultConfig());
+  cfg = OC.patch("alerts", { life_safety: "present_danger" }, cfg);
+  // an admin changed them since (admin_set_call_rules, the JSON editor)
+  cfg = { ...cfg, business: { ...cfg.business, trade: "barbershop" }, guard: { rules: [] }, booking: { ...cfg.booking, location_mode: "customer_site" },
+    emergency: { ...cfg.emergency, life_safety: "words" } };
+  const stale = { niche: "general", trade: "hair and beauty", location_mode: "business_site", call_rules: ["insurance"], life_safety: "present_danger" };
+  const f = fromConfig("faq", cfg, stale, "general"), a = fromConfig("alerts", cfg, stale, "general");
+  eq([f.trade, f.niche, f.location_mode, f.call_rules, a.life_safety], ["barbershop", "general", "customer_site", [], "words"]);
+  eq(Object.keys(fromConfig("faq", cfg, {}, "general")).filter((k) => ["trade", "niche", "location_mode", "call_rules"].includes(k)), [], "a step that never carried them writes none");
+  eq(fromConfig("faq", defaultConfig("real_estate"), {}, "real_estate").niche, undefined, "never a niche key on a real-estate account");
+});
+Deno.test("urgent words: an empty list on a general account and where the playbook allows it; at least one word otherwise", () => {
+  const empty = { keywords: [] };
+  eq((topicToData("emergency", empty, snap({ niche: "general" })) as any).patch, { emergency: { keywords: [] } }, "general: no urgent words");
+  eq((topicToData("emergency", empty, snap({ allow_empty_urgency: true })) as any).patch, { emergency: { keywords: [] } }, "playbook with optional urgent words");
+  for (const niche of ["home_services", "real_estate"] as const) {
+    const r: any = topicToData("emergency", empty, snap({ niche }));
+    eq(r.ok ? "ok" : r.reason, "Add at least one emergency word.", `${niche}: today's rule`);
+  }
+  eq(topicsFor("general"), topicsFor("home_services"), "a general account has the home-services checklist");
+  const card = cardFor("emergency", { emergency: { keywords: [] } }, snap({ niche: "general" }));
+  eq([card.title, card.fields[0].text], ["Urgent words", "None: no words count as urgent"]);
+  eq(cardFor("emergency", { emergency: { keywords: ["flood"] } }, snap()).title, "Emergency words", "home services unchanged");
+  eq(cardFor("after_hours", { after_hours: { mode: "emergency_dial" } }, snap({ niche: "general" })).fields[0].text, "Take a message, and call my number for urgent calls");
+  eq(cardFor("after_hours", { after_hours: { mode: "emergency_dial" } }, snap()).fields[0].text, "Take a message, and call my on-call number for emergencies");
 });
 Deno.test("converters: the forms' completeness rules, with the reason", () => {
   const s = snap();

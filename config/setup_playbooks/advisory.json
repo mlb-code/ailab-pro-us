@@ -8,17 +8,9 @@
     "shape": "The product is a licensed or expert person's judgment. Book the call, collect one line of context, and never answer the question itself."
   },
   "base": {
-    "niche": "home_services",
+    "niche": "general",
     "fit": "small_additions",
-    "gaps": [
-      "general_niche",
-      "location_mode",
-      "fixed_texts_trade_wording",
-      "rule_packs",
-      "trade_write",
-      "emergency_optional",
-      "keyword_substring_match"
-    ],
+    "gaps": [],
     "topics": {
       "hours": {
         "mode": "ask",
@@ -123,7 +115,7 @@
         "id": "specific_urgent_words",
         "layer": "setup",
         "status": "setup_assistant",
-        "rule": "Urgent words are matched anywhere in what a caller says, so prefer clear phrases of two or more words. Talk the owner out of everyday words like today, help or call."
+        "rule": "Urgent words are matched as whole words or phrases anywhere in what a caller says, so prefer clear phrases of two or more words. Talk the owner out of everyday words like today, help or call."
       },
       {
         "id": "message_not_advice",
@@ -173,12 +165,7 @@
         }
       }
     ],
-    "wished_questions": [
-      {
-        "gap": "location_mode",
-        "ask": "Do clients come to your office, or do you meet by phone or video? (Today the receptionist asks callers for a ZIP code and an address before booking.)"
-      }
-    ]
+    "wished_questions": []
   },
   "playbooks": [
     {
@@ -227,11 +214,8 @@
           ]
         },
         "area": {
-          "mode": "optional",
-          "ask": "Which states are you licensed to write in? The receptionist takes a message instead of booking for callers elsewhere.",
-          "hint": "For example: Texas, Oklahoma",
-          "example": "texas and oklahoma",
-          "why": "A caller from a state you aren't licensed in gets a message taken, not a quote appointment."
+          "mode": "skip",
+          "why": "You meet clients by phone or video, so there's no service area to set."
         },
         "prices": {
           "mode": "preset",
@@ -339,29 +323,27 @@
       ],
       "wished_questions": [
         {
-          "gap": "location_mode",
-          "ask": "Do clients come to your office, or do you meet by phone or video? (Today the receptionist asks callers for a ZIP code and an address before booking.)"
-        },
-        {
           "gap": "intake_questions",
           "ask": "For quote calls, should the receptionist always ask which kind of insurance and when it's needed?"
+        },
+        {
+          "gap": "licensed_states",
+          "ask": "Which states are you licensed to write in? (The receptionist cannot hold callers to a list of states when you meet by phone or video.)"
         }
       ],
       "guardrails": [
         {
           "id": "no_binding",
           "layer": "receptionist",
-          "status": "needs_runtime",
+          "status": "runtime_today",
           "rule": "Never says coverage is bound, added, changed, renewed or cancelled, and never says a request is done. It says the request was passed to the agent.",
-          "owner_flag": "Only a licensed person can quote, bind or change coverage. The receptionist takes the request and tells the caller nothing changes until your office confirms. State rules and your carriers' rules decide what unlicensed staff may do; an AI is at most that. This isn't legal advice.",
-          "gap": "rule_packs"
+          "owner_flag": "Only a licensed person can quote, bind or change coverage. The receptionist takes the request and tells the caller nothing changes until your office confirms. State rules and your carriers' rules decide what unlicensed staff may do; an AI is at most that. This isn't legal advice."
         },
         {
           "id": "no_coverage_opinion",
           "layer": "receptionist",
-          "status": "needs_runtime",
-          "rule": "Never says whether a loss or claim is covered and never recommends a coverage amount or a company.",
-          "gap": "rule_packs"
+          "status": "runtime_today",
+          "rule": "Never says whether a loss or claim is covered and never recommends a coverage amount or a company."
         },
         {
           "id": "claims_number_only",
@@ -384,10 +366,15 @@
         }
       ],
       "gaps": [
-        "life_safety_scope",
         "intake_questions",
-        "rule_packs"
-      ]
+        "licensed_states"
+      ],
+      "life_safety": "present_danger",
+      "location_mode": "remote",
+      "call_rules": [
+        "insurance"
+      ],
+      "fit": "ready"
     },
     {
       "id": "mortgage_broker",
@@ -438,11 +425,8 @@
           ]
         },
         "area": {
-          "mode": "optional",
-          "ask": "Which states are you licensed to lend in? The receptionist takes a message instead of booking for callers elsewhere.",
-          "hint": "For example: Florida, Georgia",
-          "example": "florida and georgia",
-          "why": "A caller buying in a state you aren't licensed in gets a message taken, not an appointment."
+          "mode": "skip",
+          "why": "You meet clients by phone or video, so there's no service area to set."
         },
         "prices": {
           "mode": "preset",
@@ -549,36 +533,34 @@
       ],
       "wished_questions": [
         {
-          "gap": "location_mode",
-          "ask": "Do clients come to your office, or do you meet by phone or video? (Today the receptionist asks callers for a ZIP code and an address before booking.)"
-        },
-        {
           "gap": "intake_questions",
           "ask": "Should the receptionist always ask purchase or refinance, the state, and whether they already have an agent or an accepted offer?"
+        },
+        {
+          "gap": "licensed_states",
+          "ask": "Which states are you licensed to lend in? (The receptionist cannot hold callers to a list of states when you meet by phone or video.)"
         }
       ],
       "guardrails": [
         {
           "id": "no_rates",
           "layer": "receptionist",
-          "status": "needs_runtime",
+          "status": "runtime_today",
           "rule": "Never states or hints at an interest rate, APR, points, payment, fee, or how much a caller can borrow.",
-          "owner_flag": "The receptionist never says a rate, APR, payment or fee, and never says anyone is approved or pre-qualified. Stating loan terms can require federal disclosures, and only licensed loan originators may discuss them. This isn't legal advice.",
-          "gap": "rule_packs"
+          "owner_flag": "The receptionist never says a rate, APR, payment or fee, and never says anyone is approved or pre-qualified. Stating loan terms can require federal disclosures, and only licensed loan originators may discuss them. This isn't legal advice."
         },
         {
           "id": "no_approval_talk",
           "layer": "receptionist",
-          "status": "needs_runtime",
-          "rule": "Never says a caller is approved, pre-approved, pre-qualified, or likely or unlikely to qualify.",
-          "gap": "rule_packs"
+          "status": "runtime_today",
+          "rule": "Never says a caller is approved, pre-approved, pre-qualified, or likely or unlikely to qualify."
         },
         {
           "id": "fair_lending",
           "layer": "receptionist",
           "status": "needs_runtime",
           "rule": "Fair lending: never asks about or reacts to race, color, religion, national origin, sex, marital or family status, age, disability, or whether income is from public assistance, and never comments on a neighborhood.",
-          "owner_flag": "Fair lending laws apply to every contact with an applicant. The receptionist's built-in fair housing rule runs only for real estate accounts today, so this rule is on our list to add for lenders before we market to them.",
+          "owner_flag": "Fair lending laws apply to every contact with an applicant. The receptionist's lending rule stops rate, payment and approval talk, but it does not check how callers are treated, so a fair lending rule is on our list before we market to lenders. This isn't legal advice.",
           "gap": "rule_packs"
         },
         {
@@ -602,7 +584,13 @@
       ],
       "gaps": [
         "intake_questions",
-        "rule_packs"
+        "rule_packs",
+        "licensed_states"
+      ],
+      "life_safety": "present_danger",
+      "location_mode": "remote",
+      "call_rules": [
+        "lending"
       ]
     },
     {
@@ -762,10 +750,6 @@
       ],
       "wished_questions": [
         {
-          "gap": "location_mode",
-          "ask": "Do clients come to your office, or do you meet by phone or video? (Today the receptionist asks callers for a ZIP code and an address before booking.)"
-        },
-        {
           "gap": "intake_questions",
           "ask": "Should the receptionist always ask what kind of business the caller has and what prompted the call?"
         }
@@ -793,7 +777,11 @@
       ],
       "gaps": [
         "intake_questions"
-      ]
+      ],
+      "life_safety": "present_danger",
+      "location_mode": "remote",
+      "call_rules": [],
+      "fit": "ready"
     },
     {
       "id": "accountant_bookkeeper",
@@ -970,10 +958,6 @@
       ],
       "wished_questions": [
         {
-          "gap": "location_mode",
-          "ask": "Do clients come to your office, or do you meet by phone or video? (Today the receptionist asks callers for a ZIP code and an address before booking.)"
-        },
-        {
           "gap": "seasonal_hours",
           "ask": "Do your hours change in tax season? (Today there is one weekly schedule; you change it by hand when the season starts.)"
         }
@@ -988,10 +972,9 @@
         {
           "id": "client_file_private",
           "layer": "receptionist",
-          "status": "needs_runtime",
+          "status": "runtime_today",
           "rule": "Never confirms that someone is a client and never discusses a return, a balance or a filing. It takes a message.",
-          "owner_flag": "Tax return information is confidential by law, and tax preparers must have a written security plan that covers their vendors. The receptionist takes messages only and asks for no tax details. Check that forwarding your line fits your plan. This isn't legal advice.",
-          "gap": "rule_packs"
+          "owner_flag": "Tax return information is confidential by law, and tax preparers must have a written security plan that covers their vendors. The receptionist takes messages only and asks for no tax details. Check that forwarding your line fits your plan. This isn't legal advice."
         },
         {
           "id": "no_deadline_claims",
@@ -1008,9 +991,14 @@
         }
       ],
       "gaps": [
-        "seasonal_hours",
-        "rule_packs"
-      ]
+        "seasonal_hours"
+      ],
+      "life_safety": "present_danger",
+      "location_mode": "business_site",
+      "call_rules": [
+        "tax_financial"
+      ],
+      "fit": "ready"
     }
   ]
 }

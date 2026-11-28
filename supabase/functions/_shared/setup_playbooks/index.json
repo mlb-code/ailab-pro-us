@@ -22,10 +22,11 @@
       "opening_question",
       "fallback"
     ],
-    "match": "Lower-case the text. A keyword matches on word boundaries; a trailing * also matches any ending (plumb* matches plumbing and plumber). An excluded audience wins over every playbook. Among playbooks of the account's niche the longest matching keyword wins; a tie goes to the first in family order.",
+    "match": "Lower-case the text. A keyword matches on word boundaries; a trailing * also matches any ending (plumb* matches plumbing and plumber). An excluded audience wins over every playbook. A real-estate account picks among the real-estate playbooks; any other account among the home-services and general ones. The longest matching keyword wins; a tie goes to the first in family order.",
     "signup_niche": {
       "real_estate": "real_estate_agent",
-      "home_services": null
+      "home_services": null,
+      "general": null
     },
     "opening_question": {
       "ask": "Before we start: what kind of work do you do? A few words is fine, like plumbing, a hair salon or bookkeeping.",
@@ -216,102 +217,26 @@
   ],
   "product_gaps": [
     {
-      "id": "trade_write",
-      "title": "Save the kind of business from the setup chat",
-      "area": [
-        "engine",
-        "sql"
-      ],
-      "size": "S",
-      "severity": "polish",
-      "summary": "The receptionist introduces the business as \"a <trade> business\". The field exists but the setup chat and the forms cannot write it, so plan customers are introduced as \"a home services business\".",
-      "evidence": "runtime/app/tenants.py Business.trade is read by brain.py; private.onboarding_patch has no key for it.",
-      "config_path": "business.trade",
-      "path_status": "exists_not_writable"
-    },
-    {
-      "id": "general_niche",
-      "title": "A third kind of account for businesses that are not trades or real estate",
-      "area": [
-        "runtime",
-        "sql",
-        "signup"
-      ],
-      "size": "L",
-      "severity": "needed",
-      "summary": "Today every account is home_services or real_estate. The home-services script asks what is wrong, then a ZIP code, then a service address, and talks about technicians and visits. Offices, shops, studios and independents need a neutral script.",
-      "evidence": "runtime/app/tenants.py Business.niche is Literal[home_services, real_estate]; brain.py _voice_prompt and _prompt; private.default_tenant_config."
-    },
-    {
-      "id": "location_mode",
-      "title": "Booking without a ZIP code or a service address",
-      "area": [
-        "runtime"
-      ],
-      "size": "M",
-      "severity": "needed",
-      "summary": "When customers come to the business or meet by phone or video, the receptionist should not ask where the caller lives. Today get_availability needs a ZIP and book_slot needs an address.",
-      "evidence": "runtime/app/brain.py tools(): get_availability.zip and book_slot.address are required.",
-      "config_path": "booking.location_mode",
-      "path_status": "missing"
-    },
-    {
-      "id": "fixed_texts_trade_wording",
-      "title": "Neutral wording for the fixed fallback sentences",
-      "area": [
-        "runtime"
-      ],
-      "size": "S",
-      "severity": "needed",
-      "summary": "Three fixed sentences are written for trades: \"Our team will give you an exact price on site\", \"A technician will check it when they arrive\" and \"connecting you with our on-call technician\".",
-      "evidence": "runtime/app/guard.py PRICE_TEXT and the advice fallback in check_reply; conversation.py URGENT_DIAL_TEXT."
-    },
-    {
       "id": "rule_packs",
-      "title": "Profession rules the receptionist enforces on calls",
+      "title": "More profession rules: fair lending, tenant and staff privacy, habitability",
       "area": [
         "runtime"
       ],
       "size": "M",
       "severity": "needed",
-      "summary": "The receptionist has general rules (facts only, no advice, listed prices only) and a fair housing rule that runs only for real estate accounts. Insurance, lending, accounting, property management and larger offices need their own short rule set, chosen by playbook.",
-      "evidence": "runtime/app/brain.py hard rules; guard.py check_reply applies fair_housing only when business.niche is real_estate.",
-      "config_path": "guard.rule_pack",
-      "path_status": "missing"
-    },
-    {
-      "id": "emergency_optional",
-      "title": "Let an owner say there are no urgent words",
-      "area": [
-        "engine",
-        "portal"
-      ],
-      "size": "S",
-      "severity": "polish",
-      "summary": "The setup chat and the form require at least one urgent word. The database and the receptionist accept an empty list. Until this changes the assistant suggests one or two specific phrases.",
-      "evidence": "supabase/functions/_shared/setup_rules.ts topicToData(emergency); site/start/assets/portal-b.js collect(); private.onboarding_patch accepts an empty array."
-    },
-    {
-      "id": "keyword_substring_match",
-      "title": "Match urgent words on word boundaries",
-      "area": [
-        "runtime"
-      ],
-      "size": "S",
-      "severity": "polish",
-      "summary": "Urgent words are matched as plain text anywhere in what the caller says, so a short word can fire inside another word. Playbooks suggest specific phrases to stay clear of this.",
-      "evidence": "runtime/app/guard.py detect_emergency: k.lower() in low."
+      "summary": "Four profession rules run on calls today (lending, insurance, tax and financial, fair housing). Fair lending (equal treatment of applicants), tenant account privacy and repair urgency for property managers, and staff privacy for larger offices are not built: the prompt's general rules cover them only in part.",
+      "evidence": "runtime/app/guard.py PROFESSION_RULES has four entries; the lending pattern checks what is said, not how callers are treated."
     },
     {
       "id": "life_safety_scope",
-      "title": "Tune the built-in 911 line per kind of business",
+      "title": "Hazards the 911 line does not recognize yet",
       "area": [
         "runtime"
       ],
       "size": "S",
       "severity": "polish",
-      "summary": "The 911 line is triggered by fire, smoke, gas and sparks wording in every account. It misses a child or pet locked in a car and a limb on a power line, and it can fire when an insurance client reports a past fire.",
-      "evidence": "runtime/app/guard.py LIFE_SAFETY and SMOKE patterns."
+      "summary": "The 911 line has two modes (emergency.life_safety), but neither recognizes a child or pet locked in a car or a limb on a power line. Owners are told to add those phrases as urgent words.",
+      "evidence": "runtime/app/guard.py LIFE_SAFETY, PD_FIRE and PD_PERSON patterns."
     },
     {
       "id": "intake_questions",
@@ -438,6 +363,140 @@
       "evidence": "config/pricebook.json plans."
     },
     {
+      "id": "licensed_states",
+      "title": "Licensed states for advisers who meet by phone or video",
+      "area": [
+        "runtime",
+        "engine"
+      ],
+      "size": "S",
+      "severity": "polish",
+      "summary": "Insurance agents and loan officers may serve only callers in the states they are licensed in. The service area applies only when customers are visited at their address, so an adviser who meets by phone or video cannot list states. Until then the receptionist books any caller and the owner checks the state.",
+      "evidence": "runtime/app/tenants.py visits_customer: remote and business_site accounts never read business.service_area_places.",
+      "config_path": "business.licensed_states",
+      "path_status": "missing"
+    }
+  ],
+  "closed_gaps": [
+    {
+      "id": "general_niche",
+      "title": "A third kind of account for businesses that are not trades or real estate",
+      "area": [
+        "runtime",
+        "sql",
+        "signup"
+      ],
+      "size": "L",
+      "severity": "needed",
+      "summary": "Today every account is home_services or real_estate. The home-services script asks what is wrong, then a ZIP code, then a service address, and talks about technicians and visits. Offices, shops, studios and independents need a neutral script.",
+      "evidence": "runtime/app/tenants.py Business.niche is Literal[home_services, real_estate]; brain.py _voice_prompt and _prompt; private.default_tenant_config.",
+      "closed": "2026-11-28",
+      "closed_by": "business.niche general: the neutral receptionist script; the setup chat moves the account to it (faq step key niche).",
+      "config_path": "business.niche"
+    },
+    {
+      "id": "location_mode",
+      "title": "Booking without a ZIP code or a service address",
+      "area": [
+        "runtime"
+      ],
+      "size": "M",
+      "severity": "needed",
+      "summary": "When customers come to the business or meet by phone or video, the receptionist should not ask where the caller lives. Today get_availability needs a ZIP and book_slot needs an address.",
+      "evidence": "runtime/app/brain.py tools(): get_availability.zip and book_slot.address are required.",
+      "closed": "2026-11-28",
+      "closed_by": "booking.location_mode, a playbook field the setup chat writes with the profession (faq step key location_mode).",
+      "config_path": "booking.location_mode"
+    },
+    {
+      "id": "fixed_texts_trade_wording",
+      "title": "Neutral wording for the fixed fallback sentences",
+      "area": [
+        "runtime"
+      ],
+      "size": "S",
+      "severity": "needed",
+      "summary": "Three fixed sentences are written for trades: \"Our team will give you an exact price on site\", \"A technician will check it when they arrive\" and \"connecting you with our on-call technician\".",
+      "evidence": "runtime/app/guard.py PRICE_TEXT and the advice fallback in check_reply; conversation.py URGENT_DIAL_TEXT.",
+      "closed": "2026-11-28",
+      "closed_by": "guard.wording: neutral fixed sentences for general accounts."
+    },
+    {
+      "id": "emergency_optional",
+      "title": "Let an owner say there are no urgent words",
+      "area": [
+        "engine",
+        "portal"
+      ],
+      "size": "S",
+      "severity": "polish",
+      "summary": "The setup chat and the form require at least one urgent word. The database and the receptionist accept an empty list. Until this changes the assistant suggests one or two specific phrases.",
+      "evidence": "supabase/functions/_shared/setup_rules.ts topicToData(emergency); site/start/assets/portal-b.js collect(); private.onboarding_patch accepts an empty array.",
+      "closed": "2026-11-28",
+      "closed_by": "An empty urgent-word list is accepted by the chat and the form for general accounts and where the playbook makes urgent words optional.",
+      "config_path": "emergency.keywords"
+    },
+    {
+      "id": "trade_write",
+      "title": "Save the kind of business from the setup chat",
+      "area": [
+        "engine",
+        "sql"
+      ],
+      "size": "S",
+      "severity": "polish",
+      "summary": "The receptionist introduces the business as \"a <trade> business\". The field exists but the setup chat and the forms cannot write it, so plan customers are introduced as \"a home services business\".",
+      "evidence": "runtime/app/tenants.py Business.trade is read by brain.py; private.onboarding_patch has no key for it.",
+      "closed": "2026-11-28",
+      "closed_by": "Written with the profession: faq step key trade (business.trade), and profiles.trade at sign-up.",
+      "config_path": "business.trade"
+    },
+    {
+      "id": "keyword_substring_match",
+      "title": "Match urgent words on word boundaries",
+      "area": [
+        "runtime"
+      ],
+      "size": "S",
+      "severity": "polish",
+      "summary": "Urgent words are matched as plain text anywhere in what the caller says, so a short word can fire inside another word. Playbooks suggest specific phrases to stay clear of this.",
+      "evidence": "runtime/app/guard.py detect_emergency: k.lower() in low.",
+      "closed": "2026-11-28",
+      "closed_by": "guard.keyword_hit matches urgent words as whole words (plural and -ing forms of the last word)."
+    },
+    {
+      "id": "call_rules",
+      "title": "Profession rules the receptionist enforces on calls: lending, insurance, tax and financial, fair housing",
+      "area": [
+        "runtime",
+        "sql",
+        "engine"
+      ],
+      "size": "M",
+      "severity": "needed",
+      "summary": "Each rule is a prompt line, a check on every reply and a fixed replacement sentence. The setup chat writes the playbook's rules with the profession; the owner can only add rules, an admin removes one.",
+      "evidence": "runtime/app/guard.py PROFESSION_RULES; private.onboarding_patch faq key call_rules (add-only); public.admin_set_call_rules.",
+      "config_path": "guard.rules",
+      "closed": "2026-11-28",
+      "closed_by": "guard.rules, written by the setup chat with the profession (faq step key call_rules, add-only for the owner)."
+    },
+    {
+      "id": "life_safety_mode",
+      "title": "When the 911 line is said, per kind of business",
+      "area": [
+        "runtime",
+        "sql",
+        "engine"
+      ],
+      "size": "S",
+      "severity": "polish",
+      "summary": "emergency.life_safety: words (any fire, smoke, gas or sparks wording) or present_danger (only danger happening now, so an insurance client reporting last month's fire is not told to call 911). There is no value that turns the line off.",
+      "evidence": "runtime/app/guard.py life_safety_mode and present_danger; private.onboarding_patch alerts key life_safety.",
+      "config_path": "emergency.life_safety",
+      "closed": "2026-11-28",
+      "closed_by": "A playbook field the setup chat writes with the profession (alerts step key life_safety)."
+    },
+    {
       "id": "signup_picker",
       "title": "Ask the kind of business at sign-up",
       "area": [
@@ -447,7 +506,9 @@
       "severity": "polish",
       "summary": "The sign-up form offers two choices. Until it offers more, the assistant detects the profession from the business name or asks one opening question.",
       "evidence": "site/start/assets/signup.js niche radio group; config/brand.json niches.",
-      "global": true
+      "global": true,
+      "closed": "2026-11-28",
+      "closed_by": "The sign-up form offers a third choice, Other business (niche general), with an optional kind of business saved to profiles.trade."
     }
   ]
 }

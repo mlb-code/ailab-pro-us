@@ -10,7 +10,8 @@
 import { canonical } from "./quote_engine.ts";
 
 export type Json = any;
-export type Niche = "home_services" | "real_estate";
+/** business.niche: the two older account types and the general one (any other business; same checklist as home services). */
+export type Niche = "home_services" | "real_estate" | "general";
 export type ItemKey = "hours" | "faq" | "alerts" | "calendar" | "tools" | "forward_calls";
 export interface Item { id: string; key: string; status: "todo" | "done" | "need_help"; title?: string; sort?: number; data: Record<string, Json> }
 /** What the server knows on every turn, read with the customer's own JWT (items, tenant) plus the sign-up facts. */
@@ -77,8 +78,18 @@ const ORDER: Record<Niche, Topic[]> = {
     "business_phone", "carrier", "test_call"],
   real_estate: ["services", "re_leads", "area", "re_screening", "hours", "after_hours", "faq", "alerts", "on_call", "emergency", "calendar", "tools",
     "business_phone", "carrier", "test_call"],
+  // a general account has the home-services checklist (the same steps and keys); the playbook skips what does not apply
+  general: ["services", "area", "hours", "after_hours", "prices", "faq", "alerts", "on_call", "emergency", "calendar", "tools",
+    "business_phone", "carrier", "test_call"],
 };
 export const topicsFor = (niche: Niche): Topic[] => ORDER[niche] ?? ORDER.home_services;
+/** A general account's own words for the trade-worded titles and choices (the same words as portal-b.js GEN_WORDS). */
+const GENERAL_TITLES: Partial<Record<Topic, string>> = { on_call: "Number to ring", emergency: "Urgent words" };
+export const titleFor = (topic: Topic, niche: Niche): string => (niche === "general" && GENERAL_TITLES[topic]) || TITLES[topic];
+export const GENERAL_EMERGENCY_DIAL = "Take a message, and call my number for urgent calls";
+/** The after-hours options with the account's words (a general account has no on-call technician). */
+export const afterHoursFor = (niche: Niche): Array<[string, string]> =>
+  niche === "general" ? AFTER_HOURS.map(([k, l]) => [k, k === "emergency_dial" ? GENERAL_EMERGENCY_DIAL : l] as [string, string]) : AFTER_HOURS;
 export const isTopic = (t: unknown): t is Topic => typeof t === "string" && (ALL_TOPICS as string[]).includes(t);
 export const OPTIONAL_ITEMS = ["tools", "sms"];   // go-live never waits for these (subscriptions.sql try_go_live)
 
@@ -218,6 +229,12 @@ export function fromConfig(itemKey: string, cfg: Json, data: Record<string, Json
       if (Array.isArray(scr)) out.re_qualify = scr.map((k: string) => SCREEN_BACK[k]).filter(Boolean);
       else if (has("re_qualify")) out.re_qualify = data.re_qualify;
     }
+    // the kind of business (setup_account.ts): only keys this step already carries, rebuilt from the live config, so a
+    // write never brings back a stale trade, account type, location or rule list (call rules are add-only anyway)
+    if (has("trade")) out.trade = typeof get(cfg, "business.trade") === "string" ? get(cfg, "business.trade") : data.trade;
+    if (has("niche")) { const n = get(cfg, "business.niche"); out.niche = n === "general" || n === "home_services" ? n : data.niche; }
+    if (has("location_mode")) out.location_mode = get(cfg, "booking.location_mode") ?? data.location_mode;
+    if (has("call_rules")) { const r = get(cfg, "guard.rules"); out.call_rules = Array.isArray(r) ? [...r] : data.call_rules; }
   } else if (itemKey === "alerts") {
     const n = cfg?.notify;
     if (n && typeof n === "object" && ((n.sms?.length ?? 0) + (n.email?.length ?? 0) > 0 || has("notify"))) {
@@ -229,6 +246,7 @@ export function fromConfig(itemKey: string, cfg: Json, data: Record<string, Json
     const kw = get(cfg, "emergency.keywords");
     if (Array.isArray(kw)) out.emergency = { keywords: [...kw], dial: out.on_call_number ?? null };
     else if (has("emergency")) out.emergency = data.emergency;
+    if (has("life_safety")) { const ls = get(cfg, "emergency.life_safety"); out.life_safety = ls === "words" || ls === "present_danger" ? ls : data.life_safety; }
   } else if (itemKey === "tools") {
     const z = get(cfg, "zapier.webhook_url");
     if (z !== undefined) out.zapier_webhook_url = z; else if (has("zapier_webhook_url")) out.zapier_webhook_url = data.zapier_webhook_url;
@@ -241,7 +259,8 @@ export function fromConfig(itemKey: string, cfg: Json, data: Record<string, Json
 /** The config paths an item touches (base_hash input; the invariant test compares these). */
 export const ITEM_PATHS: Record<string, string[]> = {
   hours: ["hours", "business.timezone", "after_hours"],
-  faq: ["booking.job_types", "faq", "business.service_area_zips", "business.service_area_places", "pricing", "real_estate"],
+  faq: ["booking.job_types", "faq", "business.service_area_zips", "business.service_area_places", "pricing", "real_estate",
+    "business.trade", "business.niche", "booking.location_mode", "guard.rules"],
   alerts: ["notify", "handoff", "emergency"],
   calendar: ["booking.enabled", "booking.provider", "booking.booking_link"],
   tools: ["zapier"],
@@ -358,7 +377,9 @@ export function topicToData(topic: Topic, td: Json, s: Snapshot): Converted {
     }
     case "emergency": {
       const kw = strList(td.keywords, 41, 61);
-      if (!kw.length && s.allow_empty_urgency && Array.isArray(td.keywords) && td.keywords.length === 0) return { ok: true, patch: { emergency: { keywords: [] } } };
+      // "no urgent words": valid on a general account, and where the playbook makes urgent words optional (setup_account.ts);
+      // home services and real estate otherwise keep at least one word
+      if (!kw.length && (s.allow_empty_urgency || s.niche === "general") && Array.isArray(td.keywords) && td.keywords.length === 0) return { ok: true, patch: { emergency: { keywords: [] } } };
       if (!kw.length) return fail("Add at least one emergency word.");
       if (kw.length > 40 || kw.some((k) => k.length > 60)) return fail("invalid_setting:emergency.keywords (up to 40 words, each up to 60 characters)");
       return { ok: true, patch: { emergency: { keywords: kw } } };
@@ -613,7 +634,7 @@ export function cardFor(topic: Topic, patch: Record<string, Json>, s: Snapshot, 
     case "faq": fields = [f("faq", `Questions & answers (${patch.faq.length})`, "faq", patch.faq,
       patch.faq.map((x: Json, i: number) => `${i + 1}. ${x.q} ${x.a}`).join("\n"))]; break;
     case "hours": fields = [f("hours", `Hours (${tzLabel(s.timezone)})`, "hours", patch.hours, hoursText(patch.hours))]; break;
-    case "after_hours": fields = [f("after_hours", "After hours", "choice", patch.after_hours.mode, label(AFTER_HOURS, patch.after_hours.mode))]; break;
+    case "after_hours": fields = [f("after_hours", "After hours", "choice", patch.after_hours.mode, label(afterHoursFor(s.niche), patch.after_hours.mode))]; break;
     case "alerts": {
       const nt = patch.notify;
       fields = [f("email", "Lead alerts by email", "list", nt.email, nt.email.join(", ") || "none"),
@@ -622,9 +643,9 @@ export function cardFor(topic: Topic, patch: Record<string, Json>, s: Snapshot, 
       if (nt.sms.length && !s.texting_on) n = n ?? "Texts start once business texting is approved; until then alerts come by email.";
       break;
     }
-    case "on_call": fields = [f("on_call_number", "On-call number", "phone", patch.on_call_number,
+    case "on_call": fields = [f("on_call_number", titleFor("on_call", s.niche), "phone", patch.on_call_number,
       patch.on_call_number ? fmtPhone(patch.on_call_number) : "None: urgent calls become messages")]; break;
-    case "emergency": fields = [f("keywords", "Emergency words", "list", patch.emergency.keywords, patch.emergency.keywords.join(", ") || "None: no words count as urgent")];
+    case "emergency": fields = [f("keywords", titleFor("emergency", s.niche), "list", patch.emergency.keywords, patch.emergency.keywords.join(", ") || "None: no words count as urgent")];
       n = n ?? (patch.emergency.keywords.length ? "If a caller says one, you’re alerted right away (and anyone in danger is told to call 911 first)."
         : "You can add words later. Anyone in danger is still told to call 911 first.");
       break;
@@ -634,7 +655,7 @@ export function cardFor(topic: Topic, patch: Record<string, Json>, s: Snapshot, 
     case "tools": fields = [f("zapier_webhook_url", "Zapier webhook", "url", patch.zapier_webhook_url, patch.zapier_webhook_url)]; break;
     case "business_phone": fields = [f("business_phone", "Business number", "phone", patch.business_phone, fmtPhone(patch.business_phone))]; break;
   }
-  return { title: topic === "hours" ? `Business hours, ${tzLabel(s.timezone)}` : TITLES[topic], fields, ...(n ? { note: n } : {}) };
+  return { title: topic === "hours" ? `Business hours, ${tzLabel(s.timezone)}` : titleFor(topic, s.niche), fields, ...(n ? { note: n } : {}) };
 }
 
 // ------------------------------------------------------------------ forwarding test state (portal-b.js forwardStateHtml)

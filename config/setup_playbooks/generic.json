@@ -8,7 +8,7 @@
     "shape": "Follow the owner's words. Ask what kind of business it is first, then run the standard topics with neutral wording."
   },
   "base": {
-    "niche": "home_services",
+    "niche": "general",
     "fit": "small_additions",
     "gaps": [],
     "topics": {},
@@ -166,16 +166,7 @@
           }
         }
       ],
-      "wished_questions": [
-        {
-          "gap": "trade_write",
-          "ask": "In a few words, what kind of business is this? (The receptionist should introduce the business in your words; today it can't save that from this chat.)"
-        },
-        {
-          "gap": "location_mode",
-          "ask": "Do customers come to you, do you go to them, or is it by phone or online?"
-        }
-      ],
+      "wished_questions": [],
       "guardrails": [
         {
           "id": "ai_disclosure",
@@ -229,7 +220,7 @@
           "id": "specific_urgent_words",
           "layer": "setup",
           "status": "setup_assistant",
-          "rule": "Urgent words are matched anywhere in what a caller says, so prefer clear phrases of two or more words. Talk the owner out of everyday words like today, help or call."
+          "rule": "Urgent words are matched as whole words or phrases anywhere in what a caller says, so prefer clear phrases of two or more words. Talk the owner out of everyday words like today, help or call."
         },
         {
           "id": "regulated_stop",
@@ -245,16 +236,12 @@
           "rule": "Do not suggest services, prices, urgent words or answers from another trade. Use the owner's words."
         }
       ],
-      "niche": "home_services",
-      "fit": "small_additions",
-      "gaps": [
-        "general_niche",
-        "location_mode",
-        "fixed_texts_trade_wording",
-        "trade_write",
-        "emergency_optional",
-        "keyword_substring_match"
-      ]
+      "niche": "general",
+      "fit": "ready",
+      "gaps": [],
+      "life_safety": "present_danger",
+      "location_mode": "auto",
+      "call_rules": []
     }
   ]
 }

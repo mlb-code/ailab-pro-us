@@ -1,5 +1,5 @@
 {
-  "$comment": "Setup assistant playbooks (config/setup_playbooks). Written in the JSON Schema subset that supabase/functions/_shared/setup_schema.ts checks. FamilyFile = one family file as stored. Playbook = one playbook after its family base is merged in: this is what the engine loads for a conversation. Index = index.json. Field notes: topics.<topic>.mode: ask = ask the question; optional = ask, and a skip is fine; preset = show `suggest` as a filled-in card to confirm; skip = do not raise the topic. `ask` replaces the engine's default question; `hint` is the composer placeholder; `chips` become quick replies that send their text as the owner's own message; `suggest` is topic data in the engine's own shape (never a price, an hour or any number); `recommend` marks one option of a choice question; faq.caller_questions are questions callers ask (the owner supplies every answer); prices.price_names are names of price lines owners often share (never amounts). extra_questions map to an existing setting through maps_to. wished_questions need a product change named by `gap`. guardrails: layer receptionist = a rule on calls, layer setup = a rule for the setup assistant itself; status runtime_today = enforced by the receptionist today, runtime_general = covered in practice by its general rules, needs_runtime = needs the product change in `gap`, setup_assistant = followed while interviewing.",
+  "$comment": "Setup assistant playbooks (config/setup_playbooks). Written in the JSON Schema subset that supabase/functions/_shared/setup_schema.ts checks. FamilyFile = one family file as stored. Playbook = one playbook after its family base is merged in: this is what the engine loads for a conversation. Index = index.json. Field notes: topics.<topic>.mode: ask = ask the question; optional = ask, and a skip is fine; preset = show `suggest` as a filled-in card to confirm; skip = do not raise the topic. `ask` replaces the engine's default question; `hint` is the composer placeholder; `chips` become quick replies that send their text as the owner's own message; `suggest` is topic data in the engine's own shape (never a price, an hour or any number); `recommend` marks one option of a choice question; faq.caller_questions are questions callers ask (the owner supplies every answer); prices.price_names are names of price lines owners often share (never amounts). extra_questions map to an existing setting through maps_to. wished_questions need a product change named by `gap`. guardrails: layer receptionist = a rule on calls, layer setup = a rule for the setup assistant itself; status runtime_today = enforced by the receptionist today, runtime_general = covered in practice by its general rules, needs_runtime = needs the product change in `gap`, setup_assistant = followed while interviewing. life_safety (when the 911 line is said: words or present_danger; it is never off), location_mode (where appointments happen: auto, customer_site, business_site, remote; trades and real estate always customer_site) and call_rules (guard.rules profession rules) are written by the setup assistant as soon as the profession is chosen. index.json closed_gaps: gaps the product has closed, each naming what closed it; a playbook may not refer to one.",
   "$defs": {
     "Topic": {
       "type": "object",
@@ -191,7 +191,8 @@
         "niche": {
           "enum": [
             "home_services",
-            "real_estate"
+            "real_estate",
+            "general"
           ]
         },
         "fit": {
@@ -386,6 +387,33 @@
           },
           "minItems": 0,
           "maxItems": 40
+        },
+        "life_safety": {
+          "enum": [
+            "words",
+            "present_danger"
+          ]
+        },
+        "location_mode": {
+          "enum": [
+            "auto",
+            "customer_site",
+            "business_site",
+            "remote"
+          ]
+        },
+        "call_rules": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "fair_housing",
+              "lending",
+              "insurance",
+              "tax_financial"
+            ]
+          },
+          "minItems": 0,
+          "maxItems": 4
         }
       }
     },
@@ -405,7 +433,10 @@
         "topics",
         "extra_questions",
         "wished_questions",
-        "guardrails"
+        "guardrails",
+        "life_safety",
+        "location_mode",
+        "call_rules"
       ],
       "properties": {
         "id": {
@@ -424,7 +455,8 @@
         "niche": {
           "enum": [
             "home_services",
-            "real_estate"
+            "real_estate",
+            "general"
           ]
         },
         "fit": {
@@ -619,6 +651,33 @@
           },
           "minItems": 0,
           "maxItems": 40
+        },
+        "life_safety": {
+          "enum": [
+            "words",
+            "present_danger"
+          ]
+        },
+        "location_mode": {
+          "enum": [
+            "auto",
+            "customer_site",
+            "business_site",
+            "remote"
+          ]
+        },
+        "call_rules": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "fair_housing",
+              "lending",
+              "insurance",
+              "tax_financial"
+            ]
+          },
+          "minItems": 0,
+          "maxItems": 4
         }
       }
     },
@@ -762,6 +821,15 @@
         },
         "global": {
           "type": "boolean"
+        },
+        "closed": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "closed_by": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
         }
       }
     },
@@ -851,7 +919,8 @@
         "detection",
         "prompt_block",
         "excluded",
-        "product_gaps"
+        "product_gaps",
+        "closed_gaps"
       ],
       "properties": {
         "$comment": {
@@ -906,7 +975,8 @@
               "additionalProperties": false,
               "required": [
                 "real_estate",
-                "home_services"
+                "home_services",
+                "general"
               ],
               "properties": {
                 "real_estate": {
@@ -916,6 +986,12 @@
                   ]
                 },
                 "home_services": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "general": {
                   "type": [
                     "string",
                     "null"
@@ -1006,6 +1082,14 @@
           "maxItems": 20
         },
         "product_gaps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Gap"
+          },
+          "minItems": 0,
+          "maxItems": 60
+        },
+        "closed_gaps": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Gap"

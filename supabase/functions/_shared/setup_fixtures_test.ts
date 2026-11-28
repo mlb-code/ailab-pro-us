@@ -54,6 +54,13 @@ export function world(opts: { niche?: string; twilio?: string | null } = {}) {
 }
 
 export const stateMsg = (req: any): string => String(req.messages[req.messages.length - 1].content);
+/** The kind-of-business write the engine makes when the profession is chosen (setup_account.ts writeAccount: trade, niche,
+ *  location_mode, call_rules on the faq step; life_safety on the alerts step), as opposed to a topic the owner confirmed. */
+const ACCOUNT_KEYS = ["trade", "niche", "location_mode", "call_rules", "life_safety"];
+export const isAccountWrite = (w: { status: string | null; data: any }) =>
+  w.status === null && !w.data?.setup_confirmed && ACCOUNT_KEYS.some((k) => k in (w.data ?? {}));
+/** Writes of settings the owner confirmed or chose (every write except the profession write above). */
+export const settingWrites = (t: { w: { writes: Array<{ item: string; status: string | null; data: any }> } }) => t.w.writes.filter((w) => !isAccountWrite(w));
 /** The proposal id the server told the model about (state message "latest card: proposal_id <id>"). */
 export const latestCard = (req: any): string => (/latest card: proposal_id ([0-9a-f-]{36})/.exec(stateMsg(req)) ?? [])[1] ?? "none";
 export const turn = (reply: string, ops: any[] = []) => ({ reply, ops });

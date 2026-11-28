@@ -8,7 +8,7 @@
     "shape": "A front desk that sorts callers by team and takes a clean message. No transfers by department yet."
   },
   "base": {
-    "niche": "home_services",
+    "niche": "general",
     "fit": "not_yet",
     "gaps": [],
     "topics": {},
@@ -283,7 +283,7 @@
           "id": "specific_urgent_words",
           "layer": "setup",
           "status": "setup_assistant",
-          "rule": "Urgent words are matched anywhere in what a caller says, so prefer clear phrases of two or more words. Talk the owner out of everyday words like today, help or call."
+          "rule": "Urgent words are matched as whole words or phrases anywhere in what a caller says, so prefer clear phrases of two or more words. Talk the owner out of everyday words like today, help or call."
         },
         {
           "id": "no_staff_details",
@@ -326,17 +326,17 @@
           "owner_flag": "Today the receptionist can't transfer a caller to a department or an extension, and it has one schedule and one on-call number. It sorts messages by team and alerts your inboxes. Department routing is on our list."
         }
       ],
-      "niche": "home_services",
+      "niche": "general",
       "fit": "not_yet",
       "gaps": [
         "departments_routing",
         "multi_location",
         "staff_calendars",
-        "general_niche",
-        "fixed_texts_trade_wording",
-        "keyword_substring_match",
         "rule_packs"
-      ]
+      ],
+      "life_safety": "present_danger",
+      "location_mode": "auto",
+      "call_rules": []
     }
   ]
 }

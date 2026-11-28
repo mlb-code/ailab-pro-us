@@ -36,6 +36,7 @@ const check = (def: string, v: unknown) => validate(SCHEMA.$defs[def], v, SCHEMA
 const FAMILIES: Array<{ file: string; doc: any }> = INDEX.families.map((f: string) => ({ file: `${f}.json`, doc: readJson(new URL(`${f}.json`, DIR)) }));
 const PLAYBOOKS: any[] = FAMILIES.flatMap(({ doc }) => doc.playbooks.map((e: any) => ({ ...resolvePlaybook(doc.base, e), family: doc.family.id })));
 const GAPS = new Map<string, any>(INDEX.product_gaps.map((g: any) => [g.id, g]));
+const CLOSED_GAPS = new Map<string, any>(INDEX.closed_gaps.map((g: any) => [g.id, g]));
 const FORWARDING: Topic[] = ["business_phone", "carrier", "test_call"];   // not profession-specific: never in a playbook
 const contentTopics = (niche: Niche) => topicsFor(niche).filter((t) => !FORWARDING.includes(t));
 const strings = (v: any, out: string[] = []): string[] => {
@@ -111,8 +112,12 @@ Deno.test("playbooks: modes only ask for what the engine can do today, or name t
       const skippable = (SKIPPABLE as string[]).includes(t);
       if (cfg.mode === "skip") assert(skippable, `${p.id}.${t}: "skip" needs a topic the engine can skip (${SKIPPABLE.join(", ")})`);
       if (cfg.mode === "optional" && !skippable) {
-        assert(t === "emergency" && p.gaps.includes("emergency_optional"), `${p.id}.${t}: "optional" needs a skippable topic, or emergency with the emergency_optional gap`);
-        assert(cfg.suggest?.keywords?.length >= 1, `${p.id}.${t}: until emergency_optional ships, offer at least one phrase the owner can accept`);
+        // urgent words are the one non-skippable topic that may be optional: "no urgent words" is an empty list, which the
+        // real converter accepts for such a playbook (setup_account.ts emptyUrgency) and the tenant schema allows
+        assert(t === "emergency", `${p.id}.${t}: "optional" needs a skippable topic, or the urgent words`);
+        const s = { ...snap(p.niche), allow_empty_urgency: true };
+        assert(topicToData("emergency", { keywords: [] }, s).ok, `${p.id}.${t}: "no urgent words" is accepted by the converter`);
+        assert(cfg.suggest?.keywords?.length >= 1, `${p.id}.${t}: offer at least one phrase the owner can accept`);
       }
       if (cfg.mode === "preset") assert(cfg.suggest, `${p.id}.${t}: "preset" needs a suggestion to show as the card`);
       if (cfg.caller_questions) eq(t, "faq", `${p.id}.${t}: caller_questions belongs to faq`);
@@ -183,9 +188,28 @@ Deno.test("playbooks: every setting a playbook writes exists in the setup rules 
 
 Deno.test("playbooks: product gaps are honest (a 'missing' setting is really missing, fit follows the gaps)", () => {
   const writable = Object.values(ITEM_PATHS).flat();
+  const writes = (path: string) => writable.some((w) => path === w || path.startsWith(w + "."));
+  // closed gaps (2026-11-28 combined release): each names what closed it; a setting it names really exists AND the setup
+  // chat writes it; no playbook may still depend on a closed gap
+  for (const g of INDEX.closed_gaps) {
+    assert(!GAPS.has(g.id), `gap ${g.id} is both open and closed`);
+    assert(/^\d{4}-\d{2}-\d{2}$/.test(String(g.closed)) && String(g.closed_by ?? "").length > 10, `closed gap ${g.id}: when and by what`);
+    assert(!g.path_status, `closed gap ${g.id}: a closed gap has no path status`);
+    if (g.config_path) {
+      assert(tenantHas(g.config_path), `closed gap ${g.id}: ${g.config_path} is not in tenant_schema.json (reopen the gap)`);
+      assert(writes(g.config_path), `closed gap ${g.id}: the setup chat cannot write ${g.config_path} (reopen the gap)`);
+    }
+  }
+  eq(INDEX.closed_gaps.map((g: any) => g.id).sort(), ["call_rules", "emergency_optional", "fixed_texts_trade_wording", "general_niche", "keyword_substring_match",
+    "life_safety_mode", "location_mode", "signup_picker", "trade_write"], "the gaps this release closes");
+  for (const p of PLAYBOOKS) {
+    const refs = [...p.gaps, ...p.wished_questions.map((w: any) => w.gap), ...p.guardrails.map((g: any) => g.gap).filter(Boolean)];
+    for (const id of refs) assert(!CLOSED_GAPS.has(id), `${p.id}: still refers to the closed gap ${id}`);
+  }
   const rank: Record<string, number> = { polish: 0, needed: 1, blocker: 2 }, fitOf = ["ready", "small_additions", "not_yet"];
   for (const g of INDEX.product_gaps) {
     if (g.path_status === "missing") assert(!tenantHas(g.config_path), `gap ${g.id}: ${g.config_path} now exists in the tenant config. Move it out of the gaps.`);
+    if (g.path_status === "missing") assert(!writes(g.config_path), `gap ${g.id}: ${g.config_path} is written by the setup chat`);
     if (g.path_status === "exists_not_writable") {
       assert(tenantHas(g.config_path), `gap ${g.id}: ${g.config_path} should exist in the tenant config`);
       assert(!writable.some((w) => g.config_path === w || g.config_path.startsWith(w + ".")) || g.config_path === "real_estate.agent_name",
@@ -210,6 +234,59 @@ Deno.test("playbooks: product gaps are honest (a 'missing' setting is really mis
   }
   // the real-estate guard rule (fair housing) runs only for real-estate accounts: a playbook may call it "today" only there
   for (const p of PLAYBOOKS) for (const g of p.guardrails) if (g.id === "fair_housing") eq([p.niche, g.status], ["real_estate", "runtime_today"]);
+});
+
+// ------------------------------------------------------------------ the three settings the assistant writes with the profession
+// (setup_account.ts accountPlan: faq step niche / trade / location_mode / call_rules, alerts step life_safety). The values are
+// pinned here, playbook by playbook, so a change is a deliberate edit of this table.
+/** The family defaults the review started from (the release brief), and the professions that differ, with the reason. */
+const LIFE_SAFETY_FAMILY: Record<string, string> = {
+  field_emergency: "words", field_scheduled: "words", field_project: "words", real_estate: "words",
+  advisory: "present_danger", appointments: "present_danger", independent: "present_danger", personal: "present_danger", multi_team: "present_danger",
+  generic: "present_danger",
+};
+const LIFE_SAFETY_OVERRIDE: Record<string, [string, string]> = {
+  auto_repair: ["words", "vehicles on the road: a car smoking, a fuel smell or a car on fire is reported in the words the 911 line knows"],
+};
+const LOCATION: Record<string, string> = {
+  insurance_agent: "remote", mortgage_broker: "remote", consultant: "remote", accountant_bookkeeper: "business_site",
+  salon_barber: "business_site", auto_repair: "business_site", pet_groomer_trainer: "auto", fitness_trainer: "auto", tutor: "auto",
+  photographer: "auto", event_services: "customer_site", freelancer: "auto", private_individual: "auto", multi_team: "auto", generic: "auto",
+};
+const RULES: Record<string, string[]> = { insurance_agent: ["insurance"], mortgage_broker: ["lending"], accountant_bookkeeper: ["tax_financial"], property_manager: ["fair_housing"] };
+const GENERAL_FAMILIES = ["advisory", "appointments", "independent", "personal", "multi_team", "generic"];
+
+Deno.test("playbooks: the account type, the 911 mode, where appointments happen and the call rules, per profession", () => {
+  const lifeEnum = SCHEMA.$defs.Playbook.properties.life_safety.enum, tenantLife = TENANT.$defs.Emergency.properties.life_safety.anyOf[0].enum;
+  eq(lifeEnum, ["words", "present_danger"], "two 911 modes, none of them off");
+  eq(tenantLife, lifeEnum, "the tenant schema has exactly the same two modes (plus null = by account type)");
+  eq(SCHEMA.$defs.Playbook.properties.location_mode.enum, TENANT.$defs.Booking.properties.location_mode.enum, "location modes = the runtime's");
+  eq(SCHEMA.$defs.Playbook.properties.call_rules.items.enum, TENANT.$defs.Guard.properties.rules.items.enum, "call rules = the runtime's guard.rules");
+  for (const k of ["life_safety", "location_mode", "call_rules"]) assert(SCHEMA.$defs.Playbook.required.includes(k), `every playbook states ${k}`);
+  for (const p of PLAYBOOKS) {
+    eq(p.niche, GENERAL_FAMILIES.includes(p.family) ? "general" : p.family === "real_estate" ? "real_estate" : "home_services", `${p.id}: account type`);
+    eq(p.life_safety, LIFE_SAFETY_OVERRIDE[p.id]?.[0] ?? LIFE_SAFETY_FAMILY[p.family], `${p.id}: 911 mode`);
+    if (p.niche === "general") {
+      eq(p.location_mode, LOCATION[p.id], `${p.id}: where appointments happen`);
+      // the runtime reads the service area only when the customer is visited (tenants.py visits_customer): a playbook that
+      // never visits does not ask for an area, and one that always visits does not skip it
+      if (["business_site", "remote"].includes(p.location_mode)) {
+        eq(p.topics.area.mode, "skip", `${p.id}: ${p.location_mode} never reads a service area, so the area is not asked`);
+        assert(!p.extra_questions.some((x: any) => x.maps_to.topic === "area"), `${p.id}: no question lands in the unused service area`);
+      }
+      if (p.location_mode === "customer_site") assert(p.topics.area.mode !== "skip", `${p.id}: visits customers, so the area is asked`);
+      assert(p.trade_label || p.id === "generic" || p.label, `${p.id}: a kind of business for business.trade`);
+    } else eq(p.location_mode, "customer_site", `${p.id}: trades and real estate always visit (the runtime ignores the field for them)`);
+    eq(p.call_rules, RULES[p.id] ?? [], `${p.id}: call rules`);
+    eq(new Set(p.call_rules).size, p.call_rules.length, `${p.id}: no repeated rule`);
+  }
+  for (const id of [...Object.keys(LOCATION), ...Object.keys(RULES), ...Object.keys(LIFE_SAFETY_OVERRIDE)]) assert(PLAYBOOKS.some((p) => p.id === id), `${id} exists`);
+  // every one of these lands in a setting the runtime has and the step writes (a renamed field fails here)
+  const W: Array<[string, string]> = [["faq", "business.niche"], ["faq", "business.trade"], ["faq", "booking.location_mode"], ["faq", "guard.rules"], ["alerts", "emergency.life_safety"]];
+  for (const [item, path] of W) {
+    assert(tenantHas(path), `${path} is in tenant_schema.json`);
+    assert(ITEM_PATHS[item].some((b) => path === b || path.startsWith(b + ".")), `the ${item} step writes ${path} (setup_rules ITEM_PATHS)`);
+  }
 });
 
 // ------------------------------------------------------------------ against the client contract and the page checks

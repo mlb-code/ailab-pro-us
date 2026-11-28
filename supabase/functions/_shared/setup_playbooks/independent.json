@@ -8,16 +8,10 @@
     "shape": "One person or a small crew whose phone rings while they're working. Capture the lead with the date and the project in one line, book a call, and never quote or hold a date."
   },
   "base": {
-    "niche": "home_services",
+    "niche": "general",
     "fit": "small_additions",
     "gaps": [
-      "general_niche",
-      "location_mode",
-      "fixed_texts_trade_wording",
-      "trade_write",
-      "emergency_optional",
-      "intake_questions",
-      "keyword_substring_match"
+      "intake_questions"
     ],
     "topics": {
       "hours": {
@@ -147,7 +141,7 @@
         "id": "specific_urgent_words",
         "layer": "setup",
         "status": "setup_assistant",
-        "rule": "Urgent words are matched anywhere in what a caller says, so prefer clear phrases of two or more words. Talk the owner out of everyday words like today, help or call."
+        "rule": "Urgent words are matched as whole words or phrases anywhere in what a caller says, so prefer clear phrases of two or more words. Talk the owner out of everyday words like today, help or call."
       },
       {
         "id": "no_date_hold",
@@ -298,7 +292,11 @@
           "ask": "Should the receptionist always ask the date, the kind of shoot and the location?"
         }
       ],
-      "guardrails": []
+      "guardrails": [],
+      "life_safety": "present_danger",
+      "location_mode": "auto",
+      "call_rules": [],
+      "fit": "ready"
     },
     {
       "id": "event_services",
@@ -489,7 +487,11 @@
           "status": "runtime_general",
           "rule": "On the day of an event, a problem call is taken as an urgent message and the owner is alerted. It never promises a fix or a refund."
         }
-      ]
+      ],
+      "life_safety": "present_danger",
+      "location_mode": "customer_site",
+      "call_rules": [],
+      "fit": "ready"
     },
     {
       "id": "freelancer",
@@ -635,7 +637,11 @@
           "rule": "If the owner is a notary, inspector, appraiser, architect or engineer, keep answers to booking and fees the owner states. Do not save anything that explains a document, a law or a finding.",
           "owner_flag": "If your work is licensed (notary, inspection, appraisal, design), the receptionist only books and repeats the fees you state. Notaries: it will never explain or advise on a document. This isn't legal advice."
         }
-      ]
+      ],
+      "life_safety": "present_danger",
+      "location_mode": "auto",
+      "call_rules": [],
+      "fit": "ready"
     }
   ]
 }

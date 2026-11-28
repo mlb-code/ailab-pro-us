@@ -10,11 +10,7 @@
   "base": {
     "niche": "home_services",
     "fit": "ready",
-    "gaps": [
-      "trade_write",
-      "emergency_optional",
-      "keyword_substring_match"
-    ],
+    "gaps": [],
     "topics": {
       "hours": {
         "mode": "ask",
@@ -138,7 +134,7 @@
         "id": "specific_urgent_words",
         "layer": "setup",
         "status": "setup_assistant",
-        "rule": "Urgent words are matched anywhere in what a caller says, so prefer clear phrases of two or more words. Talk the owner out of everyday words like today, help or call."
+        "rule": "Urgent words are matched as whole words or phrases anywhere in what a caller says, so prefer clear phrases of two or more words. Talk the owner out of everyday words like today, help or call."
       },
       {
         "id": "no_arrival_promise",
@@ -305,7 +301,10 @@
           "status": "runtime_general",
           "rule": "Never promises that pests will be gone or will not come back."
         }
-      ]
+      ],
+      "life_safety": "words",
+      "location_mode": "customer_site",
+      "call_rules": []
     },
     {
       "id": "landscaping",
@@ -449,7 +448,10 @@
       ],
       "gaps": [
         "life_safety_scope"
-      ]
+      ],
+      "life_safety": "words",
+      "location_mode": "customer_site",
+      "call_rules": []
     },
     {
       "id": "cleaning",
@@ -592,7 +594,10 @@
           "ask": "Should the receptionist always ask bedrooms, bathrooms and pets before booking?"
         }
       ],
-      "guardrails": []
+      "guardrails": [],
+      "life_safety": "words",
+      "location_mode": "customer_site",
+      "call_rules": []
     },
     {
       "id": "handyman",
@@ -734,7 +739,10 @@
           "rule": "Always ask the owner what they do not do, and keep licensed-trade jobs off the list unless the owner says they are licensed for them.",
           "owner_flag": "Many states cap handyman jobs by dollar amount or bar unlicensed electrical, plumbing and gas work. Only list what you're allowed to do where you work. This isn't legal advice."
         }
-      ]
+      ],
+      "life_safety": "words",
+      "location_mode": "customer_site",
+      "call_rules": []
     }
   ]
 }

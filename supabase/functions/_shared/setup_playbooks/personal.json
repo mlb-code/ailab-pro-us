@@ -8,7 +8,7 @@
     "shape": "A careful message-taker for one person. No booking, no prices, no business facts; privacy is the whole job."
   },
   "base": {
-    "niche": "home_services",
+    "niche": "general",
     "fit": "not_yet",
     "gaps": [],
     "topics": {},
@@ -212,7 +212,7 @@
           "id": "specific_urgent_words",
           "layer": "setup",
           "status": "setup_assistant",
-          "rule": "Urgent words are matched anywhere in what a caller says, so prefer clear phrases of two or more words. Talk the owner out of everyday words like today, help or call."
+          "rule": "Urgent words are matched as whole words or phrases anywhere in what a caller says, so prefer clear phrases of two or more words. Talk the owner out of everyday words like today, help or call."
         },
         {
           "id": "whereabouts",
@@ -256,16 +256,15 @@
           "rule": "Do not save home address, travel plans, family members' names or daily routine as answers, even if the owner offers them."
         }
       ],
-      "niche": "home_services",
+      "niche": "general",
       "fit": "not_yet",
       "gaps": [
         "personal_mode",
-        "general_niche",
-        "fixed_texts_trade_wording",
-        "emergency_optional",
-        "plan_for_individuals",
-        "keyword_substring_match"
-      ]
+        "plan_for_individuals"
+      ],
+      "life_safety": "present_danger",
+      "location_mode": "auto",
+      "call_rules": []
     }
   ]
 }

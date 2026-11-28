@@ -8,16 +8,10 @@
     "shape": "The customer comes to you at a set time. Callers want an opening, a price and your policies; almost nothing is an emergency."
   },
   "base": {
-    "niche": "home_services",
+    "niche": "general",
     "fit": "small_additions",
     "gaps": [
-      "general_niche",
-      "location_mode",
-      "fixed_texts_trade_wording",
-      "trade_write",
-      "emergency_optional",
-      "intake_questions",
-      "keyword_substring_match"
+      "intake_questions"
     ],
     "topics": {
       "hours": {
@@ -140,7 +134,7 @@
         "id": "specific_urgent_words",
         "layer": "setup",
         "status": "setup_assistant",
-        "rule": "Urgent words are matched anywhere in what a caller says, so prefer clear phrases of two or more words. Talk the owner out of everyday words like today, help or call."
+        "rule": "Urgent words are matched as whole words or phrases anywhere in what a caller says, so prefer clear phrases of two or more words. Talk the owner out of everyday words like today, help or call."
       },
       {
         "id": "one_calendar",
@@ -311,10 +305,6 @@
       ],
       "wished_questions": [
         {
-          "gap": "location_mode",
-          "ask": "Customers come to you, so the receptionist shouldn't ask for a ZIP code or a service address. (Today it does before booking.)"
-        },
-        {
           "gap": "staff_calendars",
           "ask": "Should callers be able to book a specific stylist? (Today there is one calendar for the whole shop.)"
         }
@@ -336,7 +326,11 @@
       ],
       "gaps": [
         "staff_calendars"
-      ]
+      ],
+      "life_safety": "present_danger",
+      "location_mode": "business_site",
+      "call_rules": [],
+      "fit": "ready"
     },
     {
       "id": "auto_repair",
@@ -494,10 +488,6 @@
       ],
       "wished_questions": [
         {
-          "gap": "location_mode",
-          "ask": "Customers come to you, so the receptionist shouldn't ask for a ZIP code or a service address. (Today it does before booking.)"
-        },
-        {
           "gap": "intake_questions",
           "ask": "Should the receptionist always ask year, make, model and what the car is doing?"
         }
@@ -508,7 +498,7 @@
           "layer": "receptionist",
           "status": "runtime_general",
           "rule": "Never says a car is safe or unsafe to drive and never suggests a fix. It says the shop will check it.",
-          "owner_flag": "Today the receptionist's fallback line for advice questions says \"a technician will check it\", which fits a shop. Many states require a written estimate before repair work; the receptionist gives no estimates."
+          "owner_flag": "For advice questions the receptionist takes a message for your team. Many states require a written estimate before repair work; the receptionist gives no estimates."
         },
         {
           "id": "status_is_message",
@@ -516,7 +506,11 @@
           "status": "runtime_general",
           "rule": "A customer asking whether their car is ready or what was found gets a message taken for the shop."
         }
-      ]
+      ],
+      "life_safety": "words",
+      "location_mode": "business_site",
+      "call_rules": [],
+      "fit": "ready"
     },
     {
       "id": "pet_groomer_trainer",
@@ -612,6 +606,17 @@
               "text": "use these: running late for pickup, dog got out, dog was bitten, need to pick up early, my dog is sick"
             }
           ]
+        },
+        "area": {
+          "mode": "optional",
+          "ask": "Do you go to customers' homes, like mobile grooming, dog walking or pet sitting? If so, which cities or ZIP codes? If everyone comes to you, say skip.",
+          "hint": "Cities or ZIP codes, or skip",
+          "chips": [
+            {
+              "label": "Skip, they come to me",
+              "text": "skip"
+            }
+          ]
         }
       },
       "extra_questions": [
@@ -668,10 +673,6 @@
       ],
       "wished_questions": [
         {
-          "gap": "location_mode",
-          "ask": "Customers come to you, so the receptionist shouldn't ask for a ZIP code or a service address. (Today it does before booking.)"
-        },
-        {
           "gap": "intake_questions",
           "ask": "Should the receptionist always ask breed, weight and age before booking?"
         }
@@ -690,7 +691,11 @@
           "status": "runtime_general",
           "rule": "A bite or injury report is taken as an urgent message for the owner. No blame, no promise, no health details about people."
         }
-      ]
+      ],
+      "life_safety": "present_danger",
+      "location_mode": "auto",
+      "call_rules": [],
+      "fit": "ready"
     },
     {
       "id": "fitness_trainer",
@@ -828,12 +833,7 @@
           }
         }
       ],
-      "wished_questions": [
-        {
-          "gap": "location_mode",
-          "ask": "Customers come to you, so the receptionist shouldn't ask for a ZIP code or a service address. (Today it does before booking.)"
-        }
-      ],
+      "wished_questions": [],
       "guardrails": [
         {
           "id": "no_fitness_advice",
@@ -854,7 +854,11 @@
           "status": "setup_assistant",
           "rule": "Do not save answers that promise weight loss, results by a date, or medical benefits."
         }
-      ]
+      ],
+      "life_safety": "present_danger",
+      "location_mode": "auto",
+      "call_rules": [],
+      "fit": "ready"
     },
     {
       "id": "tutor",
@@ -1006,10 +1010,6 @@
       ],
       "wished_questions": [
         {
-          "gap": "location_mode",
-          "ask": "Customers come to you, so the receptionist shouldn't ask for a ZIP code or a service address. (Today it does before booking.)"
-        },
-        {
           "gap": "intake_questions",
           "ask": "Should the receptionist always ask the subject, the grade and the goal?"
         }
@@ -1033,7 +1033,11 @@
           "status": "setup_assistant",
           "rule": "Do not save answers that guarantee score gains or results."
         }
-      ]
+      ],
+      "life_safety": "present_danger",
+      "location_mode": "auto",
+      "call_rules": [],
+      "fit": "ready"
     }
   ]
 }
