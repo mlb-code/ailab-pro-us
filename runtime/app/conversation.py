@@ -29,7 +29,7 @@ from .llm import LLMClient
 from .settings import Settings
 from .speech import TOOL_FILLERS, TOOL_FILLERS_ES, Speaker
 from .store import StateStore, Store, StoreError, TenantStore
-from .tenants import TenantRecord, sms_business_name
+from .tenants import TenantRecord, sms_business_name, visits_customer
 from .usage import UsageMeter
 from . import message_mode
 
@@ -54,7 +54,7 @@ def reprompt_for(transcript: list[dict]) -> str:
     return REPROMPT_TEXT
 SILENT_END_TEXT = "Sorry, I can't hear you. Someone from our team will call you back. Goodbye."
 CONFIRMED_DANGER_TEXT = guard.CONFIRMED_DANGER_TEXT
-URGENT_DIAL_TEXT = "This sounds urgent. I'm connecting you with our on-call technician now."
+URGENT_DIAL_TEXT = guard.URGENT_DIAL_TEXT  # home services / real estate; a general account: guard.wording(cfg).urgent_dial
 OUTCOME_RANK = {"booked": 6, "emergency": 5, "handoff": 4, "message": 3, "spam": 2, "abandoned": 1}
 TEXT_CHANNELS = ("sms", "chat")  # "chat" = ADD-CHAT, the chat box on the client's website (app.chat_widget)
 LEAD_FIELDS = ("intent", "area", "timeline", "price_range", "pre_approval", "property_address", "has_agent",
@@ -423,6 +423,7 @@ class Engine:
             notes.append("urgent")
             c.set_outcome("emergency")
             self._alert(c, actions, "urgent", "Urgent issue reported")
+            # (never for a general account: the dispatcher's script is the trades' on-call technician; dispatch.active)
             if channel == "voice" and "dispatch_collect" not in c.meta and (legs := dispatch.plan(cfg, now)):
                 # ADD-DISPATCH: warm transfer to the on-call technician; first the caller's first name + ZIP
                 pend = {"legs": legs, "issue": dispatch.issue_label(text, cfg),
@@ -437,7 +438,7 @@ class Engine:
                 return done(dispatch.URGENT_CONNECT_TEXT, end=True)
             if channel == "voice" and "dispatch_collect" not in c.meta and cfg.emergency.dial:
                 actions.append({"type": "dial", "number": cfg.emergency.dial, "reason": "urgent"})
-                return done(URGENT_DIAL_TEXT, end=True)
+                return done(guard.wording(cfg).urgent_dial, end=True)
 
         # consent rules (SA §8): recording objection, the texting-consent answer, "don't text me" on a call
         consent = self._consent_rules(tenant, ts, c, channel, text, actions, notes)
@@ -460,7 +461,9 @@ class Engine:
         # 10: honest about being an AI, no Claude needed
         if guard.is_robot_question(text):
             notes.append("robot_question")
-            return done((guard.robot_answer_es if es() else guard.robot_answer)(sms_business_name(cfg) if sms else cfg.business.name))
+            w = guard.wording(cfg)
+            who = sms_business_name(cfg) if sms else cfg.business.name
+            return done(guard.robot_answer_es(who, w.robot_can_es) if es() else guard.robot_answer(who, w.robot_can))
 
         # 9: language
         lang = guard.language_fixed_reply(text, cfg)
@@ -521,7 +524,8 @@ class Engine:
         if sms and self._should_ask_consent(ts, c):  # by text the reply is the confirmation; ask only about the reminder
             notes.append("sms_consent:asked")
             c.meta["sms_consent"] = "asked"
-            q = guard.SMS_CONSENT_Q_SMS_ES if es() else guard.SMS_CONSENT_Q_SMS
+            w = guard.wording(cfg)
+            q = guard.sms_consent_q(w.noun_es, es=True) if es() else guard.sms_consent_q(w.noun)
             if len(reply) + 1 + len(q) > guard.SMS_REPLY_MAX:
                 reply = reply[:guard.SMS_REPLY_MAX - len(q) - 2].rstrip() + "…"
             reply = f"{reply} {q}"
@@ -572,6 +576,7 @@ class Engine:
             self._alert(c, actions, "lead", "Caller asked not to be recorded; please call them back")
             return guard.RECORDING_OBJECTION_TEXT, True, "message"
         spanish = "es" in tenant.config.voice.languages and c.meta.get("lang") == "es"
+        w = guard.wording(tenant.config)
         if c.meta.get("sms_consent") == "asked":
             ans = guard.consent_answer(text) or (guard.consent_answer_es(text) if spanish else None)
             c.meta["sms_consent"] = ans or "unclear"
@@ -583,13 +588,14 @@ class Engine:
             bye = voice and bool(c.meta.pop("end_after_consent", False))
             if ans == "yes":
                 if spanish:
-                    return (guard.consent_yes_voice_es(bye) if voice else guard.CONSENT_YES_SMS_ES), bye, None
-                return (guard.consent_yes_voice(bye) if voice else guard.CONSENT_YES_SMS), bye, None
+                    return (guard.consent_yes_voice_es(bye) if voice else guard.consent_yes_sms(w.noun_es, es=True)), bye, None
+                return (guard.consent_yes_voice(bye) if voice else guard.consent_yes_sms(w.noun)), bye, None
             if ans == "no":
                 if not voice:
                     return (guard.CONSENT_NO_SMS_ES if spanish else guard.CONSENT_NO_SMS), False, None
                 label = (c.booking or {}).get("label")
-                return (guard.consent_no_voice_es(label, bye) if spanish else guard.consent_no_voice(label, bye)), bye, None
+                return (guard.consent_no_voice_es(label, bye, w.noun_es) if spanish
+                        else guard.consent_no_voice(label, bye, w.noun)), bye, None
             # unclear: no texts; the turn goes on as a normal turn
         if voice and guard.wants_no_texts(text):
             ts.opt_out(c.contact, "voice", text, call_sid)
@@ -709,6 +715,8 @@ class Engine:
             "emergency_dial": "The business is closed now: take a message; urgent issues are escalated automatically.",
             "no_booking": "This business does not book visits by phone: never offer times; take a message for the team.",
         }[policy]
+        if policy == "no_booking" and guard.is_general(tenant.config):
+            hours = "This business does not book appointments here: never offer times; take a message for the team."
         urgent = " The customer reported an urgent issue; the owner was alerted." if c.urgency == "urgent" else ""
         prior = f" Before this, we sent the customer: \"{c.prior}\"" if c.prior else ""
         known = ("The visitor's phone number is not known." if channel == "chat"
@@ -733,7 +741,7 @@ class Engine:
                 ts.update("calls", c.meta["call_row_id"], {"known_caller": True})
             except StoreError:
                 log.warning("could not flag the call as a known caller")
-        return appt.caller_fact(info) + note
+        return appt.caller_fact(info, guard.wording(cfg).noun) + note
 
     def _note_change(self, ts: TenantStore, c: Convo, kind: str, row: dict, new: dict | None, actions: list,
                      other_number: bool, cfg: Any) -> None:
@@ -775,21 +783,22 @@ class Engine:
         prompt = c.meta.pop("booking_prompt", None) or {}
         row = appt.booking_row(ts, prompt.get("booking_id", ""))
         notes.append(f"booking_reply:{kind}")
+        noun = guard.wording(cfg).noun  # "visit" (home services, real estate) or "appointment" (general account)
         if not row or row.get("status") != "confirmed" or row.get("contact_e164") != c.contact:
-            return f"{biz}: that visit is no longer on the schedule. Reply here if you need a new time."
+            return f"{biz}: that {noun} is no longer on the schedule. Reply here if you need a new time."
         label = appt.row_label(row, cfg)
         if kind == "confirm":
             appt.update_row(ts, row["id"], {"confirmed_at": now.isoformat()})
             ts.log_event("appointment.confirmed", {"channel": "sms"})
-            return f"{biz}: thanks, your visit {label} is confirmed."
+            return f"{biz}: thanks, your {noun} {label} is confirmed."
         if kind == "cancel":
             res = self._cancel_row(tenant, ts, c, row, "Cancelled by text reply", now, actions)
             if not res.get("ok"):
                 self._alert(c, actions, "lead", f"Customer replied X to cancel {label}; the calendar could not be updated")
                 return f"{biz}: got it. Our team will confirm the cancellation."
             c.set_outcome("message")
-            return f"{biz}: your visit {label} is cancelled. Reply here if you'd like a new time."
-        c.meta["booking_note"] = (f" The customer replied R to their booking text: they want to change the visit {label} "
+            return f"{biz}: your {noun} {label} is cancelled. Reply here if you'd like a new time."
+        c.meta["booking_note"] = (f" The customer replied R to their booking text: they want to change the {noun} {label} "
                                   f"({row.get('job_type') or 'job'}). Call find_my_booking, then offer new times.")
         return None
 
@@ -893,6 +902,8 @@ class Engine:
 
         if name == "book_slot":
             slot_id = str(args.get("slot_id") or "")
+            if not visits_customer(cfg):  # general account, appointments at the business or remote: no address is kept
+                args = {**args, "address": ""}
             c.collect(name=args.get("name"), address=args.get("address"),
                       job_type=args.get("job_type") if args.get("job_type") in cfg.booking.job_types else "")
             if slot_id not in c.offered:
@@ -959,6 +970,8 @@ class Engine:
 
         if name == "take_message":
             urgency = "urgent" if c.urgency == "urgent" or args.get("urgency") == "urgent" else "normal"
+            if not visits_customer(cfg):
+                args = {**args, "address": ""}
             c.collect(name=args.get("name"), address=args.get("address"),
                       job_type=args.get("job_type") if args.get("job_type") in cfg.booking.job_types else "")
             if channel == "chat":
@@ -966,6 +979,11 @@ class Engine:
                           email=guard.find_email(str(args.get("contact") or "")) or "")
             # no health details saved or sent (legal decisions 2026-11-27, item 11): "Caller reports a health-related urgency."
             c.message = {"summary": guard.scrub_health(args.get("summary"))[:300], "urgency": urgency, **self._details(c)}
+            # general account: a different number the caller asked to be called back on (the alert keeps the caller id too)
+            callback = guard.find_phone(str(args.get("callback_phone") or "")) if guard.is_general(cfg) else None
+            if callback and callback != c.contact:
+                c.message["callback_phone"] = callback
+                c.message["summary"] = f"{c.message['summary'][:268].rstrip()} Call back on {callback}."
             c.set_outcome("message")
             self._alert(c, actions, "lead", c.message["summary"])
             out = {"ok": True}
