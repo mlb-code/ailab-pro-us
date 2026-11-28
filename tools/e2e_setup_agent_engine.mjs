@@ -32,7 +32,10 @@ const CONTRACT = JSON.parse(fs.readFileSync(path.join(ROOT, 'supabase/functions/
 // ------------------------------------------------------------------ the server code, bundled for the browser
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'sa-engine-'));
 const BUNDLE = path.join(TMP, 'setup_agent.js');
-execFileSync(process.env.DENO || 'deno', ['bundle', '--quiet', '--no-lock', '--platform', 'browser', '-o', BUNDLE, path.join(HERE, 'setup_agent_browser.ts')], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
+// the Anthropic SDK stays outside the bundle: the model is scripted here, and claude.ts / setup_model.ts import it with a literal
+// specifier (the hosted Supabase bundle needs that, live test 2026-11-28), which `deno bundle` would otherwise try to resolve
+execFileSync(process.env.DENO || 'deno', ['bundle', '--quiet', '--no-lock', '--platform', 'browser', '--external', 'npm:@anthropic-ai/sdk@*', '-o', BUNDLE,
+  path.join(HERE, 'setup_agent_browser.ts')], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
 
 let brandOn = true;
 const server = http.createServer((req, rsp) => {
@@ -41,7 +44,7 @@ const server = http.createServer((req, rsp) => {
   if (p.endsWith('/')) p += 'index.html';
   if (p === '/assets/brand.json') {
     rsp.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-    rsp.end(JSON.stringify(brandOn ? { ...BRAND, setup_agent: { enabled: true } } : BRAND)); return;
+    rsp.end(JSON.stringify({ ...BRAND, setup_agent: { enabled: brandOn } })); return;   // off = off, whatever the shipped brand.json says
   }
   const full = path.normalize(path.join(SITE, p));
   if (!full.startsWith(SITE) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) { rsp.writeHead(404); rsp.end('not found'); return; }
@@ -291,6 +294,12 @@ async function journey() {
     await steps(page, () => __sa.push(__sa.turn('OK.', [{ op: 'skip', topic: 'on_call' }])));
     n = await count(page); await page.click('#saQuick .chip'); await idle(page, n);   // "No on-call number"
     ok(/No problem, skipped\./.test(await lastText(page)), 'on-call skipped');
+    // after hours was "call my on-call number" (the third choice above) and there is none: the chat proposes "Take a message"
+    // and says why (live test 2026-11-28); nothing changes until the customer confirms
+    ok(/there isn't one/.test(await lastText(page)) && /Take a message/.test(await page.textContent(pendingCard)) && (await tenant(page)).config.after_hours.mode === 'emergency_dial',
+      'no on-call number under "call my on-call number": an After hours "Take a message" card, with the reason');
+    await press(page, pendingCard + ' [data-card=confirm]');
+    ok((await tenant(page)).config.after_hours.mode === 'message_only' && /emergency/i.test(await lastText(page)), 'confirmed: after hours = take a message; next: emergency words');
     await say(page, 'flooding, burst pipe', () => __sa.push(__sa.turn('Emergency words.', [__sa.propose('emergency', { keywords: ['flooding', 'burst pipe'] })])));
     await press(page, pendingCard + ' [data-card=confirm]');
     it = await item(page, 'alerts');
