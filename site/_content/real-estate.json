@@ -479,7 +479,8 @@
       "ref": "no_call"
     },
     {
-      "ref": "timeline"
+      "q": "How long until it's live?",
+      "a": "{days:FR_STARTER} business day after you finish setup (your calendar, who gets alerts, and your business details). On the Business plan it takes {days:FR_BUSINESS} business days, because we set up your direct Follow Up Boss link with you, on request."
     },
     {
       "ref": "cancel"

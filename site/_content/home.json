@@ -31,6 +31,23 @@
         "name": "FirstRing",
         "by": "by {brand}",
         "text": "Answers your business calls when you can't. Helps the caller, books the visit, sends you a summary.",
+        "for": {
+          "lead": "For",
+          "links": [
+            {
+              "label": "home services",
+              "href": "/home-services/"
+            },
+            {
+              "label": "real estate agents",
+              "href": "/real-estate/"
+            },
+            {
+              "label": "other local businesses",
+              "href": "/business/"
+            }
+          ]
+        },
         "chips": [
           "Something's broken",
           "Wants a quote",

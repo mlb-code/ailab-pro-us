@@ -105,6 +105,11 @@ _hero = re.search(r'<section class="hero hero--house">.*?</section>', house, re.
 check('/ yellow FirstRing tile: "From $149/mo" + "Start free trial" to the plans on the page',
       re.search(r'<article class="t t--sun feat.*?From <b class="num">' + re.escape(ctx.tokens['from_price']) + r'</b>/mo.*?href="#pricing">Start free trial</a>', _hero, re.S) is not None)
 check('/ above the fold: "Meet FirstRing" button only once', _hero.count('>Meet FirstRing</a>') == 1)
+# Audiences (2026-11-28): the yellow FirstRing tile names who it is for, trades first, each a link to its own page
+_for = re.search(r'<p class="feat__for small">(.*?)</p>', _hero, re.S)
+_for_links = re.findall(r'href="([^"]+)"', _for.group(1)) if _for else []
+check(f'/ FirstRing tile links the three audience pages, home services first ({_for_links})',
+      _for_links == ['/home-services/', '/real-estate/', '/business/'] and all(f'{u.strip("/")}/index.html' in pages for u in _for_links))
 check('/ and /firstring/ in the sitemap', all(f'{ctx.site_url}{p}</loc>' in pages['sitemap.xml'] for p in ('/', '/firstring/')))
 for rel, h in (('index.html', house), ('firstring/index.html', fr)):
     v = vis(h)
@@ -141,7 +146,8 @@ check('/real-estate/: never says "receptionist"', 'receptionist' not in vis(page
 plans = pb['plans']
 sub_ = pb['rules']['subscription']
 check('brand.json analytics declares the trial_start event', 'trial_start' in ctx.brand['analytics']['events'])
-NICHE_OF = {'index.html': None, 'firstring/index.html': 'home_services', 'home-services/index.html': 'home_services', 'real-estate/index.html': 'real_estate'}
+NICHE_OF = {'index.html': None, 'firstring/index.html': 'home_services', 'home-services/index.html': 'home_services', 'real-estate/index.html': 'real_estate',
+            'business/index.html': 'general'}
 for rel, niche in NICHE_OF.items():
     h = pages[rel]
     blk = re.search(r'<section class="section" id="pricing">.*?</section>', h, re.S)
@@ -169,13 +175,16 @@ for rel, niche in NICHE_OF.items():
     if niche == 'real_estate':
         check(f'{rel}: no on-call dispatch on the real-estate plans', bl.esc(pf['dispatch']['label']) not in b
               and bl.esc(pf['crm_link']['label_by_niche']['real_estate']) in b and 'Follow Up Boss' in b)
+    elif niche == 'general':
+        check(f'{rel}: no on-call dispatch, no "visits" on the general-business plans', bl.esc(pf['dispatch']['label']) not in b
+              and 'on-call' not in b and 'visits' not in b and 'Books appointments into your calendar' in b)
     else:
         check(f'{rel}: Business plan lists on-call dispatch', bl.esc(pf['dispatch']['label']) in b)
     ld = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', h, re.S).group(1))
     offers = [o for x in ld['@graph'] if x.get('@type') == 'Service' for o in x.get('offers', [])]
     check(f'{rel}: JSON-LD offers = the three monthly plans', sorted(float(o['price']) for o in offers) == sorted(p['monthly_cents'] / 100 for p in plans)
           and all(o['priceSpecification']['referenceQuantity']['unitCode'] == 'MON' for o in offers))
-for rel in ('index.html', 'firstring/index.html', 'home-services/index.html', 'real-estate/index.html', 'demo/index.html'):
+for rel in ('index.html', 'firstring/index.html', 'home-services/index.html', 'real-estate/index.html', 'business/index.html', 'demo/index.html'):
     v = vis(pages[rel])
     bad = re.findall(r'(?i)deposit|fixed quote|written quote|custom quote|see my price|founding|10 business days|\$[\d,]+ setup|setup fee(?<!no setup fee)'
                      r'|receptionist \+ website|bundle', re.sub(r'(?i)no setup fee', '', v))
@@ -192,6 +201,70 @@ web = pages['website/index.html']
 check('/website/: WEB price card kept, bundle card replaced by "Add FirstRing from ..."', 'offer=WEB' in web and 'offer=BNDL' not in web
       and f'Add FirstRing from {ctx.tokens["from_price"]}/mo' in web and 'href="/firstring/#pricing"' in web)
 check('/ home page has a contact email (mailto) for the payment provider review', f'href="mailto:{ctx.brand["support_email"]}"' in house)
+
+# Other businesses (/business/, 2026-11-28): the general account type. Own page, own sign-up parameter (niche=general),
+# in the sitemap with its canonical and OG image; no trade framing; an honest "not for" list; no marketing to the
+# professions held until counsel reviews their call rules; setup by chat only when brand.json setup_agent.enabled is true.
+gen = pages['business/index.html']
+gv = vis(gen)
+gen_c = json.load(open(os.path.join(bl.CONTENT, 'general.json'), encoding='utf-8'))
+check('/business/ in the sitemap', f'<loc>{ctx.site_url}/business/</loc>' in pages['sitemap.xml'])
+check('/business/ canonical + og:url', f'<link rel="canonical" href="{ctx.site_url}/business/">' in gen and f'<meta property="og:url" content="{ctx.site_url}/business/">' in gen)
+check('/business/ indexable', '<meta name="robots" content="index, follow' in gen)
+check('/business/ OG image exists', 'content="' + ctx.site_url + '/assets/og/business.png"' in gen and os.path.exists(os.path.join(bl.SITE, 'assets', 'og', 'business.png')))
+check('/business/ in tools/urls-landing.txt (overflow gate)', 'http://localhost:8787/business/' in open(os.path.join(bl.ROOT, 'tools', 'urls-landing.txt')).read().split())
+_starts = re.findall(r'href="(/start/\?[^"]*)"', gen)
+check(f'/business/ every sign-up link carries niche=general ({len(_starts)})', len(_starts) == 3 and all('&amp;niche=general' in u for u in _starts))
+check('/business/ main buttons lead to the plans on the page', re.search(r'<section class="hero">.*?class="btn btn--primary" href="#pricing">Start free trial</a>', gen, re.S) is not None)
+check('/business/ keeps the demo widget', 'data-demo-data' in gen and 'data-niche="general"' in gen)
+check('/business/ no trade framing (technician, dispatch, on-call, service call, job site)',
+      not re.search(r'(?i)technician|dispatch|on-call|service call|job site|something.s broken', gv))
+_addr = next(a_ for q_, a_ in bl.faq_items(ctx, gen_c['faq'], sizes=(6,)) if 'address' in q_)
+check('/business/ ZIP / address only in the "Will it ask my callers for an address?" answer',
+      'go to your customers' in _addr and not re.search(r'ZIP|service area|service address', gv.replace(bl.esc(_addr).replace('&#x27;', "'"), '').replace(_addr, '')))
+check('/business/ never names the professions held for counsel (insurance, mortgage, accounting)',
+      not re.search(r'(?i)insurance agen|insurance|mortgage|loan officer|accountant|bookkeep|tax prep|cpa\b', gv.replace('Sales tax', '')))
+for x in ('Medical and dental', 'Therapy', 'Law firms', 'Veterinary', 'Debt collection', 'personal phone line', 'several locations'):
+    check(f'/business/ "not a fit yet" names: {x}', x in re.search(r'id="not-for".*?</div>', gen, re.S).group(0))
+check('/business/ links the home-services and real-estate pages', 'href="/home-services/"' in gen and 'href="/real-estate/"' in gen)
+check('/business/ no texting promise', not re.search(r'(?i)text-back|texts? (you|the caller|callers) |text alerts|SMS', gv))
+check('/business/ no em dash outside the demo disclaimer', '—' not in gv.replace(ctx.brand['disclaimers']['demo'], ''))
+check('/business/ Built with Claude / not affiliated disclosure', 'not affiliated with Anthropic' in gv)
+_ld = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', gen, re.S).group(1))
+_faq = next(x for x in _ld['@graph'] if x['@type'] == 'FAQPage')
+check(f'/business/ FAQPage JSON-LD matches the visible FAQ ({len(_faq["mainEntity"])})', all(bl.esc(q['name']) in gen for q in _faq['mainEntity']))
+
+# Setup by chat (setup assistant): only with brand.json setup_agent.enabled true. Shipped (off): no page promises the chat.
+CHAT_RX = re.compile(r'(?i)setup assistant|setup chat|set up by chat|by chat')
+check('brand.json setup_agent.enabled is off (shipped state)', ctx.brand['setup_agent']['enabled'] is False)
+for rel, h in pages.items():
+    if rel.endswith('.html'):
+        check(f'{rel}: no setup-by-chat promise with the flag off', not CHAT_RX.search(vis(h)))
+
+
+def pages_with_brand(mut):
+    orig = bl.load
+    def patched(p):
+        data = orig(p)
+        if os.path.abspath(p) == os.path.join(bl.ROOT, 'config', 'brand.json'):
+            data = copy.deepcopy(data)
+            mut(data)
+        return data
+    bl.load = patched
+    try:
+        return bl.build(bl.Ctx())[0]
+    finally:
+        bl.load = orig
+
+
+on = pages_with_brand(lambda b: b['setup_agent'].update(enabled=True))
+ov = vis(on['business/index.html'])
+check('flag on: /business/ hero says set up by chat', 'Set up by chat in about 10 minutes.' in ov)
+check('flag on: /business/ How it works has the chat step', '>Set up by chat</h3>' in on['business/index.html'] and 'Setup checklist</h3>' not in on['business/index.html'])
+check('flag off: /business/ How it works = the shared steps (checklist)', 'Setup checklist</h3>' in gen and '>Set up by chat</h3>' not in gen)
+for rel in on:
+    if rel.endswith('.html') and rel != 'business/index.html':
+        check(f'flag on: {rel} unchanged by the flag (its switch-on copy is another branch)', on[rel] == pages[rel])
 
 # Refund Policy page (2026-11-25): exists, stamped from the price book, linked from the other legal pages
 rp = os.path.join(bl.SITE, 'legal', 'refund', 'index.html')

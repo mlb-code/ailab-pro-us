@@ -126,6 +126,8 @@
 .calls__get li{display:flex;align-items:center;gap:10px;font-size:.94rem;color:var(--fg)}
 .calls__get .calls__ic{width:32px;height:32px;border-radius:10px}
 .calls__get .calls__ic svg{width:18px;height:18px}
+.fit{display:grid;align-content:start;gap:14px}
+.fit .small a{color:var(--wd-blue);font-weight:600}
 @media (max-width:900px){
   .hero--fr .oncall{grid-column:1/-1}
   .pricetile{grid-column:span 5}.caltile{grid-column:span 7}
@@ -168,6 +170,8 @@
 .feat__name{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;font-size:clamp(2.2rem,3.6vw,3rem);line-height:1;letter-spacing:-.045em}
 .feat__name small{font-family:var(--sans);font-size:.95rem;font-weight:600;letter-spacing:0;color:var(--wd-ink)}
 .feat__text{font-size:1rem;line-height:1.45;color:var(--wd-ink);max-width:42ch}
+.feat__for{color:var(--wd-ink);max-width:46ch}
+.feat__for a{color:var(--wd-ink);font-weight:600;text-decoration:underline;text-underline-offset:3px}
 .feat__chips{list-style:none;display:flex;flex-wrap:wrap;gap:6px}
 .feat__chips li{padding:6px 12px;border-radius:999px;background:rgba(17,19,26,.08);font-size:.84rem;font-weight:500;color:var(--wd-ink)}
 .feat__foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 16px;margin-top:auto;padding-top:4px}

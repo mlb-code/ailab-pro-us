@@ -1,0 +1,445 @@
+{
+  "$comment": "Other businesses (/business/, 2026-11-28): FirstRing for businesses that are neither home-service trades nor real estate (the 'general' account type). Every sign-up button carries niche=general. Short page: hero + call illustration, scripted demo, what it does on a call, who it is for and not for (yet), how setup works, plans + 6 FAQs, band. Setup by chat: only in 'how_on' and variants.*.on, which the build uses only when config/brand.json setup_agent.enabled is true; 'off' = today's words. Not for (yet), owner rules 2026-11-28: health and dental (front desk too), therapy and mental health, law, veterinary, debt collection and credit repair are refused by the product; a private person's line and businesses with departments or several locations are postponed; insurance, mortgage and accounting are never named here until counsel has reviewed their call rules. No texting claims (SMS is off). Tokens: see _shared.json. Never type a price or the brand name here.",
+  "key": "general",
+  "slug": "business",
+  "path": "/business/",
+  "product": "FirstRing",
+  "tagline": "FirstRing by {brand}, the AI receptionist for local businesses",
+  "seo": {
+    "title": "AI Receptionist for Salons, Studios and Local Businesses | {brand}",
+    "description": "FirstRing answers the calls you can't take, answers from your own answers, books the appointment or takes a message, and emails you. From {from_price}/mo, {trial_days}-day free trial.",
+    "og_title": "With a client? FirstRing answers.",
+    "og_kicker": "FirstRing · AI receptionist for local businesses",
+    "service_type": "AI phone receptionist for appointment-based local businesses",
+    "audience": "Appointment-based local businesses, studios, shops and independent professionals"
+  },
+  "variants": {
+    "setup_fine": {
+      "off": "No sales calls. {trial_days}-day free trial. Cancel anytime.",
+      "on": "Set up by chat in about 10 minutes. {trial_days}-day free trial. Cancel anytime."
+    }
+  },
+  "hero": {
+    "eyebrow": "AI receptionist for salons, studios, shops and independent pros",
+    "title": "With a client? FirstRing *answers*.",
+    "lead": "Calls you can't take go to your AI receptionist. It answers from your own answers, books the appointment or takes a message, and emails you the details.",
+    "fine": "{setup_fine}"
+  },
+  "clock": {
+    "label": "A call you couldn't take becomes a booking",
+    "caption": "One call you couldn't take, minute by minute. Illustration.",
+    "rows": [
+      {
+        "t": "11:20 AM",
+        "a": "Missed call",
+        "b": "You're with a client."
+      },
+      {
+        "t": "11:20 AM",
+        "a": "Answered by your AI receptionist",
+        "b": "\"Thanks for calling Juniper Studio. How can I help?\""
+      },
+      {
+        "t": "11:21 AM",
+        "a": "Details taken",
+        "b": "New client · cut and color · Thursday afternoon"
+      },
+      {
+        "t": "11:22 AM",
+        "a": "Booked",
+        "b": "Thursday 3:00 PM · cut and color · you get an email",
+        "booked": true
+      }
+    ]
+  },
+  "on_call": {
+    "eyebrow": "On a call",
+    "title": "What it does on every *call*.",
+    "items": [
+      {
+        "icon": "phone",
+        "title": "Answers the calls you miss",
+        "text": "Forward the calls you can't take. It greets callers with your business name and tells them it's an AI assistant."
+      },
+      {
+        "icon": "chat",
+        "title": "Answers from your answers",
+        "text": "Your hours, services and common questions. It doesn't guess, give advice or promise anything for you: if it doesn't know, it takes a message."
+      },
+      {
+        "icon": "calendar",
+        "title": "Books it or takes a message",
+        "text": "Offers open times from your calendar and books the appointment. It asks for an address only if you go to your customers."
+      }
+    ],
+    "you_get_title": "You get",
+    "you_get": [
+      {
+        "icon": "mail",
+        "text": "An email for every call: who called, their number and what they need"
+      },
+      {
+        "icon": "calendar",
+        "text": "Appointments in Google Calendar, or in Calendly with your own Calendly plan"
+      }
+    ]
+  },
+  "who": {
+    "eyebrow": "Who it's for",
+    "title": "For businesses that live on the *phone*.",
+    "fit_title": "A good fit",
+    "fit": [
+      "Appointment businesses: salons and barbers, pet groomers, fitness studios, tutors, auto repair shops",
+      "Independent pros: photographers, event services, consultants, freelancers",
+      "Studios and local shops where customers call to ask, book or reach you"
+    ],
+    "others": {
+      "lead": "Home services or real estate? These pages are for you:",
+      "links": [
+        {
+          "label": "Home services",
+          "href": "/home-services/"
+        },
+        {
+          "label": "Real estate agents",
+          "href": "/real-estate/"
+        }
+      ]
+    },
+    "not_fit_title": "Not a fit yet",
+    "not_fit_lead": "We'd rather tell you now. These calls need rules we haven't built yet.",
+    "not_fit": [
+      "Medical and dental practices, front desk included",
+      "Therapy, counseling and mental health services",
+      "Law firms and legal services",
+      "Veterinary clinics",
+      "Debt collection and credit repair"
+    ],
+    "later_title": "Coming later",
+    "later": [
+      "A personal phone line for individuals",
+      "Larger businesses with departments or several locations"
+    ]
+  },
+  "how_on": {
+    "eyebrow": "How it works",
+    "title": "From sign-up to *live*. No phone calls.",
+    "steps": [
+      {
+        "num": "1 click",
+        "title": "Pick a plan",
+        "text": "Start your {trial_days}-day free trial. We need a card to start; the first charge comes when the trial ends."
+      },
+      {
+        "num": "3 min",
+        "title": "Sign up",
+        "text": "Sign in, then your business name, phone and type of business, then your card."
+      },
+      {
+        "num": "10 min",
+        "title": "Set up by chat",
+        "text": "Our AI setup assistant asks about your business, your hours and what callers ask, and sets up your receptionist from your answers. Prefer forms? They're one tap away."
+      },
+      {
+        "num": "{days:FR_STARTER} day",
+        "title": "Live",
+        "text": "Turn on call forwarding and make one test call. We switch you live automatically, within {days:FR_STARTER} business day (Business plan: {days:FR_BUSINESS} business days)."
+      }
+    ]
+  },
+  "plan_labels": {
+    "calendar_booking": "Books appointments into your calendar",
+    "crm_link": "A direct link to HubSpot (set up for you on request)"
+  },
+  "pricing": {
+    "eyebrow": "Pricing",
+    "title": "Three plans. *No setup fee*."
+  },
+  "faq": [
+    {
+      "q": "Is it right for my kind of business?",
+      "a": "If customers call you to book, ask a question or reach you, most likely yes: salons and barbers, pet groomers, fitness studios, tutors, auto repair shops, photographers, event services, consultants, freelancers and local shops. It isn't for health, therapy, legal, veterinary or debt collection offices yet. Home services and real estate have their own pages."
+    },
+    {
+      "q": "Will it ask my callers for an address?",
+      "a": "Only if you go to your customers. If they come to you, or you meet by phone or video, it books the appointment without asking for an address or ZIP code."
+    },
+    {
+      "q": "What about urgent calls?",
+      "a": "You decide what counts as urgent, if anything. A call with one of your urgent words gets you an URGENT email right away. If a caller says someone may be in danger, it tells them to hang up and call 911."
+    },
+    {
+      "ref": "keep_number"
+    },
+    {
+      "ref": "cost"
+    },
+    {
+      "ref": "cancel"
+    }
+  ],
+  "demo": {
+    "eyebrow": "Try it",
+    "title": "Be the *caller*.",
+    "lead": "Pick a situation and tap what you'd say. A scripted demo for a sample studio: nothing is really booked.",
+    "business": "Juniper Studio",
+    "business_line": "Hair studio · Denver",
+    "scenarios": [
+      {
+        "key": "book",
+        "label": "Book a haircut",
+        "start": "s",
+        "nodes": {
+          "s": {
+            "system": "Incoming call from (720) 555-0134 · 11:20 AM",
+            "bot": [
+              "Thanks for calling Juniper Studio. I'm the studio's AI assistant. How can I help?"
+            ],
+            "chips": [
+              {
+                "say": "I'd like to book a haircut",
+                "next": "svc"
+              },
+              {
+                "say": "Do you have anything this week?",
+                "next": "svc"
+              }
+            ]
+          },
+          "svc": {
+            "bot": [
+              "Happy to help. Is that a cut only, or a cut and color?"
+            ],
+            "chips": [
+              {
+                "say": "Cut only",
+                "set": {
+                  "svc": "Haircut"
+                },
+                "next": "slot"
+              },
+              {
+                "say": "Cut and color",
+                "set": {
+                  "svc": "Cut and color"
+                },
+                "next": "slot"
+              }
+            ]
+          },
+          "slot": {
+            "bot": [
+              "I have Thursday at 3:00 PM or Friday at 10:30 AM. Which works?"
+            ],
+            "chips": [
+              {
+                "say": "Thursday 3:00 PM",
+                "set": {
+                  "slot": "Thursday 3:00 PM"
+                },
+                "next": "name"
+              },
+              {
+                "say": "Friday 10:30 AM",
+                "set": {
+                  "slot": "Friday 10:30 AM"
+                },
+                "next": "name"
+              }
+            ]
+          },
+          "name": {
+            "bot": [
+              "Great. What name should I put this under?"
+            ],
+            "chips": [
+              {
+                "say": "Ana Lopez",
+                "set": {
+                  "name": "Ana"
+                },
+                "next": "done"
+              },
+              {
+                "say": "Chris Patel",
+                "set": {
+                  "name": "Chris"
+                },
+                "next": "done"
+              }
+            ]
+          },
+          "done": {
+            "bot": [
+              "You're booked, {name}: {svc}, {slot}. See you at the studio."
+            ],
+            "booked": {
+              "title": "{svc}",
+              "when": "{slot}",
+              "detail": "New client · owner emailed"
+            }
+          }
+        }
+      },
+      {
+        "key": "price",
+        "label": "What does color cost?",
+        "start": "s",
+        "nodes": {
+          "s": {
+            "system": "Incoming call from (720) 555-0178 · 4:05 PM",
+            "bot": [
+              "Thanks for calling Juniper Studio. I'm the studio's AI assistant. How can I help?"
+            ],
+            "chips": [
+              {
+                "say": "How much is balayage?",
+                "next": "price"
+              },
+              {
+                "say": "What do you charge for color?",
+                "next": "price"
+              }
+            ]
+          },
+          "price": {
+            "bot": [
+              "Color is priced by your stylist after a short consultation, because it depends on your hair. The consultation is free and takes 15 minutes. Would you like one?"
+            ],
+            "chips": [
+              {
+                "say": "Yes, please",
+                "next": "slot"
+              },
+              {
+                "say": "What times do you have?",
+                "next": "slot"
+              }
+            ]
+          },
+          "slot": {
+            "bot": [
+              "I have Wednesday at 5:00 PM or Saturday at 9:30 AM. Which works?"
+            ],
+            "chips": [
+              {
+                "say": "Wednesday 5:00 PM",
+                "set": {
+                  "slot": "Wednesday 5:00 PM"
+                },
+                "next": "name"
+              },
+              {
+                "say": "Saturday 9:30 AM",
+                "set": {
+                  "slot": "Saturday 9:30 AM"
+                },
+                "next": "name"
+              }
+            ]
+          },
+          "name": {
+            "bot": [
+              "Great. What name should I put this under?"
+            ],
+            "chips": [
+              {
+                "say": "Maya Brooks",
+                "set": {
+                  "name": "Maya"
+                },
+                "next": "done"
+              },
+              {
+                "say": "Jordan Kim",
+                "set": {
+                  "name": "Jordan"
+                },
+                "next": "done"
+              }
+            ]
+          },
+          "done": {
+            "bot": [
+              "You're set, {name}. Color consultation, {slot}. Your stylist will go over the price with you then."
+            ],
+            "booked": {
+              "title": "Color consultation",
+              "when": "{slot}",
+              "detail": "Price question · owner emailed"
+            }
+          }
+        }
+      },
+      {
+        "key": "move",
+        "label": "Move my appointment",
+        "start": "s",
+        "nodes": {
+          "s": {
+            "system": "Incoming call from (720) 555-0112 · 8:15 AM",
+            "bot": [
+              "Thanks for calling Juniper Studio. I'm the studio's AI assistant. How can I help?"
+            ],
+            "chips": [
+              {
+                "say": "I need to move my Friday appointment",
+                "next": "find"
+              },
+              {
+                "say": "Can I change my booking?",
+                "next": "find"
+              }
+            ]
+          },
+          "find": {
+            "bot": [
+              "Of course. I see a haircut on Friday at 10:30 AM booked from this number. Is that the one?"
+            ],
+            "chips": [
+              {
+                "say": "Yes, that's it",
+                "next": "slot"
+              },
+              {
+                "say": "Yes, Friday",
+                "next": "slot"
+              }
+            ]
+          },
+          "slot": {
+            "bot": [
+              "I can move it to Saturday at 11:00 AM or Monday at 4:00 PM. Which works?"
+            ],
+            "chips": [
+              {
+                "say": "Saturday 11:00 AM",
+                "set": {
+                  "slot": "Saturday 11:00 AM"
+                },
+                "next": "done"
+              },
+              {
+                "say": "Monday 4:00 PM",
+                "set": {
+                  "slot": "Monday 4:00 PM"
+                },
+                "next": "done"
+              }
+            ]
+          },
+          "done": {
+            "bot": [
+              "Done. Your haircut is now {slot}. The studio gets an email about the change."
+            ],
+            "booked": {
+              "title": "Haircut · moved",
+              "when": "{slot}",
+              "detail": "Returning client · owner emailed"
+            }
+          }
+        }
+      }
+    ]
+  }
+}

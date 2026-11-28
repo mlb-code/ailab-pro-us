@@ -122,7 +122,7 @@ try {
   ok(!A.ga4_id || (idOk(A.ga4_id) && /^G-/.test(A.ga4_id)), 'shipped GA4 ID is empty or a well-formed G- measurement ID');
   ok(!A.meta_pixel_id || /^[0-9]{6,20}$/.test(A.meta_pixel_id), 'shipped Meta Pixel ID is empty or numeric');
   ok(![A.ga4_id, A.meta_pixel_id].some(v => [GA, CL, PX].includes(v)), 'shipped IDs are not the test IDs');
-  const LANDING = ['/', '/firstring/', '/home-services/', '/real-estate/', '/website/', '/demo/'];
+  const LANDING = ['/', '/firstring/', '/home-services/', '/real-estate/', '/business/', '/website/', '/demo/'];
   const want = JSON.stringify({ ga4_id: A.ga4_id || '', meta_pixel_id: A.meta_pixel_id || '', events: A.events || [] });
   for (const u of LANDING) {
     const html = fs.readFileSync(path.join(SITE, u, 'index.html'), 'utf8');
