@@ -40,7 +40,7 @@
     kw_label: 'Urgent words (optional)', kw_hint: 'Separated by commas, e.g. running late, cancel today. If a caller says one, you’re alerted right away. Leave it empty if nothing is urgent for your business; anyone in danger is still told to call 911 first.',
     area_label: 'Where you go to customers', area_hint: 'ZIP codes, cities, counties or neighborhoods, separated by commas. Callers from outside get a polite “we don’t cover that area”.',
     services_hint: 'Separated by commas, e.g. Haircut, Consultation, Lesson.', prices_hint: 'One per line, e.g. “Consultation: your price”. Anything not listed is handed to you.',
-    prices_example: '“Consultation: $50”', no_book: 'book appointments', book: 'book appointments', job: 'Appointment', emergency: 'Urgent',
+    prices_example: '“Consultation: $89”', no_book: 'book appointments', book: 'book appointments', job: 'Appointment', emergency: 'Urgent',
     cly_hint: 'Looks like https://calendly.com/your-name/appointment', cly_q: 'Your receptionist writes the caller’s phone and what they need into it, so they show on every booking.',
     req_placeholder: 'Add a question about parking', settings_oncall: ' and the number to ring', after_summary: 'After hours & number to ring',
     titles: { alerts: 'Alerts & urgent calls' }
