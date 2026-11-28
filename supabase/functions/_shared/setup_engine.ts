@@ -10,7 +10,7 @@ import { buildModelMessages, parseTurn, type HistoryRow } from "./setup_prompt.t
 import { type SetupModel, SetupModelError, type Usage } from "./setup_model.ts";
 import {
   addProv, AFTER_HOURS, baseHash, CARRIER_KEYS, CARRIERS, cardFor, type ConvState, currentTopic, DATA_TOPICS, emptyProv, fmtPhone,
-  fullItemData, isTopic, type Item, itemStatusAfter, type Niche, OPTIONAL_ITEMS, provenance, redact, settingsErr, SKIPPABLE, type Snapshot,
+  fromConfig, fullItemData, isTopic, type Item, itemStatusAfter, type Niche, OPTIONAL_ITEMS, provenance, redact, settingsErr, SKIPPABLE, type Snapshot,
   testState, TITLES, type Topic, TOPIC_ITEM, topicDataFromItemData, topicDone, topicFromConfig, topicsFor, topicToData, tzLabel,
 } from "./setup_rules.ts";
 import type { BeginResult, OpenResult, PendingProposal, PlaybookSource, SetupStore, StoredMessage, TurnOut, UserDb } from "./setup_store.ts";
@@ -19,7 +19,7 @@ import {
   chooseFromProfile, confirmLine, correctionOf, detectAnswer, EXCLUDED_SAY, excludedById, fromNameLine, INDEX, OPENING, ownerFlags,
   playbookBlockOf, playbookById, switchedLine, topicPlan, WRONG_KIND_TEXT,
 } from "./setup_playbooks.ts";
-import { type AccountPlan, accountPlan, MESSAGES_ONLY_CARD_NOTE } from "./setup_account.ts";
+import { type AccountPlan, accountPlan, type AccountSupport, MESSAGES_ONLY_CARD_NOTE, SUPPORT_TODAY } from "./setup_account.ts";
 
 export type Input =
   | { type: "resume" } | { type: "message"; text: string } | { type: "confirm"; proposal_id: string } | { type: "change"; proposal_id: string }
@@ -32,6 +32,8 @@ export interface EngineDeps {
   model: SetupModel | null;
   now?: () => number;
   log?: (event: string, fields: Record<string, unknown>) => void;
+  /** what the tenant schema accepts about the kind of business (setup_account.ts); tests only, default SUPPORT_TODAY */
+  accountSupport?: AccountSupport;
 }
 export type EngineResult = { status: number; body: any };
 
@@ -386,7 +388,19 @@ async function proposeFlow(c: Ctx, topic: Topic, td: any, note?: string, commit 
   return { ok: true };
 }
 /** The faq step also carries what setup_account.ts says to write about the kind of business ({} today). */
-const withAccount = (c: Ctx, item: Item, data: Record<string, any>) => (item.key === "faq" ? { ...data, ...c.plan.faqExtra } : data);
+const withAccount = (c: Ctx, item: Item, data: Record<string, any>) =>
+  (item.key === "faq" ? { ...data, ...c.plan.faqExtra } : item.key === "alerts" ? { ...data, ...c.plan.alertsExtra } : data);
+/** What setup_account.ts says to write about the kind of business, sent as soon as the profession is chosen (call rules are
+ *  add-only for the owner's session, so they must go out with the profession). Nothing today (both maps are {}). */
+async function writeAccount(c: Ctx) {
+  for (const [key, extra] of [["faq", c.plan.faqExtra], ["alerts", c.plan.alertsExtra]] as const) {
+    const item = itemOf(c.snap, key);
+    if (!item || !Object.keys(extra).length) continue;
+    const data = { ...fromConfig(item.key, c.snap.cfg, item.data, c.snap.niche), ...extra };
+    try { await c.deps.db.preview(item.id, data, null); await write(c, item, null, data); await reload(c); }
+    catch (e) { log(c, "setup_account_write_failed", { item: key, code: e instanceof DbError ? e.code.slice(0, 60) : "error" }); }
+  }
+}
 const MESSAGES_ONLY_REASON = "This account takes messages only for now (STATE playbook): no calendar and no booking after hours. Propose calendar choice messages_only, or after_hours message_only.";
 function connectCalendar(c: Ctx, provider: "google" | "calendly") {
   if (!c.snap.tenant) { c.text.push("The connect button turns on once your receptionist is set up; we'll email you."); return; }
@@ -547,15 +561,23 @@ const ASK_AGAIN = "No problem. What kind of work do you do? A few words is fine.
 const SECOND_CORRECTION = "I've already changed the kind of business once in this chat, so I've asked our team to check it with you.";
 function usePlaybook(c: Ctx, id: string | null, source: string | null) {
   c.pb = playbookById(id); c.pbMode = c.pb ? "chosen" : "legacy"; c.pbSource = source;
-  c.plan = accountPlan(c.pb, c.snap.niche);
+  c.plan = accountPlan(c.pb, c.snap.niche, c.deps.accountSupport ?? SUPPORT_TODAY);
   c.snap.allow_empty_urgency = c.plan.emptyUrgency;
 }
 async function setPlaybook(c: Ctx, id: string, source: PlaybookSource): Promise<boolean> {
   try { await c.deps.store.setPlaybook(c.open.conversation.id, c.lock, { playbook: id, source, excluded: null }); }
   catch (e) { log(c, "setup_playbook_refused", { code: e instanceof DbError ? e.code.slice(0, 60) : "error", playbook: id, source }); return false; }
+  const before = c.plan;
   usePlaybook(c, id, source);
   if (source === "correction") c.state.corrected = true;
   log(c, "setup_playbook", { playbook: id, source });
+  await writeAccount(c);
+  // call rules are add-only for the owner: a correction away from a profession with rules leaves them, so a person removes them
+  const now_ = new Set(Object.values(c.plan.faqExtra).filter(Array.isArray).flat() as string[]);
+  const dropped = (Object.values(before.faqExtra).filter(Array.isArray).flat() as string[]).filter((r) => !now_.has(r));
+  if (source === "correction" && dropped.length) {
+    await requestHelp(c, `The owner corrected the kind of business in the setup chat; call rules ${dropped.join(", ")} no longer apply and only an admin can remove them.`, true);
+  }
   return true;
 }
 /** An audience we don't serve (health, therapy, legal, veterinary, collections): stop, say so, hand it to a person. No

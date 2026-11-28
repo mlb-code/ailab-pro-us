@@ -228,7 +228,12 @@ async function journey() {
     ok(/Hi Maria, I'm the FirstRing setup assistant, an AI\./.test(greet[0]), 'greeting from the server: first name, says it is an AI [' + greet[0] + ']');
     ok(/processed by our AI provider \(Anthropic\)/.test(await page.$$eval('#saLog .sa-note', n => n.map(x => x.textContent).join('|'))), 'the server\'s AI disclosure shows as a note');
     ok(/what jobs should the receptionist book/i.test(greet[greet.length - 1]), 'first question: services');
-    ok(await page.$eval('#saText', t => t.placeholder) === 'List the jobs you book', 'the server\'s composer hint is the placeholder');
+    // 2026-11-28 playbooks: "Lopez Plumbing" runs the plumbing playbook (was: today's hint 'List the jobs you book' as the
+    // placeholder). Its hint is too long for the box, so it shows under it; the guess is said once with a quick reply to fix it.
+    ok(/From your business name I'm guessing plumbing\./.test(greet[greet.length - 1]), 'the playbook guessed from the business name is said [' + greet[greet.length - 1].slice(0, 80) + ']');
+    ok(await page.$eval('#saHint', h => h.textContent) === 'List the jobs, separated by commas' && await page.$eval('#saText', t => t.placeholder) === 'Type your answer',
+      'the playbook\'s composer hint (longer than the box: under it)');
+    ok((await page.$$eval('#saQuick .chip', c => c.map(x => x.textContent))).join('|') === 'Use these|Not my kind of business', 'the playbook\'s quick replies + the correction');
     ok((await page.evaluate(() => window.__saH.model.requests.length)) === 0, 'the greeting costs no model call');
 
     // services: card -> "Looks right"
@@ -260,7 +265,9 @@ async function journey() {
     t = await tenant(page);
     ok(t.config.hours.fri.join() === '07:00,16:00' && t.config.hours.sun === null, 'corrected hours saved');
     ok((await page.$$eval('#saLog .sa-chips.sa-live .chip', c => c.length)) === 3, 'after-hours choices (3)');
-    await press(page, '#saLog .sa-chips.sa-live .chip:nth-child(3)');
+    // the plumbing playbook recommends "call my on-call number": first, marked (was the third option before playbooks)
+    ok(/call my on-call number for emergencies \(most common\)/.test(await page.textContent('#saLog .sa-chips.sa-live .chip:nth-child(1)')), 'the recommended after-hours option comes first');
+    await press(page, '#saLog .sa-chips.sa-live .chip:nth-child(1)');
     it = await item(page, 'hours'); t = await tenant(page);
     ok(it.status === 'done' && t.config.after_hours.mode === 'emergency_dial', 'a choice is its own confirmation: hours step done');
     ok(/1 of 5 steps done/.test(await page.textContent('#obCount')), 'header progress from the server: 1 of 5');
@@ -421,6 +428,44 @@ async function journey() {
   } finally { await browser.close(); }
 }
 
+// ------------------------------------------------------------------ chromium: the opening question and the stop for an audience we don't serve
+async function playbooks() {
+  const { browser, page, errs, ALL } = await newContext(chromium, 'compact');
+  try {
+    console.log('chromium (wire compact): playbooks: the opening question, messages only, the exclusion stop');
+    await signUp(page, 'nina@studionine.test', 'Nina Ray', 'Studio Nine', '(713) 555-0104');
+    await portal(page, 'onboarding');
+    await page.waitForFunction(() => document.querySelectorAll('#saLog .bubble--in').length >= 2);
+    await sleep(200);
+    ok(/Before we start: what kind of work do you do\?/.test(await lastText(page)), 'a name with no kind of business: the opening question [' + (await lastText(page)).slice(0, 80) + ']');
+    ok(/For example: roofing, dog grooming, insurance agency/.test(await page.textContent('#saHint')), 'its hint under the composer');
+    await say(page, 'hair salon');
+    const said = await lastText(page);
+    ok(/the way hair and beauty businesses usually need/.test(said) && /take messages instead of booking appointments/.test(said) && /Salons and barbers usually list/.test(said),
+      'the salon playbook, the one messages-only sentence, the salon\'s first question [' + said.slice(0, 120) + ']');
+    ok((await page.evaluate(() => window.__saH.model.requests.length)) === 0, 'no model call for the opening answer');
+    ok((await page.$$eval('#saQuick .chip', c => c.map(x => x.textContent))).includes('Use these'), 'the salon\'s quick reply');
+    contractCheck(ALL, 'playbooks (salon)');
+
+    await signUp(page, 'desk@smilebright.test', 'Ana Cruz', 'Smile Bright Dental', '(713) 555-0105');
+    await portal(page, 'onboarding');
+    await page.waitForFunction(() => document.querySelectorAll('#saLog .bubble--in').length >= 2);
+    await sleep(200);
+    const stop = await lastText(page);
+    ok(/We don't set up the receptionist for medical, therapy, veterinary, legal or debt collection offices yet/.test(stop) && !/receptionist book/.test(stop),
+      'a dental office: the assistant stops politely, no setup question');
+    ok(/Sent to our team/.test(await logText(page)), 'a person is asked (notice)');
+    ok(await page.$eval('#saText', t => t.disabled) && await page.$eval('#saSend', b => b.disabled), 'nothing else is offered: the composer is off');
+    ok((await db(page)).onboarding_items.some(o => o.status === 'need_help'), 'the admin sees a step that needs help');
+    await portal(page, 'onboarding');
+    await page.waitForFunction(() => document.querySelectorAll('#saLog .bubble--in').length >= 2);
+    await sleep(200);
+    ok(await page.$eval('#saText', t => t.disabled), 'still stopped after a reload');
+    contractCheck(ALL, 'playbooks');
+    ok(errs.length === 0, 'playbooks: no console errors' + (errs.length ? ' [' + errs.slice(0, 3).join(' | ') + ']' : ''));
+  } finally { await browser.close(); }
+}
+
 // ------------------------------------------------------------------ webkit (wire json): first card, typed yes, reload
 async function shortRun() {
   const { browser, page, errs, ALL } = await newContext(webkit, 'json');
@@ -429,6 +474,11 @@ async function shortRun() {
     await signUp(page, 'ray@brightair.test', 'Ray Diaz', 'Bright Air', '(602) 555-0100');
     await portal(page, 'onboarding');
     await page.waitForFunction(() => document.querySelectorAll('#saLog .bubble--in').length >= 2);
+    // 2026-11-28 playbooks: "Bright Air" names no kind of business, so the server asks once (no model call)
+    ok(/what kind of work do you do\?/i.test(await lastText(page)), 'webkit: the opening question');
+    await say(page, 'heating and air conditioning');
+    ok(/the way heating and air conditioning businesses usually need/.test(await lastText(page)) && (await page.evaluate(() => window.__saH.model.requests.length)) === 0,
+      'webkit: the answer picks the playbook without the model');
     await say(page, 'ac repair and tune ups', () => __sa.push(__sa.turn("Here's what I understood.", [__sa.propose('services', { items: ['AC repair', 'Tune-up'] })])));
     ok(await page.$$eval(pendingCard + ' .scard__f li', l => l.map(x => x.textContent).join('|')) === 'AC repair|Tune-up', 'webkit: services card');
     await say(page, 'yes', () => __sa.push(__sa.confirmLatest()));
@@ -444,7 +494,7 @@ async function shortRun() {
 }
 
 try {
-  if (!process.env.SA_ONLY_WK) await journey();
+  if (!process.env.SA_ONLY_WK) { await journey(); await playbooks(); }
   await shortRun();
 } catch (e) { failN++; console.log('  FAIL (exception) ' + (e && e.stack || e)); }
 server.close();

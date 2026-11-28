@@ -7,7 +7,7 @@
 import { runTurn, type Input } from "./setup_engine.ts";
 import { scriptedSetupModel as baseScripted, type SetupModel } from "./setup_model.ts";
 import { accountPlan, MESSAGES_ONLY_NOTICE, SUPPORT_GENERAL, SUPPORT_TODAY } from "./setup_account.ts";
-import { EXCLUDED_SAY, OPENING, playbookById, WRONG_KIND_TEXT } from "./setup_playbooks.ts";
+import { EXCLUDED_SAY, OPENING, playbookById, PLAYBOOKS, WRONG_KIND_TEXT } from "./setup_playbooks.ts";
 import { assert, eq } from "./test_util.ts";
 import { blocks, cards, confirmLatest, contractErrors, days, lastText, propose, stateMsg, turn, world } from "./setup_fixtures_test.ts";
 
@@ -50,6 +50,7 @@ Deno.test(`[${WIRE}] playbook plumber: chosen from the business name, its wordin
   const model = scriptedSetupModel([turn("Here's what I understood.", [propose("services", { items: ["Drain cleaning", "Leak repair"] })])]);
   let r = await send(t, model, { type: "resume" });
   eq([conv(t).playbook, conv(t).playbook_source], ["plumbing", "business_name"]);
+  eq(t.w.writes.length, 0, "choosing a playbook writes no setting today (setup_account.ts SUPPORT_TODAY)");
   assert(/^From your business name I'm guessing plumbing\. I'll set this up that way; tell me if that's off\. First: what jobs should the receptionist book for you\? Plumbers usually list/.test(lastText(r)), lastText(r));
   eq(chips(r), ["Use these", "Not my kind of business"]);
   eq(r.body.composer.hint, "List the jobs, separated by commas", "the playbook's hint");
@@ -331,13 +332,32 @@ Deno.test("store: a playbook is chosen once, corrected once; an exclusion is fin
 });
 
 // ------------------------------------------------------------------ the one mapping module
+Deno.test("account mapping: once the general account type is accepted, the profession is written when it is chosen (call rules are add-only)", async () => {
+  const t = shop("Shield Insurance Group");
+  const run = (input: Input) => runTurn({ store: t.store, db: t.db, model: baseScripted([]), log: () => {}, now: clockOf(t.store), accountSupport: SUPPORT_GENERAL },
+    { userId: t.uid, client_turn_id: tid(), input });
+  let r = await run({ type: "resume" });
+  const faqW = t.w.writes.find((w) => w.item === t.items.faq), alW = t.w.writes.find((w) => w.item === t.items.alerts);
+  eq([faqW?.data.niche, faqW?.data.trade, faqW?.data.call_rules, faqW?.status], ["general", "insurance agency", ["insurance"], null], "faq step: niche, trade, rules; status untouched");
+  eq(alW?.data.life_safety, "present_danger");
+  assert(!lastText(r.body).includes(MESSAGES_ONLY_NOTICE), "booking is offered once the general account exists");
+  r = await run({ type: "message", text: "I'm actually a hair salon" });
+  eq(conv(t).playbook, "salon_barber");
+  const help = Object.values(t.items).map((id) => t.w.items.get(id)!).find((i) => i.status === "need_help");
+  assert(help && /call rules insurance no longer apply/.test(help.data.help_message), "a person removes the insurance rule (owners cannot)");
+  eq(contractErrors(r.body), []);
+});
+
 Deno.test("account mapping: today nothing extra is written; the general account type is one switch", () => {
   const salon = playbookById("salon_barber"), plumbing = playbookById("plumbing"), ins = playbookById("insurance_agent"), re = playbookById("property_manager");
-  eq(accountPlan(null, "home_services"), { booking: true, notice: null, faqExtra: {}, emptyUrgency: false }, "legacy: today's behaviour");
-  eq(accountPlan(plumbing, "home_services"), { booking: true, notice: null, faqExtra: {}, emptyUrgency: false });
-  eq(accountPlan(salon, "home_services"), { booking: false, notice: MESSAGES_ONLY_NOTICE, faqExtra: {}, emptyUrgency: true }, "today: messages only, nothing written");
+  eq(accountPlan(null, "home_services"), { booking: true, notice: null, faqExtra: {}, alertsExtra: {}, emptyUrgency: false }, "legacy: today's behaviour");
+  eq(accountPlan(plumbing, "home_services"), { booking: true, notice: null, faqExtra: {}, alertsExtra: {}, emptyUrgency: false });
+  eq(accountPlan(salon, "home_services"), { booking: false, notice: MESSAGES_ONLY_NOTICE, faqExtra: {}, alertsExtra: {}, emptyUrgency: true }, "today: messages only, nothing written");
   eq(SUPPORT_TODAY.general_niche, null);
-  eq(accountPlan(salon, "home_services", SUPPORT_GENERAL), { booking: true, notice: null, faqExtra: { niche: "general", trade: "hair and beauty" }, emptyUrgency: true });
+  eq(accountPlan(salon, "home_services", SUPPORT_GENERAL), { booking: true, notice: null, faqExtra: { niche: "general", trade: "hair and beauty" },
+    alertsExtra: { life_safety: "present_danger" }, emptyUrgency: true });
+  eq(accountPlan(plumbing, "home_services", SUPPORT_GENERAL).alertsExtra, { life_safety: "words" }, "an emergency trade keeps the 911 line on any fire / gas wording");
+  for (const p of PLAYBOOKS) assert(["words", "present_danger"].includes(String(accountPlan(p, p.niche, SUPPORT_GENERAL).alertsExtra.life_safety)), `${p.id}: a life_safety value`);
   eq(accountPlan(ins, "home_services", SUPPORT_GENERAL).faqExtra, { niche: "general", trade: "insurance agency", call_rules: ["insurance"] });
   eq(accountPlan(re, "real_estate", SUPPORT_GENERAL).faqExtra, { trade: "property management", call_rules: ["fair_housing"] }, "real estate keeps its niche");
   eq(accountPlan(plumbing, "home_services", SUPPORT_GENERAL).faqExtra, { trade: "plumbing" }, "a trade stays home services");
