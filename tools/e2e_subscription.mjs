@@ -274,6 +274,71 @@ async function main() {
     await profile(page, 'Copycat HVAC', '713-555-0100');
     ok(await page.evaluate(() => window.Backend.mockCheckout('FR_STARTER', 14).then(() => 'ok', e => e.message)) === 'trial_already_used', 'second trial for the same business phone refused');
 
+    // ---------------------------------------------------------------- a general account (business.niche general, 2026-11-28)
+    // The same checklist with neutral words (no technician, on-call, emergency words, service call or visits); the area field
+    // only where the receptionist asks for an address (booking.location_mode); "no urgent words" accepted; Requests and Billing.
+    console.log('general account');
+    await page.evaluate(() => window.Backend.signOut());
+    await signIn(page, '/start/', 'lena@studionine.test');
+    await profile(page, 'Studio Nine', '(415) 555-0133');
+    await page.evaluate(() => window.Backend.saveProfile({ niche: 'general', trade: 'Hair salon' }));
+    const gr = await page.evaluate(() => window.Backend.mockCheckout('FR_PRO', 14));
+    const gTenant = async () => (await db(page)).tenants.find(x => x.id === gr.tenant_id);
+    const gItem = async k => { const dd = await db(page), c = dd.clients.find(x => x.id === dd.tenants.find(t => t.id === gr.tenant_id).client_id); return dd.onboarding_items.find(o => o.client_id === c.id && o.key === k); };
+    const setCfg = async patch => { await page.evaluate((id, p) => { const k = 'aplp_mock_db_v1', dd = JSON.parse(localStorage.getItem(k)), t = dd.tenants.find(x => x.id === id);
+      Object.keys(p).forEach(s => { t.config[s] = Object.assign({}, t.config[s] || {}, p[s]); }); localStorage.setItem(k, JSON.stringify(dd)); }, gr.tenant_id, patch); };
+    let gt = await gTenant();
+    ok(gt.config.business.niche === 'general' && gt.config.business.trade === 'Hair salon' && gt.config.booking.job_types.join() === 'Appointment', 'general tenant: niche, trade, the neutral default service');
+    const TRADE_WORDS = /technician|service call|on-call|emergenc|visits?\b|urgent jobs|Furnace|AC repair|filter sizes/i;
+    await portal(page, 'onboarding');
+    let ptxt = await page.$eval('#panel', e => e.innerText);
+    ok(ptxt.includes('Alerts & urgent calls') && !ptxt.includes('Emergencies & alerts'), 'checklist: the alerts step has a neutral title');
+    ptxt = await page.$eval('#panel', e => e.textContent);   // every step, hidden parts too (calendar choices, closed steps)
+    ok(!TRADE_WORDS.test(ptxt), 'checklist (all text, hidden parts too): no trade wording [' + ((ptxt.match(TRADE_WORDS) || [])[0] || '') + ']');
+    ok(await page.$eval('#ob_areaBox', e => e.hidden), 'no service area configured (auto): no area field');
+    ok((await page.$eval('label[for=oboc]', e => e.textContent)) === 'Number to ring (optional)' && (await page.$eval('label[for=ob_kw]', e => e.textContent)) === 'Urgent words (optional)', 'alerts: neutral labels');
+    ok((await page.$$eval('input[name=obah]', i => i.map(x => x.closest('label').textContent))).includes('Take a message, and call my number for urgent calls'), 'after hours: neutral wording');
+    ok(/won’t offer times or book appointments/.test(ptxt) && /Looks like https:\/\/calendly\.com\/your-name\/appointment/.test(ptxt), 'calendar: appointments, not visits');
+    await openStep(page, 'faq');
+    await setVal(page, '#ob_services', 'Haircut, Color');
+    await setVal(page, '#obf_q0', 'Do you take walk-ins?'); await setVal(page, '#obf_a0', 'Yes, when a chair is free.');
+    await click(page, '[data-save="faq"]');
+    gt = await gTenant();
+    ok(gt.config.booking.job_types.join() === 'Haircut,Color' && (gt.config.business.service_area_zips || []).length === 0 && gt.config.business.niche === 'general', 'services saved; no area written; still a general account');
+    await openStep(page, 'alerts');
+    await setVal(page, '#ob_kw', '');
+    await click(page, '[data-save="alerts"]');
+    gt = await gTenant();
+    ok((await gItem('alerts')).status === 'done' && Array.isArray(gt.config.emergency.keywords) && gt.config.emergency.keywords.length === 0, 'alerts: no urgent words is a valid answer for a general account');
+    await shot(page, 'portal-general-checklist', '#ob-alerts');
+    // where the area field appears: at the customer's place, or "auto" once an area is set; never at the business or remote
+    for (const [mode, zips, shown] of [['customer_site', [], true], ['business_site', ['94110'], false], ['remote', [], false], ['auto', ['94110'], true]]) {
+      await setCfg({ booking: { location_mode: mode }, business: { service_area_zips: zips } });
+      await portal(page, 'onboarding'); await openStep(page, 'faq');
+      ok((await page.$eval('#ob_areaBox', e => !e.hidden)) === shown, `location_mode ${mode}${zips.length ? ' with an area' : ''}: area field ${shown ? 'shown' : 'hidden'}`);
+      if (shown) ok((await page.$eval('label[for=ob_area]', e => e.innerText)) === 'Where you go to customers', 'area label for a general account');
+    }
+    ok((await overflow(page)).length === 0, 'general checklist: no overflow');
+    await portal(page, 'requests');
+    ptxt = await page.$eval('#panel', e => e.innerText);
+    ok((await page.$eval('#reqTitle', e => e.placeholder)) === 'Add a question about parking' && !TRADE_WORDS.test(ptxt), 'requests: neutral example, no trade wording');
+    await page.evaluate(id => window.StartMock.admin.setUsage(id, 100), gr.tenant_id); await portal(page, 'billing');
+    ptxt = await page.$eval('#panel', e => e.innerText);
+    ok(/in message mode/.test(ptxt) && /It doesn’t book appointments or answer other questions\./.test(ptxt) && !TRADE_WORDS.test(ptxt), 'billing: message mode says appointments, no trade wording');
+    ok((await overflow(page)).length === 0, 'general billing: no overflow');
+    await shot(page, 'portal-general-billing', '#mmH');
+    // the trades keep their words: the home-services client above still reads "Emergencies & alerts" and the on-call wording
+    await page.evaluate(() => window.Backend.signOut());
+    await signIn(page, '/start/', 'dana@coolbreeze.test');
+    await portal(page, 'onboarding');
+    await page.evaluate(() => document.querySelectorAll('.obstep').forEach(x => { x.open = true; })); await sleep(80);
+    ptxt = await page.$eval('#panel', e => e.innerText);
+    ok(ptxt.includes('Emergencies & alerts') && (await page.$eval('label[for=ob_kw]', e => e.innerText)) === 'Emergency words' && (await page.$eval('label[for=oboc]', e => e.innerText)) === 'On-call number (optional)' &&
+       !(await page.$eval('#ob_areaBox', e => e.hidden)), 'home services unchanged: emergency words, on-call number, the area field');
+    await setVal(page, '#ob_kw', '');
+    await click(page, '[data-save="alerts"]');
+    ok(/Add at least one emergency word\./.test(await page.$eval('#msg_alerts', e => e.innerText)), 'home services still needs at least one emergency word');
+
     // ---------------------------------------------------------------- admin "Subscriptions"
     console.log('admin');
     await page.evaluate(() => window.Backend.signOut());

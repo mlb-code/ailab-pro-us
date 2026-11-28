@@ -30,6 +30,33 @@
   const VIDEO_SCRIPT = { forward_calls: '02-call-forwarding', calendar: '03-connect-calendar', hours: '04-hours-faq-alerts', faq: '04-hours-faq-alerts',
     alerts: '04-hours-faq-alerts', tools: '06-connect-other-tools', sms: '05-sms-registration', web_content: '09-website-handoff' };
   const AFTER_HOURS = [['book_next_day', 'Book the next open slot'], ['message_only', 'Take a message only'], ['emergency_dial', 'Take a message, and call my on-call number for emergencies']];
+  // A general account (business.niche "general", 2026-11-28: a salon, a studio, an office...): the same forms with neutral
+  // words. Only these strings change, and only for niche general; home services and real estate keep theirs byte for byte.
+  const GEN_WORDS = {
+    emergency_dial: 'Take a message, and call my number for urgent calls',
+    on_call_label: 'Number to ring (optional)', on_call_hint: 'Who we try when a caller asks for a person or says something urgent. We ring it for 20 seconds, then take a message.',
+    on_call_bad: 'The number to ring doesn’t look like a phone number.', on_call_what: 'Number to ring',
+    alerts_lead: 'Who hears about every new lead and booking right away, and who we call when it’s urgent.',
+    kw_label: 'Urgent words (optional)', kw_hint: 'Separated by commas, e.g. running late, cancel today. If a caller says one, you’re alerted right away. Leave it empty if nothing is urgent for your business; anyone in danger is still told to call 911 first.',
+    area_label: 'Where you go to customers', area_hint: 'ZIP codes, cities, counties or neighborhoods, separated by commas. Callers from outside get a polite “we don’t cover that area”.',
+    services_hint: 'Separated by commas, e.g. Haircut, Consultation, Lesson.', prices_hint: 'One per line, e.g. “Consultation: your price”. Anything not listed is handed to you.',
+    prices_example: '“Consultation: $50”', no_book: 'book appointments', book: 'book appointments', job: 'Appointment', emergency: 'Urgent',
+    cly_hint: 'Looks like https://calendly.com/your-name/appointment', cly_q: 'Your receptionist writes the caller’s phone and what they need into it, so they show on every booking.',
+    req_placeholder: 'Add a question about parking', settings_oncall: ' and the number to ring', after_summary: 'After hours & number to ring',
+    titles: { alerts: 'Alerts & urgent calls' }
+  };
+  /** the neutral word for a general account, else today's (null d / other niches = today's) */
+  const genWord = (d, k, today) => (d && nicheOf(d) === 'general' ? GEN_WORDS[k] : today);
+  /** General accounts only: the receptionist asks where the customer is (so the area field matters) when appointments are at the
+      customer's place (booking.location_mode customer_site), or in "auto" mode once a service area is set; never for
+      business_site / remote. Home services and real estate always visit: true. */
+  function needsArea(d, data) {
+    if (nicheOf(d) !== 'general') return true;
+    const cfg = (d.tenant || {}).config || {}, mode = (cfg.booking || {}).location_mode || 'auto', b = cfg.business || {};
+    if (mode === 'customer_site') return true;
+    if (mode !== 'auto') return false;
+    return !!((b.service_area_zips || []).length || (b.service_area_places || []).length || String((data || {}).service_area || '').trim());
+  }
   const CALENDLY_RX = /^https:\/\/calendly\.com\/[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)?\/?$/;
   const EIN_RX = /^[0-9]{2}-?[0-9]{7}$/;
   const EXT = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'heic', 'heif', 'pdf', 'txt', 'csv', 'xls', 'xlsx', 'doc', 'docx', 'zip'];
@@ -128,7 +155,7 @@
       : '<button type="button" class="btn btn--primary btn--sm" data-plan-act="resume">' + (why === 'past_due' ? 'Update payment and restart' : 'Restart my plan') + '</button>';
     return '<section class="card mmode" role="status" aria-labelledby="mmH"><h2 class="h-card" id="mmH">Your receptionist is in message mode</h2>' +
       '<p>' + esc(MM_WHY[why] || 'Your plan isn’t active right now.') + '</p>' +
-      '<p>Calls are still answered: it takes the caller’s name, number and reason and emails them to you. It doesn’t book visits or answer other questions.</p>' +
+      '<p>Calls are still answered: it takes the caller’s name, number and reason and emails them to you. It doesn’t ' + genWord(d, 'book', 'book visits') + ' or answer other questions.</p>' +
       '<p class="muted small">Don’t want calls to reach it at all? Turn off call forwarding on your business phone (the “Forward your missed calls” step shows how for your provider).</p>' +
       '<div id="msg_plan_mm" aria-live="polite"></div>' + (act ? '<div class="btn-row">' + act + '</div>' : '') + '</section>';
   }
@@ -280,28 +307,31 @@
     return { notify, errs: errs.length ? errs : schemaErrs(notify, '#/$defs/Notify', 'Alerts') };
   }
 
-  function afterHoursEditor(px, mode) {
+  function afterHoursEditor(px, mode, d) {
     mode = mode || 'book_next_day';
     return '<fieldset class="field"><legend class="label">After hours</legend><div class="choices" role="radiogroup" aria-label="After hours">' +
-      AFTER_HOURS.map(([v, l]) => '<label class="choice"><input type="radio" name="' + px + '" value="' + v + '"' + (v === mode ? ' checked' : '') + '><span class="choice__t">' + esc(l) + '</span></label>').join('') + '</div></fieldset>';
+      AFTER_HOURS.map(([v, l]) => '<label class="choice"><input type="radio" name="' + px + '" value="' + v + '"' + (v === mode ? ' checked' : '') + '><span class="choice__t">' + esc(v === 'emergency_dial' ? genWord(d, 'emergency_dial', l) : l) + '</span></label>').join('') + '</div></fieldset>';
   }
   function readAfterHours(px) {
     const v = (S.$('input[name=' + px + ']:checked') || {}).value;
     const after_hours = { mode: v };
     return { after_hours, errs: v ? schemaErrs(after_hours, '#/$defs/AfterHours', 'After hours') : ['Choose what happens after hours.'] };
   }
-  function onCallEditor(px, num) {
-    return '<div class="field"><label for="' + px + '">On-call number (optional)</label><span class="hint" id="' + px + 'H">Who we try for urgent jobs and when a caller asks for a person. We ring it for 20 seconds, then take a message.</span>' +
+  function onCallEditor(px, num, d) {
+    return '<div class="field"><label for="' + px + '">' + esc(genWord(d, 'on_call_label', 'On-call number (optional)')) + '</label><span class="hint" id="' + px + 'H">' +
+      esc(genWord(d, 'on_call_hint', 'Who we try for urgent jobs and when a caller asks for a person. We ring it for 20 seconds, then take a message.')) + '</span>' +
       '<input class="input" id="' + px + '" inputmode="tel" autocomplete="tel" aria-describedby="' + px + 'H" value="' + esc(fmtPhone(num || '')) + '"></div>';
   }
-  function readOnCall(px) {
+  function readOnCall(px, d) {
     const raw = S.$('#' + px).value.trim(); if (!raw) return { number: null, errs: [] };
     const n = toE164(raw);
-    if (/^invalid:/.test(n)) return { number: null, errs: ['The on-call number doesn’t look like a phone number.'] };
-    return { number: n, errs: schemaErrs(n, '#/$defs/Handoff/properties/number/anyOf/0', 'On-call number') };
+    if (/^invalid:/.test(n)) return { number: null, errs: [genWord(d, 'on_call_bad', 'The on-call number doesn’t look like a phone number.')] };
+    return { number: n, errs: schemaErrs(n, '#/$defs/Handoff/properties/number/anyOf/0', genWord(d, 'on_call_what', 'On-call number')) };
   }
 
   // ------------------------------------------------------------ Setup checklist
+  /** a step's title as stored (onboarding_items.title), or its neutral title on a general account ("Emergencies & alerts") */
+  const stepTitle = (it, d) => (nicheOf(d) === 'general' && GEN_WORDS.titles[it.key]) || it.title;
   function videoSlot(it) {
     const url = it.video_url && /^https:\/\//.test(it.video_url) ? it.video_url : '';
     const inner = url ? (/\.mp4(\?|$)/i.test(url) ? '<video controls preload="none" src="' + esc(url) + '" aria-label="Video: ' + esc(it.title) + '"></video>'
@@ -312,7 +342,7 @@
   function onboardingHtml(d) {
     const pr = obProgress(d), done = pr.done;
     const pct = pr.total ? Math.round(done / pr.total * 100) : 0;
-    const opt = pr.optional.length ? ' Optional: ' + pr.optional.map(o => '“' + esc(o.title) + '”').join(', ') + '.' : '';
+    const opt = pr.optional.length ? ' Optional: ' + pr.optional.map(o => '“' + esc(stepTitle(o, d)) + '”').join(', ') + '.' : '';
     return messageModeHtml(d) + '<section class="card obhead"><h2 class="h-card">Your setup checklist</h2><p id="obCount">' + done + ' of ' + pr.total + ' steps done.' + opt + ' Each step saves as you go. Stuck? Use “Need help” in the step and we’ll answer in writing.</p>' +
       '<div class="bar" role="progressbar" aria-label="Setup checklist progress" aria-valuemin="0" aria-valuemax="' + pr.total + '" aria-valuenow="' + done + '"><i style="width:' + pct + '%"></i></div>' +
       '<div class="vslot spaced" data-video="onb-welcome" data-script="01-welcome" hidden></div></section>' +
@@ -323,7 +353,7 @@
     const items = obProgress(d).items;
     if (!state.open || !items.some(i => i.key === state.open)) state.open = (items.find(i => i.status !== 'done') || {}).key || null;
     return '<div id="calReturn"></div><ol class="obsteps">' + items.map((it, i) => '<li><details class="obstep" id="ob-' + esc(it.key) + '" data-key="' + esc(it.key) + '"' + (state.open === it.key ? ' open' : '') + '>' +
-        '<summary><span class="obstep__n" aria-hidden="true">' + (i + 1) + '</span><span class="obstep__t">' + esc(it.title) + '</span>' + pill(it.status, OB_STATUS[it.status] || it.status) + '</summary>' +
+        '<summary><span class="obstep__n" aria-hidden="true">' + (i + 1) + '</span><span class="obstep__t">' + esc(stepTitle(it, d)) + '</span>' + pill(it.status, OB_STATUS[it.status] || it.status) + '</summary>' +
         '<div class="obstep__b">' + (noVideo ? '' : videoSlot(it)) + stepBody(it, d) + helpBox(it) + '</div></details></li>').join('') + '</ol>';
   }
   // plan clients: no "Request go-live" and no final payment; the server goes live after the automatic test calls
@@ -449,15 +479,15 @@
         return '<p>Your receptionist books into your calendar: <b>Calendly (paid plan) or Google Calendar (free)</b>. Calendly’s booking connection needs a paid Calendly plan on your account.</p>' +
           '<fieldset class="field"><legend class="label">Your calendar</legend><div class="choices choices--compact" role="radiogroup" aria-label="Your calendar">' +
           ['calendly', 'google', 'none'].map(v => '<label class="choice"><input type="radio" name="ob_prov" value="' + v + '"' + ((v === 'none' ? data.booking_mode === 'messages_only' && !prov : prov === v) ? ' checked' : '') + '><span class="choice__t">' + (v === 'calendly' ? 'Calendly (paid plan)' : v === 'google' ? 'Google Calendar (free)' : 'No calendar: take messages only') + '</span></label>').join('') + '</div></fieldset>' +
-          '<div id="ob_cal_none"' + (data.booking_mode === 'messages_only' && !prov ? '' : ' hidden') + '><p>Your receptionist won’t offer times or book visits. It takes every caller’s name, number and what they need, and emails it to you. You can connect a calendar later.</p>' +
+          '<div id="ob_cal_none"' + (data.booking_mode === 'messages_only' && !prov ? '' : ' hidden') + '><p>Your receptionist won’t offer times or ' + genWord(d, 'no_book', 'book visits') + '. It takes every caller’s name, number and what they need, and emails it to you. You can connect a calendar later.</p>' +
           (data.booking_mode === 'messages_only' && it.status === 'done' ? S.msgHtml('Messages only: nothing is booked.', 'ok') : '') +
           '<div id="msg_calnone" aria-live="polite"></div><div class="btn-row"><button type="button" class="btn btn--primary btn--sm" id="ob_calnone" data-item="' + esc(it.id) + '">Use messages only</button></div></div>' +
-          '<div id="ob_cal_calendly"' + (prov === 'calendly' ? '' : ' hidden') + '><div class="field"><label for="ob_cly">Your Calendly booking link</label><span class="hint" id="ob_clyH">Looks like https://calendly.com/your-name/service-call</span>' +
+          '<div id="ob_cal_calendly"' + (prov === 'calendly' ? '' : ' hidden') + '><div class="field"><label for="ob_cly">Your Calendly booking link</label><span class="hint" id="ob_clyH">' + esc(genWord(d, 'cly_hint', 'Looks like https://calendly.com/your-name/service-call')) + '</span>' +
           '<input class="input" id="ob_cly" inputmode="url" aria-describedby="ob_clyH" value="' + esc(data.booking_link || '') + '"></div>' + saveBtn(it, 'Save Calendly link') +
           '<h3 class="h-sub">Allow booking</h3>' + (cly ? S.msgHtml('Connected — Calendly account, ' + S.fmtDate(data.oauth_at) + '.', 'ok') : '') +
-          (d.tenant ? '<p>The link alone isn’t enough: to book visits, your receptionist needs permission from your Calendly account. You’ll sign in with Calendly and allow it. We never see your password.</p><div class="btn-row"><button type="button" class="btn btn--primary btn--sm" id="ob_calendly">' + (cly ? 'Reconnect Calendly account' : 'Connect Calendly account') + '</button></div><div id="msg_calendly" aria-live="polite"></div>'
+          (d.tenant ? '<p>The link alone isn’t enough: to ' + genWord(d, 'book', 'book visits') + ', your receptionist needs permission from your Calendly account. You’ll sign in with Calendly and allow it. We never see your password.</p><div class="btn-row"><button type="button" class="btn btn--primary btn--sm" id="ob_calendly">' + (cly ? 'Reconnect Calendly account' : 'Connect Calendly account') + '</button></div><div id="msg_calendly" aria-live="polite"></div>'
             : '<p class="muted">The “Connect Calendly account” button turns on once we’ve set up your receptionist — we’ll email you. Save your link now.</p>') +
-          '<p class="notice" role="note" id="ob_clyq">One more thing in Calendly: open your event type → <b>Invitee questions</b> and add a question named exactly <b class="mono">Job details</b> (optional, one line). Your receptionist writes the caller’s phone, job and address into it, so they show on every booking.</p></div>' +
+          '<p class="notice" role="note" id="ob_clyq">One more thing in Calendly: open your event type → <b>Invitee questions</b> and add a question named exactly <b class="mono">Job details</b> (optional, one line). ' + esc(genWord(d, 'cly_q', 'Your receptionist writes the caller’s phone, job and address into it, so they show on every booking.')) + '</p></div>' +
           '<div id="ob_cal_google"' + (prov === 'google' ? '' : ' hidden') + '>' + (g ? S.msgHtml('Connected — Google Calendar, ' + S.fmtDate(data.connected_at) + '.', 'ok') : '') +
           (d.tenant ? '<p>You’ll sign in with Google and allow access to calendar events only. We never see your password.</p><div class="btn-row"><button type="button" class="btn btn--primary btn--sm" id="ob_google">' + (g ? 'Reconnect Google Calendar' : 'Connect Google Calendar') + '</button></div><div id="msg_google" aria-live="polite"></div>'
             : '<p class="muted">This button turns on once we’ve set up your receptionist — we’ll email you. You can pick Calendly now instead.</p>') + '</div>';
@@ -467,28 +497,30 @@
         const opts = (Q.US_TZ || []).slice(); if (tzv && !opts.some(o => o.v === tzv)) opts.unshift({ v: tzv, l: tzv.replace(/_/g, ' ') });
         return '<p>When is someone usually there to answer, and what should happen after hours?</p>' +
           '<div class="field"><label for="ob_tz">Time zone</label><select class="select" id="ob_tz"><option value="">Choose…</option>' + opts.map(o => '<option value="' + esc(o.v) + '"' + (o.v === tzv ? ' selected' : '') + '>' + esc(o.l) + '</option>').join('') + '</select></div>' +
-          hoursEditor('obh', data.hours || cfg.hours) + afterHoursEditor('obah', (data.after_hours || cfg.after_hours || {}).mode) + saveBtn(it);
+          hoursEditor('obh', data.hours || cfg.hours) + afterHoursEditor('obah', (data.after_hours || cfg.after_hours || {}).mode, d) + saveBtn(it);
       }
       case 'faq': {
         const re = isRE(d);
         return '<p>What do callers ask most? Your receptionist answers only from this list and hands anything else to you.</p>' +
-          '<div class="field"><label for="ob_services">Services you book</label><span class="hint" id="ob_servicesH">Separated by commas, e.g. AC repair, Furnace repair, Maintenance.</span>' +
+          '<div class="field"><label for="ob_services">Services you book</label><span class="hint" id="ob_servicesH">' + esc(genWord(d, 'services_hint', 'Separated by commas, e.g. AC repair, Furnace repair, Maintenance.')) + '</span>' +
           '<input class="input" id="ob_services" aria-describedby="ob_servicesH" value="' + esc((data.services || (cfg.booking || {}).job_types || []).join(', ')) + '"></div>' +
-          '<div class="field"><label for="ob_area">' + (re ? 'Areas you cover' : 'Where you work') + '</label><span class="hint" id="ob_areaH">ZIP codes, cities, counties or neighborhoods, separated by commas. Callers from outside get a polite “we don’t cover that area”.</span>' +
+          '<div class="field" id="ob_areaBox"' + (needsArea(d, data) ? '' : ' hidden') + '><label for="ob_area">' + esc(re ? 'Areas you cover' : genWord(d, 'area_label', 'Where you work')) + '</label><span class="hint" id="ob_areaH">' +
+            esc(genWord(d, 'area_hint', 'ZIP codes, cities, counties or neighborhoods, separated by commas. Callers from outside get a polite “we don’t cover that area”.')) + '</span>' +
           '<input class="input" id="ob_area" aria-describedby="ob_areaH" maxlength="500" value="' + esc(data.service_area || '') + '"></div>' +
           (re ? '<fieldset class="field"><legend class="label">Which leads call you?</legend><span class="hint">Pick all that apply.</span>' + choices('ob_relead', RE_LEAD_TYPES, data.re_lead_types, true) + '</fieldset>' +
             '<fieldset class="field"><legend class="label">What should every caller be asked?</legend><span class="hint">Pick all that apply. You get the answers with each lead.</span>' + choices('ob_requal', RE_QUALIFY, data.re_qualify, true) + '</fieldset>'
           : '<fieldset class="field"><legend class="label">Should the receptionist mention prices?</legend>' + choices('ob_price', PRICE_ON_PHONE, data.price_on_phone) + '</fieldset>' +
-            '<div class="field" id="ob_pricesBox"' + (data.price_on_phone === 'fixed' ? '' : ' hidden') + '><label for="ob_prices">Fixed prices it may say</label><span class="hint" id="ob_pricesH">One per line, e.g. “Service call: your price”. Anything not listed is handed to you.</span>' +
+            '<div class="field" id="ob_pricesBox"' + (data.price_on_phone === 'fixed' ? '' : ' hidden') + '><label for="ob_prices">Fixed prices it may say</label><span class="hint" id="ob_pricesH">' + esc(genWord(d, 'prices_hint', 'One per line, e.g. “Service call: your price”. Anything not listed is handed to you.')) + '</span>' +
             '<textarea class="textarea short" id="ob_prices" aria-describedby="ob_pricesH" maxlength="2000">' + esc((data.fixed_prices || []).join('\n')) + '</textarea></div>') +
           '<h3 class="h-sub">Frequently asked questions</h3>' + faqEditor('obf', data.faq || cfg.faq) + saveBtn(it);
       }
       case 'alerts': {
         const em = data.emergency || cfg.emergency || {};
         const oc = data.on_call_number !== undefined ? data.on_call_number : ((cfg.handoff || {}).number || em.dial || '');
-        return '<p>Who hears about every new lead and booking right away, and who we call for urgent jobs.</p>' + notifyEditor('obn', data.notify || cfg.notify) +
-          onCallEditor('oboc', oc) +
-          '<div class="field"><label for="ob_kw">Emergency words</label><span class="hint" id="ob_kwH">Separated by commas, e.g. gas smell, carbon monoxide, flooding, no heat. If a caller says one, you’re alerted right away (and anyone in danger is told to call 911 first).</span>' +
+        return '<p>' + esc(genWord(d, 'alerts_lead', 'Who hears about every new lead and booking right away, and who we call for urgent jobs.')) + '</p>' + notifyEditor('obn', data.notify || cfg.notify) +
+          onCallEditor('oboc', oc, d) +
+          '<div class="field"><label for="ob_kw">' + esc(genWord(d, 'kw_label', 'Emergency words')) + '</label><span class="hint" id="ob_kwH">' +
+            esc(genWord(d, 'kw_hint', 'Separated by commas, e.g. gas smell, carbon monoxide, flooding, no heat. If a caller says one, you’re alerted right away (and anyone in danger is told to call 911 first).')) + '</span>' +
           '<textarea class="textarea short" id="ob_kw" aria-describedby="ob_kwH">' + esc((em.keywords || []).join(', ')) + '</textarea></div>' + saveBtn(it);
       }
       case 'tools':
@@ -571,17 +603,19 @@
           data.fixed_prices = data.price_on_phone === 'fixed' ? S.$('#ob_prices').value.split('\n').map(x => x.trim()).filter(Boolean) : [];
           if (data.price_on_phone === 'fixed' && window.OnboardingConfig) {   // same reader as the server (private.parse_price_lines)
             const bad = data.fixed_prices.filter(l => !window.OnboardingConfig.parsePrices([l]).length);
-            if (!data.fixed_prices.length) return { errs: ['Add at least one price, like “Service call: $89”, or choose “No”.'] };
-            if (bad.length) return { errs: bad.map(l => 'Fixed prices: “' + l + '” needs a name and a price, like “Service call: $89”.') };
+            const ex = genWord(d, 'prices_example', '“Service call: $89”');
+            if (!data.fixed_prices.length) return { errs: ['Add at least one price, like ' + ex + ', or choose “No”.'] };
+            if (bad.length) return { errs: bad.map(l => 'Fixed prices: “' + l + '” needs a name and a price, like ' + ex + '.') };
           }
         }
         return { data, settings: { faq: f.faq } };
       }
       case 'alerts': {
-        const n = readNotify('obn'), oc = readOnCall('oboc');
+        const n = readNotify('obn'), oc = readOnCall('oboc', d);
         const keywords = list(S.$('#ob_kw').value);
         const errs = n.errs.concat(oc.errs);
-        if (!keywords.length) errs.push('Add at least one emergency word.');
+        // a general account may have no urgent words (tenant schema and onboarding_patch accept []); the trades keep at least one
+        if (!keywords.length && nicheOf(d) !== 'general') errs.push('Add at least one emergency word.');
         if (errs.length) return { errs };
         const emergency = { keywords, dial: oc.number };
         const e2 = schemaErrs(emergency, '#/$defs/Emergency', 'Emergency');
@@ -806,7 +840,7 @@
     const t = d.tenant, cfg = t.config || {};
     const paused = !!cfg.paused || t.status === 'paused';
     const st = t.status === 'live' ? (paused ? 'Paused' : 'Live') : t.status === 'paused' ? 'Paused' : 'Testing';
-    const calls = d.calls.map(c => '<li class="call"><div class="call__h">' + pill(c.outcome || 'message', OUTCOME[c.outcome] || 'Call') +
+    const calls = d.calls.map(c => '<li class="call"><div class="call__h">' + pill(c.outcome || 'message', (c.outcome === 'emergency' ? genWord(d, 'emergency', OUTCOME.emergency) : OUTCOME[c.outcome]) || 'Call') +
       '<b class="mono">' + esc(fmtPhone(c.from_e164) || 'Unknown number') + '</b><span class="muted small">' + esc(when(c.started_at, d)) + (c.duration_s != null ? ' · ' + Math.max(1, Math.round(c.duration_s / 60)) + ' min' : '') + '</span></div>' +
       (c.summary ? '<p class="call__s">' + esc(c.summary) + '</p>' : '') +
       (c.transcript && c.transcript.length ? '<details class="tx"><summary>Transcript</summary><div class="tx__b">' + c.transcript.map(m =>
@@ -818,7 +852,7 @@
       return '<li><details class="tx"><summary><b class="mono">' + esc(fmtPhone(k)) + '</b> <span class="muted small">' + esc(when(last.created_at, d)) + ' · ' + ms.length + ' message' + (ms.length === 1 ? '' : 's') + '</span></summary><div class="tx__b">' +
         ms.map(m => '<div class="bubble ' + (m.direction === 'inbound' ? 'bubble--in' : 'bubble--out') + '"><span class="sr-only">' + (m.direction === 'inbound' ? 'Customer: ' : 'Receptionist: ') + '</span>' + esc(m.body) + '</div>').join('') + '</div></details></li>';
     }).join('');
-    const bookings = d.bookings.map(b => '<li class="bk"><div><b>' + esc(b.job_type || 'Job') + '</b> · ' + esc(b.customer_name || '') + '</div><div class="muted small">' + esc(when(b.start_at, d)) +
+    const bookings = d.bookings.map(b => '<li class="bk"><div><b>' + esc(b.job_type || genWord(d, 'job', 'Job')) + '</b> · ' + esc(b.customer_name || '') + '</div><div class="muted small">' + esc(when(b.start_at, d)) +
       (b.address ? ' · ' + esc(b.address) : '') + (b.contact_e164 ? ' · <span class="mono">' + esc(fmtPhone(b.contact_e164)) + '</span>' : '') + '</div>' + (b.status !== 'confirmed' || b.confirmed_at ? pill.apply(null, window.PortalResults ? window.PortalResults.statusOf(b) : [b.status, b.status]) : '') + '</li>').join('');
     return messageModeHtml(d) + '<section class="card rx"><div class="rx__h"><div><h2 class="h-card">Your receptionist</h2><p>' + pill(paused ? 'paused' : t.status, st) + (t.twilio_number ? ' <span class="mono">' + esc(fmtPhone(t.twilio_number)) + '</span>' : '') + '</p></div>' +
       '<button type="button" class="btn btn--sm ' + (paused ? 'btn--primary' : 'btn--ghost') + '" id="rxPause" aria-pressed="' + paused + '">' + (paused ? 'Resume AI' : 'Pause AI') + '</button></div>' +
@@ -826,11 +860,11 @@
       '<h2 class="h-sec">Recent calls</h2>' + (calls ? '<ul class="calls">' + calls + '</ul>' : '<div class="empty">No calls yet. Calls your receptionist answers show up here with a summary and transcript.</div>') +
       '<h2 class="h-sec">Text messages</h2>' + (sms ? '<ul class="calls">' + sms + '</ul>' : '<div class="empty">No text conversations yet.</div>') +
       '<h2 class="h-sec">Bookings</h2>' + (bookings ? '<ul class="calls">' + bookings + '</ul>' : '<div class="empty">No bookings yet.</div>') +
-      '<h2 class="h-sec">Settings</h2><p class="muted small">You can change hours, FAQ, who gets alerts, after-hours handling' + (isRealEstate(cfg) ? ', the on-call number and your lead screening questions' : ' and the on-call number') + ' here. For anything else, send a Request.</p>' +
+      '<h2 class="h-sec">Settings</h2><p class="muted small">You can change hours, FAQ, who gets alerts, after-hours handling' + (isRealEstate(cfg) ? ', the on-call number and your lead screening questions' : genWord(d, 'settings_oncall', ' and the on-call number')) + ' here. For anything else, send a Request.</p>' +
       '<details class="card set" id="setHours"><summary>Opening hours</summary><p class="muted small">Time zone: ' + esc(tzLabel((cfg.business || {}).timezone)) + '</p>' + hoursEditor('rxh', cfg.hours) + '<div id="rxMsg_hours" aria-live="polite"></div><button type="button" class="btn btn--primary btn--sm" data-rxsave="hours">Save hours</button></details>' +
       '<details class="card set" id="setFaq"><summary>Frequently asked questions</summary>' + faqEditor('rxf', cfg.faq) + '<div id="rxMsg_faq" aria-live="polite"></div><button type="button" class="btn btn--primary btn--sm" data-rxsave="faq">Save FAQ</button></details>' +
       '<details class="card set" id="setNotify"><summary>Who gets alerts</summary>' + notifyEditor('rxn', cfg.notify) + '<div id="rxMsg_notify" aria-live="polite"></div><button type="button" class="btn btn--primary btn--sm" data-rxsave="notify">Save alerts</button></details>' +
-      '<details class="card set" id="setAfter"><summary>After hours & on-call number</summary>' + afterHoursEditor('rxah', (cfg.after_hours || {}).mode) + onCallEditor('rxoc', (cfg.handoff || {}).number || (cfg.emergency || {}).dial) +
+      '<details class="card set" id="setAfter"><summary>' + esc(genWord(d, 'after_summary', 'After hours & on-call number')) + '</summary>' + afterHoursEditor('rxah', (cfg.after_hours || {}).mode, d) + onCallEditor('rxoc', (cfg.handoff || {}).number || (cfg.emergency || {}).dial, d) +
       '<div id="rxMsg_after" aria-live="polite"></div><button type="button" class="btn btn--primary btn--sm" data-rxsave="after">Save</button></details>' +
       spanishHtml(d, cfg) +
       (isRealEstate(cfg) ? screeningHtml(cfg) : '') + webchatHtml(t, planChat(d, cfg)) +
@@ -853,7 +887,7 @@
       const k = b.dataset.rxsave;
       let patch = {}, errs;
       if (k === 'after') {
-        const ah = readAfterHours('rxah'), oc = readOnCall('rxoc');
+        const ah = readAfterHours('rxah'), oc = readOnCall('rxoc', d);
         errs = ah.errs.concat(oc.errs); patch = { after_hours: ah.after_hours, on_call_number: oc.number };
       } else if (k === 'screen') {
         const r = readScreening(); errs = r.errs; patch = { real_estate: r.real_estate };   // never meetings / follow_up_boss
@@ -1005,7 +1039,7 @@
       (r.body ? '<p class="req__b">' + esc(r.body) + '</p>' : '') + (r.admin_reply ? '<div class="reply"><span class="eyebrow">Our reply</span><p>' + esc(r.admin_reply) + '</p></div>' : '') +
       (r.status === 'waiting_on_you' ? '<p class="small">We need something from you — see our reply above. You can add files below.</p>' + filesBox(r) : '') + '</article>';
     return '<section class="card"><h2 class="h-card">New request</h2><p class="muted small">Changes, new questions for your receptionist, anything. We work on one request at a time; the rest wait in the order you set.</p>' +
-      '<form id="reqForm" novalidate><div class="field"><label for="reqTitle">What do you need? <span class="req">required</span></label><input class="input" id="reqTitle" maxlength="200" placeholder="Add a question about filter sizes"></div>' +
+      '<form id="reqForm" novalidate><div class="field"><label for="reqTitle">What do you need? <span class="req">required</span></label><input class="input" id="reqTitle" maxlength="200" placeholder="' + esc(genWord(d, 'req_placeholder', 'Add a question about filter sizes')) + '"></div>' +
       '<div class="field"><label for="reqBody">Details</label><textarea class="textarea" id="reqBody" maxlength="10000"></textarea></div>' +
       '<div class="field"><label for="reqFiles">Files (optional, up to 5, 10 MB each)</label><input class="input" type="file" id="reqFiles" multiple accept=".' + EXT.join(',.') + '"></div>' +
       '<div id="reqMsg" aria-live="polite"></div><button type="submit" class="btn btn--primary btn--sm" id="reqSend">Send request</button></form></section>' +
