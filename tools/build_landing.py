@@ -1331,10 +1331,17 @@ def house_page(c, h, year, *, signup_href, path='/'):
 
     f = ar['service']['feature']
     chips = ''.join(f'<li>{c.h(x)}</li>' for x in f['chips'])
+    # who FirstRing is for (2026-11-28): one line of links to the audience pages, trades first
+    fo = f.get('for') or {}
+    for_line = ''
+    if fo.get('links'):
+        ls = [f'<a href="{esc(x["href"])}">{c.h(x["label"])}</a>' for x in fo['links']]
+        joined = ls[0] if len(ls) == 1 else ', '.join(ls[:-1]) + ' and ' + ls[-1]
+        for_line = f'<p class="feat__for small">{c.h(fo["lead"])} {joined}.</p>'
     feature = f'''<article class="t t--sun feat{'' if card else ' feat--tall'}">
 <div class="feat__top"><span class="badge">{c.h(f['badge'])}</span><span class="feat__kicker">{c.h(f['kicker'])}</span></div>
 <h2 class="feat__name">{c.h(f['name'])}<small>{c.h(f['by'])}</small></h2>
-<p class="feat__text">{c.h(f['text'])}</p>
+<p class="feat__text">{c.h(f['text'])}</p>{for_line}
 <ul class="feat__chips" aria-label="Calls it handles">{chips}</ul>
 <div class="feat__foot"><p class="feat__price">From <b class="num">{esc(c.tokens['from_price'])}</b>/mo · {esc(c.tokens['trial_days'])}-day free trial</p>
 <a class="btn btn--primary" href="{esc(signup_href)}">{c.h(f['cta'])}</a></div>

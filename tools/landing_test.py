@@ -105,6 +105,11 @@ _hero = re.search(r'<section class="hero hero--house">.*?</section>', house, re.
 check('/ yellow FirstRing tile: "From $149/mo" + "Start free trial" to the plans on the page',
       re.search(r'<article class="t t--sun feat.*?From <b class="num">' + re.escape(ctx.tokens['from_price']) + r'</b>/mo.*?href="#pricing">Start free trial</a>', _hero, re.S) is not None)
 check('/ above the fold: "Meet FirstRing" button only once', _hero.count('>Meet FirstRing</a>') == 1)
+# Audiences (2026-11-28): the yellow FirstRing tile names who it is for, trades first, each a link to its own page
+_for = re.search(r'<p class="feat__for small">(.*?)</p>', _hero, re.S)
+_for_links = re.findall(r'href="([^"]+)"', _for.group(1)) if _for else []
+check(f'/ FirstRing tile links the audience pages, home services first ({_for_links})',
+      _for_links[:2] == ['/home-services/', '/real-estate/'] and all(f'{u.strip("/")}/index.html' in pages for u in _for_links))
 check('/ and /firstring/ in the sitemap', all(f'{ctx.site_url}{p}</loc>' in pages['sitemap.xml'] for p in ('/', '/firstring/')))
 for rel, h in (('index.html', house), ('firstring/index.html', fr)):
     v = vis(h)
