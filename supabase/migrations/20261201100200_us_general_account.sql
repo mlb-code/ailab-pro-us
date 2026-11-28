@@ -11,10 +11,16 @@
 --   private.onboarding_patch          the checklist-step -> config rules, plus these optional keys:
 --        step 'faq'    : trade (text, 60), niche ('general' | 'home_services'; never to or from real_estate),
 --                        location_mode ('auto' | 'customer_site' | 'business_site' | 'remote'),
---                        call_rules (array of 'fair_housing' | 'lending' | 'insurance' | 'tax_financial')
+--                        call_rules (array of 'fair_housing' | 'lending' | 'insurance' | 'tax_financial'): ADD-ONLY. The
+--                        rules already in the config are kept and the listed ones are added; a shorter list or [] removes
+--                        nothing. Profession rules are locked for the business owner: only an admin removes one, with
+--                        public.admin_set_call_rules(tenant, rules) below.
 --        step 'alerts' : handoff_number (the number to ring when a caller asks for a person; null = take a message),
 --                        urgent_number  (the number to ring for the owner's urgent words; null = none)
 --                        Both are applied after on_call_number, which still sets the two together as before.
+--                        life_safety ('words' | 'present_danger' | null = by account type): WHEN the 911 line is said.
+--                        There is no value that switches the 911 line off.
+--   public.admin_set_call_rules       admin only: sets a tenant's profession rules exactly (the one way to remove a rule)
 --      The existing rules are untouched: the function that held them is renamed to private.onboarding_patch_base and the
 --      new private.onboarding_patch calls it first, then applies the keys above. Callers (the onboarding_apply trigger,
 --      public.setup_preview_step) keep calling private.onboarding_patch. Mirrored by site/start/assets/onboarding-config.js;
@@ -113,6 +119,12 @@ begin
                      or (x #>> '{}') not in ('fair_housing', 'lending', 'insurance', 'tax_financial'))
          or (select count(distinct e.x) from jsonb_array_elements_text(v) as e(x)) <> jsonb_array_length(v) then
         raise exception 'invalid_setting:guard.rules' using errcode = 'P0001'; end if;
+      -- add-only (locked for the owner): the rules already set stay, in their order; new ones are appended
+      v := coalesce((select jsonb_agg(o.x order by o.n) from jsonb_array_elements_text(
+                       case when jsonb_typeof(cfg #> '{guard,rules}') = 'array' then cfg #> '{guard,rules}' else '[]'::jsonb end)
+                       with ordinality as o(x, n)), '[]'::jsonb)
+           || coalesce((select jsonb_agg(a.x order by a.n) from jsonb_array_elements_text(v) with ordinality as a(x, n)
+                         where not coalesce(cfg #> '{guard,rules}', '[]'::jsonb) ? a.x), '[]'::jsonb);
       cfg := cfg || jsonb_build_object('guard', coalesce(cfg -> 'guard', '{}'::jsonb) || jsonb_build_object('rules', v));
     end if;
   elsif p_key = 'alerts' then
@@ -127,11 +139,46 @@ begin
       if not (jsonb_typeof(v) = 'null' or private.is_us_e164(v)) then raise exception 'invalid_setting:emergency.dial' using errcode = 'P0001'; end if;
       cfg := cfg || jsonb_build_object('emergency', coalesce(cfg -> 'emergency', '{}'::jsonb) || jsonb_build_object('dial', v));
     end if;
+    if d ? 'life_safety' then
+      -- when the 911 line is said, never whether: only these two modes exist (null = by account type)
+      v := d -> 'life_safety';
+      if not (jsonb_typeof(v) = 'null' or (jsonb_typeof(v) = 'string' and (v #>> '{}') in ('words', 'present_danger'))) then
+        raise exception 'invalid_setting:emergency.life_safety' using errcode = 'P0001'; end if;
+      cfg := cfg || jsonb_build_object('emergency', coalesce(cfg -> 'emergency', '{}'::jsonb) || jsonb_build_object('life_safety', v));
+    end if;
   end if;
   return cfg;
+end $$;
+
+-- ================================================================ admin: set a tenant's profession rules exactly
+-- The checklist path only ever adds rules. Removing one is an admin decision: this sets guard.rules to exactly p_rules and
+-- writes the same list into the client's Services step, so a later save of that step does not bring a removed rule back.
+create or replace function public.admin_set_call_rules(p_tenant uuid, p_rules jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare t public.tenants; was jsonb;
+begin
+  if (select auth.uid()) is null or not private.is_admin() then raise exception 'not_admin' using errcode = '42501'; end if;
+  if p_rules is null or jsonb_typeof(p_rules) <> 'array' or jsonb_array_length(p_rules) > 8
+     or exists (select 1 from jsonb_array_elements(p_rules) x where jsonb_typeof(x) <> 'string'
+                 or (x #>> '{}') not in ('fair_housing', 'lending', 'insurance', 'tax_financial'))
+     or (select count(distinct e.x) from jsonb_array_elements_text(p_rules) as e(x)) <> jsonb_array_length(p_rules) then
+    raise exception 'invalid_setting:guard.rules' using errcode = 'P0001'; end if;
+  select * into t from public.tenants x where x.id = p_tenant for update;
+  if not found then raise exception 'tenant_missing' using errcode = 'P0002'; end if;
+  was := coalesce(t.config #> '{guard,rules}', '[]'::jsonb);
+  update public.onboarding_items o set data = o.data || jsonb_build_object('call_rules', p_rules)
+   where o.client_id = t.client_id and o.key = 'faq' and o.data ? 'call_rules';
+  update public.tenants x set config = x.config || jsonb_build_object('guard', coalesce(x.config -> 'guard', '{}'::jsonb)
+                                                                  || jsonb_build_object('rules', p_rules))
+   where x.id = p_tenant;
+  perform private.log_event('tenant', p_tenant, (select auth.uid()), 'call_rules_set_by_admin',
+                            jsonb_build_object('from', was, 'to', p_rules), false);
+  return jsonb_build_object('ok', true, 'rules', p_rules);
 end $$;
 
 -- same access as before the rename: never callable by clients; the service role (Edge Functions) may call both
 revoke all on function private.onboarding_patch(text, jsonb, jsonb), private.onboarding_patch_base(text, jsonb, jsonb),
   private.default_tenant_config(uuid, text) from public, anon, authenticated;
 grant execute on function private.onboarding_patch(text, jsonb, jsonb), private.onboarding_patch_base(text, jsonb, jsonb) to service_role;
+revoke all on function public.admin_set_call_rules(uuid, jsonb) from public, anon;
+grant execute on function public.admin_set_call_rules(uuid, jsonb) to authenticated, service_role;

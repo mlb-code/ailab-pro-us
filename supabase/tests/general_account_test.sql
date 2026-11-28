@@ -6,11 +6,13 @@
 -- Offline: deno run -A --node-modules-dir=none supabase/tests/offline/general_account_run.ts
 do $$
 declare
-  ug uuid := gen_random_uuid(); uh uuid := gen_random_uuid(); ur uuid := gen_random_uuid();
+  ug uuid := gen_random_uuid(); uh uuid := gen_random_uuid(); ur uuid := gen_random_uuid(); ad uuid := gen_random_uuid(); n int;
   r jsonb; cg uuid; tg uuid; ch uuid; th uuid; cr uuid; tr uuid; it public.onboarding_items; cfg jsonb; before jsonb; c int := 0;
   failed boolean;
 begin
-  insert into auth.users (id, email) values (ug, 'gen-salon@example.com'), (uh, 'gen-hvac@example.com'), (ur, 'gen-realty@example.com');
+  insert into auth.users (id, email) values (ug, 'gen-salon@example.com'), (uh, 'gen-hvac@example.com'), (ur, 'gen-realty@example.com'),
+    (ad, 'gen-admin@example.com');
+  update public.profiles set is_admin = true where id = ad;
   -- the sign-up form's own write (the customer's JWT): niche + the kind of business
   perform set_config('role', 'authenticated', true);
   perform set_config('request.jwt.claims', json_build_object('sub', ug, 'role', 'authenticated')::text, true);
@@ -90,6 +92,49 @@ begin
   if not failed then raise exception 'FAIL switch to real estate accepted'; end if; c := c + 1;
   if (select config from public.tenants where id = th) is distinct from before then raise exception 'FAIL a refused save wrote'; end if; c := c + 1;
 
+  -- ================================================================ B2: profession rules are locked for the owner
+  -- (the account has ["tax_financial"] from above) a shorter list or [] removes nothing; a new rule is added after it
+  perform public.update_onboarding_item(it.id, 'todo', '{"call_rules": []}'::jsonb);
+  select config into cfg from public.tenants where id = th;
+  if cfg #> '{guard,rules}' is distinct from '["tax_financial"]'::jsonb then raise exception 'FAIL the owner removed a rule with []: %', cfg -> 'guard'; end if; c := c + 1;
+  perform public.update_onboarding_item(it.id, 'todo', '{"call_rules": ["insurance"]}'::jsonb);
+  select config into cfg from public.tenants where id = th;
+  if cfg #> '{guard,rules}' is distinct from '["tax_financial", "insurance"]'::jsonb then raise exception 'FAIL add-only: %', cfg -> 'guard'; end if; c := c + 1;
+  cfg := public.setup_preview_step(it.id, '{"call_rules": []}'::jsonb);
+  if cfg #> '{guard,rules}' is distinct from '["tax_financial", "insurance"]'::jsonb then raise exception 'FAIL preview shows a removal: %', cfg -> 'guard'; end if; c := c + 1;
+  begin
+    perform public.admin_set_call_rules(th, '[]'::jsonb); failed := false;
+  exception when others then failed := sqlerrm = 'not_admin'; end;
+  if not failed then raise exception 'FAIL a client called the admin function'; end if; c := c + 1;
+  -- the admin sets the list exactly; the owner's next save of the same step does not bring the removed rule back
+  perform set_config('request.jwt.claims', json_build_object('sub', ad, 'role', 'authenticated')::text, true);
+  begin
+    perform public.admin_set_call_rules(th, '["hipaa"]'::jsonb); failed := false;
+  exception when others then failed := sqlerrm = 'invalid_setting:guard.rules'; end;
+  if not failed then raise exception 'FAIL admin saved an unknown rule'; end if; c := c + 1;
+  perform public.admin_set_call_rules(th, '["tax_financial"]'::jsonb);
+  perform set_config('request.jwt.claims', json_build_object('sub', uh, 'role', 'authenticated')::text, true);
+  select config into cfg from public.tenants where id = th;
+  if cfg #> '{guard,rules}' is distinct from '["tax_financial"]'::jsonb then raise exception 'FAIL admin removal: %', cfg -> 'guard'; end if; c := c + 1;
+  perform public.update_onboarding_item(it.id, 'todo', '{"services": ["New client consultation", "Payroll setup"]}'::jsonb);
+  select config into cfg from public.tenants where id = th;
+  if cfg #> '{guard,rules}' is distinct from '["tax_financial"]'::jsonb or jsonb_array_length(cfg #> '{booking,job_types}') is distinct from 2 then
+    raise exception 'FAIL the removed rule came back: %', cfg -> 'guard'; end if; c := c + 1;
+  perform set_config('role', 'postgres', true); perform set_config('request.jwt.claims', '', true);
+  select count(*) into n from public.events e where e.type = 'call_rules_set_by_admin' and e.entity_id = th and not e.client_visible;
+  if n <> 1 then raise exception 'FAIL admin event (%)', n; end if; c := c + 1;
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claims', json_build_object('sub', uh, 'role', 'authenticated')::text, true);
+  -- when the 911 line is said: two modes or null, nothing that switches it off
+  select * into it from public.onboarding_items where client_id = ch and key = 'alerts';
+  perform public.update_onboarding_item(it.id, 'todo', '{"life_safety": "words"}'::jsonb);
+  select config into cfg from public.tenants where id = th;
+  if cfg #>> '{emergency,life_safety}' is distinct from 'words' then raise exception 'FAIL life_safety: %', cfg -> 'emergency'; end if; c := c + 1;
+  begin
+    perform public.update_onboarding_item(it.id, 'todo', '{"life_safety": "off"}'::jsonb); failed := false;
+  exception when others then failed := sqlerrm = 'invalid_setting:emergency.life_safety'; end;
+  if not failed then raise exception 'FAIL the 911 line could be switched off'; end if; c := c + 1;
+
   -- ================================================================ C: a real-estate account is never switched
   perform set_config('request.jwt.claims', json_build_object('sub', ur, 'role', 'authenticated')::text, true);
   select * into it from public.onboarding_items where client_id = cr and key = 'faq';
@@ -107,6 +152,7 @@ begin
   if has_function_privilege('authenticated', 'private.onboarding_patch(text, jsonb, jsonb)', 'execute')
      or has_function_privilege('anon', 'private.onboarding_patch_base(text, jsonb, jsonb)', 'execute')
      or has_function_privilege('authenticated', 'private.default_tenant_config(uuid, text)', 'execute')
+     or has_function_privilege('anon', 'public.admin_set_call_rules(uuid, jsonb)', 'execute')
      or not has_function_privilege('service_role', 'private.onboarding_patch(text, jsonb, jsonb)', 'execute') then
     raise exception 'FAIL function privileges'; end if; c := c + 1;
 

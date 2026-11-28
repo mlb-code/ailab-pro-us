@@ -49,6 +49,10 @@ const MUTATIONS: Array<[string, string]> = [
   ["any niche value is accepted", patch("onboarding_patch", "t not in ('general', 'home_services')", "t not in ('general', 'home_services', 'real_estate')")],
   ["unknown call rules are accepted", patch("onboarding_patch", "not in ('fair_housing', 'lending', 'insurance', 'tax_financial')", "not in ('fair_housing', 'lending', 'insurance', 'tax_financial', 'hipaa')")],
   ["call rules are not written", patch("onboarding_patch", "jsonb_build_object('rules', v)", "jsonb_build_object('rules_off', v)")],
+  ["the owner can remove a rule", patch("onboarding_patch", "where not coalesce(cfg #> '{guard,rules}', '[]'::jsonb) ? a.x), '[]'::jsonb);", "where not coalesce(cfg #> '{guard,rules}', '[]'::jsonb) ? a.x), '[]'::jsonb); v := d -> 'call_rules';")],
+  ["anyone can call the admin function", patch("admin_set_call_rules", "or not private.is_admin() then", "then").replace("'private'::regnamespace", "'public'::regnamespace")],
+  ["the admin's removal is undone by the next save", patch("admin_set_call_rules", "update public.onboarding_items o set data", "update public.onboarding_items o set updated_at = o.updated_at, data = o.data --").replace("'private'::regnamespace", "'public'::regnamespace")],
+  ["the 911 line can be switched off", patch("onboarding_patch", "in ('words', 'present_danger')", "in ('words', 'present_danger', 'off')")],
   ["urgent_number is ignored", patch("onboarding_patch", "if d ? 'urgent_number' then", "if d ? 'urgent_number_off' then")],
 ];
 for (const [name, sql] of MUTATIONS) {

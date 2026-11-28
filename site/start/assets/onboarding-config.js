@@ -1,6 +1,6 @@
 /* Setup checklist data -> tenant config, the browser copy of private.onboarding_patch / parse_price_lines /
    parse_service_area (supabase/migrations/20261125100000_us_subscriptions.sql, and the general-account keys of
-   20261201100200_us_general_account.sql: trade, niche, location_mode, call_rules, handoff_number, urgent_number). Same rules, same error codes
+   20261201100200_us_general_account.sql: trade, niche, location_mode, call_rules (add-only), handoff_number, urgent_number, life_safety). Same rules, same error codes
    (invalid_setting:<path>); supabase/tests/offline/onboarding_parity_run.ts runs both on the same inputs and compares.
    Used by: the mock backend (every checklist save of a FirstRing plan client goes straight into the live config, like the
    database trigger) and the admin "merge onboarding data" button for quote clients. No DOM, no network.
@@ -109,7 +109,9 @@
       if ('call_rules' in d) {
         const v = d.call_rules, known = ['fair_housing', 'lending', 'insurance', 'tax_financial'];
         if (!Array.isArray(v) || v.length > 8 || v.some(x => known.indexOf(x) === -1) || v.some((x, i) => v.indexOf(x) !== i)) fail('guard.rules');
-        sub('guard').rules = v.slice();
+        // add-only (profession rules are locked for the owner; an admin removes one with admin_set_call_rules)
+        const had = Array.isArray((cfg.guard || {}).rules) ? cfg.guard.rules : [];
+        sub('guard').rules = had.concat(v.filter(x => had.indexOf(x) === -1));
       }
     } else if (key === 'alerts') {
       if ('notify' in d) {
@@ -145,6 +147,10 @@
         const u = d.urgent_number;
         if (!(u === null || US(u))) fail('emergency.dial');
         cfg.emergency = Object.assign({}, cfg.emergency || {}, { dial: u });
+      }
+      if ('life_safety' in d) {   // when the 911 line is said, never whether
+        if ([null, 'words', 'present_danger'].indexOf(d.life_safety) === -1) fail('emergency.life_safety');
+        cfg.emergency = Object.assign({}, cfg.emergency || {}, { life_safety: d.life_safety });
       }
     } else if (key === 'calendar') {
       if (d.booking_mode === 'messages_only') sub('booking').enabled = false;

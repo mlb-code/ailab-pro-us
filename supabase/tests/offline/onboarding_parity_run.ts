@@ -49,6 +49,10 @@ const CASES: Array<[string, unknown, unknown?]> = [
   ["faq", { call_rules: "lending" }], ["faq", { call_rules: ["fair_housing"] }, bare],
   ["alerts", { emergency: { keywords: [] } }, gen], ["alerts", { on_call_number: "+17135550188", handoff_number: null }],
   ["alerts", { urgent_number: "+17135550177" }], ["alerts", { handoff_number: "+17135550166", urgent_number: null }, gen],
+  ["faq", { call_rules: [] }, gen], ["faq", { call_rules: ["lending"] }, gen], ["faq", { call_rules: ["tax_financial", "insurance", "lending"] }, gen],
+  ["faq", { call_rules: ["lending"] }, { ...gen, guard: { rules: "x" } }],
+  ["alerts", { life_safety: "words" }, gen], ["alerts", { life_safety: "present_danger" }], ["alerts", { life_safety: null }, gen],
+  ["alerts", { life_safety: "off" }], ["alerts", { life_safety: false }], ["alerts", { life_safety: "" }],
   ["alerts", { handoff_number: "713" }], ["alerts", { urgent_number: "+447700900123" }], ["hours", { niche: "general", trade: "x" }],
 ];
 const norm = (v: unknown): unknown => Array.isArray(v) ? v.map(norm) : v && typeof v === "object"
