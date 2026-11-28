@@ -113,7 +113,11 @@ def on_shift(cfg: TenantConfig, now: datetime) -> list[Any]:
 
 
 def active(cfg: TenantConfig, now: datetime) -> bool:
+    """Never for a general account: the dispatcher's script is the trades' ("on-call technician", "your ZIP code");
+    an urgent call there dials `emergency.dial` with neutral words instead (the plan feature is home services only too)."""
     d = cfg.dispatch
+    if guard.is_general(cfg):
+        return False
     return bool(d.enabled and d.contacts) and (d.daytime_too or not guard.is_open(cfg, now))
 
 
@@ -142,10 +146,9 @@ def issue_label(text: str, cfg: TenantConfig) -> str:
     for rx, label in _LABELS:
         if rx.search(t):
             return label
-    low = t.lower()
-    for k in cfg.emergency.keywords:
-        if k.strip() and k.lower() in low:
-            return k.strip().lower()[:40]
+    hit = guard.keyword_hit(t, cfg.emergency.keywords)  # whole words, like guard.detect_emergency
+    if hit:
+        return hit.strip().lower()[:40]
     return "urgent job"
 
 
