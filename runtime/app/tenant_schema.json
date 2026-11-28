@@ -119,6 +119,18 @@
           "description": "Greet a returning caller by name and mention their next booking (bookings and calls of the last 90 days only)",
           "title": "Recognize Callers",
           "type": "boolean"
+        },
+        "location_mode": {
+          "default": "auto",
+          "description": "General accounts: where appointments happen. customer_site = the caller's address is asked; business_site / remote (phone or video) = never; auto = customer_site only when a service area is set",
+          "enum": [
+            "auto",
+            "customer_site",
+            "business_site",
+            "remote"
+          ],
+          "title": "Location Mode",
+          "type": "string"
         }
       },
       "required": [
@@ -155,14 +167,15 @@
         "niche": {
           "enum": [
             "home_services",
-            "real_estate"
+            "real_estate",
+            "general"
           ],
           "title": "Niche",
           "type": "string"
         },
         "trade": {
           "default": "",
-          "description": "e.g. 'HVAC', 'plumbing'; used in the prompt",
+          "description": "The kind of business in a few words, e.g. 'HVAC', 'hair salon'; used in the prompt",
           "maxLength": 60,
           "title": "Trade",
           "type": "string"
@@ -506,6 +519,21 @@
           "minimum": 1,
           "title": "Max Replies Day",
           "type": "integer"
+        },
+        "rules": {
+          "description": "Profession rules enforced on calls: fair_housing (rentals, property management), lending (no rates, APR or approvals), insurance (no coverage, binding or claim outcomes), tax_financial (no tax or financial advice). Empty = the general rules only",
+          "items": {
+            "enum": [
+              "fair_housing",
+              "lending",
+              "insurance",
+              "tax_financial"
+            ],
+            "type": "string"
+          },
+          "maxItems": 8,
+          "title": "Rules",
+          "type": "array"
         }
       },
       "title": "Guard",

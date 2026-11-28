@@ -46,8 +46,11 @@ class Business(_Strict):
                                          description="Name shown in outbound SMS instead of `name` (absent or null = `name`)")
     # Offered niches only. A stored config with a retired niche (health care, removed 2026-10-12: no HIPAA BAAs) fails
     # validation -> TenantConfigError -> safe mode (message + text-back, admin alert), never a crash.
-    niche: Literal["home_services", "real_estate"]
-    trade: str = Field(default="", max_length=60, description="e.g. 'HVAC', 'plumbing'; used in the prompt")
+    # "general" (2026-11-28) = any other business that needs a receptionist (salon, bookkeeper, photographer, insurance
+    # agency...): a neutral script built from `trade` and the tenant's own settings, no trade wording. See brain.is_general.
+    niche: Literal["home_services", "real_estate", "general"]
+    trade: str = Field(default="", max_length=60,
+                       description="The kind of business in a few words, e.g. 'HVAC', 'hair salon'; used in the prompt")
     timezone: str
     service_area_zips: list[ZIP] = Field(default_factory=list, max_length=500,
                                          description="Empty list = no ZIP restriction")
@@ -126,6 +129,13 @@ class Booking(_Strict):
     self_service: bool = Field(default=False, description="Callers can move or cancel a booking the assistant made")
     recognize_callers: bool = Field(default=False, description="Greet a returning caller by name and mention their next "
                                     "booking (bookings and calls of the last 90 days only)")
+    # General accounts only (business.niche == "general"; ignored for the other niches, which always visit the
+    # customer): where an appointment takes place. It decides whether the caller is ever asked for a ZIP or an address.
+    # "auto" = at the customer's place when a service area is configured (ZIP codes or places), otherwise at the business.
+    location_mode: Literal["auto", "customer_site", "business_site", "remote"] = Field(
+        default="auto", description="General accounts: where appointments happen. customer_site = the caller's address "
+                                    "is asked; business_site / remote (phone or video) = never; auto = customer_site "
+                                    "only when a service area is set")
 
     @model_validator(mode="after")
     def _windows(self) -> "Booking":
@@ -157,6 +167,9 @@ class FaqItem(_Strict):
 
 
 class Emergency(_Strict):
+    # Optional: an empty list is a valid choice ("no urgent words"). Such a tenant has no urgent path of its own; the
+    # built-in 911 line for danger to life (guard.LIFE_SAFETY) still runs for everyone. Matched on whole words
+    # (guard.keyword_hit), not as substrings.
     keywords: list[str] = Field(default_factory=list, max_length=40)
     dial: E164 | None = None
 
@@ -243,11 +256,30 @@ class Zapier(_Strict):
         default_factory=lambda: ["lead.created", "booking.created"])
 
 
+# Profession rules the receptionist enforces on calls (2026-11-28), chosen per tenant in `guard.rules`. Each id is one
+# entry of guard.PROFESSION_RULES: a short hard rule in the prompt plus a check on every reply before the caller hears
+# it. Real-estate accounts always run "fair_housing" (their own wording, unchanged); listing it there changes nothing.
+ProfessionRule = Literal["fair_housing", "lending", "insurance", "tax_financial"]
+PROFESSION_RULE_IDS = ("fair_housing", "lending", "insurance", "tax_financial")
+
+
 class Guard(_Strict):
     daily_budget_usd: float = Field(default=3, gt=0, le=100)
     blocklist: list[E164] = Field(default_factory=list, max_length=1000)
     max_replies_10min: int = Field(default=8, ge=1, le=100)
     max_replies_day: int = Field(default=30, ge=1, le=500)
+    rules: list[ProfessionRule] = Field(
+        default_factory=list, max_length=8,
+        description="Profession rules enforced on calls: fair_housing (rentals, property management), lending (no rates, "
+                    "APR or approvals), insurance (no coverage, binding or claim outcomes), tax_financial (no tax or "
+                    "financial advice). Empty = the general rules only")
+
+    @field_validator("rules")
+    @classmethod
+    def _unique_rules(cls, v: list[str]) -> list[str]:
+        if len(set(v)) != len(v):
+            raise ValueError("guard.rules: each rule at most once")
+        return v
 
 
 # --- real-estate niche (Lead Assistant) ------------------------------------------------------------------------
@@ -381,6 +413,19 @@ class TenantRecord(BaseModel):
     @property
     def active(self) -> bool:
         return self.status != "paused" and not self.config.paused
+
+
+def visits_customer(cfg: "TenantConfig") -> bool:
+    """Whether appointments happen at the customer's place, i.e. whether a ZIP / service address is ever asked for and
+    the service area is enforced. Home services and real estate: always (unchanged). General accounts:
+    `booking.location_mode`, with "auto" = only when a service area (ZIP codes or places) is configured."""
+    b = cfg.business
+    if b.niche != "general":
+        return True
+    mode = cfg.booking.location_mode
+    if mode == "auto":
+        return bool(b.service_area_zips or b.service_area_places)
+    return mode == "customer_site"
 
 
 def sms_business_name(tenant: "TenantRecord | TenantConfig") -> str:
