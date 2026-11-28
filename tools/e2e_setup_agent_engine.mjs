@@ -11,7 +11,12 @@
 //     the line going live (resume), a model failure + "Try again" with the same client_turn_id, reload, HTTP errors as the
 //     page sees them (403 / 429 / 400), and the server's kill switch: the plain checklist, identical to the flag off.
 //   chromium (playbooks, 2026-11-28): the opening question for a business name that names no kind of business (a salon:
-//     its playbook, the messages-only sentence, no model call) and the stop for a dental office (composer off, after a reload too).
+//     its playbook, no model call) and the stop for a dental office (composer off, after a reload too).
+//   chromium (combined release 2026-11-28, general account type): a hair salon that signs up as "Other business" (niche
+//     general, "What kind of business?" = Hair salon) goes through the chat to the forwarding step; its final tenant config is
+//     then read by the runtime's own validation (runtime/.venv: python -m sim validate) and must be a general account at the
+//     business with booking, no urgent words and the present-danger 911 line. An insurance agency (home-services sign-up)
+//     gets the insurance call rule before the first question.
 //   webkit (wire "json"): the opening question, first card, typed yes, reload.
 // Every request is checked against setup_contract.json Request, every answer against Response / Error.
 //   node tools/e2e_setup_agent_engine.mjs     (own static server on E2E_PORT; needs deno on PATH or DENO=<path>)
@@ -171,14 +176,14 @@ async function newContext(browserType, wire) {
   return { browser, ctx, page, errs, ALL };
 }
 let nav = 0;
-async function signUp(page, email, name, company, phone) {
+async function signUp(page, email, name, company, phone, profile = {}) {
   await page.goto(BASE + '/start/?mock=1', { waitUntil: 'load' });
   await page.evaluate(() => { window.StartMock.admin.reset(); sessionStorage.clear(); localStorage.removeItem('__sa_engine_v1'); });
   await page.goto(BASE + '/start/?mock=1&r=' + (++nav), { waitUntil: 'load' });
   await page.fill('#email', email); await page.click('#sendBtn'); await page.waitForSelector('#mockCode');
   await page.fill('#code', (await page.textContent('#mockCode')).trim());
   await page.waitForSelector('#profileForm');
-  await page.evaluate(async ([n, c, ph]) => { await window.Backend.saveProfile({ full_name: n, company: c, phone: ph, niche: 'home_services' }); }, [name, company, phone]);
+  await page.evaluate(async ([n, c, ph, extra]) => { await window.Backend.saveProfile({ full_name: n, company: c, phone: ph, niche: 'home_services', ...extra }); }, [name, company, phone, profile]);
   await page.evaluate(() => window.Backend.mockCheckout('FR_PRO', 14));
 }
 const portal = async (page, tab) => { await page.goto(BASE + '/start/?r=' + (++nav) + (tab ? '#' + tab : ''), { waitUntil: 'load' }); await page.waitForSelector('[role=tablist]'); };
@@ -434,7 +439,7 @@ async function journey() {
 async function playbooks() {
   const { browser, page, errs, ALL } = await newContext(chromium, 'compact');
   try {
-    console.log('chromium (wire compact): playbooks: the opening question, messages only, the exclusion stop');
+    console.log('chromium (wire compact): playbooks: the opening question, the exclusion stop');
     await signUp(page, 'nina@studionine.test', 'Nina Ray', 'Studio Nine', '(713) 555-0104');
     await portal(page, 'onboarding');
     await page.waitForFunction(() => document.querySelectorAll('#saLog .bubble--in').length >= 2);
@@ -443,8 +448,11 @@ async function playbooks() {
     ok(/For example: roofing, dog grooming, insurance agency/.test(await page.textContent('#saHint')), 'its hint under the composer');
     await say(page, 'hair salon');
     const said = await lastText(page);
-    ok(/the way hair and beauty businesses usually need/.test(said) && /take messages instead of booking appointments/.test(said) && /Salons and barbers usually list/.test(said),
-      'the salon playbook, the one messages-only sentence, the salon\'s first question [' + said.slice(0, 120) + ']');
+    ok(/the way hair and beauty businesses usually need/.test(said) && !/take messages instead of booking appointments/.test(said) && /Salons and barbers usually list/.test(said),
+      'the salon playbook and its first question; booking is offered (no messages-only sentence) [' + said.slice(0, 120) + ']');
+    const tc = (await tenant(page)).config;
+    ok(tc.business.niche === 'general' && tc.business.trade === 'hair and beauty' && tc.booking.location_mode === 'business_site' && tc.emergency.life_safety === 'present_danger',
+      'the profession is written at once: a general account at the business [' + JSON.stringify([tc.business.niche, tc.business.trade, tc.booking.location_mode]) + ']');
     ok((await page.evaluate(() => window.__saH.model.requests.length)) === 0, 'no model call for the opening answer');
     ok((await page.$$eval('#saQuick .chip', c => c.map(x => x.textContent))).includes('Use these'), 'the salon\'s quick reply');
     contractCheck(ALL, 'playbooks (salon)');
@@ -465,6 +473,80 @@ async function playbooks() {
     ok(await page.$eval('#saText', t => t.disabled), 'still stopped after a reload');
     contractCheck(ALL, 'playbooks');
     ok(errs.length === 0, 'playbooks: no console errors' + (errs.length ? ' [' + errs.slice(0, 3).join(' | ') + ']' : ''));
+  } finally { await browser.close(); }
+}
+
+// ------------------------------------------------------------------ chromium: a salon signs up as "Other business"; the runtime reads what the chat wrote
+const PY = path.join(ROOT, 'runtime', '.venv', 'bin', 'python');
+/** The runtime's own tenant validation (python -m sim validate: load_file -> validate_config), on the final config. */
+function runtimeValidates(cfg, slug) {
+  const f = path.join(TMP, slug + '.json');
+  fs.writeFileSync(f, JSON.stringify({ id: '00000000-0000-4000-8000-000000000911', slug, status: 'sandbox', twilio_number: '+13125550911', client_id: null, config: cfg }));
+  try { return { ok: true, out: execFileSync(PY, ['-m', 'sim', 'validate', f], { cwd: path.join(ROOT, 'runtime'), encoding: 'utf8' }) }; }
+  catch (e) { return { ok: false, out: String(e.stdout || e.message) }; }
+}
+async function generalSignup() {
+  const { browser, page, errs, ALL } = await newContext(chromium, 'compact');
+  try {
+    console.log('chromium (wire compact): general account: a salon signs up as Other business, the runtime reads the final config');
+    await signUp(page, 'luna@lunahair.test', 'Luna Park', 'Luna Hair Studio', '(312) 555-0100', { niche: 'general', trade: 'Hair salon' });
+    let tc = (await tenant(page)).config;
+    ok(tc.business.niche === 'general' && tc.business.trade === 'Hair salon' && tc.booking.job_types.join() === 'Appointment', 'sign-up made a general tenant with the owner\'s words');
+    await portal(page, 'onboarding');
+    await page.waitForFunction(() => document.querySelectorAll('#saLog .bubble--in').length >= 2);
+    await sleep(200);
+    ok(/From what you told us at sign-up, I'll set this up for hair and beauty/.test(await lastText(page)) && !/what kind of work do you do/i.test(await lastText(page)),
+      'the sign-up answer picks the salon playbook: no opening question [' + (await lastText(page)).slice(0, 90) + ']');
+    tc = (await tenant(page)).config;
+    ok(tc.business.trade === 'Hair salon' && tc.booking.location_mode === 'business_site' && tc.emergency.life_safety === 'present_danger', 'the owner\'s words kept; where and the 911 mode written');
+    await say(page, 'haircut, color and blowouts', () => __sa.push(__sa.turn("Here's what I understood.", [__sa.propose('services', { items: ['Haircut', 'Color', 'Blowout'] })])));
+    await press(page, pendingCard + ' [data-card=confirm]');
+    ok(/When are you open\?/.test(await lastText(page)), 'no service area question for a salon');
+    await say(page, 'mon to fri 9 to 6, sat 10 to 3', () => __sa.push(__sa.turn('Your hours.', [__sa.propose('hours', { days: __sa.days({ mon: ['09:00', '18:00'], tue: ['09:00', '18:00'], wed: ['09:00', '18:00'], thu: ['09:00', '18:00'], fri: ['09:00', '18:00'], sat: ['10:00', '15:00'] }) })])));
+    await press(page, pendingCard + ' [data-card=confirm]');
+    const ah = await page.$$eval('#saLog .sa-chips.sa-live .chip', c => c.map(x => x.textContent));
+    ok(ah.length === 3 && /^Book the next open slot/.test(ah[0]) && ah[2] === 'Take a message, and call my number for urgent calls', 'after hours: booking offered, neutral words [' + ah.join(' | ') + ']');
+    await press(page, '#saLog .sa-chips.sa-live .chip:nth-child(1)');
+    await say(page, 'a haircut is 45', () => __sa.push(__sa.turn('Prices.', [__sa.propose('prices', { mention: true, items: [{ name: 'Haircut', price_usd: 45, note: '' }] })])));
+    await press(page, pendingCard + ' [data-card=confirm]');
+    await say(page, 'we are at 210 Elm Street', () => __sa.push(__sa.turn('Your answers.', [__sa.propose('faq', { items: [{ q: 'Where are you located?', a: 'We are at 210 Elm Street.' }] })])));
+    await press(page, pendingCard + ' [data-card=confirm]');
+    const email = (await tenant(page)).config.notify.email[0];
+    await steps(page, e => __sa.push(__sa.turn('Alerts.', [__sa.propose('alerts', { emails: [e], mobiles: [], daily_summary: '19:00' })])), email);
+    await say(page, 'just email');
+    await press(page, pendingCard + ' [data-card=confirm]');
+    ok(!/on-call|emergenc|technician/i.test(await lastText(page)), 'the number-to-ring question has no trade words [' + (await lastText(page)).slice(0, 90) + ']');
+    await say(page, 'none', () => __sa.push(__sa.turn('No number.', [__sa.propose('on_call', { number: null })])));
+    await press(page, pendingCard + ' [data-card=confirm]');
+    ok((await page.$$eval('#saQuick .chip', c => c.map(x => x.textContent))).includes('No urgent words'), 'urgent words are optional on a general account');
+    let n = await count(page); await page.click('#saQuick .chip:last-child'); await idle(page, n);   // "No urgent words"
+    const uw = await page.textContent(pendingCard);
+    ok(/Urgent words/.test(uw) && !/Emergency/.test(uw), 'the card: urgent words, a general account\'s title [' + uw.replace(/\s+/g, ' ').slice(0, 120) + ']');
+    await press(page, pendingCard + ' [data-card=confirm]');
+    ok((await page.$$eval('#saLog .sa-chips.sa-live .chip', c => c.map(x => x.textContent))).join('|').includes('Google Calendar'), 'the calendar choices (booking returns)');
+    await press(page, '#saLog .sa-chips.sa-live .chip:nth-child(3)');   // No calendar: take messages only (the OAuth return is covered by the home-services journey)
+    tc = (await tenant(page)).config;
+    ok(Array.isArray(tc.emergency.keywords) && tc.emergency.keywords.length === 0 && tc.after_hours.mode === 'book_next_day', 'saved: no urgent words, book after hours');
+    const v = runtimeValidates(tc, 'setup-salon-browser');
+    ok(v.ok && /^OK /m.test(v.out), 'the runtime accepts the config the chat wrote (python -m sim validate) [' + v.out.trim().slice(0, 160) + ']');
+    ok(tc.business.niche === 'general' && tc.booking.location_mode === 'business_site' && !(tc.business.service_area_zips || []).length && tc.emergency.life_safety === 'present_danger' && !tc.guard,
+      'general, at the business, no ZIP list, present danger, no call rules');
+    const steps2 = (await recs(page)).filter(r => r.status === 200).pop().res.progress.steps.map(x => x.title).join('|');
+    ok(!/Emergencies/.test(steps2) && /Alerts & urgent calls/.test(steps2), 'the step titles the server sends a general account [' + steps2 + ']');
+    contractCheck(ALL, 'general salon');
+
+    // an insurance agency that signed up as home services: the rule before the first question
+    await signUp(page, 'dana@shieldins.test', 'Dana Shield', 'Shield Insurance Group', '(312) 555-0102');
+    await portal(page, 'onboarding');
+    await page.waitForFunction(() => document.querySelectorAll('#saLog .bubble--in').length >= 2);
+    await sleep(200);
+    tc = (await tenant(page)).config;
+    ok(tc.business.niche === 'general' && (tc.guard || {}).rules && tc.guard.rules.join() === 'insurance' && tc.booking.location_mode === 'remote',
+      'insurance: moved to general, the insurance rule and "by phone or video" written before the first question');
+    const vi = runtimeValidates(tc, 'setup-insurance-browser');
+    ok(vi.ok, 'the runtime accepts it [' + vi.out.trim().slice(0, 120) + ']');
+    contractCheck(ALL, 'general insurance');
+    ok(errs.length === 0, 'general: no console errors' + (errs.length ? ' [' + errs.slice(0, 3).join(' | ') + ']' : ''));
   } finally { await browser.close(); }
 }
 
@@ -496,7 +578,7 @@ async function shortRun() {
 }
 
 try {
-  if (!process.env.SA_ONLY_WK) { await journey(); await playbooks(); }
+  if (!process.env.SA_ONLY_WK) { await journey(); await playbooks(); await generalSignup(); }
   await shortRun();
 } catch (e) { failN++; console.log('  FAIL (exception) ' + (e && e.stack || e)); }
 server.close();
