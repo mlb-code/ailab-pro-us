@@ -63,6 +63,10 @@ Deno.test(`[${WIRE}] journey (home services): chat to testing, settings equal th
   eq(r.body.messages.map((m: any) => m.role), ["assistant", "note", "assistant"], "greeting, AI disclosure note, first question");
   assert(/^Hi Maria, I'm the FirstRing setup assistant, an AI\./.test(r.body.messages[0].text), "says it is an AI");
   assert(/what jobs should the receptionist book/i.test(lastText(r)));
+  // 2026-11-28 playbooks: "Lopez Plumbing" selects the plumbing playbook from the business name, said once, correctable
+  assert(/^From your business name I'm guessing plumbing\. .* First: what jobs should the receptionist book for you\? Plumbers usually list/.test(lastText(r)), lastText(r));
+  eq(r.body.composer.quick_replies.map((q: any) => q.label), ["Use these", "Not my kind of business"]);
+  eq(t.store.convs.get(r.body.conversation_id).playbook, "plumbing");
   eq(model.requests.length, 0, "the greeting costs no model call");
 
   r = await send(t, model, msg("drains, water heaters, leaks, toilet repair. also remodels but those need an estimate"));
@@ -91,7 +95,9 @@ Deno.test(`[${WIRE}] journey (home services): chat to testing, settings equal th
   eq(blocks(r, "choices")[0].id, "after_hours");
   r = await send(t, model, { type: "choose", choice_id: "after_hours:emergency_dial" });
   eq(statusOf(t, "hours"), "done", "hours + after hours confirmed = the step is done");
-  assert(/mention any prices/.test(lastText(r)));
+  // 2026-11-28 playbooks: the plumbing playbook words this question (was: today's "mention any prices"); the journey is unchanged
+  assert(/^Saved\. .*Should the receptionist say any prices\? Plumbers often share only one or two/.test(lastText(r)), lastText(r));
+  eq(r.body.composer.quick_replies.map((q: any) => q.label), ["No prices on the phone"], "the playbook's quick reply");
 
   r = await send(t, model, msg("service call is 89, drain cleaning 150. nothing else"));
   eq(card(r).fields[0].text, "Service call: $89 · Drain cleaning: $150");

@@ -13,8 +13,13 @@ import {
   fullItemData, isTopic, type Item, itemStatusAfter, type Niche, OPTIONAL_ITEMS, provenance, redact, settingsErr, SKIPPABLE, type Snapshot,
   testState, TITLES, type Topic, TOPIC_ITEM, topicDataFromItemData, topicDone, topicFromConfig, topicsFor, topicToData, tzLabel,
 } from "./setup_rules.ts";
-import type { BeginResult, OpenResult, PendingProposal, SetupStore, StoredMessage, TurnOut, UserDb } from "./setup_store.ts";
+import type { BeginResult, OpenResult, PendingProposal, PlaybookSource, SetupStore, StoredMessage, TurnOut, UserDb } from "./setup_store.ts";
 import { DbError } from "./store.ts";
+import {
+  chooseFromProfile, confirmLine, correctionOf, detectAnswer, EXCLUDED_SAY, excludedById, fromNameLine, INDEX, OPENING, ownerFlags,
+  playbookBlockOf, playbookById, switchedLine, topicPlan, WRONG_KIND_TEXT,
+} from "./setup_playbooks.ts";
+import { type AccountPlan, accountPlan, MESSAGES_ONLY_CARD_NOTE } from "./setup_account.ts";
 
 export type Input =
   | { type: "resume" } | { type: "message"; text: string } | { type: "confirm"; proposal_id: string } | { type: "change"; proposal_id: string }
@@ -47,6 +52,8 @@ interface Ctx {
   out: TurnOut; text: string[]; blocks: any[]; usage: Usage & { cost: number; model: string | null }; modelCalls: number;
   quick: Array<{ label: string; input: { type: "message"; text: string } }>;
   modelOps: any[]; wrote: boolean; t0: number;
+  /** the conversation's playbook: "legacy" = before playbooks (today's wording), "pending" = not chosen yet, else chosen */
+  pbMode: "legacy" | "pending" | "chosen"; pb: any | null; pbSource: string | null; plan: AccountPlan; hint: string | null;
 }
 const now = (c: { deps: EngineDeps }) => (c.deps.now ?? Date.now)();
 const log = (c: { deps: EngineDeps }, ev: string, f: Record<string, unknown>) => (c.deps.log ?? ((e, x) => console.log(JSON.stringify({ ev: e, ...x }))))(ev, f);
@@ -82,10 +89,24 @@ function progress(open: OpenResult, s: Snapshot, st: ConvState) {
 const HINTS: Partial<Record<Topic, string>> = { services: "List the jobs you book", area: "Cities or ZIP codes", hours: "Like: Mon–Fri 8 to 5",
   prices: "Like: service call 89", faq: "A question and your answer", alerts: "Email or mobile number", on_call: "A phone number, or 'none'",
   emergency: "Words that mean it's urgent", calendar: "Pick one above", business_phone: "Yes, or the right number", carrier: "Like: Verizon" };
-function composer(topic: Topic | null, enabled: boolean, quick: Ctx["quick"]) {
+const EXCLUDED_HINT = "Our team will contact you";
+function composer(topic: Topic | null, enabled: boolean, quick: Ctx["quick"], hint: string | null = null, stopped = false) {
+  if (stopped) return { enabled: false, hint: hint ?? EXCLUDED_HINT, quick_replies: [] };
   const q = [...quick];
   if (topic && SKIPPABLE.includes(topic) && !q.length) q.push({ label: "Skip for now", input: { type: "message", text: "skip" } });
-  return { enabled, hint: topic ? HINTS[topic] || "Type your answer" : "Tell me what to change", quick_replies: q.slice(0, 4) };
+  return { enabled, hint: hint ?? (topic ? HINTS[topic] || "Type your answer" : "Tell me what to change"), quick_replies: q.slice(0, 4) };
+}
+/** The playbook a stored conversation runs on (absent column or "legacy" = none: today's wording). */
+const pbOf = (open: OpenResult) => {
+  const id = open.conversation.playbook;
+  return id && id !== "legacy" ? playbookById(id) : null;
+};
+/** The composer hint: the opening question's, the playbook's for the topic, else today's (null). */
+function hintOf(open: OpenResult, st: Record<string, any>, topic: Topic | null): string | null {
+  if (st.excluded || open.conversation.excluded_audience) return EXCLUDED_HINT;
+  if (st.asking_kind) return OPENING.hint;
+  const pb = pbOf(open);
+  return pb && topic ? topicPlan(pb, topic)?.hint ?? null : null;
 }
 /** Stored messages for the client: live card statuses; a user input without an answer carries "Try again". */
 function present(msgs: StoredMessage[], statuses: Map<string, string>): any[] {
@@ -100,12 +121,13 @@ function present(msgs: StoredMessage[], statuses: Map<string, string>): any[] {
   });
 }
 function respond(open: OpenResult, s: Snapshot, st: ConvState, messages: any[], opts: {
-  status?: "active" | "complete" | "unavailable"; fallback?: any; limits?: { messages_left_today: number }; quick?: Ctx["quick"] } = {}): EngineResult {
+  status?: "active" | "complete" | "unavailable"; fallback?: any; limits?: { messages_left_today: number }; quick?: Ctx["quick"]; hint?: string | null } = {}): EngineResult {
   const topic = currentTopic(s, st);
   const status = opts.status ?? (topic ? "active" : "complete");
   const blocked = !!opts.fallback && ["disabled", "budget", "limit"].includes(opts.fallback.reason);
+  const excluded = !!(st.excluded || open.conversation.excluded_audience);   // stopped for an audience we don't serve: nothing to type
   return { status: 200, body: { v: 1, conversation_id: open.conversation.id, status, messages, progress: progress(open, s, st),
-    composer: composer(topic, !blocked, opts.quick ?? []), fallback: opts.fallback ?? null, limits: opts.limits ?? open.limits } };
+    composer: composer(topic, !blocked, opts.quick ?? [], opts.hint ?? hintOf(open, st, topic), excluded), fallback: opts.fallback ?? null, limits: opts.limits ?? open.limits } };
 }
 const fallback = (reason: string, s: Snapshot, st: ConvState, retry: number | null = null) =>
   ({ reason, item_key: (() => { const t = currentTopic(s, st); return t ? TOPIC_ITEM[t] : null; })(), retry_after_s: retry });
@@ -132,6 +154,7 @@ function stateText(c: Ctx, topic: Topic | null, extra = ""): string {
       `receptionist number ${s.tenant?.twilio_number ? fmtPhone(s.tenant.twilio_number) : "not ready yet"}; alert email on file ${(s.cfg?.notify?.email ?? []).join(", ") || "none"}`,
     `checklist: ${s.items.map((i) => `${i.key} ${i.status}`).join(", ")}; go_live ${goLive(c.open, s)}`,
     `done topics: ${done.join(", ") || "none"}`,
+    c.pb ? `playbook: ${c.pb.id}${c.plan.booking ? "" : " (messages only for now: no calendar, no booking after hours)"}${c.plan.emptyUrgency ? "; urgent words are optional" : ""}` : "",
     cur ? `current value of ${topic}: ${JSON.stringify(cur).slice(0, 1500)}` : "",
     topic && st.notes?.[topic] ? `notes for ${topic}: ${st.notes[topic]}` : "",
     st.last_card ? `latest card: proposal_id ${st.last_card.proposal_id} for ${st.last_card.topic} (pending)` : "latest card: none",
@@ -176,8 +199,59 @@ async function afterOnCall(c: Ctx, lead: string): Promise<boolean> {
   return true;
 }
 
+/** Today's wording of each question (the fallback when the playbook has none, and the wording of "legacy" conversations). */
+function defaultAsk(c: Ctx, topic: Topic): string {
+  const s = c.snap, email = (s.cfg?.notify?.email ?? [])[0];
+  switch (topic) {
+    case "services": return "What jobs should the receptionist book for you?";
+    case "re_leads": return "Which leads call you: buyers, sellers, renters, investors?";
+    case "area": return s.niche === "real_estate" ? "Which areas do you cover? Cities, neighborhoods or ZIP codes are fine." : "Where do you work? Cities or ZIP codes are fine.";
+    case "re_screening": return "What should every caller be asked? For example their timeline, pre-approval, budget, the neighborhoods they want, or the address they're selling.";
+    case "hours": return "When is someone usually there to answer?";
+    case "after_hours": return "After hours, what should happen when someone calls?";
+    case "prices": return "Should the receptionist mention any prices, like a service-call fee?";
+    case "faq": return "What do callers ask you most? Give me a question and your answer. A few is plenty.";
+    case "alerts": return `Who should hear about new leads right away?${email ? ` I have ${email}.` : ""} Add a mobile number for text alerts?` +
+      (s.texting_on ? "" : " (Texts start once business texting is approved; until then alerts come by email.)");
+    case "on_call": return "Is there an on-call number we should call for emergencies?";
+    case "emergency": return s.niche === "real_estate" ? "Which words should count as urgent? For example \"locked out\", \"water leak\", \"no heat\". Tell me yours, or say \"use those\"."
+      : "Which words should count as an emergency? People often say \"flooding\", \"burst pipe\", \"gas smell\", \"no heat\". Tell me yours, or say \"use those\".";
+    case "calendar": return "Now your calendar, so the receptionist can book visits. Which do you use?";
+    case "tools": return "Do you use other tools, like a CRM or Zapier? We can send each new lead to them.";
+    default: return "";
+  }
+}
+const lowerFirst = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+const NO_URGENT = { label: "No urgent words", text: "no urgent words" };
+const NO_URGENT_RX = /^(?:no|none|nope|no urgent words?|no words|nothing(?: is)? urgent|nothing|not really|no thanks)[\s.!]*$/i;
+/** A choice question's options, the playbook's recommended one first ("(most common)"); a messages-only account is never
+ *  offered "Book the next open slot" (it would promise a booking the receptionist cannot make for this business yet). */
+function choiceOptions(c: Ctx, topic: "after_hours" | "calendar", base: Array<[string, string]>): Array<[string, string]> {
+  let opts = base.map(([k, l]) => [`${topic}:${k}`, l] as [string, string]);
+  if (topic === "after_hours" && !c.plan.booking) opts = opts.filter(([id]) => id !== "after_hours:book_next_day");
+  const rec = c.pb ? topicPlan(c.pb, topic)?.recommend : null;
+  const i = opts.findIndex(([id]) => id === rec);
+  if (i >= 0) { const [r] = opts.splice(i, 1); opts.unshift([r[0], `${r[1]} (most common)`]); }
+  return opts;
+}
+/** The playbook's topics that do not apply (mode skip, skippable topics only) are passed without a question; tools is
+ *  saved as skipped like the "No, skip this" button. Never a topic the customer is revisiting or already gave an answer for. */
+async function skipNotApplicable(c: Ctx): Promise<void> {
+  for (let n = 0; n < 4 && c.pb; n++) {
+    const topic = currentTopic(c.snap, c.state);
+    if (!topic || !SKIPPABLE.includes(topic) || topicPlan(c.pb, topic)?.mode !== "skip" || c.state.revisit === topic || c.state.drafts?.[topic]) return;
+    if (topic === "tools") {
+      const item = itemOf(c.snap, "tools");
+      if (!item) return;
+      await write(c, item, "done", { skipped: true, zapier_webhook_url: null }); await reload(c);
+    } else (c.state.skipped ??= []).push(topic);
+    log(c, "setup_topic_not_applicable", { topic, playbook: c.pb.id });
+  }
+}
+
 /** Ask for (or show) the current topic. Drafts the model kept for this topic become the card at once. */
 async function askNext(c: Ctx, lead = ""): Promise<void> {
+  await skipNotApplicable(c);
   const s = c.snap, topic = currentTopic(s, c.state);
   c.state.offered = null;
   const say = (t: string) => c.text.push((lead ? lead + " " : "") + t);
@@ -196,49 +270,67 @@ async function askNext(c: Ctx, lead = ""): Promise<void> {
     const r = await proposeFlow(c, topic, draft, topic === "after_hours" ? onCallLater(c, draft) : undefined);
     if (r.ok) { say("From what you told me earlier:"); return; }
   }
-  const email = (s.cfg?.notify?.email ?? [])[0];
-  const biz = s.cfg?.business?.main_phone;
+  const tp = c.pb ? topicPlan(c.pb, topic) : null;
+  const ask = tp?.ask ?? defaultAsk(c, topic);
+  const first = (t: string) => (c.state.asked_first ? t : `First: ${lowerFirst(t)}`);
+  if (tp?.hint) c.hint = tp.hint;
+  const chips = (fallback: Ctx["quick"]) => { c.quick.push(...(tp?.chips.length ? tp.chips.map((x) => ({ label: x.label, input: { type: "message" as const, text: x.text } })) : fallback)); };
+  // the owner's heads-ups for this kind of business (guardrail owner_flag), once, when the questions-and-answers topic opens
+  if (topic === "faq" && c.pb && !c.state.flags_shown) {
+    c.state.flags_shown = true;
+    for (const f of ownerFlags(c.pb).slice(0, Math.max(0, 5 - c.blocks.length))) c.blocks.push({ type: "notice", kind: "info", text: f });
+  }
+  // a messages-only account (setup_account.ts): the calendar step is a card for "No calendar: take messages only"
+  if (topic === "calendar" && !c.plan.booking) {
+    const r = await proposeFlow(c, "calendar", { choice: "messages_only" }, MESSAGES_ONLY_CARD_NOTE);
+    if (r.ok) { say("Now your calendar. For a business like yours the receptionist takes messages for now, so I've set no calendar. OK?"); c.state.asked_first = true; return; }
+  }
+  // a preset: the playbook's suggestion as a card the owner confirms (real estate keeps the meeting types sign-up gave it)
+  if (tp?.mode === "preset" && tp.suggest && DATA_TOPICS.includes(topic)) {
+    const jt = s.cfg?.booking?.job_types;
+    const td = topic === "services" && c.pb.id === INDEX.detection.signup_niche[s.niche] && Array.isArray(jt) && jt.length ? { items: jt } : tp.suggest;
+    const note = tp.why ?? (topic !== "services" ? undefined : s.niche === "real_estate" ? "These are the usual meeting types. Keep these, or tell me yours."
+      : "These are the usual ones. Keep these, or tell me yours.");
+    const r = await proposeFlow(c, topic, td, note);
+    if (r.ok) { say(first(ask)); c.state.asked_first = true; return; }
+  }
   switch (topic) {
     case "services":
-      if (s.niche === "real_estate" && Array.isArray(s.cfg?.booking?.job_types) && s.cfg.booking.job_types.length) {
+      if (!c.pb && s.niche === "real_estate" && Array.isArray(s.cfg?.booking?.job_types) && s.cfg.booking.job_types.length) {
         const r = await proposeFlow(c, "services", { items: s.cfg.booking.job_types }, "These are the usual meeting types. Keep these, or tell me yours.");
         if (r.ok) { say("First: which meetings should the receptionist book? I've started with the usual ones."); return; }
       }
-      say(`${c.state.asked_first ? "" : "First: "}what jobs should the receptionist book for you?`.replace(/^w/, (x) => c.state.asked_first ? x.toUpperCase() : x));
+      say(first(ask)); chips([]);
       break;
-    case "re_leads": say("Which leads call you: buyers, sellers, renters, investors?"); break;
-    case "area": say(s.niche === "real_estate" ? "Which areas do you cover? Cities, neighborhoods or ZIP codes are fine." : "Where do you work? Cities or ZIP codes are fine."); break;
-    case "re_screening": say("What should every caller be asked? For example their timeline, pre-approval, budget, the neighborhoods they want, or the address they're selling."); break;
-    case "hours": say("When is someone usually there to answer?"); break;
-    case "after_hours": say("After hours, what should happen when someone calls?"); choices(c, "after_hours", AFTER_HOURS.map(([k, l]) => [`after_hours:${k}`, l])); break;
-    case "prices": say("Should the receptionist mention any prices, like a service-call fee?"); break;
-    case "faq": say("What do callers ask you most? Give me a question and your answer. A few is plenty."); break;
+    case "after_hours": say(ask); choices(c, "after_hours", choiceOptions(c, "after_hours", AFTER_HOURS)); break;
     case "alerts":
-      say(`Who should hear about new leads right away?${email ? ` I have ${email}.` : ""} Add a mobile number for text alerts?` +
-        (s.texting_on ? "" : " (Texts start once business texting is approved; until then alerts come by email.)"));
-      if (email) c.quick.push({ label: "Just email", input: { type: "message", text: "just email" } });
+      say(defaultAsk(c, topic));   // the e-mail on file and the texting status are server facts: today's wording
+      if ((s.cfg?.notify?.email ?? [])[0]) c.quick.push({ label: "Just email", input: { type: "message", text: "just email" } });
       break;
-    case "on_call": say("Is there an on-call number we should call for emergencies?"); c.quick.push({ label: "No on-call number", input: { type: "message", text: "no on-call number" } }); break;
+    case "on_call": say(ask); chips([{ label: "No on-call number", input: { type: "message", text: "no on-call number" } }]); break;
     case "emergency":
-      say(s.niche === "real_estate" ? "Which words should count as urgent? For example \"locked out\", \"water leak\", \"no heat\". Tell me yours, or say \"use those\"."
-        : "Which words should count as an emergency? People often say \"flooding\", \"burst pipe\", \"gas smell\", \"no heat\". Tell me yours, or say \"use those\".");
+      say(ask); chips([]);
+      if (c.plan.emptyUrgency) c.quick.push({ label: NO_URGENT.label, input: { type: "message", text: NO_URGENT.text } });
       break;
     case "calendar":
-      say("Now your calendar, so the receptionist can book visits. Which do you use?");
-      choices(c, "calendar", [["calendar:google", "Google Calendar"], ["calendar:calendly", "Calendly (paid plan)"], ["calendar:messages_only", "No calendar: take messages only"]]);
+      say(ask);
+      choices(c, "calendar", choiceOptions(c, "calendar", [["google", "Google Calendar"], ["calendly", "Calendly (paid plan)"], ["messages_only", "No calendar: take messages only"]]));
       break;
     case "tools":
-      say("Do you use other tools, like a CRM or Zapier? We can send each new lead to them.");
+      say(ask);
       choices(c, "tools", [["tools:skip", "No, skip this"], ["tools:zapier", "Yes, I have a Zapier webhook"]]);
       break;
-    case "business_phone":
+    case "business_phone": {
+      const biz = s.cfg?.business?.main_phone;
       if (biz) {
         say(`Last step: call forwarding. Your business number is ${fmtPhone(biz)}. Is that the number your customers call?`);
         c.quick.push({ label: "Yes", input: { type: "message", text: "yes" } }, { label: "No, it's another number", input: { type: "message", text: "no, it's another number" } });
       } else say("Last step: call forwarding. What's the number your customers call?");
       break;
+    }
     case "carrier": say("Who's your phone provider?"); choices(c, "carrier", CARRIERS.map(([k, l]) => [`carrier:${k}`, l])); break;
     case "test_call": testCallStep(c, say); break;
+    default: say(ask); chips([]);   // re_leads, area, re_screening, hours, prices, faq
   }
   c.state.asked_first = true;
 }
@@ -273,12 +365,14 @@ type Flow = { ok: true } | { ok: false; reason: string };
 async function proposeFlow(c: Ctx, topic: Topic, td: any, note?: string, commit = true): Promise<Flow> {
   const s = c.snap, item = itemOf(s, TOPIC_ITEM[topic]);
   if (!item || !topicsFor(s.niche).includes(topic) || !DATA_TOPICS.includes(topic)) return { ok: false, reason: `${topic} is not a topic of this setup` };
+  if (!c.plan.booking && topic === "calendar" && td?.choice !== "messages_only") return { ok: false, reason: MESSAGES_ONLY_REASON };
+  if (!c.plan.booking && topic === "after_hours" && td?.mode === "book_next_day") return { ok: false, reason: MESSAGES_ONLY_REASON };
   if (topic === "calendar" && td?.choice === "google") { if (commit) connectCalendar(c, "google"); return { ok: true }; }
   const conv = topicToData(topic, td, s);
   if (!conv.ok) return { ok: false, reason: conv.reason };
   const prov = provenance(topic, td, c.state.prov ?? emptyProv(), s);
   if (prov.length) return { ok: false, reason: "invented: " + prov.slice(0, 3).join("; ") };
-  const data = fullItemData(topic, conv.patch, item, s);
+  const data = withAccount(c, item, fullItemData(topic, conv.patch, item, s));
   const status = topic === "calendar" && conv.patch.booking_mode === "messages_only" ? "done" : null;
   try { await c.deps.db.preview(item.id, data, status); }
   catch (e) { const code = e instanceof DbError ? e.code : "preview_failed"; return { ok: false, reason: `${code}: ${settingsErr(code)}` }; }
@@ -291,11 +385,17 @@ async function proposeFlow(c: Ctx, topic: Topic, td: any, note?: string, commit 
   c.state.changing = null;
   return { ok: true };
 }
+/** The faq step also carries what setup_account.ts says to write about the kind of business ({} today). */
+const withAccount = (c: Ctx, item: Item, data: Record<string, any>) => (item.key === "faq" ? { ...data, ...c.plan.faqExtra } : data);
+const MESSAGES_ONLY_REASON = "This account takes messages only for now (STATE playbook): no calendar and no booking after hours. Propose calendar choice messages_only, or after_hours message_only.";
 function connectCalendar(c: Ctx, provider: "google" | "calendly") {
   if (!c.snap.tenant) { c.text.push("The connect button turns on once your receptionist is set up; we'll email you."); return; }
   c.blocks.push({ type: "action", action: "connect_calendar", provider, tenant_id: c.snap.tenant.id });
 }
-async function reload(c: Ctx) { c.snap = snapshotOf(c.open, await c.deps.db.rows(c.req.userId, c.open.client.id)); }
+async function reload(c: Ctx) {
+  c.snap = snapshotOf(c.open, await c.deps.db.rows(c.req.userId, c.open.client.id));
+  c.snap.allow_empty_urgency = c.plan.emptyUrgency;
+}
 /** Write one item as the customer (update_onboarding_item); our stamps go along. */
 async function write(c: Ctx, item: Item, status: string | null, data: Record<string, any>) {
   const t = new Date(now(c)).toISOString();
@@ -370,7 +470,7 @@ async function choose(c: Ctx, choiceId: string) {
   c.state.offered = null;
   const direct = async (topic: Topic, patch: any, status: "done" | null) => {   // a click on a server-issued option = the confirmation
     const item = itemOf(c.snap, TOPIC_ITEM[topic])!;
-    const data = { ...fullItemData(topic, patch, item, c.snap), setup_confirmed: { ...(item.data.setup_confirmed ?? {}), [topic]: new Date(now(c)).toISOString() } };
+    const data = { ...withAccount(c, item, fullItemData(topic, patch, item, c.snap)), setup_confirmed: { ...(item.data.setup_confirmed ?? {}), [topic]: new Date(now(c)).toISOString() } };
     const st = status ?? itemStatusAfter(item, topic, c.snap, c.state);
     try { await c.deps.db.preview(item.id, data, st); await write(c, item, st, data); }
     catch (e) {
@@ -437,6 +537,83 @@ async function event(c: Ctx, ev: string) {
   }
 }
 
+// ------------------------------------------------------------------ the playbook (one per conversation, chosen once)
+// Order (config/setup_playbooks/index.json detection): excluded audiences first, then the sign-up niche and the business name,
+// else one opening question answered without a model call; an unmatched answer gets the generic playbook. The owner may
+// correct it once ("I'm actually a…", or the "That's not my kind of business" quick reply). Stored on the conversation row
+// (setup_agent_set_playbook); conversations from before playbooks are "legacy" and keep today's wording.
+const EXCLUDED_AGAIN = "Our team will contact you about your options. Nothing else is needed from you here.";
+const ASK_AGAIN = "No problem. What kind of work do you do? A few words is fine.";
+const SECOND_CORRECTION = "I've already changed the kind of business once in this chat, so I've asked our team to check it with you.";
+function usePlaybook(c: Ctx, id: string | null, source: string | null) {
+  c.pb = playbookById(id); c.pbMode = c.pb ? "chosen" : "legacy"; c.pbSource = source;
+  c.plan = accountPlan(c.pb, c.snap.niche);
+  c.snap.allow_empty_urgency = c.plan.emptyUrgency;
+}
+async function setPlaybook(c: Ctx, id: string, source: PlaybookSource): Promise<boolean> {
+  try { await c.deps.store.setPlaybook(c.open.conversation.id, c.lock, { playbook: id, source, excluded: null }); }
+  catch (e) { log(c, "setup_playbook_refused", { code: e instanceof DbError ? e.code.slice(0, 60) : "error", playbook: id, source }); return false; }
+  usePlaybook(c, id, source);
+  if (source === "correction") c.state.corrected = true;
+  log(c, "setup_playbook", { playbook: id, source });
+  return true;
+}
+/** An audience we don't serve (health, therapy, legal, veterinary, collections): stop, say so, hand it to a person. No
+ *  playbook text and no model call for this conversation from here on. */
+async function exclude(c: Ctx, audience: string, source: PlaybookSource) {
+  try { await c.deps.store.setPlaybook(c.open.conversation.id, c.lock, { playbook: null, source, excluded: audience }); }
+  catch (e) { log(c, "setup_exclude_store_failed", { code: e instanceof DbError ? e.code.slice(0, 60) : "error" }); }
+  c.state.excluded = audience; c.state.asking_kind = null; c.state.last_card = null; c.state.offered = null; c.state.drafts = {};
+  c.pb = null; c.pbMode = "chosen"; c.quick = []; c.hint = null;
+  log(c, "setup_excluded", { audience, source });
+  c.text.push(EXCLUDED_SAY);
+  await requestHelp(c, `Setup assistant stopped: this looks like ${excludedById(audience)?.label ?? audience}, an audience we don't serve yet. Please contact the owner about their options.`, true);
+}
+function askOpening(c: Ctx, kind: "opening" | "correction", lead = "") {
+  c.state.asking_kind = kind;
+  c.hint = OPENING.hint;
+  c.text.push((lead ? lead + " " : "") + (kind === "opening" ? OPENING.ask : ASK_AGAIN));
+}
+/** The first open (or any turn of a conversation with no playbook yet): choose from the sign-up facts. true = go on to the
+ *  first question; false = the opening question was asked or the setup was stopped. */
+async function choosePlaybook(c: Ctx): Promise<boolean> {
+  if (c.pbMode !== "pending" || c.state.asking_kind || c.state.excluded) return !c.state.asking_kind && !c.state.excluded;
+  const ch = chooseFromProfile(c.snap.business_name, String(c.snap.cfg?.business?.trade ?? ""), c.snap.niche);
+  if (ch.kind === "excluded") { await exclude(c, ch.id, "business_name"); return false; }
+  if (ch.kind === "ask") { askOpening(c, "opening"); return false; }
+  if (!await setPlaybook(c, ch.id, ch.source)) { usePlaybook(c, null, null); return true; }
+  if (ch.source === "business_name" && ch.id !== INDEX.detection.signup_niche[c.snap.niche]) { c.text.push(fromNameLine(c.pb)); c.state.guessed = true; }
+  if (c.plan.notice) c.text.push(c.plan.notice);
+  return true;
+}
+/** The answer to the opening question (or to "what kind of work do you do?" after a correction): server keywords, no model. */
+async function answerKind(c: Ctx, text: string) {
+  const kind = c.state.asking_kind;
+  c.state.asking_kind = null;
+  const d = detectAnswer(text, c.snap.niche);
+  const source: PlaybookSource = kind === "correction" ? "correction" : d.matched ? "opening_question" : "fallback";
+  if (d.kind === "excluded") return exclude(c, d.id, source);
+  if (kind === "correction" && c.pb?.id === d.id) { c.text.push(`OK, I'll keep the questions for ${c.pb.trade_label || "your business"}.`); return askNext(c); }
+  if (!await setPlaybook(c, d.id, source)) { if (c.pbMode === "pending") usePlaybook(c, null, null); return askNext(c); }
+  c.text.push(kind === "correction" ? switchedLine(c.pb) : confirmLine(c.pb));
+  if (c.plan.notice) c.text.push(c.plan.notice);
+  return askNext(c);
+}
+/** "I'm actually a…": once per conversation; a second time goes to a person. */
+async function correct(c: Ctx, corr: NonNullable<ReturnType<typeof correctionOf>>) {
+  if (c.state.corrected || c.pbSource === "correction") {
+    c.text.push(SECOND_CORRECTION);
+    return requestHelp(c, "The owner says the kind of business is still wrong after one correction in the setup chat.");
+  }
+  if (corr.kind === "ask") return askOpening(c, "correction");
+  if (corr.kind === "excluded") return exclude(c, corr.id, "correction");
+  c.state.last_card = null; c.state.changing = null;
+  if (!await setPlaybook(c, corr.id, "correction")) { c.text.push(SECOND_CORRECTION); return requestHelp(c, "The setup chat could not switch the kind of business."); }
+  c.text.push(switchedLine(c.pb));
+  if (c.plan.notice) c.text.push(c.plan.notice);
+  return askNext(c);
+}
+
 // ------------------------------------------------------------------ typed messages: the model
 const SOFT: string[] = ["refusal", "max_tokens", "bad_output"];
 async function callModel(c: Ctx, userText: string, topic: Topic | null, repair: string) {
@@ -444,7 +621,7 @@ async function callModel(c: Ctx, userText: string, topic: Topic | null, repair: 
   const messages = buildModelMessages(c.history, userText, stateText(c, topic, repair ? `REPAIR: ${repair}` : ""), m.wire);
   c.modelCalls++;
   try {
-    const r = await m.call({ messages });
+    const r = await m.call(c.pb ? { messages, playbook: playbookBlockOf(c.pb) } : { messages });
     c.usage.input_tokens += r.usage.input_tokens; c.usage.output_tokens += r.usage.output_tokens;
     c.usage.cache_read_input_tokens += r.usage.cache_read_input_tokens; c.usage.cache_creation_input_tokens += r.usage.cache_creation_input_tokens;
     c.usage.cost += r.cost_usd; c.usage.model = r.model;
@@ -523,7 +700,23 @@ const CLAIMS = /\b(saved|all set|you'?re live|i'?ve (?:saved|updated|set|changed
 /** Log-safe reason: an error code or the first word, never customer content. */
 const reasonCode = (r: string) => (/^invalid_setting:[\w.[\]]+/.exec(r) ?? [r.split(/[\s:]/)[0]])[0].slice(0, 60);
 async function message(c: Ctx, text: string, raw: string): Promise<"ok" | SetupModelError> {
+  // the kind of business: the opening answer and a correction are read by the server, never the model
+  if (c.state.asking_kind) { await answerKind(c, text); return "ok"; }
+  if (c.pbMode === "pending") {   // no playbook yet on a typed turn (the greeting turn did not choose one): this message is the answer
+    if (await choosePlaybook(c)) { /* chosen from the sign-up facts; read the message as usual */ }
+    else if (c.state.asking_kind) { c.text.length = 0; c.hint = null; await answerKind(c, text); return "ok"; }
+    else return "ok";   // stopped (excluded)
+  }
+  if (c.pb) {
+    const corr = correctionOf(raw, c.snap.niche, c.pb.id);
+    if (corr) { await correct(c, corr); return "ok"; }
+  }
   let topic = currentTopic(c.snap, c.state);
+  // "no urgent words" where the playbook makes them optional and the tenant schema accepts an empty list (setup_account.ts)
+  if (topic === "emergency" && c.plan.emptyUrgency && !c.state.last_card && NO_URGENT_RX.test(raw.trim())) {
+    const r = await proposeFlow(c, "emergency", { keywords: [] });
+    if (r.ok) { c.text.push("OK, no urgent words. You can add some later."); return "ok"; }
+  }
   // "yes" to "Is (713) 555-0100 the number your customers call?" needs no model
   if (topic === "business_phone" && !c.state.last_card && isAffirmative(raw)) {
     (c.state.answered ??= []).push("business_phone");
@@ -585,7 +778,7 @@ async function message(c: Ctx, text: string, raw: string): Promise<"ok" | SetupM
         await setCarrier(c, op.carrier); handled = true;
         break;
       case "show_action":
-        if (op.action === "connect_calendar" && topic === "calendar" && (op.provider === "google" || op.provider === "calendly")) connectCalendar(c, op.provider);
+        if (op.action === "connect_calendar" && topic === "calendar" && c.plan.booking && (op.provider === "google" || op.provider === "calendly")) connectCalendar(c, op.provider);
         else if (op.action === "forwarding_instructions" && ["carrier", "test_call"].includes(String(topic))) forwardingBlock(c);
         else if (op.action === "test_call" && topic === "test_call") testBlock(c);
         else if (op.action === "open_form" && topic) c.blocks.push({ type: "open_form", item_key: TOPIC_ITEM[topic], label: "Edit this in the form" });
@@ -618,8 +811,8 @@ async function message(c: Ctx, text: string, raw: string): Promise<"ok" | SetupM
   return "ok";
 }
 
-async function requestHelp(c: Ctx, msg: string) {
-  if (c.state.help_at && Date.parse(c.state.help_at) > now(c) - 3600000) { c.blocks.push({ type: "notice", kind: "info", text: "Your message is already with our team." }); return; }
+async function requestHelp(c: Ctx, msg: string, always = false) {
+  if (!always && c.state.help_at && Date.parse(c.state.help_at) > now(c) - 3600000) { c.blocks.push({ type: "notice", kind: "info", text: "Your message is already with our team." }); return; }
   const t = currentTopic(c.snap, c.state);
   const item = (t && itemOf(c.snap, TOPIC_ITEM[t])?.status !== "done" ? itemOf(c.snap, TOPIC_ITEM[t]) : undefined)
     ?? c.snap.items.find((i) => i.status !== "done" && !OPTIONAL_ITEMS.includes(i.key));
@@ -719,7 +912,15 @@ export async function runTurn(deps: EngineDeps, req: TurnRequest): Promise<Engin
     deps, req, open, snap: await snap0(), state: structuredClone(b.state ?? {}), seq: b.seq, lock: b.lock, pending: b.pending, history: b.history,
     limits: b.limits, out: { messages: [], proposals: [] }, text: [], blocks: [], quick: [], modelOps: [], wrote: false, t0: now({ deps }),
     usage: { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, cost: 0, model: null }, modelCalls: 0,
+    pbMode: "legacy", pb: null, pbSource: null, plan: accountPlan(null, "home_services"), hint: null,
   };
+  {   // the stored playbook: absent column / "legacy" = today's behaviour; null = choose it in this turn
+    const cv = open.conversation;
+    if (!("playbook" in cv) || cv.playbook === "legacy") usePlaybook(c, null, null);
+    else if (cv.excluded_audience) { usePlaybook(c, null, null); c.state.excluded = cv.excluded_audience; }
+    else if (cv.playbook) usePlaybook(c, cv.playbook, cv.playbook_source ?? null);
+    else { usePlaybook(c, null, null); c.pbMode = "pending"; }
+  }
   c.state.redacted_now = redacted && !c.state.nudged;
   if (inp.type === "message") c.state.prov = addProv(c.state.prov ?? emptyProv(), text);
   const finish = () => {
@@ -735,17 +936,25 @@ export async function runTurn(deps: EngineDeps, req: TurnRequest): Promise<Engin
   const inputMsg = () => role === "none" || c.seq === null ? [] : [{ id: String(b.input_id ?? ""), seq: c.seq, role, text,
     created_at: b.input_at ?? new Date(now(c)).toISOString(), blocks: [] }];
   try {
-    if (inp.type === "resume") {   // first open: the greeting (server text, no model)
+    if (c.state.excluded && inp.type !== "resume") c.text.push(EXCLUDED_AGAIN);   // stopped: nothing else is offered
+    else if (inp.type === "resume") {   // first open: the greeting (server text, no model)
       if (b.message_count === 0) {
         const name = firstName(c.snap);
         const hi = `Hi${name ? " " + name : ""}, I'm the ${PRODUCT} setup assistant, an AI. I'll ask a few short questions and set up your receptionist from your answers. About 10 minutes. You can stop any time and pick up later.`;
         c.out.messages.push({ role: "assistant", text: hi, blocks: [], model_json: { reply: hi.slice(0, 350), ops: [] } },
           { role: "note", text: DISCLOSURE, blocks: [] });
-        await askNext(c);
+        if (await choosePlaybook(c)) {
+          await askNext(c);
+          if (c.state.guessed) c.quick.push({ label: "Not my kind of business", input: { type: "message", text: WRONG_KIND_TEXT } });
+        }
+      } else if (c.pbMode === "pending" && !c.state.asking_kind && !c.state.excluded) {
+        if (await choosePlaybook(c)) await askNext(c);
       } else if (catchUp === "live") {
         c.state.said_live = true;
         c.text.push(`${LIVE_TEXT} Want to change something? Just tell me, like "change my hours".`);
       } else if (catchUp === "number") await askNext(c, "Good news: your receptionist's number is ready.");
+    } else if (c.pbMode === "pending" && inp.type !== "message" && !c.state.asking_kind) {
+      if (await choosePlaybook(c)) await askNext(c);   // a button or an event before any playbook: choose first, then the question
     } else if (inp.type === "confirm") await confirmFlow(c, inp.proposal_id, false);
     else if (inp.type === "change") {
       const p = c.pending.find((x) => x.id === inp.proposal_id);
@@ -780,7 +989,9 @@ export async function runTurn(deps: EngineDeps, req: TurnRequest): Promise<Engin
     log(c, "setup_turn", { input: inp.type, topic: currentTopic(c.snap, c.state), model_calls: c.modelCalls, cost_usd: c.usage.cost, cards: c.out.proposals.length });
     // a resume always answers with the whole thread (the client replaces its copy): the stored one plus the catch-up
     const messages = catchUp ? [...present(open.messages, statuses), ...fresh].slice(-200) : fresh;
-    return respond(open, c.snap, c.state, messages, { limits: c.limits, quick: c.quick });
+    const hint = c.state.excluded ? EXCLUDED_HINT : c.state.asking_kind ? OPENING.hint
+      : c.hint ?? (c.pb ? topicPlan(c.pb, currentTopic(c.snap, c.state) as Topic)?.hint ?? null : null);
+    return respond(open, c.snap, c.state, messages, { limits: c.limits, quick: c.quick, hint });
   } catch (e) {
     await deps.store.finish(open.conversation.id, c.lock, { messages: [], proposals: [] }).catch(() => {});   // never leave the lock held
     throw e;

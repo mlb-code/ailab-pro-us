@@ -17,7 +17,9 @@ export const SETUP_EFFORT: string = (BRAND.claude.effort as any).setup || "low";
 export const SETUP_MAX_TOKENS = 4000;
 
 export interface Usage { input_tokens: number; output_tokens: number; cache_read_input_tokens: number; cache_creation_input_tokens: number }
-export interface SetupModelRequest { messages: ModelMessage[]; system?: string }
+/** playbook = the conversation's playbook block (setup_playbooks.ts playbookBlock): a second cached system block after the
+ *  frozen prompt, so the first block stays byte-identical (and shared in the cache) for every customer. */
+export interface SetupModelRequest { messages: ModelMessage[]; system?: string; playbook?: string }
 export interface SetupModelResult { output: unknown; model: string; usage: Usage; cost_usd: number; stop_reason: string; latency_ms: number }
 // bad_request = the provider says OUR request is invalid (schema, parameters): a server defect, never the customer's wording.
 export type ModelErrorKind = "timeout" | "unavailable" | "rate_limited" | "auth" | "budget" | "refusal" | "max_tokens" | "bad_output" | "bad_request";
@@ -46,12 +48,13 @@ export function costUsd(model: string, u: Partial<Usage>): number {
 export function schemaFor(wire: Wire): Schema {
   return wire === "compact" ? COMPACT_WIRE_SCHEMA : wire === "json" ? JSON_WIRE_SCHEMA : wireSchema(SETUP_TURN_SCHEMA);
 }
-/** The request body (no key). The system prompt is cached; the new user message carries the second breakpoint. */
+/** The request body (no key). The system prompt is cached (and the playbook block after it); the new user message carries the last breakpoint. */
 export function buildParams(req: SetupModelRequest, wire: Wire = wireFormat()): Record<string, unknown> {
   return {
     model: SETUP_MODEL,
     max_tokens: SETUP_MAX_TOKENS,
-    system: [{ type: "text", text: req.system ?? systemFor(wire), cache_control: { type: "ephemeral" } }],
+    system: [{ type: "text", text: req.system ?? systemFor(wire), cache_control: { type: "ephemeral" } },
+      ...(req.playbook ? [{ type: "text", text: req.playbook, cache_control: { type: "ephemeral" } }] : [])],
     messages: req.messages,
     output_config: { effort: SETUP_EFFORT, format: { type: "json_schema", schema: schemaFor(wire) } },
     betas: ["server-side-fallback-2026-07-01"],

@@ -9,6 +9,7 @@ import { validate } from "./setup_schema.ts";
 import { COMPACT_WIRE_SCHEMA, JSON_WIRE_SCHEMA } from "./setup_wire.ts";
 import { assert, eq, rejects } from "./test_util.ts";
 import { days } from "./setup_fixtures_test.ts";
+import { playbookBlockOf, PLAYBOOKS } from "./setup_playbooks.ts";
 
 const realFetch = globalThis.fetch;
 globalThis.fetch = (() => Promise.reject(new Error("network disabled in tests"))) as typeof fetch;
@@ -97,4 +98,27 @@ Deno.test("output parsing: schema-checked; long replies cut; foreign keys refuse
   assert(!parseTurn({ reply: "x", ops: [{ op: "set_carrier", carrier: "evilcorp" }] }).ok);
   assert(!parseTurn("not json").ok);
   eq(validate(SETUP_TURN_SCHEMA, { reply: "x", ops: [{ op: "show_action", action: "open_form", provider: null }] }), []);
+});
+
+// 2026-11-28 playbooks: the conversation's playbook is a SECOND cached system block; the first stays byte-identical for every
+// customer (one shared cache entry), and only one playbook is ever sent. Token figures: characters / 4 (the estimate the repo
+// uses in runtime/app/mock_brain.py), not a tokenizer count.
+Deno.test("request: the playbook is a second cached system block; the frozen prompt is byte-identical with or without it", () => {
+  const plain: any = buildParams({ messages: [] }, "compact");
+  eq(plain.system.length, 1, "no playbook (legacy conversations): one block, as before");
+  const sizes: number[] = [];
+  for (const p of PLAYBOOKS) {
+    const b = playbookBlockOf(p), x: any = buildParams({ messages: [], playbook: b }, "compact");
+    eq(x.system.length, 2); eq(x.system[0], plain.system[0], `${p.id}: first block unchanged`);
+    eq(x.system[1], { type: "text", text: b, cache_control: { type: "ephemeral" } });
+    assert(!PLAYBOOKS.some((q) => q.id !== p.id && x.system[1].text.startsWith(`PLAYBOOK: ${q.label}`)), `${p.id}: only its own playbook`);
+    sizes.push(b.length);
+  }
+  const price = ((BRAND.claude as any).price_usd_per_mtok ?? {})[SETUP_MODEL] as number[];
+  const avg = sizes.reduce((a, n) => a + n, 0) / sizes.length, max = Math.max(...sizes), tok = (n: number) => Math.round(n / 4);
+  // one setup ~31 model calls, 3 of them cold (cache write): the block is read from the cache on the others
+  const perSetup = (n: number) => (28 * tok(n) * price[2] + 3 * tok(n) * price[3]) / 1e6;
+  console.log(`playbook block: system prompt ${plain.system[0].text.length} chars (~${tok(plain.system[0].text.length)} tokens); playbook avg ${Math.round(avg)} chars (~${tok(avg)} tokens), max ${max} (~${tok(max)}); ` +
+    `extra per setup ~$${perSetup(avg).toFixed(4)} avg, ~$${perSetup(max).toFixed(4)} max; if it rode in the STATE message instead: ~$${(31 * tok(avg) * price[0] / 1e6).toFixed(4)}`);
+  assert(perSetup(max) < 0.02, "a playbook adds under 2 cents to a setup");
 });

@@ -24,6 +24,8 @@ export interface Snapshot {
   business_name: string;
   plan_code: string | null;
   texting_on: boolean;
+  /** the conversation's playbook makes urgent words optional and the tenant schema accepts an empty list (setup_account.ts) */
+  allow_empty_urgency?: boolean;
 }
 
 export const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
@@ -356,6 +358,7 @@ export function topicToData(topic: Topic, td: Json, s: Snapshot): Converted {
     }
     case "emergency": {
       const kw = strList(td.keywords, 41, 61);
+      if (!kw.length && s.allow_empty_urgency && Array.isArray(td.keywords) && td.keywords.length === 0) return { ok: true, patch: { emergency: { keywords: [] } } };
       if (!kw.length) return fail("Add at least one emergency word.");
       if (kw.length > 40 || kw.some((k) => k.length > 60)) return fail("invalid_setting:emergency.keywords (up to 40 words, each up to 60 characters)");
       return { ok: true, patch: { emergency: { keywords: kw } } };
@@ -621,8 +624,9 @@ export function cardFor(topic: Topic, patch: Record<string, Json>, s: Snapshot, 
     }
     case "on_call": fields = [f("on_call_number", "On-call number", "phone", patch.on_call_number,
       patch.on_call_number ? fmtPhone(patch.on_call_number) : "None: urgent calls become messages")]; break;
-    case "emergency": fields = [f("keywords", "Emergency words", "list", patch.emergency.keywords, patch.emergency.keywords.join(", "))];
-      n = n ?? "If a caller says one, you’re alerted right away (and anyone in danger is told to call 911 first).";
+    case "emergency": fields = [f("keywords", "Emergency words", "list", patch.emergency.keywords, patch.emergency.keywords.join(", ") || "None: no words count as urgent")];
+      n = n ?? (patch.emergency.keywords.length ? "If a caller says one, you’re alerted right away (and anyone in danger is told to call 911 first)."
+        : "You can add words later. Anyone in danger is still told to call 911 first.");
       break;
     case "calendar": fields = [patch.booking_mode === "messages_only"
       ? f("booking_mode", "Calendar", "choice", "messages_only", "No calendar: take messages only")

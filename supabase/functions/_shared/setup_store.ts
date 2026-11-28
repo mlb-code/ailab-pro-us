@@ -1,5 +1,6 @@
 // Data access for the setup assistant, behind two interfaces:
 //   SetupStore -> the conversation store: RestSetupStore calls the service-role RPCs of 20261201100000_us_setup_agent.sql
+//                 (and setup_agent_set_playbook of 20261201100300_us_setup_agent_playbooks.sql)
 //                 (the rules live in SQL: ownership, lock, idempotency, limits, budget); MemorySetupStore mirrors them for the
 //                 Deno tests (supabase/tests/setup_agent_test.sql proves the SQL itself).
 //   UserDb     -> everything about settings, AS THE CUSTOMER (their JWT, so RLS and the RPCs' own checks apply): the checklist
@@ -14,7 +15,10 @@ export interface StoredMessage { id: string | number; seq: number; role: "user" 
 export interface ProposalSummary { id: string; topic: string; item_key: string; status: string; shown_seq: number; error?: string | null }
 export interface PendingProposal { id: string; topic: string; item_key: string; data: Record<string, any>; base_hash: string; shown_seq: number }
 export interface OpenResult {
-  conversation: { id: string; status: "active" | "complete"; topic: string | null; state: Record<string, any>; turns: number };
+  conversation: { id: string; status: "active" | "complete"; topic: string | null; state: Record<string, any>; turns: number;
+    /** the conversation's playbook (20261201100300): null = not chosen yet, "legacy" = a conversation from before playbooks
+     *  (today's wording); absent = the column does not exist yet (treated as legacy) */
+    playbook?: string | null; playbook_source?: string | null; excluded_audience?: string | null };
   client: { id: string; status: string; business_name: string | null };
   golive: { client_status: string; has_number: boolean; sim_status: string | null; number_status: string | null };
   messages: StoredMessage[];
@@ -43,7 +47,12 @@ export interface SetupStore {
   finish(conversationId: string, lock: string, turn: TurnOut): Promise<{ messages: Array<{ id: string | number; seq: number; created_at: string }> }>;
   decide(conversationId: string, lock: string, proposalId: string, status: "confirmed" | "failed" | "superseded", error: string | null, seq: number | null): Promise<void>;
   alert(userId: string, kind: "budget" | "auth" | "request" | "down", detail: string): Promise<void>;
+  /** Choose the conversation's playbook once (one correction allowed), or stop it for an excluded audience (final; logs an
+   *  admin event and e-mail). Lock holder only. Throws DbError("playbook_final") when the rules refuse it. */
+  setPlaybook(conversationId: string, lock: string, choice: PlaybookChoice): Promise<{ playbook: string | null; source: string | null; excluded: string | null }>;
 }
+export type PlaybookSource = "signup_niche" | "business_name" | "opening_question" | "fallback" | "correction";
+export interface PlaybookChoice { playbook: string | null; source: PlaybookSource; excluded: string | null }
 
 // ------------------------------------------------------------------ PostgREST (deployed function)
 export class RestSetupStore extends RestStore implements SetupStore {
@@ -66,6 +75,10 @@ export class RestSetupStore extends RestStore implements SetupStore {
     await this.rpc("setup_agent_decide", { p_conversation: conversationId, p_lock: lock, p_proposal: proposalId, p_status: status, p_error: error, p_seq: seq });
   }
   async alert(userId: string, kind: string, detail: string) { await this.rpc("setup_agent_alert", { p_user: userId, p_kind: kind, p_detail: detail }); }
+  setPlaybook(conversationId: string, lock: string, ch: PlaybookChoice) {
+    return this.rpc<{ playbook: string | null; source: string | null; excluded: string | null }>("setup_agent_set_playbook",
+      { p_conversation: conversationId, p_lock: lock, p_playbook: ch.playbook, p_source: ch.source, p_excluded: ch.excluded });
+  }
 }
 
 // ------------------------------------------------------------------ the customer's own access
@@ -196,6 +209,7 @@ export class MemorySetupStore implements SetupStore {
   proposals = new Map<string, any>();
   settings = { enabled: true, budget_usd: 30, paused_until: null as string | null };
   alerts: Array<{ user: string; kind: string; detail: string }> = [];
+  events: Array<{ user: string; type: string; payload: any }> = [];   // private.log_event rows the RPCs write (admin-visible)
   clock: () => number = () => Date.now();
   constructor(private world: MemoryWorld) {}
   private client(uid: string) {
@@ -214,12 +228,14 @@ export class MemorySetupStore implements SetupStore {
     if (!cl) return Promise.reject(new DbError("not_a_plan_client"));
     let cv = [...this.convs.values()].find((c) => c.client_id === cl.id);
     if (!cv) {
-      cv = { id: crypto.randomUUID(), client_id: cl.id, user_id: userId, status: "active", topic: null, state: {}, turns: 0, lock_until: 0, lock_token: null };
+      cv = { id: crypto.randomUUID(), client_id: cl.id, user_id: userId, status: "active", topic: null, state: {}, turns: 0, lock_until: 0, lock_token: null,
+        playbook: null, playbook_source: null, excluded_audience: null };
       this.convs.set(cv.id, cv);
     }
     const t = [...this.world.tenants.values()].find((x) => x.client_id === cl.id);
     return Promise.resolve(structuredClone({
-      conversation: { id: cv.id, status: cv.status, topic: cv.topic, state: cv.state, turns: cv.turns },
+      conversation: { id: cv.id, status: cv.status, topic: cv.topic, state: cv.state, turns: cv.turns,
+        ...("playbook" in cv ? { playbook: cv.playbook, playbook_source: cv.playbook_source, excluded_audience: cv.excluded_audience } : {}) },
       client: { id: cl.id, status: cl.status, business_name: cl.business_name },
       golive: { client_status: cl.status, has_number: !!t?.twilio_number, sim_status: this.world.golive.get(cl.id) ?? null, number_status: null },
       messages: this.msgsOf(cv.id).slice(-200).map(this.pub),
@@ -328,5 +344,26 @@ export class MemorySetupStore implements SetupStore {
     this.alerts.push({ user, kind, detail });
     if (kind !== "down") this.settings.paused_until = new Date(this.clock() + 3600000).toISOString();
     return Promise.resolve();
+  }
+  /** Mirror of public.setup_agent_set_playbook: chosen once, one correction, an exclusion is final and logged for the admin. */
+  setPlaybook(cid: string, lock: string, ch: PlaybookChoice) {
+    try {
+      const cv = this.held(cid, lock);
+      const id = /^[a-z_]{2,40}$/;
+      if (!["signup_niche", "business_name", "opening_question", "fallback", "correction"].includes(ch.source)) throw new DbError("bad_input");
+      if (cv.excluded_audience || cv.playbook === "legacy" || !("playbook" in cv)) throw new DbError("playbook_final");
+      if (ch.excluded !== null) {
+        if (!id.test(ch.excluded)) throw new DbError("bad_input");
+        const from = cv.playbook;
+        cv.excluded_audience = ch.excluded;
+        this.events.push({ user: cv.user_id, type: "setup_agent_excluded", payload: { audience: ch.excluded, source: ch.source, playbook: from } });
+        this.alerts.push({ user: cv.user_id, kind: "excluded", detail: ch.excluded });
+      } else {
+        if (!ch.playbook || !id.test(ch.playbook) || ch.playbook === "legacy") throw new DbError("bad_input");
+        if (ch.source === "correction" ? !cv.playbook || cv.playbook_source === "correction" : cv.playbook !== null) throw new DbError("playbook_final");
+        cv.playbook = ch.playbook; cv.playbook_source = ch.source;
+      }
+      return Promise.resolve({ playbook: cv.playbook, source: cv.playbook_source, excluded: cv.excluded_audience });
+    } catch (e) { return Promise.reject(e); }
   }
 }
