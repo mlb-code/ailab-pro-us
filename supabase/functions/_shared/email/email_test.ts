@@ -596,10 +596,9 @@ Deno.test("FirstRing sign-up mails: trial / paid welcome to the customer, Hebrew
       "goes live on its own", "Cancel anytime in your portal (Billing) before December 10, 2026 and you pay nothing.", "Paddle"], `trial_welcome (${st})`);
     assert(on === !/checklist/i.test(t.text + t.html), `trial_welcome (${st}): the checklist is named only with the assistant off`);
     assert(t.html.includes(`href="${SITE}/start/#onboarding"`) && t.html.includes(">Finish my setup</a>"), `trial_welcome (${st}): one button, the Setup tab`);
-    // "short": under 170 words with the checklist wording (as before); the assistant wording is longer (179 words on 2026-11-28),
-    // so it gets its own bound until the owner decides whether to trim that copy
+    // "short": under 170 words in both states (the house rule; the assistant wording was trimmed from 179 to 169 words on 2026-11-28)
     const words = t.text.split(/\s+/).length;
-    assert(!/SMS|text message|guarantee/i.test(t.text) && words < (on ? 190 : 170), `trial_welcome (${st}): short (${words} words), no SMS / guarantee claims`);
+    assert(!/SMS|text message|guarantee/i.test(t.text) && words < 170, `trial_welcome (${st}): short (${words} words), no SMS / guarantee claims`);
     const p = rb("plan_welcome", s.plan_welcome.ctx);
     eq(p.subject, `Your ${pro.product} ${pro.name} plan has started`);
     has(p, [`Monthly: ${usd(pro.monthly_cents)}/mo`, `Included: ${pro.included_usage.voice_minutes} minutes of calls a month`, "Next charge: December 26, 2026",
