@@ -67,15 +67,26 @@ export function replayModel(dir: URL = new URL("./fixtures/replays/", import.met
   };
 }
 
-const SDK_SPEC = "npm:@anthropic-ai/sdk@0.130.0";
+// deno-lint-ignore no-explicit-any
+type SdkLoader = () => Promise<{ default: any }>;
+// A LITERAL specifier: the hosted Supabase bundle only carries npm packages it can see statically (live test 2026-11-28: with a
+// variable specifier every call failed with "Could not find constraint '@anthropic-ai/sdk@0.130.0' in the list of packages").
+// Still lazy (inside a function), so offline tests never resolve or download the SDK. Same pinned SDK as setup_model.ts.
+const loadSdk: SdkLoader = () => import("npm:@anthropic-ai/sdk@0.130.0");
 
-export function liveModel(): QuoteModel {
+/** Thrown when the SDK cannot be loaded; the message (no payload, no PII) reaches the function log via errorReply. */
+export function sdkLoadError(e: unknown): Error {
+  const why = (e instanceof Error ? e.message : String(e ?? "unknown")).replace(/\s+/g, " ").slice(0, 200);
+  return new Error("claude_sdk_load_failed: " + why);
+}
+
+export function liveModel(load: SdkLoader = loadSdk): QuoteModel {
   return {
     mode: "live",
     async complete(req) {
-      // Built at runtime so offline tests never resolve/download the SDK.
-      const spec = SDK_SPEC;
-      const { default: Anthropic } = await import(spec);
+      // deno-lint-ignore no-explicit-any
+      let Anthropic: any;
+      try { ({ default: Anthropic } = await load()); } catch (e) { throw sdkLoadError(e); }
       const client = new Anthropic();
       const model = QUOTE_MODEL;
       // deno-lint-ignore no-explicit-any
