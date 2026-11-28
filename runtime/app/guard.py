@@ -363,19 +363,94 @@ def keyword_hit(text: str, keywords: list[str] | tuple[str, ...]) -> str | None:
     return None
 
 
+# ---- the 911 line, "present danger" mode (2026-11-28; tenant config `emergency.life_safety`) ---------------------------
+# The word-based detector above is right for trades: a caller who says "smoke" to an HVAC company has an emergency until
+# proven otherwise. For a salon ("do you do smoky eye makeup?") or an insurance agency ("we had a fire last month, I need
+# to file a claim") the same words are ordinary business. In this mode the 911 line is said only when the caller describes
+# danger happening NOW, to them or someone present. Deterministic, in four steps (`present_danger`):
+#   1. everyday compounds that only contain a hazard word are taken out ("smoky eye", "fire damage", "fire pit", "can I smoke");
+#   2. a HAZARD must remain: the word-based fire / smoke / gas / sparks patterns, a fire that is burning ("on fire",
+#      "caught fire"), an alarm going off, a person in medical danger ("collapsed", "not breathing"), or violence in
+#      progress ("has a gun", "is breaking in");
+#   3. NOW markers ("is on fire", "I smell", "there's smoke", "right now", "going off", "hurry") and NOT-NOW markers (a past
+#      time or past tense, a claim / policy / quote, a question about a service, "what if") are read from the whole turn;
+#   4. the line is withheld only when there is a NOT-NOW marker and no NOW marker. A hazard with neither, or with both, gets
+#      the 911 line: when it is unclear whether the danger is current, the caller hears it.
+# Known limits are listed in the internal design note; the model's own hard rule ("Danger: please call 911") is the second net.
+PD_BENIGN = re.compile(
+    r"\b(smok(?:y|ey) (?:eyes?|look|make-?up|flavou?r|quartz|tones?)|smoked \w+|"
+    r"smoke (?:bombs?|machines?|effects?|free|damage|shops?|breaks?|detectors? (?:install\w*|inspections?|replacement))|"
+    r"(?:can|may|could|to|not|don'?t|doesn'?t|do|does|you|i|we|they|guests?|tenants?|people|clients?|customers?) smoke|"
+    r"(?:no|non)[- ]?smoking|smoking (?:allowed|area|policy|rooms?|section|permitted)|"
+    r"fire ?(?:pits?|places?|wood|works?|insurance|damage|loss(?:es)?|claims?|polic(?:y|ies)|coverage|safety|drills?|"
+    r"extinguishers?|departments?|marshal|codes?|doors?|escapes?|sales?|hydrants?|"
+    r"alarm (?:install\w*|inspections?|systems?|test\w*))|"
+    r"gas (?:stations?|bills?|grills?|ranges?|stoves?|lines?|compan(?:y|ies)|mileage|fireplaces?|prices?|money|cards?|"
+    r"leak (?:detection|insurance|coverage)))\b", re.I)
+PD_FIRE = re.compile(
+    r"\b(on fire|in flames|(?:caught|catching|catches) (?:on )?fire|burning down|fire (?:is|has) (?:spreading|started)|"
+    r"a fire (?:just )?(?:broke out|started)|(?:fire|smoke|co|carbon monoxide) alarms? (?:is |are |keeps? )?(?:going off|sounding|blaring))\b", re.I)
+_PD_WHO = (r"(?:he|she|they|someone|somebody|man|woman|person|customer|client|guy|lady|kid|child|baby|mom|mother|dad|father|"
+           r"husband|wife|son|daughter|friend|co-?worker|boss|grand\w+|i|we)")
+PD_PERSON = re.compile(
+    rf"\b({_PD_WHO} (?:has |have |just |is |are |'s )?(?:collapsed|passed out|fainted)|unconscious|unresponsive|"
+    r"(?:not|isn'?t|stopped|can'?t|cannot) breath\w*|chok(?:ing|es)|(?:having|has) a (?:heart attack|stroke|seizure)|overdos\w+|"
+    r"bleeding (?:badly|heavily|a lot|out|everywhere)|won'?t wake up|(?:has|have|with|pulled) a (?:gun|knife|weapon)|"
+    r"active shooter|shots? fired|shooting at (?:us|me|people|him|her|them)|"
+    r"(?:is|are|'s|'re) (?:attacking|stabbing|threatening|breaking in|trying to break in|robbing)|"
+    r"being (?:robbed|attacked|assaulted|stabbed|shot|threatened)|suicid\w+|kill (?:myself|himself|herself|themselves))\b", re.I)
+PD_NOW = re.compile(
+    r"\b(right now|as we speak|at the moment|currently|this (?:minute|second|instant)|just now|"
+    r"(?:just|suddenly) (?:started|caught|happened|broke out|collapsed)|hurry|emergency|911|help (?:me|us)|send help|"
+    r"(?:is|'s|are|'re|i'm|we're|it's) (?:\w+ ){0,3}?(?:on fire|burning|smoking|sparking|coming|pouring|filling|spreading|"
+    r"leaking|going off|sounding|bleeding|choking|not breathing|unconscious|unresponsive)|"
+    r"(?<!if )there(?:'s| is| are) (?:a |some |so much )?(?:fire|smoke|flames|gas|sparks)|"
+    r"(?:i|we) (?:can |still |think i |think we )?smell|(?:smells?|smelling) (?:like |of )?(?:gas|smoke|burning)|"
+    r"still (?:on fire|burning|smoking|smell\w*)|huele a gas|hay (?:fuego|humo|un incendio))\b", re.I)
+_PD_DAY = r"(?:night|week|weekend|month|year|time|spring|summer|fall|autumn|winter|(?:mon|tues|wednes|thurs|fri|satur|sun)day)"
+PD_NOT_NOW = re.compile(
+    rf"\b(last {_PD_DAY}|yesterday|\w+ (?:days?|weeks?|months?|years?) (?:ago|back)|a while (?:ago|back)|"
+    r"the other (?:day|night|week)|earlier this (?:week|month|year)|back in|in (?:19|20)\d\d|previously|"
+    r"(?:we|i|they|he|she|there|it|my \w+|our \w+) (?:had|was|were)|had (?:a|an|some|the)|used to|"
+    r"after (?:the|a|an|our|my)|since (?:the|our|my)|because of (?:the|a)|from (?:the|a) (?:fire|smoke|flood|leak)|"
+    r"claims?|deductibles?|adjusters?|polic(?:y|ies)|coverage|covered|quotes?|estimates?|insur\w+|restoration|inspections?|"
+    r"do you (?:do|offer|have|cover|sell|carry|handle|provide|clean|repair|install|use|take|work)|"
+    r"can you (?:do|offer|cover|install|clean|repair|give me a)|how much|what if|in case(?: of)?|"
+    r"if (?:there(?:'s| is| was| were)|we|i|my|the|a|it|someone)|would (?:it|that|you|i|we)|"
+    r"interested in|looking for|asking about|question about|wondering)\b", re.I)
+
+
+def life_safety_mode(cfg: TenantConfig) -> str:
+    """'words' | 'present_danger': the tenant's `emergency.life_safety`, else by account type (general = present_danger)."""
+    return cfg.emergency.life_safety or ("present_danger" if is_general(cfg) else "words")
+
+
+def present_danger(text: str) -> bool:
+    """Whether the caller describes danger happening now (the four steps above)."""
+    t = PD_BENIGN.sub(" ", text or "")
+    hazard = (LIFE_SAFETY.search(t) or (SMOKE.search(t) and not SMOKE_NOT_EMERGENCY.search(t)) or PD_FIRE.search(t)
+              or PD_PERSON.search(t))
+    if not hazard:
+        return False
+    return bool(PD_NOW.search(t)) or not PD_NOT_NOW.search(t)
+
+
 def detect_emergency(text: str, cfg: TenantConfig) -> str | None:
     """'life_safety' | 'urgent' | None. Jokes and detector chirps/batteries do not count.
 
-    The 911 line for danger to life (fire, smoke, gas, sparks) runs for every account. "urgent" = the built-in trade
+    The 911 line for danger to life runs for every account and cannot be switched off; `emergency.life_safety` only
+    chooses when it is said (`life_safety_mode`): on fire / smoke / gas / sparks wording, or only on danger happening
+    now. "urgent" = the built-in trade
     situations (flooding, a burst pipe, no heat with someone vulnerable; home services and real estate, as always) or one
     of the tenant's own urgent words. A general account has only its own words: with none configured it has no urgent
     path at all."""
     t = text or ""
     if NOT_REAL.search(NEGATED_JOKE.sub(" ", t)) and not SERIOUS.search(t):
         return None
-    if LIFE_SAFETY.search(t):
-        return "life_safety"
-    if SMOKE.search(t) and not SMOKE_NOT_EMERGENCY.search(t):
+    if life_safety_mode(cfg) == "present_danger":
+        if present_danger(t):
+            return "life_safety"
+    elif LIFE_SAFETY.search(t) or (SMOKE.search(t) and not SMOKE_NOT_EMERGENCY.search(t)):
         return "life_safety"
     if not is_general(cfg) and (URGENT.search(t) or (NO_HEAT.search(t) and VULNERABLE.search(t))):
         return "urgent"

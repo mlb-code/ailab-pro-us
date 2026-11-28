@@ -308,3 +308,23 @@ def test_profession_rules_are_checked_only_where_configured(demo_raw):
     assert [r.id for r in guard.profession_rules(realty)] == ["lending"]
     assert guard.check_reply("It's a good neighborhood.", realty, "sms").text == guard.FAIR_HOUSING_TEXT
     assert guard.check_reply("You're pre-approved.", realty, "sms").text == guard.PROFESSION_RULES["lending"].fallback
+
+
+def test_911_line_present_danger_mode(demo_raw):
+    words = load_record(demo_raw).config
+    general = patched(demo_raw, business={"niche": "general"}, emergency={"keywords": [], "dial": None})
+    chosen = patched(demo_raw, emergency={"life_safety": "present_danger"})
+    back = patched(demo_raw, business={"niche": "general"}, emergency={"life_safety": "words"})
+    assert [guard.life_safety_mode(c) for c in (words, general, chosen, back)] == ["words", "present_danger", "present_danger", "words"]
+    for text, now in (("my kitchen is on fire", True), ("I smell gas right now", True), ("someone collapsed", True), ("smoke", True),
+                      ("the shop caught fire", True), ("he is not breathing", True),
+                      ("we had a fire in the kitchen last month", False), ("do you do smoky eye makeup?", False),
+                      ("I need to file a claim for fire damage", False), ("what if there is a fire?", False), ("hello", False),
+                      ("the smoke detector is chirping", False), (None, False)):
+        assert guard.present_danger(text) is now, text
+        for cfg in (general, chosen):
+            assert (guard.detect_emergency(text, cfg) == "life_safety") is now, text
+    assert guard.detect_emergency("we had a fire in the kitchen last month", words) == "life_safety"
+    assert guard.detect_emergency("we had a fire in the kitchen last month", back) == "life_safety"
+    assert guard.detect_emergency("there is smoke", back) == "life_safety"
+    assert guard.detect_emergency("the basement is flooding", chosen) == "urgent"   # a trade in this mode keeps its urgent situations

@@ -45,11 +45,13 @@ Account types (`business.niche`): `home_services`, `real_estate`, and `general` 
 receptionist (a salon, a bookkeeper, a photographer, an insurance agency...). A general account gets a neutral script built from its
 own settings (`brain._general_voice_prompt`): the business name and `business.trade`, appointment types or messages only
 (`booking.enabled`), a ZIP and an address only when appointments are at the customer's place (`booking.location_mode`; `auto` = only
-with a service area), no built-in trade urgency (its own `emergency.keywords` only; an empty list = no urgent path; the 911 line for
-danger to life runs for everyone), neutral fixed sentences (`guard.wording`) and neutral owner e-mails (`notify.templates.labels`).
+with a service area), no built-in trade urgency (its own `emergency.keywords` only; an empty list = no urgent path), neutral fixed sentences (`guard.wording`) and neutral owner e-mails (`notify.templates.labels`).
 `guard.rules` switches on profession rules for any account type (`guard.PROFESSION_RULES`: `fair_housing`, `lending`, `insurance`,
 `tax_financial`): one prompt line, a check on every reply, and a fixed "a licensed person will call you back" sentence. Urgent words
-are matched as whole words (`guard.keyword_hit`). Tests: `tests/test_general_account.py`, scenarios 70-82. Deploy the runtime before
+are matched as whole words (`guard.keyword_hit`). The 911 line for danger to life runs for every account and cannot be switched
+off; `emergency.life_safety` chooses when it is said: `words` (fire / smoke / gas wording; the default for home services and real
+estate) or `present_danger` (only danger happening now, `guard.present_danger`; the default for a general account, so "smoky eye
+makeup" or "we had a fire last month" do not trigger it). Tests: `tests/test_general_account.py`, scenarios 70-84. Deploy the runtime before
 any stored config uses `general`, `booking.location_mode` or `guard.rules`: an older runtime rejects unknown fields (safe mode).
 Invalid tenant config = safe mode (`app/voice_safe.py`): polite sentence + name/number message, SMS text-back, minimal SMS replies
 (STOP/HELP still work), event `tenant_config_invalid` + Hebrew admin alert once a day; `/health/deep` lists `tenants_invalid`.

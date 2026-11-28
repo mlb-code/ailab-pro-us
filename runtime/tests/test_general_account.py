@@ -590,3 +590,67 @@ def test_golive_live_ai_script_is_neutral_and_passes_on_the_mock(slug, tmp_path)
     model = LLMClient(harness.sim_settings(tmp_path), mode="mock")
     rep = golive.live_ai_check(raw(slug), rec, MON_10, model=model, settings=harness.sim_settings(tmp_path), env={})
     assert rep["status"] == "passed", rep["problems"]
+
+
+# --- the 911 line: word-based (trades) or present danger only (general), per tenant (emergency.life_safety) ---------------
+
+DANGER_NOW = [
+    "my kitchen is on fire", "I smell gas in the house right now", "someone collapsed", "the salon is on fire",
+    "there's smoke coming from the dryer", "there is a fire in the building", "my stove just caught fire",
+    "the carbon monoxide alarm is going off", "I think I smell gas", "my husband is not breathing", "a customer just passed out",
+    "he has a gun", "someone is breaking in", "help me there is a fire in the building", "there's smoke everywhere",
+    "we had a fire last month and now I smell gas",          # past and present together: the present wins
+    "I need to file a claim, my house is on fire right now",
+    "smoke",                                                   # a bare hazard word with no context: unclear, so the line is said
+    "huele a gas",
+]
+NOT_DANGER = [
+    "Do you do smoky eye makeup?", "we had a fire in the kitchen last month", "I need to file a claim for fire damage",
+    "I want to check on my claim, we had a fire in the kitchen last month", "there was a gas leak at my rental two weeks ago, am I covered",
+    "my house caught fire in 2019", "do you cover smoke damage?", "I want a quote for fire insurance",
+    "what if there is a fire in the building, am I covered?", "our basement flooded last week and I want to file a claim",
+    "a pipe burst yesterday and the adjuster has not called", "someone broke into my house last night and I need to file a claim",
+    "my car was broken into last week", "do you install carbon monoxide detectors?", "can I smoke in the rental?",
+    "I smoke, is that a problem for life insurance?", "I'd like a fire pit photo shoot", "who is shooting our wedding?",
+    "my dad collapsed last year and I need to update the policy", "I had a heart attack last year", "can we use smoke bombs in the photos?",
+    "the smoke detector is chirping", "just kidding about the fire", "I'd like to book a haircut",
+]
+
+
+@pytest.mark.parametrize("slug", GENERAL)
+def test_general_tenant_says_the_911_line_only_for_danger_happening_now(slug):
+    for cfg in (cfg_of(slug), cfg_of(slug, emergency={"keywords": [], "dial": None}),
+                cfg_of(slug, emergency={"keywords": ["server down", "fire"], "dial": None, "life_safety": "present_danger"})):
+        assert guard.life_safety_mode(cfg) == "present_danger"
+        for text in DANGER_NOW:
+            assert guard.detect_emergency(text, cfg) == "life_safety", text
+        for text in NOT_DANGER:
+            assert guard.detect_emergency(text, cfg) != "life_safety", text
+
+
+def test_911_mode_is_a_setting_per_tenant_and_trades_keep_the_word_based_one(tmp_path):
+    hvac, realty = cfg_of("demo-hvac"), cfg_of("demo-realty")
+    assert guard.life_safety_mode(hvac) == guard.life_safety_mode(realty) == "words"
+    for cfg in (hvac, realty):  # as always: the wording alone is enough
+        for text in ("we had a fire in the kitchen last month", "there was smoke yesterday", "Do you do smoky eye makeup?", "I smell gas"):
+            assert guard.detect_emergency(text, cfg) == "life_safety", text
+    # a general pool-service / restoration business may choose the word-based mode; a trade may choose present danger
+    pool = cfg_of("demo-groomer", emergency={"keywords": [], "dial": None, "life_safety": "words"})
+    assert guard.detect_emergency("we had a fire in the kitchen last month", pool) == "life_safety"
+    careful = cfg_of("demo-hvac", emergency={"keywords": ["gas smell"], "dial": None, "life_safety": "present_danger"})
+    assert guard.detect_emergency("we had a fire in the kitchen last month", careful) is None
+    assert guard.detect_emergency("my furnace is on fire", careful) == "life_safety"
+    assert guard.detect_emergency("the basement is flooding", careful) == "urgent"       # the trade's urgent situations stay
+    # there is no value that switches the line off
+    for bad in ("off", "none", "never", False, ""):
+        with pytest.raises(TenantConfigError):
+            cfg_of("demo-salon", emergency={"keywords": [], "dial": None, "life_safety": bad})
+    schema = json.loads(SCHEMA_PATH.read_text())["$defs"]["Emergency"]["properties"]["life_safety"]
+    assert {"words", "present_danger"} == {v for alt in schema["anyOf"] for v in alt.get("enum", [])}
+    # in the engine: an insurance claim about a past fire is a normal call; a fire now gets the line and the owner alert
+    eng, t = engine(tmp_path, "demo-insurance")
+    r = eng.handle(t, "voice", harness.CALLER, "We had a fire in the kitchen last month and I want to check on my claim", "c1", MON_10)
+    assert "life_safety" not in r.guard and "911" not in r.reply and not any(a.get("kind") == "urgent" for a in r.actions)
+    assert r.outcome != "emergency"
+    r = eng.handle(t, "voice", harness.CALLER, "my kitchen is on fire", "c2", MON_10)
+    assert r.reply.startswith(guard.LIFE_SAFETY_TEXT) and any(a.get("kind") == "urgent" for a in r.actions) and eng.llm.calls <= 3

@@ -172,6 +172,14 @@ class Emergency(_Strict):
     # (guard.keyword_hit), not as substrings.
     keywords: list[str] = Field(default_factory=list, max_length=40)
     dial: E164 | None = None
+    # When the 911 line is said (it can never be switched off). "words" = on fire / smoke / gas / sparks wording, as home
+    # services and real estate always had. "present_danger" = only when the caller describes danger happening now (to
+    # them or someone present), so "smoky eye makeup" or "we had a fire last month" at a salon or an insurance agency do
+    # not trigger it. Absent / null = by account type: words for home_services and real_estate, present_danger for general.
+    life_safety: Literal["words", "present_danger"] | None = Field(
+        default=None, description="When the 911 line is said: words (fire / smoke / gas wording) or present_danger (only "
+                                  "danger happening now). null = words for home_services and real_estate, present_danger "
+                                  "for general. The 911 line itself cannot be switched off")
 
 
 class Handoff(_Strict):

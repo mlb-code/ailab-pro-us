@@ -431,6 +431,23 @@
           ],
           "default": null,
           "title": "Dial"
+        },
+        "life_safety": {
+          "anyOf": [
+            {
+              "enum": [
+                "words",
+                "present_danger"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "When the 911 line is said: words (fire / smoke / gas wording) or present_danger (only danger happening now). null = words for home_services and real_estate, present_danger for general. The 911 line itself cannot be switched off",
+          "title": "Life Safety"
         }
       },
       "title": "Emergency",
