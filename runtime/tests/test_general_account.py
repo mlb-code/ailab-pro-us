@@ -458,6 +458,9 @@ def test_take_message_keeps_a_different_call_back_number_next_to_the_caller_id(t
         "summary": "Wedding on June 14 in Austin", "urgency": "normal", "name": "Dana Miller", "job_type": "Wedding photography",
         "address": "9 Elm St", "callback_phone": "(312) 555-0177"})
     assert out == {"ok": True} and c.message["callback_phone"] == "+13125550177" and c.message["address"] is None
+    c3 = eng.convo(t, "voice", harness.CALLER, "c3")   # "outside" in a message is not "outside the service area" here
+    assert eng._execute(t, eng.store.for_tenant(t.id), c3, "voice", MON_10, "no_booking", [], "take_message", {
+        "summary": "Wants an outside ceremony shoot", "urgency": "normal", "name": None, "job_type": None}) == {"ok": True}
     assert c.message["summary"] == "Wedding on June 14 in Austin Call back on +13125550177." and c.contact == harness.CALLER
     assert acts[0]["kind"] == "lead" and c.outcome == "message"
     # the same number, or nothing usable: nothing added; and never for the other account types
@@ -523,6 +526,9 @@ def test_summaries_and_reports_of_a_general_account_use_neutral_labels():
     assert "Appointments booked: 12" in text and "Estimated value of booked appointments: $540 (12 x $45 average appointment)" in text
     assert "Appointments confirmed by the customer: 1" in T.weekly_results("Luna Hair Studio", w, lb)[1]
     assert "can't book appointments right now" in T.calendar_owner("Luna Hair Studio", "google", lb)[1]
+    used = {"kind": "usage_100", "usage_kind": "voice_minutes", "used": 300, "included": 300, "plan_code": "FR_STARTER", "trial": True}
+    assert "It does not book appointments or answer other questions." in T.usage_owner("Luna Hair Studio", used, lb=lb)[1]
+    assert "It does not book visits or answer other questions." in T.usage_owner("Cool Breeze HVAC", used)[1]
     # trades: unchanged rows
     assert "Jobs booked: 12" in T.monthly_roi("Cool Breeze HVAC", r)[1] and "Jobs booked: 2" in T.daily_summary("Cool Breeze HVAC", d)[1]
     assert "can't book jobs right now" in T.calendar_owner("Cool Breeze HVAC", "google")[1]

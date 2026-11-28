@@ -987,8 +987,8 @@ class Engine:
             c.set_outcome("message")
             self._alert(c, actions, "lead", c.message["summary"])
             out = {"ok": True}
-            if c.offered == {} and "outside" in c.message["summary"].lower():
-                out["reason"] = "out_of_area"
+            if c.offered == {} and "outside" in c.message["summary"].lower() and visits_customer(cfg):
+                out["reason"] = "out_of_area"  # never for a general account with no area ("an outside wedding shoot")
             return out
 
         if name == "handoff":

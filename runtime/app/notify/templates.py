@@ -38,6 +38,7 @@ class Labels:
     confirmed: str = "Visits confirmed by the customer"
     moved: str = "Visits moved / cancelled by the customer"
     cannot_book: str = "it can't book jobs right now"
+    visits: str = "visits"
 
 
 TRADE_LABELS = Labels()
@@ -49,7 +50,7 @@ GENERAL_LABELS = Labels(
     value_note="Estimated value uses the average value per booking you set; it is an estimate, not revenue.",
     value_tip="Tip: set your average value per booking in the portal to see the estimated value of booked appointments.",
     confirmed="Appointments confirmed by the customer", moved="Appointments moved / cancelled by the customer",
-    cannot_book="it can't book appointments right now")
+    cannot_book="it can't book appointments right now", visits="appointments")
 
 
 def labels(cfg: Any) -> Labels:
@@ -296,7 +297,8 @@ def upgrade_url(plan_code: str | None = None) -> str:
     return f"{portal_url()}?upgrade={plan_code}#billing" if plan_code else f"{portal_url()}#billing"
 
 
-def usage_owner_plan(business: str, a: dict[str, Any], sms_business: str | None = None) -> tuple[str, str, str, str]:
+def usage_owner_plan(business: str, a: dict[str, Any], sms_business: str | None = None,
+                     lb: Labels = TRADE_LABELS) -> tuple[str, str, str, str]:
     """FirstRing plan clients: minutes only, the upgrade link, never a per-minute charge. Names and minutes come from
     the price book (app.plans); nothing is charged automatically."""
     from .. import plans as plans_mod
@@ -311,7 +313,7 @@ def usage_owner_plan(business: str, a: dict[str, Any], sms_business: str | None 
           f"Need more minutes? Reply to this e-mail and we'll work it out with you. Your usage: {upgrade_url()}")
     message = plans_mod.usage_cap_mode() == "message"
     mm = ("Your receptionist still answers every call, in message mode: it takes the caller's name, number and reason "
-          "and e-mails them to you. It does not book visits or answer other questions.")
+          f"and e-mails them to you. It does not book {lb.visits} or answer other questions.")
     if a.get("trial"):
         subject = f"You've used {pct}% of your free-trial minutes"
         lines = [f"{business} has used {used} of the {inc} minutes included in the free trial."]
@@ -338,10 +340,11 @@ def usage_owner_plan(business: str, a: dict[str, Any], sms_business: str | None 
     return subject, text, html_, sms[:SMS_MAX]
 
 
-def usage_owner(business: str, a: dict[str, Any], sms_business: str | None = None) -> tuple[str, str, str, str]:
+def usage_owner(business: str, a: dict[str, Any], sms_business: str | None = None,
+                lb: Labels = TRADE_LABELS) -> tuple[str, str, str, str]:
     """`sms_business` = the tenant's SMS display name (`sms_business_name`); the e-mail keeps `business`."""
     if a.get("plan_code"):
-        return usage_owner_plan(business, a, sms_business)
+        return usage_owner_plan(business, a, sms_business, lb)
     pct = 100 if a["kind"] == "usage_100" else 80
     what = KIND_EN.get(a["usage_kind"], a["usage_kind"])
     block = pricebook_item("ADD-USAGE")
