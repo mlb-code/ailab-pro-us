@@ -215,7 +215,8 @@ Deno.test(`[${WIRE}] excluded: a dental office (name) is stopped at once, a pers
   const t = shop("Smile Bright Dental");
   const model = scriptedSetupModel([]);
   let r = await send(t, model, { type: "resume" });
-  assert(lastText(r).startsWith(EXCLUDED_SAY), lastText(r));
+  assert(lastText(r).startsWith("From your business name, it looks like your office is one we can't set up yet. We don't set up the receptionist for medical"), lastText(r));
+  assert(lastText(r).endsWith(EXCLUDED_SAY.replace(/^Thanks for telling me\.\s*/, "")), "then the index's sentence");
   assert(!/receptionist book/.test(lastText(r)), "no setup question");
   eq(blocks(r, "notice").map((b: any) => b.kind), ["ok"], "sent to our team");
   eq(r.body.composer, { enabled: false, hint: "Our team will contact you", quick_replies: [] });

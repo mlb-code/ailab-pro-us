@@ -588,7 +588,8 @@ async function exclude(c: Ctx, audience: string, source: PlaybookSource) {
   c.state.excluded = audience; c.state.asking_kind = null; c.state.last_card = null; c.state.offered = null; c.state.drafts = {};
   c.pb = null; c.pbMode = "chosen"; c.quick = []; c.hint = null;
   log(c, "setup_excluded", { audience, source });
-  c.text.push(EXCLUDED_SAY);
+  // from the business name the owner told us nothing yet: no "Thanks for telling me"
+  c.text.push(source === "business_name" ? EXCLUDED_SAY.replace(/^Thanks for telling me\.\s*/, "From your business name, it looks like your office is one we can't set up yet. ") : EXCLUDED_SAY);
   await requestHelp(c, `Setup assistant stopped: this looks like ${excludedById(audience)?.label ?? audience}, an audience we don't serve yet. Please contact the owner about their options.`, true);
 }
 function askOpening(c: Ctx, kind: "opening" | "correction", lead = "") {

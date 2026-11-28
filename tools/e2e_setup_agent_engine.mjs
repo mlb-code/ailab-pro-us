@@ -10,7 +10,9 @@
 //     replies, "Edit manually" + forms_saved, Google Calendar OAuth return, the number arriving later (resume), the test call,
 //     the line going live (resume), a model failure + "Try again" with the same client_turn_id, reload, HTTP errors as the
 //     page sees them (403 / 429 / 400), and the server's kill switch: the plain checklist, identical to the flag off.
-//   webkit (wire "json"): first card, typed yes, reload.
+//   chromium (playbooks, 2026-11-28): the opening question for a business name that names no kind of business (a salon:
+//     its playbook, the messages-only sentence, no model call) and the stop for a dental office (composer off, after a reload too).
+//   webkit (wire "json"): the opening question, first card, typed yes, reload.
 // Every request is checked against setup_contract.json Request, every answer against Response / Error.
 //   node tools/e2e_setup_agent_engine.mjs     (own static server on E2E_PORT; needs deno on PATH or DENO=<path>)
 import http from 'node:http';
