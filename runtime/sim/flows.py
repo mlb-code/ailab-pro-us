@@ -105,7 +105,7 @@ def run_flow(sc: dict[str, Any], out, mode: str = "replay", source: str = "mock"
     alert_log: list[dict] = []
     sim = boot(seed=True)
     sim.rt.alert_log = alert_log
-    raw = json.loads((harness.TENANTS_DIR / f"{sc.get('tenant', 'demo-hvac')}.json").read_text())
+    raw = json.loads(harness.tenant_path(sc.get("tenant", "demo-hvac")).read_text())
     tenant = sim.store.upsert_tenant(load_record(deep_merge(raw, sc.get("patch") or {})))
     contact = sc.get("from", harness.CALLER)
     setup = sc.get("setup") or {}

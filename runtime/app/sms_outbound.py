@@ -75,12 +75,13 @@ def confirmation_text(tenant: TenantRecord, booking: dict[str, Any], replies: bo
 
 def reminder_text(tenant: TenantRecord, booking: dict[str, Any], replies: bool = False, lang: str = "en") -> str:
     when = booking.get('label') or booking.get('start')
+    w = guard.wording(tenant.config)  # "visit" / "visita" for home services and real estate (unchanged); "appointment" / "cita" for a general account
     if lang == "es":
         tail = REPLY_LINE_ES if replies else "Escríbanos aquí para cambiarla. Responda PARAR para no recibir más mensajes."
-        return f"{sms_business_name(tenant)}: recordatorio de su visita {when}. {tail}"
+        return f"{sms_business_name(tenant)}: recordatorio de su {w.noun_es} {when}. {tail}"
     if replies:
-        return f"{sms_business_name(tenant)}: reminder of your visit {when}. {REPLY_LINE}"
-    return f"{sms_business_name(tenant)}: reminder of your visit {when}. Reply here to change it. Reply STOP to opt out."  # short: 1 segment with a 44-char SMS name
+        return f"{sms_business_name(tenant)}: reminder of your {w.noun} {when}. {REPLY_LINE}"
+    return f"{sms_business_name(tenant)}: reminder of your {w.noun} {when}. Reply here to change it. Reply STOP to opt out."  # short: 1 segment with a 44-char SMS name
 
 
 def sms_enabled(settings: Any) -> bool:

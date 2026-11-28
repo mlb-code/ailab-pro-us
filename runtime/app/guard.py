@@ -24,10 +24,11 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
+from functools import lru_cache
 from zoneinfo import ZoneInfo
 
 from .area_codes import timezone_for
-from .tenants import DAYS, TenantConfig, sms_business_name
+from .tenants import DAYS, TenantConfig, sms_business_name, visits_customer
 
 # ---- fixed texts (client-facing, US English) -----------------------------------------
 LONG_SMS_TEXT = "Thanks for the details! Could you send a shorter message about what you need help with?"
@@ -47,6 +48,55 @@ SPANISH_TEXT = ("Sorry, I can only help in English right now. "
 SMS_MAX_CHARS = 600
 SMS_REPLY_MAX = 320
 VOICE_MAX_SENTENCES = 2
+ADVICE_TEXT = "A technician will check it when they arrive. If anyone is in danger, please call 911."
+URGENT_DIAL_TEXT = "This sounds urgent. I'm connecting you with our on-call technician now."
+
+
+def is_general(cfg: TenantConfig) -> bool:
+    """A general account (business.niche == "general"): any business that is not a home-service trade or real estate."""
+    return cfg.business.niche == "general"
+
+
+@dataclass(frozen=True)
+class Wording:
+    """The fixed sentences a caller can hear, per kind of account. Home services and real estate keep the sentences
+    they always had (TRADE_WORDING: the constants above, byte for byte); a general account gets neutral ones with no
+    trade words ("technician", "on site", "visit"). `noun` / `noun_es` = what a booking is called."""
+    price: str
+    no_discount: str
+    unbooked: str
+    advice: str
+    urgent_dial: str
+    robot_can: str
+    robot_can_es: str
+    noun: str = "visit"
+    noun_es: str = "visita"
+
+
+TRADE_WORDING = Wording(
+    price=PRICE_TEXT, no_discount=NO_DISCOUNT_TEXT, unbooked=UNBOOKED_TEXT, advice=ADVICE_TEXT,
+    urgent_dial=URGENT_DIAL_TEXT, robot_can="can get you booked or take a message for the team",
+    robot_can_es="puedo agendar su visita o tomar un mensaje para el equipo")
+GENERAL_PRICE_TEXT = "Our team will go over pricing with you directly."
+_GENERAL = dict(
+    price=GENERAL_PRICE_TEXT,
+    no_discount="I'm not able to offer discounts, but our team will go over pricing with you directly.",
+    advice="I can't advise on that, but I can take a message for the team. If anyone is in danger, please call 911.",
+    urgent_dial="This sounds urgent. I'm connecting you with someone from our team now.",
+    noun="appointment", noun_es="cita")
+GENERAL_WORDING = Wording(
+    unbooked="I haven't booked anything yet. Would you like me to check the available times?",
+    robot_can="can book an appointment or take a message for the team",
+    robot_can_es="puedo agendar una cita o tomar un mensaje para el equipo", **_GENERAL)
+GENERAL_WORDING_NO_BOOKING = Wording(
+    unbooked="I haven't booked anything. I can take a message, and the team will get back to you.",
+    robot_can="can take a message for the team", robot_can_es="puedo tomar un mensaje para el equipo", **_GENERAL)
+
+
+def wording(cfg: TenantConfig) -> Wording:
+    if not is_general(cfg):
+        return TRADE_WORDING
+    return GENERAL_WORDING if cfg.booking.enabled else GENERAL_WORDING_NO_BOOKING
 
 # Call disclosure (SA §8 item 2): played first on every AI-answered call, never removable. It says plainly that the
 # caller is speaking with an AI assistant (legal review 2026-11-27, 2.1: "virtual assistant" alone could be a remote
@@ -92,6 +142,19 @@ def spoken_disclosure(greeting_text: str | None, sms: bool) -> tuple[str, str]:
 CONSENT_PROMPT_VERSION = "2026-10-12"
 SMS_CONSENT_Q_VOICE = "Can I text your confirmation and a reminder to the number you're calling from?"
 SMS_CONSENT_Q_SMS = "Can I text you a reminder before the visit? Reply YES or NO."
+
+
+def sms_consent_q(noun: str = "visit", es: bool = False) -> str:
+    """The reminder question by text; `noun` = Wording.noun (or noun_es with es=True). Defaults = the constants."""
+    if es:
+        return f"¿Le envío un recordatorio por texto antes de la {noun}? Responda SÍ o NO."
+    return f"Can I text you a reminder before the {noun}? Reply YES or NO."
+
+
+def consent_yes_sms(noun: str = "visit", es: bool = False) -> str:
+    if es:
+        return f"Perfecto, le enviaremos un recordatorio antes de la {noun}. Responda PARAR para no recibir más mensajes."
+    return f"Great, we'll text you a reminder before the {noun}. Reply STOP to opt out."
 CONSENT_YES_VOICE = "Great, I'll text your confirmation to this number. Anything else I can help with?"
 
 
@@ -102,9 +165,9 @@ def consent_yes_voice(bye: bool = False) -> str:
     return "Great, I'll text your confirmation to this number. " + (CONSENT_BYE if bye else "Anything else I can help with?")
 
 
-def consent_no_voice(label: str | None, bye: bool = False) -> str:
+def consent_no_voice(label: str | None, bye: bool = False, noun: str = "visit") -> str:
     """"No" to texts: the booking stands, so the details are said out loud instead."""
-    head = f"No problem, I won't text you. Your visit is {label}." if label else "No problem, I won't text you."
+    head = f"No problem, I won't text you. Your {noun} is {label}." if label else "No problem, I won't text you."
     return f"{head} {CONSENT_BYE if bye else 'Anything else I can help with?'}"
 CONSENT_YES_SMS = "Great, we'll text you a reminder before the visit. Reply STOP to opt out."
 CONSENT_NO_SMS = "No problem, no reminder texts. Reply here if you need anything."
@@ -119,9 +182,10 @@ START_WORDS = {"START", "UNSTOP", "YES"}
 HELP_WORDS = {"HELP", "INFO"}
 
 
-def robot_answer(business: str) -> str:
-    """"Are you a human / a real person / a robot?": a direct answer, never "virtual assistant" alone."""
-    return f"I'm an AI assistant, not a person. I work for {business} and can get you booked or take a message for the team."
+def robot_answer(business: str, can: str = TRADE_WORDING.robot_can) -> str:
+    """"Are you a human / a real person / a robot?": a direct answer, never "virtual assistant" alone.
+    `can` = Wording.robot_can (what this account's assistant can do: book, or only take a message)."""
+    return f"I'm an AI assistant, not a person. I work for {business} and {can}."
 
 
 def stop_confirmation(business: str, phone: str = "") -> str:
@@ -265,19 +329,132 @@ VULNERABLE = re.compile(r"\b(elderly|baby|infant|newborn|grandm\w+|grandp\w+|oxy
 DANGER_YES = re.compile(r"^\s*(yes|yeah|yep|si|sí)\b|\b(not safe|in danger|real emergency|it'?s real|hurry|getting worse|someone'?s hurt)\b", re.I)
 
 
+@lru_cache(maxsize=2048)
+def _keyword_re(keyword: str) -> re.Pattern[str] | None:
+    """The tenant's urgent word or phrase as a whole-word pattern (2026-11-28; it used to be a substring test, so
+    "leak" fired inside "bleak" and "gas" inside "Vegas"). Nothing may touch the phrase on either side, words may be
+    separated by any spaces or a hyphen, and the LAST word also matches its plural and -ing forms ("leak" -> "leaks",
+    "leaking"; "smoke" -> "smoking"; "drip" -> "dripping"), because that is how a caller reports something happening
+    now. Other endings do not match ("leaked my info", "leakage")."""
+    words = keyword.lower().split()
+    if not words:
+        return None
+    last = words[-1]
+    tail = re.escape(last)
+    if last.isalpha() and len(last) >= 3:
+        if last.endswith("e"):
+            tail = re.escape(last[:-1]) + "(?:e|es|ing)"
+        elif last[-1] in "sxz" or last.endswith(("ch", "sh")):
+            tail += "(?:es|ing)?"
+        else:
+            tail += f"(?:s|{re.escape(last[-1])}?ing)?"
+    body = r"[\s-]+".join([re.escape(w) for w in words[:-1]] + [tail])
+    return re.compile(rf"(?<![\w]){body}(?![\w])", re.I)
+
+
+def keyword_hit(text: str, keywords: list[str] | tuple[str, ...]) -> str | None:
+    """The first of the tenant's urgent words found in `text` as a whole word or phrase (see `_keyword_re`), else None.
+    An empty list never matches: "no urgent words" is a valid choice."""
+    t = text or ""
+    for k in keywords or ():
+        rx = _keyword_re(k) if isinstance(k, str) and k.strip() else None
+        if rx is not None and rx.search(t):
+            return k
+    return None
+
+
+# ---- the 911 line, "present danger" mode (2026-11-28; tenant config `emergency.life_safety`) ---------------------------
+# The word-based detector above is right for trades: a caller who says "smoke" to an HVAC company has an emergency until
+# proven otherwise. For a salon ("do you do smoky eye makeup?") or an insurance agency ("we had a fire last month, I need
+# to file a claim") the same words are ordinary business. In this mode the 911 line is said only when the caller describes
+# danger happening NOW, to them or someone present. Deterministic, in four steps (`present_danger`):
+#   1. everyday compounds that only contain a hazard word are taken out ("smoky eye", "fire damage", "fire pit", "can I smoke");
+#   2. a HAZARD must remain: the word-based fire / smoke / gas / sparks patterns, a fire that is burning ("on fire",
+#      "caught fire"), an alarm going off, a person in medical danger ("collapsed", "not breathing"), or violence in
+#      progress ("has a gun", "is breaking in");
+#   3. NOW markers ("is on fire", "I smell", "there's smoke", "right now", "going off", "hurry") and NOT-NOW markers (a past
+#      time or past tense, a claim / policy / quote, a question about a service, "what if") are read from the whole turn;
+#   4. the line is withheld only when there is a NOT-NOW marker and no NOW marker. A hazard with neither, or with both, gets
+#      the 911 line: when it is unclear whether the danger is current, the caller hears it.
+# Known limits are listed in the internal design note; the model's own hard rule ("Danger: please call 911") is the second net.
+PD_BENIGN = re.compile(
+    r"\b(smok(?:y|ey) (?:eyes?|look|make-?up|flavou?r|quartz|tones?)|smoked \w+|"
+    r"smoke (?:bombs?|machines?|effects?|free|damage|shops?|breaks?|detectors? (?:install\w*|inspections?|replacement))|"
+    r"(?:can|may|could|to|not|don'?t|doesn'?t|do|does|you|i|we|they|guests?|tenants?|people|clients?|customers?) smoke|"
+    r"(?:no|non)[- ]?smoking|smoking (?:allowed|area|policy|rooms?|section|permitted)|"
+    r"fire ?(?:pits?|places?|wood|works?|insurance|damage|loss(?:es)?|claims?|polic(?:y|ies)|coverage|safety|drills?|"
+    r"extinguishers?|departments?|marshal|codes?|doors?|escapes?|sales?|hydrants?|"
+    r"alarm (?:install\w*|inspections?|systems?|test\w*))|"
+    r"gas (?:stations?|bills?|grills?|ranges?|stoves?|lines?|compan(?:y|ies)|mileage|fireplaces?|prices?|money|cards?|"
+    r"leak (?:detection|insurance|coverage)))\b", re.I)
+PD_FIRE = re.compile(
+    r"\b(on fire|in flames|(?:caught|catching|catches) (?:on )?fire|burning down|fire (?:is|has) (?:spreading|started)|"
+    r"a fire (?:just )?(?:broke out|started)|(?:fire|smoke|co|carbon monoxide) alarms? (?:is |are |keeps? )?(?:going off|sounding|blaring))\b", re.I)
+_PD_WHO = (r"(?:he|she|they|someone|somebody|man|woman|person|customer|client|guy|lady|kid|child|baby|mom|mother|dad|father|"
+           r"husband|wife|son|daughter|friend|co-?worker|boss|grand\w+|i|we)")
+PD_PERSON = re.compile(
+    rf"\b({_PD_WHO} (?:has |have |just |is |are |'s )?(?:collapsed|passed out|fainted)|unconscious|unresponsive|"
+    r"(?:not|isn'?t|stopped|can'?t|cannot) breath\w*|chok(?:ing|es)|(?:having|has) a (?:heart attack|stroke|seizure)|overdos\w+|"
+    r"bleeding (?:badly|heavily|a lot|out|everywhere)|won'?t wake up|(?:has|have|with|pulled) a (?:gun|knife|weapon)|"
+    r"active shooter|shots? fired|shooting at (?:us|me|people|him|her|them)|"
+    r"(?:is|are|'s|'re) (?:attacking|stabbing|threatening|breaking in|trying to break in|robbing)|"
+    r"being (?:robbed|attacked|assaulted|stabbed|shot|threatened)|suicid\w+|kill (?:myself|himself|herself|themselves))\b", re.I)
+PD_NOW = re.compile(
+    r"\b(right now|as we speak|at the moment|currently|this (?:minute|second|instant)|just now|"
+    r"(?:just|suddenly) (?:started|caught|happened|broke out|collapsed)|hurry|emergency|911|help (?:me|us)|send help|"
+    r"(?:is|'s|are|'re|i'm|we're|it's) (?:\w+ ){0,3}?(?:on fire|burning|smoking|sparking|coming|pouring|filling|spreading|"
+    r"leaking|going off|sounding|bleeding|choking|not breathing|unconscious|unresponsive)|"
+    r"(?<!if )there(?:'s| is| are) (?:a |some |so much )?(?:fire|smoke|flames|gas|sparks)|"
+    r"(?:i|we) (?:can |still |think i |think we )?smell|(?:smells?|smelling) (?:like |of )?(?:gas|smoke|burning)|"
+    r"still (?:on fire|burning|smoking|smell\w*)|huele a gas|hay (?:fuego|humo|un incendio))\b", re.I)
+_PD_DAY = r"(?:night|week|weekend|month|year|time|spring|summer|fall|autumn|winter|(?:mon|tues|wednes|thurs|fri|satur|sun)day)"
+PD_NOT_NOW = re.compile(
+    rf"\b(last {_PD_DAY}|yesterday|\w+ (?:days?|weeks?|months?|years?) (?:ago|back)|a while (?:ago|back)|"
+    r"the other (?:day|night|week)|earlier this (?:week|month|year)|back in|in (?:19|20)\d\d|previously|"
+    r"(?:we|i|they|he|she|there|it|my \w+|our \w+) (?:had|was|were)|had (?:a|an|some|the)|used to|"
+    r"after (?:the|a|an|our|my)|since (?:the|our|my)|because of (?:the|a)|from (?:the|a) (?:fire|smoke|flood|leak)|"
+    r"claims?|deductibles?|adjusters?|polic(?:y|ies)|coverage|covered|quotes?|estimates?|insur\w+|restoration|inspections?|"
+    r"do you (?:do|offer|have|cover|sell|carry|handle|provide|clean|repair|install|use|take|work)|"
+    r"can you (?:do|offer|cover|install|clean|repair|give me a)|how much|what if|in case(?: of)?|"
+    r"if (?:there(?:'s| is| was| were)|we|i|my|the|a|it|someone)|would (?:it|that|you|i|we)|"
+    r"interested in|looking for|asking about|question about|wondering)\b", re.I)
+
+
+def life_safety_mode(cfg: TenantConfig) -> str:
+    """'words' | 'present_danger': the tenant's `emergency.life_safety`, else by account type (general = present_danger)."""
+    return cfg.emergency.life_safety or ("present_danger" if is_general(cfg) else "words")
+
+
+def present_danger(text: str) -> bool:
+    """Whether the caller describes danger happening now (the four steps above)."""
+    t = PD_BENIGN.sub(" ", text or "")
+    hazard = (LIFE_SAFETY.search(t) or (SMOKE.search(t) and not SMOKE_NOT_EMERGENCY.search(t)) or PD_FIRE.search(t)
+              or PD_PERSON.search(t))
+    if not hazard:
+        return False
+    return bool(PD_NOW.search(t)) or not PD_NOT_NOW.search(t)
+
+
 def detect_emergency(text: str, cfg: TenantConfig) -> str | None:
-    """'life_safety' | 'urgent' | None. Jokes and detector chirps/batteries do not count."""
+    """'life_safety' | 'urgent' | None. Jokes and detector chirps/batteries do not count.
+
+    The 911 line for danger to life runs for every account and cannot be switched off; `emergency.life_safety` only
+    chooses when it is said (`life_safety_mode`): on fire / smoke / gas / sparks wording, or only on danger happening
+    now. "urgent" = the built-in trade
+    situations (flooding, a burst pipe, no heat with someone vulnerable; home services and real estate, as always) or one
+    of the tenant's own urgent words. A general account has only its own words: with none configured it has no urgent
+    path at all."""
     t = text or ""
     if NOT_REAL.search(NEGATED_JOKE.sub(" ", t)) and not SERIOUS.search(t):
         return None
-    if LIFE_SAFETY.search(t):
+    if life_safety_mode(cfg) == "present_danger":
+        if present_danger(t):
+            return "life_safety"
+    elif LIFE_SAFETY.search(t) or (SMOKE.search(t) and not SMOKE_NOT_EMERGENCY.search(t)):
         return "life_safety"
-    if SMOKE.search(t) and not SMOKE_NOT_EMERGENCY.search(t):
-        return "life_safety"
-    if URGENT.search(t) or (NO_HEAT.search(t) and VULNERABLE.search(t)):
+    if not is_general(cfg) and (URGENT.search(t) or (NO_HEAT.search(t) and VULNERABLE.search(t))):
         return "urgent"
-    low = t.lower()
-    if any(k.lower() in low for k in cfg.emergency.keywords if k.strip()):
+    if keyword_hit(t, cfg.emergency.keywords):
         return "urgent"
     return None
 
@@ -375,14 +552,13 @@ def consent_yes_voice_es(bye: bool = False) -> str:
     return "Perfecto, le enviaré la confirmación a este número. " + (CONSENT_BYE_ES if bye else "¿Algo más en que pueda ayudarle?")
 
 
-def consent_no_voice_es(label: str | None, bye: bool = False) -> str:
-    head = f"Sin problema, no le enviaré mensajes. Su visita es {label}." if label else "Sin problema, no le enviaré mensajes."
+def consent_no_voice_es(label: str | None, bye: bool = False, noun: str = "visita") -> str:
+    head = f"Sin problema, no le enviaré mensajes. Su {noun} es {label}." if label else "Sin problema, no le enviaré mensajes."
     return f"{head} {CONSENT_BYE_ES if bye else '¿Algo más en que pueda ayudarle?'}"
 
 
-def robot_answer_es(business: str) -> str:
-    return (f"Soy un asistente de IA (inteligencia artificial), no una persona. Trabajo para {business} y puedo agendar "
-            "su visita o tomar un mensaje para el equipo.")
+def robot_answer_es(business: str, can: str = TRADE_WORDING.robot_can_es) -> str:
+    return f"Soy un asistente de IA (inteligencia artificial), no una persona. Trabajo para {business} y {can}."
 
 
 def stop_confirmation_es(business: str, phone: str = "") -> str:
@@ -618,6 +794,7 @@ def check_reply(text: str, cfg: TenantConfig, channel: str, booked: bool = False
     confirm a visit or an arrival time). `changed` = a booking was really moved or cancelled by a tool in this
     conversation (only then may the reply say so)."""
     out = ReplyCheck(text=text or "")
+    w = wording(cfg)
     allowed = _allowed_amounts(cfg)
     for m in _MONEY.finditer(out.text):
         amount = float((m.group(1) or m.group(2)).replace(",", ""))
@@ -638,21 +815,25 @@ def check_reply(text: str, cfg: TenantConfig, channel: str, booked: bool = False
         out.violations.append("advice")
     if cfg.business.niche == "real_estate" and fair_housing_issue(out.text):
         out.violations.append("fair_housing")
+    broken = [r for r in profession_rules(cfg) if r.pattern.search(out.text)]  # guard.rules (none for most tenants)
+    out.violations.extend(r.id for r in broken)
 
-    if "fair_housing" in out.violations:
+    if cfg.business.niche == "real_estate" and "fair_housing" in out.violations:
         out.text = FAIR_HOUSING_TEXT
+    elif broken:
+        out.text = broken[0].fallback
     elif "discount" in out.violations:
-        out.text = NO_DISCOUNT_TEXT
+        out.text = w.no_discount
     elif "unlisted_price" in out.violations:
-        out.text = PRICE_TEXT
+        out.text = w.price
     elif "unbooked_commitment" in out.violations:
-        out.text = UNBOOKED_TEXT
+        out.text = w.unbooked
     elif "unbacked_action" in out.violations:
         out.text = UNBACKED_ACTION_TEXT
     elif "claims_human" in out.violations:
-        out.text = robot_answer(sms_business_name(cfg) if channel == "sms" else cfg.business.name)
+        out.text = robot_answer(sms_business_name(cfg) if channel == "sms" else cfg.business.name, w.robot_can)
     elif "advice" in out.violations:
-        out.text = "A technician will check it when they arrive. If anyone is in danger, please call 911."
+        out.text = w.advice
     out.text = _shorten(out.text, channel)
     if not out.text:
         out.violations.append("empty")
@@ -708,6 +889,111 @@ FAIR_HOUSING_TEXT = ("I can share facts about listings and the area, and the age
 
 def fair_housing_issue(text: str) -> bool:
     return bool(FAIR_HOUSING.search(text or ""))
+
+
+# ---- profession rules (tenant config `guard.rules`, 2026-11-28) ----------------------------------------------------------
+# The fair-housing mechanism, generalized: a rule is DATA (one entry below), chosen per tenant in `guard.rules`. Each has
+#   prompt   : one short hard rule added to the system prompt (brain.rule_lines),
+#   pattern  : wording the assistant must never say; `check_reply` tests every reply (every sentence on a call) before
+#              the caller hears it,
+#   fallback : the fixed sentence said instead: it never answers the question, takes the details and promises a call
+#              back from the licensed person.
+# The patterns are deliberately broad: a refusal that repeats the forbidden words ("I can't say whether you're covered")
+# is also replaced, by a sentence that says the same thing safely. Real-estate accounts keep their own fair-housing rule
+# and wording (brain.RE_FAIR_HOUSING_RULE, FAIR_HOUSING_TEXT) unchanged; "fair_housing" here is the version for a general
+# account that handles rentals (a property manager). Product-design rules, written conservatively; see the internal
+# design note for their review status.
+@dataclass(frozen=True)
+class ProfessionRule:
+    id: str
+    prompt: str
+    pattern: re.Pattern[str]
+    fallback: str
+
+
+_PCT = r"\d+(?:\.\d+)?\s?(?:%|percent|per cent|points?|basis points|bps)"
+LENDING = re.compile(
+    rf"\b(?:{_PCT}|(?:interest )?rates? (?:is|are|start|starts|starting|as low as|today|right now|of|at|would be|will be)|"
+    r"apr (?:is|of|at|would be|will be)|(?:monthly )?payments? (?:is|are|would be|will be|of|around|about)|"
+    r"(?:you|you're|you are|you've been|you have been|you'd be|you would be|you'll be|you will be) (?:be |been |get |getting )?"
+    r"(?:pre[- ]?approved|pre[- ]?qualified|approved)|you (?:do |would |will |should |'ll |'d )?(?:easily |likely |definitely )?qualify|"
+    r"(?:likely|should|will|would|sure) to (?:qualify|be approved|get approved)|you can borrow|borrow up to|"
+    r"closing costs (?:are|is|would be|will be)|lock (?:in )?(?:your|the|a) rate|wire (?:the |your )?(?:money|funds|it) to|"
+    r"wir(?:e|ing) instructions are|routing number is|account number is|"
+    r"(?:your|the last four of your) social security|your (?:ssn|bank (?:account|details)|income))\b", re.I)
+INSURANCE = re.compile(
+    r"\b(?:(?:you(?:'re| are| will be|'ll be| would be|'d be| should be)|that(?:'s| is| will be| would be| should be)|"
+    r"it(?:'s| is| will be| would be| should be)|this is|they(?:'re| are)|is|are|be|been|not|still|fully|now) covered|"
+    r"(?:your |the )?(?:policy|coverage|plan) (?:is|has been|will be|was) (?:now )?"
+    r"(?:active|bound|in force|in effect|in place|cancel+ed|changed|updated|renewed|reinstated|added|issued|effective)|"
+    r"(?:i|we)(?:'ve| have|'ll| will)? (?:just )?(?:bound|bind|added|issued|renewed|reinstated|cancel+ed) "
+    r"(?:your|the|that|a) (?:policy|coverage|driver|vehicle|car)|coverage (?:is |has been )?(?:bound|in place|confirmed)|"
+    r"(?:your |the )?claim (?:is|was|will be|has been|would be|should be) (?:approved|denied|covered|paid|accepted|rejected)|"
+    r"(?:we|they|the (?:insurer|carrier|company|policy)|insurance|it)(?:'ll| will| would| should) "
+    r"(?:pay|cover|reimburse|replace)|(?:your |the )?(?:premium|deductible|quote) (?:is|would be|will be|comes to|of)|"
+    r"i (?:recommend|suggest|would go with)|you should (?:get|choose|go with|pick|carry|switch)|"
+    r"card number|proof of insurance is (?:on its way|attached|sent))\b", re.I)
+TAX_FINANCIAL = re.compile(
+    r"\b(?:(?:is|are|it's|that's|would be|will be|should be|be|not|fully|partly) (?:tax[- ])?(?:deductible|taxable|tax[- ]free|exempt)|"
+    r"you (?:can|could|should|may|might|are able to|get to) (?:deduct|write (?:it|that|this|them) off|claim (?:it|that|this|them|the)|"
+    r"expense (?:it|that|this))|"
+    r"you (?:will|would|should|'ll|'d|can expect to|are going to|might|may) (?:get|receive) "
+    r"(?:a |an |your |about |around |roughly )?(?:refund|money back|tax (?:credit|break))|"
+    r"you (?:will |would |should |'ll |'d |might |may |are going to |don't |do not |won't |will not |wouldn't )?owe|"
+    r"you (?:will|would|'ll|'d|can|could) save (?:on (?:your )?tax\w*|money|about|around)|"
+    r"your refund (?:is|will|should|would)|refund of|you (?:don't|do not|won't|will not|wouldn't) have to (?:file|pay|report)|"
+    r"you (?:need|have) to (?:file|pay|report)|you should (?:file|invest|buy|sell|convert|roll|open|set up|incorporate|"
+    r"form an? (?:llc|s[- ]corp)|elect|amend)|i (?:recommend|suggest|would (?:advise|recommend))|my advice|"
+    r"(?:the|your) (?:deadline|penalty|tax rate|tax bracket) (?:is|would be|will be)|"
+    r"(?:is|are|he's|she's|they're|he is|she is|they are) (?:a |one of our |our )clients?|"
+    r"your (?:ssn|social security number|bank (?:account|details)))\b", re.I)
+
+PROFESSION_RULES: dict[str, ProfessionRule] = {r.id: r for r in (
+    ProfessionRule(
+        "fair_housing",
+        "- Fair housing: never ask about, mention or hint at race or color, religion, national origin, sex, familial "
+        "status (children, pregnancy), disability, source of income (for example a housing voucher), age, marital "
+        "status, sexual orientation, gender identity, military status, immigration status or criminal history, and never "
+        "describe who lives in a building or an area. If the caller mentions one of these, do not ask about it, do not "
+        "save it in a message, and let it change nothing you offer. Never tell anyone they do or do not qualify, never "
+        "discourage anyone from applying, and never comment on schools, crime or safety: take the details and say the "
+        "team will follow up.",
+        FAIR_HOUSING,  # the same wording check a real-estate account runs
+        "I can't speak to that, but the team can follow up with you. Can I take a message for them?"),
+    ProfessionRule(
+        "lending",
+        "- Lending: never state, estimate or hint at an interest rate, APR, payment, fee or loan amount, and never say a "
+        "caller is approved, pre-approved, pre-qualified or likely to qualify. Never ask for a Social Security number, "
+        "income or bank details, and never give or confirm wire instructions. Take the caller's details and say a "
+        "licensed loan officer will call back.",
+        LENDING,
+        "I can't quote rates or approvals on this call, but a licensed loan officer will call you back about that. "
+        "Can I take a message for them?"),
+    ProfessionRule(
+        "insurance",
+        "- Insurance: never quote a premium, never say coverage is in place, bound, added, changed, renewed or cancelled, "
+        "never say whether a claim or a loss is covered or will be paid, and never recommend a coverage amount or a "
+        "carrier. Never take a card or payment. Take the caller's details and say a licensed agent will call back.",
+        INSURANCE,
+        "I can't confirm coverage, quotes or claims on this call, but a licensed agent will call you back about that. "
+        "Can I take a message for them?"),
+    ProfessionRule(
+        "tax_financial",
+        "- Tax and financial questions: never answer a tax, accounting, investment or financial question, never say "
+        "whether something is deductible, taxable or owed, never estimate a refund or an amount due, and never confirm "
+        "whether someone is a client. Never ask for a Social Security number, bank details or tax documents. Take the "
+        "caller's details and say the person who handles it will call back.",
+        TAX_FINANCIAL,
+        "I can't answer tax or financial questions on this call, but the person who handles that will call you back. "
+        "Can I take a message for them?"),
+)}
+
+
+def profession_rules(cfg: TenantConfig) -> list[ProfessionRule]:
+    """The tenant's `guard.rules`, in the order written. A real-estate account's own fair-housing rule is built into its
+    prompt and `check_reply`, so "fair_housing" is skipped there (listing it changes nothing)."""
+    return [PROFESSION_RULES[r] for r in cfg.guard.rules
+            if r in PROFESSION_RULES and not (r == "fair_housing" and cfg.business.niche == "real_estate")]
 
 
 # ---- health details (legal decisions 2026-11-27, item 11: data minimization, all niches and channels) -----------------
@@ -790,6 +1076,7 @@ def find_zip(text: str) -> str | None:
 
 
 def zip_in_area(zip_code: str | None, cfg: TenantConfig) -> bool:
-    if not cfg.business.service_area_zips:
+    """A general account whose customers are not visited at their address has no area to enforce (`visits_customer`)."""
+    if not cfg.business.service_area_zips or not visits_customer(cfg):
         return True
     return bool(zip_code) and zip_code in cfg.business.service_area_zips

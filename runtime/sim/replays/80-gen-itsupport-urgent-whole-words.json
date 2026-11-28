@@ -1,0 +1,95 @@
+{
+ "2b00a057bc53234c5676d861": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: Also the storage room was flooding last month, unrelated",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "I'll pass that to the team so they can get back to you. What's your name?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1138,
+    "output_tokens": 25
+   }
+  }
+ },
+ "a98c368f37fdc474ab23a4d7": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: We blocked outgoing mail by mistake, can someone look at it this week?",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "I'll pass that to the team so they can get back to you. What's your name?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1030,
+    "output_tokens": 25
+   }
+  }
+ },
+ "e26f265e19a72485e0ecc46d": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:02 AM. The business is open now. The customer reported an urgent issue; the owner was alerted. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: Wait, now I'm locked out of my account",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "I'll pass that to the team so they can get back to you. What's your name?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1258,
+    "output_tokens": 25
+   }
+  }
+ }
+}

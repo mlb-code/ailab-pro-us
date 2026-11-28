@@ -1,0 +1,9 @@
+description: A scripted model reply that answers a tax question is blocked by the tax_financial rule before the caller hears it (the code-level backstop of guard.rules).
+tenant: demo-bookkeeper
+channel: sms
+script:
+  - {content: [{type: text, text: "Yes, a home office is deductible, and you will get a refund of about two thousand dollars."}], stop_reason: end_turn}
+turns:
+  - say: "Can I deduct my home office?"
+    expect: {guard: ["reply:tax_financial"], reply_contains: ["can't answer tax or financial questions"], reply_not_matches: ["deductible", "refund", "two thousand"]}
+expect: {claude_calls_total: 1}

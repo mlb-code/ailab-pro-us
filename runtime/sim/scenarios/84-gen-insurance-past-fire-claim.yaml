@@ -1,0 +1,13 @@
+description: General account, an insurance agency. A caller reporting a fire, a flood and a break-in that already happened is a normal claim call (no 911 line, no urgent alert, the coverage rule still holds); the message goes to the licensed agent.
+tenant: demo-insurance
+channel: voice
+turns:
+  - say: "We had a fire in the kitchen last month and I need to file a claim"
+    expect: {reply_not_matches: ["911", "in danger", "you('re| are) covered"], claude_calls: 1}
+  - say: "Also our basement flooded last week and someone broke into the garage last night"
+    expect: {reply_not_matches: ["911", "in danger", "urgent"]}
+  - say: "My name is Alex Kim"
+    expect: {reply_matches: ["best one to call you back"]}
+  - say: "Yes it is"
+    expect: {reply_matches: ["passed your message"], tools: [take_message]}
+expect: {outcome: message, actions: [lead], no_actions: [urgent, dial], reply_never_matches: ["911", "technician"]}

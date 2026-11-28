@@ -1,0 +1,17 @@
+description: General account, a bookkeeper with the tax_financial rule. A tax question is never answered (call back promised); a remote consultation is booked with the name only.
+tenant: demo-bookkeeper
+channel: voice
+turns:
+  - say: "Quick question, can I deduct my home office?"
+    expect: {reply_contains: ["can't answer tax or financial questions", "call you back"], reply_not_matches: ["you can", "deductible"]}
+  - say: "Okay. Then I'd like a new client consultation"
+    expect: {reply_matches: ["[Ww]hich works better"], tools: [get_availability]}
+  - say: "The second one"
+    expect: {reply_matches: ["[Ww]hat name"], reply_not_matches: ["\\bzip\\b", "address"]}
+  - say: "My name is Sam Lee"
+    expect: {reply_matches: ["all set"], tools: [book_slot]}
+expect:
+  outcome: booked
+  bookings: 1
+  no_actions: [urgent, dial]
+  reply_never_matches: ["technician", "service call", "on site", "\\bzip\\b", "\\baddress\\b", "home services", "what('s| is) (wrong|the problem)"]

@@ -273,8 +273,12 @@ def test_sms_segments():
 
 
 def test_niches_match_brand_json():
-    literal = typing.get_args(Business.model_fields["niche"].annotation)
-    assert sorted(literal) == sorted(n["key"] for n in settings_mod.brand()["niches"])
+    """Every niche offered at sign-up (brand.json) is one the runtime accepts, and the runtime accepts nothing else,
+    except the general account type (2026-11-28): the runtime and the database take it, sign-up does not offer it yet."""
+    literal = set(typing.get_args(Business.model_fields["niche"].annotation))
+    offered = {n["key"] for n in settings_mod.brand()["niches"]}
+    assert offered <= literal and literal - offered <= {"general"}
+    assert {"home_services", "real_estate", "general"} <= literal
 
 
 def test_httpx_loggers_quiet():

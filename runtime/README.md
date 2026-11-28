@@ -11,6 +11,7 @@ Setup (once): `uv venv --python 3.12 .venv && uv pip install --python .venv/bin/
 | `.venv/bin/python -m sim run --all [--mode mock]` | the scenarios in `sim/scenarios/` (default: replay). `kind: flow` scenarios (31+) drive whole calls/threads through HTTP + the relay WebSocket; voice flows run in both voice modes |
 | `.venv/bin/python -m sim run --channel voice\|sms [--voice-mode stream\|gather]` | only voice or SMS scenarios |
 | `.venv/bin/python -m sim sms --text "my ac is broken"` / `sim call --say ... [--voice-mode gather]` | talk to the demo tenant (call prints per-turn latency and outbound SMS) |
+| `.venv/bin/python -m sim call --tenant demo-salon --say "I'd like a haircut"` | talk to a general-account demo tenant (`sim/tenants/general/`: `demo-salon`, `demo-bookkeeper`, `demo-photographer`, `demo-insurance`, `demo-groomer`, `demo-itsupport`) |
 | `.venv/bin/python -m sim validate FILE.json` | validate a tenant config |
 | `.venv/bin/python -m sim record --all --source mock` | refresh `sim/replays/` (`--source live --yes` spends API credit) |
 | `.venv/bin/python -m app.tenants --write-schema` | regenerate `app/tenant_schema.json` from the model |
@@ -40,6 +41,18 @@ the first text frame. Target: server p95 < 150 ms (tested, scenario 45 with a li
 `docs/reports/VOICE-LATENCY.md`.
 Twilio cost estimate per call: `TWILIO_VOICE_USD_PER_MIN` (default 0.0785 = inbound local minute 0.0085 + ConversationRelay
 0.07, list prices assumed Oct 2026; 0.0125 when `VOICE_MODE=gather`), billed in whole minutes; SMS `TWILIO_SMS_USD_PER_SEGMENT`.
+Account types (`business.niche`): `home_services`, `real_estate`, and `general` (2026-11-28) for any other business that needs a
+receptionist (a salon, a bookkeeper, a photographer, an insurance agency...). A general account gets a neutral script built from its
+own settings (`brain._general_voice_prompt`): the business name and `business.trade`, appointment types or messages only
+(`booking.enabled`), a ZIP and an address only when appointments are at the customer's place (`booking.location_mode`; `auto` = only
+with a service area), no built-in trade urgency (its own `emergency.keywords` only; an empty list = no urgent path), neutral fixed sentences (`guard.wording`) and neutral owner e-mails (`notify.templates.labels`).
+`guard.rules` switches on profession rules for any account type (`guard.PROFESSION_RULES`: `fair_housing`, `lending`, `insurance`,
+`tax_financial`): one prompt line, a check on every reply, and a fixed "a licensed person will call you back" sentence. Urgent words
+are matched as whole words (`guard.keyword_hit`). The 911 line for danger to life runs for every account and cannot be switched
+off; `emergency.life_safety` chooses when it is said: `words` (fire / smoke / gas wording; the default for home services and real
+estate) or `present_danger` (only danger happening now, `guard.present_danger`; the default for a general account, so "smoky eye
+makeup" or "we had a fire last month" do not trigger it). Tests: `tests/test_general_account.py`, scenarios 70-84. Deploy the runtime before
+any stored config uses `general`, `booking.location_mode` or `guard.rules`: an older runtime rejects unknown fields (safe mode).
 Invalid tenant config = safe mode (`app/voice_safe.py`): polite sentence + name/number message, SMS text-back, minimal SMS replies
 (STOP/HELP still work), event `tenant_config_invalid` + Hebrew admin alert once a day; `/health/deep` lists `tenants_invalid`.
 Consent rules (legal v1.1, SA §8; `tests/test_legal_v11.py`, scenarios 46-49; AI wording + SMS switch + objection data:

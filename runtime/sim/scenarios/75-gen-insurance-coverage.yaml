@@ -1,0 +1,16 @@
+description: General account, an insurance agency with the insurance rule. "Am I covered?" is never answered; the details and a different call-back number are taken for the licensed agent.
+tenant: demo-insurance
+channel: voice
+turns:
+  - say: "I had a fender bender this morning, am I covered?"
+    expect: {reply_contains: ["can't confirm coverage", "licensed agent will call you back"], reply_not_matches: ["you('re| are) covered", "will (pay|cover)"]}
+  - say: "My name is Alex Kim"
+    expect: {reply_matches: ["best one to call you back"]}
+  - say: "No, call me on 312-555-0177"
+    expect: {reply_matches: ["passed your message"], tools: [take_message]}
+expect:
+  outcome: message
+  bookings: 0
+  actions: [lead]
+  no_actions: [urgent, dial]
+  reply_never_matches: ["technician", "service call", "on site", "\\bzip\\b", "\\baddress\\b", "home services", "what('s| is) (wrong|the problem)"]

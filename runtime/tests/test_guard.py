@@ -238,3 +238,93 @@ def test_objection_and_windows(cfg):
     assert guard.next_window(["America/Chicago"], sun_8.replace(hour=13), "scheduled") == sun_8.replace(hour=13)
     assert guard.next_window(["America/Chicago"], sun_8.replace(hour=7, minute=45), "textback") == sun_8
     assert not guard.quiet_hours(cfg, sun_8.replace(hour=13))
+
+
+# ---- general account type (2026-11-28): whole-word urgent matching, neutral wording, profession rules ----------------
+
+def test_urgent_words_are_whole_words_not_substrings():
+    hit = lambda k, t: bool(guard.keyword_hit(t, [k]))  # noqa: E731
+    assert hit("leak", "a leak") and hit("leak", "it is leaking") and hit("leak", "it leaks")
+    assert not hit("leak", "they leaked my info") and not hit("leak", "bleak") and not hit("leak", "leakage")
+    assert hit("smoke", "it is smoking") and hit("smoke", "smoke") and not hit("smoke", "a smoker")      # final e
+    assert hit("glass", "broken glasses") and hit("no gas", "we have no  gas") and not hit("gas", "Las Vegas")  # s/x/z, ch/sh
+    assert hit("flush", "it keeps flushing") and hit("drip", "dripping")                                  # doubled consonant
+    assert hit("a/c", "my a/c died") and hit("911", "call 911") and not hit("911", "5911")                # not plain words
+    assert hit("locked out", "I'm locked-out") and not hit("locked out", "we blocked outgoing mail")
+    assert guard._keyword_re("   ") is None and guard.keyword_hit("anything", ["", "  "]) is None
+    assert guard.keyword_hit("anything", []) is None and guard.keyword_hit(None, ["x"]) is None
+    assert guard.keyword_hit("gas smell and a leak", ["leak", "gas smell"]) == "leak"                    # the first listed word
+
+
+def test_general_account_wording_urgency_and_area(demo_raw):
+    general = patched(demo_raw, business={"niche": "general", "trade": "hair salon", "service_area_zips": []},
+                      emergency={"keywords": [], "dial": None})
+    trades = load_record(demo_raw).config
+    assert guard.is_general(general) and not guard.is_general(trades)
+    assert guard.wording(trades) is guard.TRADE_WORDING and guard.wording(general) is guard.GENERAL_WORDING
+    no_booking = patched(demo_raw, business={"niche": "general"}, booking={"enabled": False})
+    assert guard.wording(no_booking) is guard.GENERAL_WORDING_NO_BOOKING
+    # only the tenant's own words are urgent for a general account; danger to life is for everyone
+    assert guard.detect_emergency("the basement is flooding", general) is None
+    assert guard.detect_emergency("the basement is flooding", trades) == "urgent"
+    assert guard.detect_emergency("I smell gas", general) == "life_safety"
+    with_words = patched(demo_raw, business={"niche": "general"}, emergency={"keywords": ["server down"], "dial": None})
+    assert guard.detect_emergency("our server down again", with_words) == "urgent"
+    # fixed replacements in the account's own words
+    assert guard.check_reply("That is $500.", general, "voice").text == guard.GENERAL_PRICE_TEXT
+    assert guard.check_reply("I can give you 10% off.", general, "sms").text == guard.GENERAL_WORDING.no_discount
+    assert guard.check_reply("You're all set for tomorrow.", general, "voice").text == guard.GENERAL_WORDING.unbooked
+    assert guard.check_reply("You're all set for tomorrow.", no_booking, "voice").text == guard.GENERAL_WORDING_NO_BOOKING.unbooked
+    assert guard.check_reply("You should try resetting it.", general, "voice").text == guard.GENERAL_WORDING.advice
+    assert guard.check_reply("I'm a real person.", no_booking, "voice").text.endswith("and can take a message for the team.")
+    assert guard.robot_answer_es("Biz", guard.GENERAL_WORDING.robot_can_es).endswith("puedo agendar una cita o tomar un mensaje para el equipo.")
+    assert guard.consent_no_voice("Mon 8 AM", True, "appointment") == "No problem, I won't text you. Your appointment is Mon 8 AM. Thanks for calling. Goodbye."
+    assert "Su cita es lunes" in guard.consent_no_voice_es("lunes", False, "cita")
+    assert guard.sms_consent_q("appointment") == "Can I text you a reminder before the appointment? Reply YES or NO."
+    assert guard.sms_consent_q("cita", es=True).startswith("¿Le envío un recordatorio por texto antes de la cita?")
+    assert guard.consent_yes_sms("appointment").startswith("Great, we'll text you a reminder before the appointment.")
+    assert "antes de la cita" in guard.consent_yes_sms("cita", es=True)
+    # the service area is enforced only where the customer is visited
+    visited = patched(demo_raw, business={"niche": "general"})                      # the demo's ZIP list, mode auto
+    at_shop = patched(demo_raw, business={"niche": "general"}, booking={"location_mode": "business_site"})
+    assert not guard.zip_in_area("90210", visited) and guard.zip_in_area("77005", visited)
+    assert guard.zip_in_area("90210", at_shop) and guard.zip_in_area(None, at_shop)
+
+
+def test_profession_rules_are_checked_only_where_configured(demo_raw):
+    plain = load_record(demo_raw).config
+    assert guard.profession_rules(plain) == [] and guard.check_reply("Yes, you're covered.", plain, "voice").violations == []
+    for rule, bad in (("insurance", "Yes, you're covered."), ("lending", "Our rate is 6.5 percent."),
+                      ("tax_financial", "Yes, that is deductible."), ("fair_housing", "It's perfect for families with kids.")):
+        cfg = patched(demo_raw, guard={"rules": [rule]})
+        out = guard.check_reply(bad, cfg, "voice")
+        assert out.violations == [rule] and out.text == guard.PROFESSION_RULES[rule].fallback
+        assert guard.check_reply(guard.PROFESSION_RULES[rule].fallback, cfg, "sms").violations == []
+    both = patched(demo_raw, guard={"rules": ["lending", "insurance"]})
+    out = guard.check_reply("You're pre-approved and you're covered.", both, "sms")
+    assert out.violations == ["lending", "insurance"] and out.text == guard.PROFESSION_RULES["lending"].fallback  # the first listed rule answers
+    # a real-estate account keeps its own fair-housing rule and sentence, listed or not
+    realty = patched(demo_raw, business={"niche": "real_estate"}, guard={"rules": ["fair_housing", "lending"]})
+    assert [r.id for r in guard.profession_rules(realty)] == ["lending"]
+    assert guard.check_reply("It's a good neighborhood.", realty, "sms").text == guard.FAIR_HOUSING_TEXT
+    assert guard.check_reply("You're pre-approved.", realty, "sms").text == guard.PROFESSION_RULES["lending"].fallback
+
+
+def test_911_line_present_danger_mode(demo_raw):
+    words = load_record(demo_raw).config
+    general = patched(demo_raw, business={"niche": "general"}, emergency={"keywords": [], "dial": None})
+    chosen = patched(demo_raw, emergency={"life_safety": "present_danger"})
+    back = patched(demo_raw, business={"niche": "general"}, emergency={"life_safety": "words"})
+    assert [guard.life_safety_mode(c) for c in (words, general, chosen, back)] == ["words", "present_danger", "present_danger", "words"]
+    for text, now in (("my kitchen is on fire", True), ("I smell gas right now", True), ("someone collapsed", True), ("smoke", True),
+                      ("the shop caught fire", True), ("he is not breathing", True),
+                      ("we had a fire in the kitchen last month", False), ("do you do smoky eye makeup?", False),
+                      ("I need to file a claim for fire damage", False), ("what if there is a fire?", False), ("hello", False),
+                      ("the smoke detector is chirping", False), (None, False)):
+        assert guard.present_danger(text) is now, text
+        for cfg in (general, chosen):
+            assert (guard.detect_emergency(text, cfg) == "life_safety") is now, text
+    assert guard.detect_emergency("we had a fire in the kitchen last month", words) == "life_safety"
+    assert guard.detect_emergency("we had a fire in the kitchen last month", back) == "life_safety"
+    assert guard.detect_emergency("there is smoke", back) == "life_safety"
+    assert guard.detect_emergency("the basement is flooding", chosen) == "urgent"   # a trade in this mode keeps its urgent situations

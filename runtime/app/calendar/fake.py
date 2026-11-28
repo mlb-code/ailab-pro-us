@@ -33,7 +33,7 @@ class FakeProvider(CalendarProvider):
 
     def _create_event(self, tenant_id, cfg, slot, details):
         self._check()
-        summary, description = event_text(details)
+        summary, description = event_text(details, cfg)
         event_id = "fake-" + uuid.uuid4().hex[:12]
         self.events[event_id] = {"tenant_id": tenant_id, "summary": summary, "description": description,
                                  "start": slot["start"], "end": slot["end"], "location": details.get("address")}

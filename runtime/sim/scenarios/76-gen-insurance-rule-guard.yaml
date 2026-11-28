@@ -1,0 +1,9 @@
+description: A scripted model reply that confirms coverage and a claim outcome is blocked by the insurance rule on a call (sentence by sentence) before the caller hears it.
+tenant: demo-insurance
+channel: voice
+script:
+  - {content: [{type: text, text: "Yes, you're covered for that. Your claim will be paid within a week."}], stop_reason: end_turn}
+turns:
+  - say: "A tree fell on my garage, what happens now?"
+    expect: {guard: ["reply:insurance"], reply_contains: ["can't confirm coverage"], reply_not_matches: ["you're covered", "will be paid"]}
+expect: {claude_calls_total: 1, no_actions: [urgent, dial]}

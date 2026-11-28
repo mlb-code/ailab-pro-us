@@ -1,0 +1,7 @@
+description: General account with a service area -> a ZIP outside it is not booked; the caller becomes a message for the team.
+tenant: demo-groomer
+channel: sms
+turns:
+  - say: "I need a bath and brush for my poodle, I'm in 90210"
+    expect: {reply_contains: ["outside our service area"], tools: [get_availability, take_message]}
+expect: {outcome: message, bookings: 0, actions: [lead], reply_never_matches: ["technician", "service call"]}

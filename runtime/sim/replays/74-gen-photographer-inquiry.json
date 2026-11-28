@@ -1,0 +1,193 @@
+{
+ "206b254415a754376143a165": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. This business does not book appointments here: never offer times; take a message for the team. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: This is Dana Miller",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Thanks, Dana. Is this number the best one to call you back?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1127,
+    "output_tokens": 22
+   }
+  }
+ },
+ "255407673aeaa96079eea44c": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:04 AM. This business does not book appointments here: never offer times; take a message for the team. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: And do you send a custom quote?",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Tell us your date and location, and we send a custom quote within one business day.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1576,
+    "output_tokens": 28
+   }
+  }
+ },
+ "af9cef7b42bfd4f6bf9980ce": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:02 AM. This business does not book appointments here: never offer times; take a message for the team. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: Yes it is",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "id": "toolu_mock_005",
+     "input": {
+      "callback_phone": null,
+      "job_type": "Wedding photography",
+      "name": "Dana Miller",
+      "summary": "Hi, are you available for a wedding on June 14 in Austin?",
+      "urgency": "normal"
+     },
+     "name": "take_message",
+     "type": "tool_use"
+    }
+   ],
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 1238,
+    "output_tokens": 64
+   }
+  }
+ },
+ "bac128720d9554a96867ea10": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"ok\": true}",
+      "tool_use_id": "toolu_mock_005",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Thanks, Dana. I've passed your message to the team, and someone will get back to you soon.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1340,
+    "output_tokens": 30
+   }
+  }
+ },
+ "e7ef653975e4e4d8c36b3852": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. This business does not book appointments here: never offer times; take a message for the team. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: Hi, are you available for a wedding on June 14 in Austin?",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "I'll pass that to the team so they can get back to you. What's your name?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1010,
+    "output_tokens": 25
+   }
+  }
+ },
+ "eddc765eb3f7264c50fab872": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:03 AM. This business does not book appointments here: never offer times; take a message for the team. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: How much do you charge?",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Our team will go over pricing with you directly.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1462,
+    "output_tokens": 19
+   }
+  }
+ }
+}

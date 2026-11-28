@@ -9,13 +9,55 @@ from __future__ import annotations
 import html
 import json
 import re
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from ..guard import scrub_health
+from ..guard import is_general, scrub_health
 from ..settings import REPO_DIR, brand
+from ..tenants import visits_customer
 
 SMS_MAX = 320
+
+
+@dataclass(frozen=True)
+class Labels:
+    """The words the owner's e-mails and texts use for the business's work. The defaults are the trades' words every
+    template always had (home services, real estate: unchanged). A general account (salon, bookkeeper, insurance
+    agency...) gets neutral ones from `labels(cfg)`: a "Service" and "appointments", never a "job" or a "visit", and no
+    Address row unless its appointments are at the customer's place."""
+    job: str = "Job"
+    address: bool = True
+    booked_intro: str = "The AI receptionist booked a job on your calendar."
+    change_intro: str = "A customer moved or cancelled a visit the AI receptionist booked. Your calendar is updated."
+    booked: str = "Jobs booked"
+    value: str = "Estimated value of booked jobs"
+    average: str = "average job"
+    value_note: str = "Estimated value uses the average job value you set; it is an estimate, not revenue."
+    value_tip: str = "Tip: set your average job value in the portal to see the estimated value of booked jobs."
+    confirmed: str = "Visits confirmed by the customer"
+    moved: str = "Visits moved / cancelled by the customer"
+    cannot_book: str = "it can't book jobs right now"
+    visits: str = "visits"
+
+
+TRADE_LABELS = Labels()
+GENERAL_LABELS = Labels(
+    job="Service", address=False,
+    booked_intro="The AI receptionist booked an appointment on your calendar.",
+    change_intro="A customer moved or cancelled an appointment the AI receptionist booked. Your calendar is updated.",
+    booked="Appointments booked", value="Estimated value of booked appointments", average="average appointment",
+    value_note="Estimated value uses the average value per booking you set; it is an estimate, not revenue.",
+    value_tip="Tip: set your average value per booking in the portal to see the estimated value of booked appointments.",
+    confirmed="Appointments confirmed by the customer", moved="Appointments moved / cancelled by the customer",
+    cannot_book="it can't book appointments right now", visits="appointments")
+
+
+def labels(cfg: Any) -> Labels:
+    """Labels for this tenant's owner messages, from its config (business.niche, and where appointments happen)."""
+    if cfg is None or not is_general(cfg):
+        return TRADE_LABELS
+    return replace(GENERAL_LABELS, address=visits_customer(cfg))
 
 
 def esc(v: Any) -> str:
@@ -88,19 +130,22 @@ QUALIFICATION_TITLES = (("intent", "Lead type"), ("area", "Area / property"), ("
                         ("has_agent", "Working with an agent"))
 
 
-def lead_alert(business: str, kind: str, lead: dict[str, Any]) -> tuple[str, str, str, str]:
-    """(subject, text, html, sms) for the owner."""
+def lead_alert(business: str, kind: str, lead: dict[str, Any], lb: Labels = TRADE_LABELS) -> tuple[str, str, str, str]:
+    """(subject, text, html, sms) for the owner. `lb` = labels(tenant config)."""
     job = lead.get("job_type") or "General inquiry"
     name = lead.get("name") or "Unknown caller"
     city = city_of(lead.get("address") or "")
     q = dict(lead.get("qualification") or {})
     if q.get("intent"):  # real estate: "Buyer · Buyer consultation" / "Seller lead"
         job = f"{str(q['intent']).capitalize()} · {job}" if lead.get("job_type") else f"{str(q['intent']).capitalize()} lead"
-    subject = f"{PREFIX.get(kind, '')}{'Booking change' if kind == 'booking_change' else 'New lead'}: {job} · {name} · {city}"
+    subject = f"{PREFIX.get(kind, '')}{'Booking change' if kind == 'booking_change' else 'New lead'}: {job} · {name}"
+    subject += f" · {city}" if lb.address else ""  # no city for a business whose customers are not visited
     channel = {"voice": "Phone call", "chat": "Website chat"}.get(lead.get("channel") or "", "Text message")
-    pairs = [("Name", name), ("Phone", lead.get("phone") or "-"), ("Job", job),
+    pairs = [("Name", name), ("Phone", lead.get("phone") or "-"), (lb.job, job),
              ("Urgency", lead.get("urgency") or "normal"), ("Address", lead.get("address") or "-"),
              ("Channel", channel), ("Summary", lead.get("summary") or "-")]
+    if not lb.address:
+        pairs = [p for p in pairs if p[0] != "Address"]
     if lead.get("email"):
         pairs.insert(2, ("Email", lead["email"]))
     if lead.get("booking_label"):
@@ -111,8 +156,8 @@ def lead_alert(business: str, kind: str, lead: dict[str, Any]) -> tuple[str, str
     text = "\n".join([subject, ""] + [f"{k}: {v}" for k, v in pairs] + ["", f"Portal: {portal_url()}"])
     intro = {"urgent": "An urgent request just came in. Please call the customer back now.",
              "human_needed": "The customer asked for a person. Please call back.",
-             "booking": "The AI receptionist booked a job on your calendar.",
-             "booking_change": "A customer moved or cancelled a visit the AI receptionist booked. Your calendar is updated."}.get(
+             "booking": lb.booked_intro,
+             "booking_change": lb.change_intro}.get(
         kind, "The AI receptionist took a new lead for you.")
     body = f"<p>{esc(intro)}</p>{_rows(pairs)}"
     if lead.get("transcript"):
@@ -150,11 +195,12 @@ def dispatch_rows(d: dict[str, Any]) -> list[tuple[str, Any]]:
 
 
 # --- daily summary (owner) ----------------------------------------------------------------
-def daily_summary(business: str, d: dict[str, Any], sms_enabled: bool = False) -> tuple[str, str, str]:
+def daily_summary(business: str, d: dict[str, Any], sms_enabled: bool = False,
+                  lb: Labels = TRADE_LABELS) -> tuple[str, str, str]:
     """sms_enabled = settings.sms_enabled (SMS_ENABLED master switch, via NotifyPolicy): off = no texting rows, because
     no text is answered or sent and the owner would only see zeros for a feature that is switched off."""
     subject = f"Today: {d['calls_answered']} calls answered, {d['booked']} booked"
-    pairs = [("Calls answered", d["calls_answered"]), ("Jobs booked", d["booked"]),
+    pairs = [("Calls answered", d["calls_answered"]), (lb.booked, d["booked"]),
              ("Messages taken", d["messages"]), ("Urgent", d["urgent"])]
     if sms_enabled:
         pairs += [("Text conversations", d["sms_threads"]), ("Missed callers texted back", d["text_backs"])]
@@ -171,7 +217,8 @@ def daily_summary(business: str, d: dict[str, Any], sms_enabled: bool = False) -
 
 
 # --- monthly ROI report (owner) ------------------------------------------------------------
-def monthly_roi(business: str, r: dict[str, Any], sms_enabled: bool = False) -> tuple[str, str, str]:
+def monthly_roi(business: str, r: dict[str, Any], sms_enabled: bool = False,
+                lb: Labels = TRADE_LABELS) -> tuple[str, str, str]:
     """sms_enabled = settings.sms_enabled (SMS_ENABLED, via NotifyPolicy), as in `daily_summary`: off = no texting rows
     ("Missed callers texted back", "SMS segments used"); the other rows, the estimated value and the ROI do not use them.
     FirstRing plan clients (`r["plan"]`, reports.monthly_roi_data): the month's call minutes next to what the plan
@@ -180,7 +227,7 @@ def monthly_roi(business: str, r: dict[str, Any], sms_enabled: bool = False) -> 
     subject = f"Your {r['month_label']} report: {r['calls_answered']} calls answered, {r['booked']} booked"
     pairs = [("Calls answered by the AI receptionist", r["calls_answered"]),
              ("  of them after hours", r["after_hours_calls"]),
-             ("Jobs booked", r["booked"]), ("Messages taken for call-back", r["messages"]),
+             (lb.booked, r["booked"]), ("Messages taken for call-back", r["messages"]),
              ("Urgent requests flagged", r["urgent"])]
     if sms_enabled:
         pairs.append(("Missed callers texted back", r["text_backs"]))
@@ -196,15 +243,13 @@ def monthly_roi(business: str, r: dict[str, Any], sms_enabled: bool = False) -> 
                       f"{used} (your free trial includes {inc:,g} minutes in total)" if plan.get("trial") else
                       f"{used} (your {plan['name']} plan includes {inc:,g} minutes each billing period)"))
     if r.get("est_value_usd") is not None:
-        pairs.insert(3, ("Estimated value of booked jobs", f"{money(r['est_value_usd'])} "
-                                                           f"({r['booked']} x {money(r['avg_job_value_usd'])} average job)"))
+        pairs.insert(3, (lb.value, f"{money(r['est_value_usd'])} "
+                                   f"({r['booked']} x {money(r['avg_job_value_usd'])} {lb.average})"))
     if r.get("roi_multiple") is not None:
         pairs.insert(4, ("Value vs. your monthly fee" if plan is None else
                          f"Value vs. your {plan['name']} plan price ({money(r['monthly_fee_usd'])}/month)",
                          f"{r['roi_multiple']:.1f}x"))
-    notes = ["Estimated value uses the average job value you set; it is an estimate, not revenue."
-             if r.get("est_value_usd") is not None else
-             "Tip: set your average job value in the portal to see the estimated value of booked jobs."]
+    notes = [lb.value_note if r.get("est_value_usd") is not None else lb.value_tip]
     if plan is not None:
         minutes_note = "Voice minutes are this month's calls, each rounded up to the next minute."
         if plan.get("included_minutes") and plan.get("trial"):
@@ -219,18 +264,18 @@ def monthly_roi(business: str, r: dict[str, Any], sms_enabled: bool = False) -> 
     return subject, text, _wrap(f"{business} · {r['month_label']}", body, "en", _footer_en())
 
 
-def weekly_results(business: str, r: dict[str, Any]) -> tuple[str, str, str]:
+def weekly_results(business: str, r: dict[str, Any], lb: Labels = TRADE_LABELS) -> tuple[str, str, str]:
     """Weekly results e-mail (WEEKLY_REPORT=1): last week's numbers and the calls worth calling back."""
     subject = f"Your week: {r['calls_answered']} calls answered, {r['booked']} booked"
     prev = r.get("previous") or {}
     pairs = [("Calls answered", f"{r['calls_answered']} (week before: {prev.get('calls_answered', 0)})"),
              ("  of them after hours", r["after_hours_calls"]),
-             ("Jobs booked", f"{r['booked']} (week before: {prev.get('booked', 0)})"),
-             ("Messages taken", r["messages"]), ("Visits confirmed by the customer", r["confirmations"]),
-             ("Visits moved / cancelled by the customer", f"{r['reschedules']} / {r['cancellations']}")]
+             (lb.booked, f"{r['booked']} (week before: {prev.get('booked', 0)})"),
+             ("Messages taken", r["messages"]), (lb.confirmed, r["confirmations"]),
+             (lb.moved, f"{r['reschedules']} / {r['cancellations']}")]
     if r.get("est_value_usd") is not None:
-        pairs.insert(3, ("Estimated value of booked jobs", f"{money(r['est_value_usd'])} "
-                                                           f"({r['booked']} x {money(r['avg_job_value_usd'])} average job)"))
+        pairs.insert(3, (lb.value, f"{money(r['est_value_usd'])} "
+                                   f"({r['booked']} x {money(r['avg_job_value_usd'])} {lb.average})"))
     back = r.get("worth_calling_back") or []
     lines = [f"{b['when']}: {b['phone']}, {b['job_type']}" for b in back]
     text = "\n".join([subject, f"{business}, {r['period_label']}", ""] + [f"{k.strip()}: {v}" for k, v in pairs] +
@@ -252,7 +297,8 @@ def upgrade_url(plan_code: str | None = None) -> str:
     return f"{portal_url()}?upgrade={plan_code}#billing" if plan_code else f"{portal_url()}#billing"
 
 
-def usage_owner_plan(business: str, a: dict[str, Any], sms_business: str | None = None) -> tuple[str, str, str, str]:
+def usage_owner_plan(business: str, a: dict[str, Any], sms_business: str | None = None,
+                     lb: Labels = TRADE_LABELS) -> tuple[str, str, str, str]:
     """FirstRing plan clients: minutes only, the upgrade link, never a per-minute charge. Names and minutes come from
     the price book (app.plans); nothing is charged automatically."""
     from .. import plans as plans_mod
@@ -267,7 +313,7 @@ def usage_owner_plan(business: str, a: dict[str, Any], sms_business: str | None 
           f"Need more minutes? Reply to this e-mail and we'll work it out with you. Your usage: {upgrade_url()}")
     message = plans_mod.usage_cap_mode() == "message"
     mm = ("Your receptionist still answers every call, in message mode: it takes the caller's name, number and reason "
-          "and e-mails them to you. It does not book visits or answer other questions.")
+          f"and e-mails them to you. It does not book {lb.visits} or answer other questions.")
     if a.get("trial"):
         subject = f"You've used {pct}% of your free-trial minutes"
         lines = [f"{business} has used {used} of the {inc} minutes included in the free trial."]
@@ -294,10 +340,11 @@ def usage_owner_plan(business: str, a: dict[str, Any], sms_business: str | None 
     return subject, text, html_, sms[:SMS_MAX]
 
 
-def usage_owner(business: str, a: dict[str, Any], sms_business: str | None = None) -> tuple[str, str, str, str]:
+def usage_owner(business: str, a: dict[str, Any], sms_business: str | None = None,
+                lb: Labels = TRADE_LABELS) -> tuple[str, str, str, str]:
     """`sms_business` = the tenant's SMS display name (`sms_business_name`); the e-mail keeps `business`."""
     if a.get("plan_code"):
-        return usage_owner_plan(business, a, sms_business)
+        return usage_owner_plan(business, a, sms_business, lb)
     pct = 100 if a["kind"] == "usage_100" else 80
     what = KIND_EN.get(a["usage_kind"], a["usage_kind"])
     block = pricebook_item("ADD-USAGE")
@@ -336,10 +383,10 @@ def usage_admin(business: str, slug: str, a: dict[str, Any]) -> tuple[str, str, 
 
 
 # --- calendar reconnect -----------------------------------------------------------------------
-def calendar_owner(business: str, provider: str) -> tuple[str, str, str, str]:
+def calendar_owner(business: str, provider: str, lb: Labels = TRADE_LABELS) -> tuple[str, str, str, str]:
     name = "Google Calendar" if provider == "google" else provider.title()
     subject = f"Action needed: reconnect your {name}"
-    lines = [f"Your AI receptionist lost access to your {name}, so it can't book jobs right now.",
+    lines = [f"Your AI receptionist lost access to your {name}, so {lb.cannot_book}.",
              "Callers are not turned away: it takes a message and you get a lead alert for each one.",
              f"To fix it, open your portal, go to Setup, and click Connect calendar: {portal_url()}"]
     text = "\n\n".join([subject, *lines])

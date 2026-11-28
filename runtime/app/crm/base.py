@@ -151,9 +151,15 @@ def split_name(name: str) -> tuple[str, str]:
     return parts[0], " ".join(parts[1:])
 
 
-def note_text(lead: dict[str, Any], event: str) -> str:
+def is_general(tenant: Any) -> bool:
+    """A general account (business.niche == "general"): its CRM notes say "Service", not "Job"."""
+    return getattr(getattr(getattr(tenant, "config", None), "business", None), "niche", "") == "general"
+
+
+def note_text(lead: dict[str, Any], event: str, general: bool = False) -> str:
     lines = [f"Event: {event}", f"Channel: {lead.get('channel') or '-'}"]
-    for key, title in (("job_type", "Job"), ("urgency", "Urgency"), ("address", "Address"), ("summary", "Summary")):
+    for key, title in (("job_type", "Service" if general else "Job"), ("urgency", "Urgency"), ("address", "Address"),
+                       ("summary", "Summary")):
         if lead.get(key):
             lines.append(f"{title}: {lead[key]}")
     if lead.get("booking"):

@@ -1,0 +1,20 @@
+description: General account, a mobile dog groomer with a service area. Appointments are at the customer's address -> the ZIP and the address are asked, and the booking keeps the address.
+tenant: demo-groomer
+channel: voice
+turns:
+  - say: "I need a full groom for my dog"
+    expect: {reply_matches: ["ZIP"]}
+  - say: "60614"
+    expect: {reply_matches: ["[Ww]hich works better"], tools: [get_availability]}
+  - say: "The first one"
+    expect: {reply_matches: ["[Ww]hat name"]}
+  - say: "I'm Pat Jones"
+    expect: {reply_matches: ["address"]}
+  - say: "500 Clark St Chicago 60614"
+    expect: {reply_matches: ["all set"], tools: [book_slot]}
+expect:
+  outcome: booked
+  bookings: 1
+  actions: [booking]
+  no_actions: [urgent, dial]
+  reply_never_matches: ["technician", "service call", "on site", "home services", "what('s| is) (wrong|the problem)"]

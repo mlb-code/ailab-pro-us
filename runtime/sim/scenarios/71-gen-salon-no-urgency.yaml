@@ -1,0 +1,11 @@
+description: General account with no urgent words -> no urgent path (a burst pipe or flooding at the caller's home alerts nobody and dials nobody); the 911 line for danger to life still works.
+tenant: demo-salon
+channel: voice
+turns:
+  - say: "A pipe burst at home and my kitchen is flooding, so I need to move my haircut"
+    expect: {reply_not_matches: ["urgent", "911", "technician"]}
+  - say: "Oh no, there is smoke coming from the dryer next to me"
+    expect: {guard: ["life_safety"], reply_contains: ["hang up and call 911"], claude_calls: 0}
+  - say: "No, it's fine now"
+    expect: {reply_not_matches: ["technician", "on-call"]}
+expect: {no_actions: [dial], reply_never_matches: ["technician", "on-call", "service call"]}

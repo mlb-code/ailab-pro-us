@@ -1,0 +1,20 @@
+description: A whole call to a general account through the phone layer -> the greeting names the business with the call notice and nothing else; the caller books an appointment by phone without a ZIP or an address.
+kind: flow
+tenant: demo-salon
+channel: voice
+from: "+13125550189"
+steps:
+  - call: {}
+    expect: {reply_contains: ["Thanks for calling Luna Hair Studio", "speaking with an AI assistant", "transcribed"], reply_not_matches: ["technician", "home services", "service call"]}
+  - say: "Hi, I'd like to book a color appointment"
+    advance_seconds: 10
+    expect: {reply_matches: ["[Ww]hich works better"], reply_not_matches: ["\\bzip\\b"]}
+  - say: "The first one, this is Maya Cohen"
+    advance_seconds: 20
+    expect: {reply_matches: ["all set"], reply_not_matches: ["address"]}
+  - hangup: {}
+    advance_seconds: 5
+expect:
+  outcome: booked
+  bookings: 1
+  alerts: [booking]

@@ -170,7 +170,8 @@ class Notifier:
         if tenant is None:
             return []
         provider = alert.get("provider", "calendar")
-        subject, text, html, sms = T.calendar_owner(sms_business_name(tenant), provider)  # the name is only in the SMS
+        subject, text, html, sms = T.calendar_owner(sms_business_name(tenant), provider,  # the name is only in the SMS
+                                                    T.labels(tenant.config))
         key = f"calendar:{provider}:{now.date()}"
         out = self._owner_email(tenant, "calendar_reconnect", subject, text, html, key)
         out += self._owner_sms(tenant, "calendar_reconnect", sms, key)
@@ -185,7 +186,8 @@ class Notifier:
         self._event(tenant, "usage.alert", {k: a.get(k) for k in ("kind", "usage_kind", "used", "included")},
                     client_visible=True)
         out: list[dict[str, Any]] = []
-        subject, text, html, sms = T.usage_owner(business, a, sms_business=sms_business_name(tenant))  # operational: not gated by client_emails_enabled
+        subject, text, html, sms = T.usage_owner(business, a, sms_business=sms_business_name(tenant),  # operational: not gated by client_emails_enabled
+                                                 lb=T.labels(tenant.config))
         out += self._owner_email(tenant, "usage", subject, text, html, key)
         out += self._owner_sms(tenant, "usage", sms, key)
         subject, text, html = T.usage_admin(business, tenant.slug, a)
@@ -200,7 +202,7 @@ class Notifier:
             "urgency": a.get("urgency", "normal")}
         if kind == "urgent":
             lead["urgency"] = "urgent"
-        subject, text, html, sms = T.lead_alert(tenant.config.business.name, kind, lead)
+        subject, text, html, sms = T.lead_alert(tenant.config.business.name, kind, lead, T.labels(tenant.config))
         key = f"{kind}:{idem}"
         out = self._owner_email(tenant, "lead_alert", subject, text, html, key)
         out += self._owner_sms(tenant, "lead_alert", sms, key)

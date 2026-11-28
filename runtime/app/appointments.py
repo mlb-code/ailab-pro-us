@@ -60,7 +60,7 @@ def row_label(row: dict[str, Any], cfg: TenantConfig) -> str:
     tz = ZoneInfo(cfg.business.timezone)
     s, e = _dt(row.get("start_at")), _dt(row.get("end_at"))
     if not s:
-        return "your visit"
+        return f"your {guard.wording(cfg).noun}"
     return slot_label(s.astimezone(tz), (e or s).astimezone(tz))
 
 
@@ -103,19 +103,19 @@ def known_caller(ts: TenantStore, cfg: TenantConfig, contact: str, now: datetime
             "calls": len(calls), "bookings": len(books)}
 
 
-def caller_fact(info: dict[str, Any] | None) -> str:
-    """One context line for the model (no address, phone or transcript)."""
+def caller_fact(info: dict[str, Any] | None, noun: str = "visit") -> str:
+    """One context line for the model (no address, phone or transcript). `noun` = guard.Wording.noun."""
     if not info or not (info.get("name") or info.get("next")):
         return ""
     bits = []
     if info.get("name"):
         bits.append(f"first name {info['name']}")
     if info.get("next"):
-        bits.append(f"next visit {info['next']}" + (f" ({info['next_job']})" if info.get("next_job") else ""))
+        bits.append(f"next {noun} {info['next']}" + (f" ({info['next_job']})" if info.get("next_job") else ""))
     elif info.get("job_type"):
         bits.append(f"last job type {info['job_type']}")
     return (" Returning caller (our records of the last 90 days): " + "; ".join(bits) + ". You may greet them by first "
-            "name and, if there is a next visit, ask whether they are calling about it. Do not mention any other detail;"
+            f"name and, if there is a next {noun}, ask whether they are calling about it. Do not mention any other detail;"
             " if they say they are someone else, ignore this.")
 
 

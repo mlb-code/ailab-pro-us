@@ -38,7 +38,7 @@ def cmd_serve(args) -> int:
     from app.store import JsonStore
 
     store = JsonStore(data_dir)
-    seeded = harness.seed_tenants(store)
+    seeded = harness.seed_tenants(store, general=True)
     print(f"sim: {len(seeded)} tenant(s) seeded into {data_dir}: {', '.join(t.slug for t in seeded)}")
     uvicorn.run(create_app(load(), store), host=args.host, port=args.port, log_level="info")
     return 0
@@ -61,7 +61,7 @@ def _print_turn(who: str, text: str) -> None:
 
 
 def cmd_call(args) -> int:
-    sim = harness.build(VOICE_MODE=args.voice_mode)
+    sim = harness.build(VOICE_MODE=args.voice_mode, general=True)
     call = sim.call(args.tenant, args.caller)
     first = call.start()
     _print_turn("assistant", first.text + f"   [{call.mode}]")
@@ -80,7 +80,7 @@ def cmd_call(args) -> int:
 
 
 def cmd_sms(args) -> int:
-    sim = harness.build()
+    sim = harness.build(general=True)
     tenant = sim.tenant(args.tenant)
     for line in args.text:
         _print_turn("customer", line)

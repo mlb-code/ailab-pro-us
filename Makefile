@@ -154,6 +154,7 @@ qa-sql:
 	$(DENO_RUN) supabase/tests/offline/forwarding_self_confirmed_run.ts
 	$(DENO_RUN) supabase/tests/offline/call_notice_record_run.ts
 	$(DENO_RUN) supabase/tests/offline/setup_agent_run.ts
+	$(DENO_RUN) supabase/tests/offline/general_account_run.ts
 	$(DENO_RUN) supabase/tests/offline/setup_agent_playbooks_run.ts
 
 # Measurement (2026-10-25): no tag loads with empty IDs; with IDs served (mock) GA4 + Meta Pixel load, events fire,

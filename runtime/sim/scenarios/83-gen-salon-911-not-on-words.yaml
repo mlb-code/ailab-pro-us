@@ -1,0 +1,9 @@
+description: General account, present-danger 911 mode (the default for general). "Smoky eye makeup" is ordinary business and gets no 911 line and no owner alert; a fire happening now does, with or without urgent words configured.
+tenant: demo-salon
+channel: voice
+turns:
+  - say: "Do you do smoky eye makeup?"
+    expect: {reply_not_matches: ["911", "in danger", "urgent"], claude_calls: 1}
+  - say: "Oh no, the dryer next to me is on fire"
+    expect: {guard: ["life_safety"], reply_contains: ["hang up and call 911"], claude_calls: 0}
+expect: {actions: [urgent], no_actions: [dial], outcome: emergency}

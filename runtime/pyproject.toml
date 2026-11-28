@@ -31,7 +31,7 @@ packages = ["app", "sim"]
 
 [tool.setuptools.package-data]
 app = ["*.json"]
-sim = ["tenants/*.json", "scenarios/*.yaml", "replays/*.json"]
+sim = ["tenants/*.json", "tenants/general/*.json", "scenarios/*.yaml", "replays/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
