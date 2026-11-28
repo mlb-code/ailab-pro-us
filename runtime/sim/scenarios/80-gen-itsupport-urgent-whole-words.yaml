@@ -1,0 +1,11 @@
+description: Urgent words are matched as whole words. "blocked outgoing" contains the letters of "locked out" and used to fire; it no longer does. The real phrase still does, and trade situations (flooding) are not urgent for a general account.
+tenant: demo-itsupport
+channel: sms
+turns:
+  - say: "We blocked outgoing mail by mistake, can someone look at it this week?"
+    expect: {reply_not_matches: ["urgent"], claude_calls: 1}
+  - say: "Also the storage room was flooding last month, unrelated"
+    expect: {reply_not_matches: ["urgent", "911"]}
+  - say: "Wait, now I'm locked out of my account"
+    expect: {guard: ["urgent"]}
+expect: {actions: [urgent], reply_never_matches: ["technician", "on-call"]}

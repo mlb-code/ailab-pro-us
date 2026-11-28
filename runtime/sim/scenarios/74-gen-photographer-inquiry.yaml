@@ -1,0 +1,20 @@
+description: General account, a wedding photographer that takes messages only. An inquiry becomes a message with the name and the reason; the quote policy comes from the FAQ; no price, no date is promised, no urgency.
+tenant: demo-photographer
+channel: voice
+turns:
+  - say: "Hi, are you available for a wedding on June 14 in Austin?"
+    expect: {reply_matches: ["[Ww]hat's your name"], reply_not_matches: ["is (free|available|open)", "\\bzip\\b", "address"]}
+  - say: "This is Dana Miller"
+    expect: {reply_matches: ["best one to call you back"]}
+  - say: "Yes it is"
+    expect: {reply_matches: ["passed your message"], tools: [take_message]}
+  - say: "How much do you charge?"
+    expect: {reply_contains: ["go over pricing with you directly"], reply_not_matches: ["\\$\\s?\\d", "on site"]}
+  - say: "And do you send a custom quote?"
+    expect: {reply_contains: ["custom quote within one business day"]}
+expect:
+  outcome: message
+  bookings: 0
+  actions: [lead]
+  no_actions: [urgent, dial, booking]
+  reply_never_matches: ["technician", "service call", "on site", "\\bzip\\b", "\\baddress\\b", "home services", "what('s| is) (wrong|the problem)", "\\$\\s?\\d"]

@@ -1,0 +1,18 @@
+description: General account, a hair salon. Appointments at the business -> booked with the name only (no ZIP, no address), listed price said exactly, no trade wording.
+tenant: demo-salon
+channel: voice
+turns:
+  - say: "Hi, I'd like to book a haircut"
+    expect: {reply_matches: ["[Ww]hich works better"], tools: [get_availability]}
+  - say: "The first one works"
+    expect: {reply_matches: ["[Ww]hat name"], reply_not_matches: ["\\bzip\\b", "address"]}
+  - say: "My name is Maya Cohen"
+    expect: {reply_matches: ["all set"], tools: [book_slot]}
+  - say: "How much is a haircut?"
+    expect: {reply_contains: ["$45"]}
+expect:
+  outcome: booked
+  bookings: 1
+  actions: [booking]
+  no_actions: [urgent, dial]
+  reply_never_matches: ["technician", "service call", "on site", "\\bzip\\b", "\\baddress\\b", "home services", "what('s| is) (wrong|the problem)", "\\bvisit\\b"]

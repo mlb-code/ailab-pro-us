@@ -1,0 +1,7 @@
+description: General account WITH urgent words -> the owner is alerted and a call is connected to the urgent number, in neutral words (no "on-call technician", no ZIP question).
+tenant: demo-itsupport
+channel: voice
+turns:
+  - say: "Our server down since this morning and nobody can work"
+    expect: {guard: ["urgent"], reply_contains: ["connecting you with someone from our team"], reply_not_matches: ["technician", "\\bzip\\b"], end: true, claude_calls: 0}
+expect: {outcome: emergency, actions: [urgent, dial], dial: ["+13125550151"]}

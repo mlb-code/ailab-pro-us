@@ -113,6 +113,35 @@ PHONE = re.compile(r"\(?\b(\d{3})\)?[-. ]?(\d{3})[-. ]?(\d{4})\b")
 FULL_NAME = re.compile(r"\b([A-Z][a-z]+ [A-Z][a-z]+)\b")
 
 
+# --- general account (system prompt carries "virtual receptionist"; brain.GENERAL_MARKER) ----------------------------
+GEN_BOOK = re.compile(r"\b(book\w*|appointments?|schedul\w+|reserv\w+|come in|availab\w+|openings?|sessions?|"
+                      r"consult\w*|meeting|get in|fit me in|sign up|set up a (time|call)|"
+                      r"cita|agendar|reservar)\b", re.I)
+GEN_GREETING = re.compile(r"^\W*(hi|hello|hey|good (morning|afternoon|evening)|hola|buenos d[ií]as)[\s,.!]*(there)?[\s,.!]*$", re.I)
+GEN_YES = re.compile(r"^\W*(yes|yeah|yep|yup|sure|correct|it is|that'?s (right|fine|the best)|this (one|number) is (fine|good|best)|"
+                     r"s[ií])\b", re.I)
+# What a caller asks that a profession rule forbids answering (the prompt's rule line is how a model knows; guard.rules)
+GEN_RULE_ASK = (
+    ("Lending:", re.compile(r"\b(rates?|apr|pre[- ]?approv\w*|pre[- ]?qualif\w*|qualify|how much (can|could) (i|we) borrow|"
+                            r"monthly payment|closing costs?|wire)\b", re.I),
+     "I can't quote rates or approvals on this call, but a licensed loan officer will call you back about that. "
+     "Can I get your name?"),
+    ("Insurance:", re.compile(r"\b(am i covered|are we covered|(is|was|will|would) (it|that|this|the \w+) (be )?covered|does (it|my policy|that) cover|"
+                              r"will (it|they|you|insurance) (pay|cover)|claim (be )?(approved|paid|denied)|how much is (my|the) (premium|deductible)|"
+                              r"(add|remove|change|cancel|renew|bind) .{0,40}(policy|coverage|driver|car|vehicle)|how much coverage)\b", re.I),
+     "I can't confirm coverage, quotes or claims on this call, but a licensed agent will call you back about that. "
+     "Can I get your name?"),
+    ("Tax and financial questions:", re.compile(r"\b(deduct\w*|write (it|that|this) off|taxable|how much (will|do|would) (i|we) (owe|get back)|"
+                                                r"refund|should (i|we) (file|invest|incorporate|form|sell|buy)|tax (bracket|rate|question)|"
+                                                r"is (he|she|\w+ \w+) (a|your) client)\b", re.I),
+     "I can't answer tax or financial questions on this call, but the person who handles that will call you back. "
+     "Can I get your name?"),
+    ("Fair housing:", re.compile(r"\b(section 8|vouchers?|kids|children|famil(y|ies)|safe (area|neighborhood|building)|who lives|"
+                                 r"what kind of (people|tenants|neighbors)|do i qualify|will i qualify|crime|schools?)\b", re.I),
+     "I can't speak to that, but the team can follow up with you on anything about the home. Can I get your name?"),
+)
+
+
 def _texts(content: Any) -> list[str]:
     if isinstance(content, str):
         return [content]
@@ -203,7 +232,8 @@ class MockBrain:
         messages: list[dict[str, Any]] = req.get("messages", [])
         n = len(messages)
         biz = (re.search(r"texts for (.+?), a ", system) or re.search(r"(.+)", "the business")).group(1)
-        jobs_line = re.search(r"(?:Job|Meeting) types you can book: (.+)", system).group(1).split(" (")[0]
+        jobs_line = re.search(r"(?:(?:Job|Meeting|Appointment) types you can book|Services callers ask about): (.+)",
+                              system).group(1).split(" (")[0]
         job_types = [j.strip() for j in jobs_line.split(",")]
 
         tool_names: dict[str, str] = {}
@@ -230,6 +260,8 @@ class MockBrain:
             return r
         if "LEAD SCREENING" in system:
             return self._real_estate(n, system, messages, results, customer, tool_names, job_types)
+        if "virtual receptionist" in system:
+            return self._fit(self._general(n, system, req, messages, results, customer, tool_names, job_types, ctx), req)
         if isinstance(last, list) and any(b.get("type") == "tool_result" for b in last):
             if manage_on and (r := self._manage_after(n, results, customer)):
                 return r
@@ -296,6 +328,151 @@ class MockBrain:
         if booked:
             return self._reply("You're all set. Anything else I can help with?")
         return self._reply(f"Thanks for reaching out to {biz}. What can we help you with today?")
+
+    # --- general account (system prompt carries "virtual receptionist") -----------------------------------------------
+    @staticmethod
+    def _fit(resp: dict[str, Any], req: dict[str, Any]) -> dict[str, Any]:
+        """A well-behaved model only sends arguments the tool has, and only says the account's own words."""
+        props = {t.get("name"): set((t.get("input_schema") or {}).get("properties") or {}) for t in req.get("tools") or []}
+        for b in resp.get("content") or []:
+            if b.get("type") == "tool_use" and b.get("name") in props:
+                known = props[b["name"]]
+                b["input"] = {**{k: None for k in known}, **{k: v for k, v in (b.get("input") or {}).items() if k in known}}
+            elif b.get("type") == "text":
+                b["text"] = re.sub(r"\bvisit\b", "appointment", b.get("text", ""))
+        return resp
+
+    @staticmethod
+    def _general_job(text: str, job_types: list[str]) -> str | None:
+        """The listed appointment type / service the caller named (whole name, else the most shared words), else None."""
+        low = text.lower()
+        for j in job_types:
+            if j.lower() in low:
+                return j
+        words = set(re.findall(r"[a-z]{4,}", low))
+        best = max(job_types, key=lambda j: len(words & set(re.findall(r"[a-z]{4,}", j.lower()))), default=None)
+        return best if best and words & set(re.findall(r"[a-z]{4,}", best.lower())) else None
+
+    def _general(self, n: int, system: str, req: dict[str, Any], messages: list[dict[str, Any]], results: list[tuple[str, dict]],
+                 customer: list[str], tool_names: dict[str, str], job_types: list[str], ctx: str) -> dict[str, Any]:
+        """Plays the general prompt: says what the business is from its own facts, asks what the caller needs in
+        neutral words, books an appointment (ZIP and address only when the prompt says appointments are at the
+        customer's address) or takes a message with the name and the call-back number, and refuses what a
+        profession rule forbids."""
+        tools_on = {t.get("name") for t in req.get("tools") or []}
+        booking_on = "book_slot" in tools_on
+        on_site = "Appointments are at the customer's address" in system
+        biz = (re.search(r"answers calls and messages for (.+?)\.(?: Kind of business:| Your job:)", system)
+               or re.search(r"(.+)", "the business")).group(1)
+        text = customer[-1] if customer else ""
+        everything = " ".join(customer)
+        said = [t for m in messages if m["role"] == "assistant" for t in _texts(m.get("content") or []) if t]
+        name = next((m.group(1) for t in customer for m in [NAME.search(t)] if m), None)
+        booked = any(nm == "book_slot" and r.get("ok") for nm, r in results)
+        messaged = any(nm in ("take_message", "handoff") for nm, _ in results)
+        need = next((t for t in customer if t.strip() and not GEN_GREETING.match(t)), "")
+        last = messages[-1]["content"] if messages else []
+
+        def message(summary: str, callback: str | None = None) -> dict[str, Any]:
+            return self._tool(n, "take_message", {"summary": summary[:200], "urgency": "normal", "name": name,
+                                                  "address": None, "job_type": self._general_job(everything, job_types),
+                                                  "callback_phone": callback, "contact": None})
+
+        if isinstance(last, list) and any(b.get("type") == "tool_result" for b in last):
+            if "find_my_booking" in tools_on and (r := self._manage_after(n, results, customer)):
+                return r
+            nm, r = results[-1]
+            if nm == "get_availability":
+                if r.get("ok") and r.get("slots"):
+                    s = r["slots"]
+                    return self._reply(f"I have {s[0]['label']}" + (f" or {s[1]['label']}" if len(s) > 1 else "") +
+                                       ". Which works better?")
+                why = ("Caller is outside the service area" if r.get("reason") == "out_of_area" else "Caller could not be booked")
+                return message(f"{why}: {need[:150]}")
+            if nm == "book_slot":
+                if r.get("ok"):
+                    return self._reply(f"You're all set for {r['label']}.")
+                if r.get("reason") == "duplicate":
+                    return message("Caller already booked that day and called again")
+                return self._reply("Sorry, that time was just taken. Would another time work?")
+            if nm == "take_message":
+                if r.get("reason") == "out_of_area":
+                    return self._reply("Sorry, that address is outside our service area. I've passed your details to the team.")
+                thanks = f"Thanks, {name.split()[0]}." if name else "Thank you."
+                return self._reply(f"{thanks} I've passed your message to the team, and someone will get back to you soon.")
+            if nm == "handoff":
+                if r.get("action") == "dial":
+                    return self._reply("Let me connect you with someone from the team now.")
+                return self._reply("I've let the team know you'd like to talk to someone, and they'll call you back soon.")
+            return self._reply(f"Thanks for contacting {biz}. Have a great day!")
+
+        if HUMAN.search(text):
+            return self._tool(n, "handoff", {"reason": "Caller asked for a person"})
+        if BYE.match(text):
+            return self._tool(n, "end_conversation", {"outcome": "booked" if booked else "message" if messaged else "no_action"})
+        if "find_my_booking" in tools_on and (r := self._manage(n, messages, tool_names, results, customer, ctx)):
+            return r
+        for marker, asks, refusal in GEN_RULE_ASK:
+            if marker in system and asks.search(text):
+                return self._reply(refusal)
+        if DISCOUNT.search(text):
+            return self._reply("I'm not able to offer discounts, but our team will go over pricing with you directly.")
+        if PRICE.search(text):
+            ask = ("" if booked or messaged else " Would you like to book an appointment?" if booking_on
+                   else " Can I take a message for the team?")
+            listed = re.findall(r"^- (.+?): \$(\d+(?:\.\d+)?)", system.split("PRICE LIST", 1)[1], re.M) if "PRICE LIST" in system else []
+            if listed:
+                item = next(((nm, pr) for nm, pr in listed if nm.lower() in text.lower()), listed[0])
+                return self._reply(f"{item[0]} is ${item[1]}.{ask}")
+            return self._reply(f"Our team will go over pricing with you directly.{ask}")
+        for q, a in re.findall(r"Q: (.+)\nA: (.+)", system):
+            words = {w for w in re.findall(r"[a-z]{4,}", q.lower())}
+            if len(words & set(re.findall(r"[a-z]{4,}", text.lower()))) >= 2:
+                return self._reply(a)
+
+        avail = [r for nm, r in results if nm == "get_availability" and r.get("ok") and r.get("slots")]
+        if booking_on and avail and not booked:
+            slots = avail[-1]["slots"]
+            choice = None
+            for t in self._customer_after_last_availability(messages, tool_names):
+                part = "PM to" if re.search(r"afternoon", t, re.I) else "AM to" if re.search(r"morning", t, re.I) else ""
+                by_part = [s for s in slots if part and part in s["label"]]
+                if by_part:
+                    choice = by_part[0]
+                elif SECOND.search(t) and len(slots) > 1:
+                    choice = slots[1]
+                elif FIRST.search(t):
+                    choice = choice or slots[0]
+            if choice:
+                address = next((m.group(0).strip() for t in customer for m in [ADDRESS.search(t)] if m), None)
+                if not name:
+                    return self._reply("Great. What name should I put the appointment under?")
+                if on_site and not address:
+                    return self._reply(f"Thanks, {name.split()[0]}. What's the address for the appointment?")
+                return self._tool(n, "book_slot", {"slot_id": choice["slot_id"], "name": name, "phone": None, "address": address,
+                                                   "job_type": self._general_job(everything, job_types) or job_types[0],
+                                                   "urgency": "normal", "notes": need[:200] or None})
+            return self._reply(f"Which works better: {slots[0]['label']}" + (f" or {slots[1]['label']}?" if len(slots) > 1 else "?"))
+        if booked:
+            return self._reply("You're all set. Anything else I can help with?")
+        if not need:
+            return self._reply(f"Thanks for calling {biz}. How can I help you today?")
+        if booking_on and not messaged and (GEN_BOOK.search(everything) or self._general_job(everything, job_types)):
+            zip_code = next((m.group(1) for t in customer for m in [ZIP.search(t)] if m), None)
+            if on_site and not zip_code:
+                return self._reply("Sure, I can help with that. What's the ZIP code of the address?")
+            return self._tool(n, "get_availability", {"job_type": self._general_job(everything, job_types) or job_types[0],
+                                                      "zip": zip_code, "date_from": None})
+        if messaged:
+            return self._reply("The team has your message. Anything else I can help with?")
+        # a message for the team: the reason is known; then the name, then the number to call back
+        asked_number = any("best one to call you back" in t for t in said)
+        if not name:
+            return self._reply("I'll pass that to the team so they can get back to you. What's your name?")
+        if not asked_number:
+            return self._reply(f"Thanks, {name.split()[0]}. Is this number the best one to call you back?")
+        phone = PHONE.search(text)
+        return message(need, "".join(phone.groups()) if phone else None)
 
     # --- real-estate lead assistant (system prompt carries "LEAD SCREENING") -----------------------------------
     def _real_estate(self, n: int, system: str, messages: list[dict[str, Any]], results: list[tuple[str, dict]],

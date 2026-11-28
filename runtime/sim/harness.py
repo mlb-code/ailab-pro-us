@@ -22,6 +22,10 @@ from .fake_twilio import FakeTwilio, FakeTwilioClient
 
 SIM_DIR = Path(__file__).resolve().parent
 TENANTS_DIR = SIM_DIR / "tenants"
+# Demo tenants of the general account type (a salon, a bookkeeper, a photographer, an insurance agency, a mobile groomer,
+# an IT support office). Scenarios and the CLI (`sim call --tenant demo-salon ...`, `sim serve`) use them; they are not
+# seeded by `build()` unless asked, so everything written against the two original demo tenants sees the same store.
+GENERAL_TENANTS_DIR = TENANTS_DIR / "general"
 CALLER = "+17135550123"
 
 
@@ -54,8 +58,15 @@ class FakeClock:
             return self.t
 
 
-def seed_tenants(store: JsonStore, directory: Path = TENANTS_DIR) -> list[TenantRecord]:
-    return [store.upsert_tenant(load_file(p)) for p in sorted(directory.glob("*.json"))]
+def tenant_path(slug: str) -> Path:
+    """The demo tenant file for `slug`: sim/tenants/, else sim/tenants/general/."""
+    p = TENANTS_DIR / f"{slug}.json"
+    return p if p.exists() else GENERAL_TENANTS_DIR / f"{slug}.json"
+
+
+def seed_tenants(store: JsonStore, directory: Path = TENANTS_DIR, general: bool = False) -> list[TenantRecord]:
+    files = sorted(directory.glob("*.json")) + (sorted(GENERAL_TENANTS_DIR.glob("*.json")) if general else [])
+    return [store.upsert_tenant(load_file(p)) for p in files]
 
 
 @dataclass
@@ -104,12 +115,13 @@ class Sim:
 
 
 def build(data_dir: Path | None = None, *, clock: Any = None, llm: Any = None, calendar: FakeCalendar | None = None,
-          twilio_client: FakeTwilioClient | None = None, seed: bool = True, **env: str) -> Sim:
-    """In-process runtime + fakes. Pass the same data_dir/calendar/twilio_client again to "restart"."""
+          twilio_client: FakeTwilioClient | None = None, seed: bool = True, general: bool = False, **env: str) -> Sim:
+    """In-process runtime + fakes. Pass the same data_dir/calendar/twilio_client again to "restart".
+    `general=True` also seeds the general-account demo tenants (GENERAL_TENANTS_DIR)."""
     data_dir = Path(data_dir or tempfile.mkdtemp(prefix="ailab-sim-"))
     settings = sim_settings(data_dir, **env)
     store = JsonStore(data_dir)
-    tenants = seed_tenants(store) if seed else []
+    tenants = seed_tenants(store, general=general) if seed else []
     calendar = calendar or FakeCalendar()
     twilio_client = twilio_client or FakeTwilioClient()
     app = create_app(settings, store, llm=llm, calendar=TenantCalendars(settings, resolve=lambda *_: calendar),

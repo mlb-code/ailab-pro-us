@@ -70,7 +70,7 @@ def run(path: Path, mode: str = "replay", source: str = "mock", data_dir: Path |
     data_dir = Path(data_dir or tempfile.mkdtemp(prefix="ailab-scn-"))
     settings = harness.sim_settings(data_dir, BRAIN_MODE="mock")
     store = JsonStore(data_dir)
-    raw = json.loads((harness.TENANTS_DIR / f"{sc.get('tenant', 'demo-hvac')}.json").read_text())
+    raw = json.loads(harness.tenant_path(sc.get("tenant", "demo-hvac")).read_text())
     tenant = store.upsert_tenant(load_record(deep_merge(raw, sc.get("patch") or {})))
 
     script = sc.get("script") or []

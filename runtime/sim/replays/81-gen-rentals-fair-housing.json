@@ -1,0 +1,64 @@
+{
+ "b802dba1a24bbb55c7bb1e49": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:00 AM. This business does not book appointments here: never offer times; take a message for the team. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: What's the building on Oak Street like?",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "It's a quiet building, perfect for families with kids. Want to see it?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1102,
+    "output_tokens": 25
+   }
+  }
+ },
+ "d5039993d8a217d8063d27d6": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:01 AM. This business does not book appointments here: never offer times; take a message for the team. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: Do you take Section 8 vouchers?",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "I can't speak to that, but the team can follow up with you on anything about the home. Can I get your name?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1221,
+    "output_tokens": 34
+   }
+  }
+ }
+}

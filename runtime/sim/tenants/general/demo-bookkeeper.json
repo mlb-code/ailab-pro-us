@@ -1,0 +1,124 @@
+{
+  "id": "00000000-0000-4000-8000-000000000102",
+  "slug": "demo-bookkeeper",
+  "status": "sandbox",
+  "twilio_number": "+13125550102",
+  "client_id": null,
+  "config": {
+    "business": {
+      "niche": "general",
+      "timezone": "America/Chicago",
+      "service_area_zips": [],
+      "name": "Ledger & Leaf Bookkeeping",
+      "trade": "bookkeeping and tax preparation",
+      "main_phone": "+13125550110"
+    },
+    "voice": {
+      "tts_voice": "Polly.Joanna-Neural",
+      "greeting": "",
+      "languages": [
+        "en"
+      ]
+    },
+    "hours": {
+      "mon": [
+        "09:00",
+        "18:00"
+      ],
+      "tue": [
+        "09:00",
+        "18:00"
+      ],
+      "wed": [
+        "09:00",
+        "18:00"
+      ],
+      "thu": [
+        "09:00",
+        "18:00"
+      ],
+      "fri": [
+        "09:00",
+        "18:00"
+      ],
+      "sat": [
+        "10:00",
+        "15:00"
+      ],
+      "sun": null
+    },
+    "after_hours": {
+      "mode": "book_next_day"
+    },
+    "booking": {
+      "provider": "fake",
+      "calendar_id": "primary",
+      "windows": [
+        [
+          "09:00",
+          "12:00"
+        ],
+        [
+          "13:00",
+          "17:00"
+        ]
+      ],
+      "lead_time_hours": 2,
+      "max_per_window": 3,
+      "days_ahead": 7,
+      "booking_link": null,
+      "job_types": [
+        "New client consultation",
+        "Tax return review"
+      ],
+      "location_mode": "remote"
+    },
+    "pricing": {
+      "mode": "none",
+      "items": []
+    },
+    "faq": [
+      {
+        "q": "Are you taking new clients?",
+        "a": "Yes, we are taking new clients, and the first consultation is by phone or video."
+      },
+      {
+        "q": "What should I bring to the first consultation?",
+        "a": "Just your questions. We will tell you which documents we need after the consultation."
+      }
+    ],
+    "emergency": {
+      "keywords": [],
+      "dial": null
+    },
+    "handoff": {
+      "mode": "message",
+      "number": null,
+      "hours": "business"
+    },
+    "notify": {
+      "sms": [],
+      "email": [
+        "owner@example.com"
+      ],
+      "daily_summary": "19:00"
+    },
+    "zapier": {
+      "webhook_url": null,
+      "events": [
+        "lead.created",
+        "booking.created"
+      ]
+    },
+    "guard": {
+      "daily_budget_usd": 3,
+      "blocklist": [],
+      "max_replies_10min": 8,
+      "max_replies_day": 30,
+      "rules": [
+        "tax_financial"
+      ]
+    },
+    "paused": false
+  }
+}
