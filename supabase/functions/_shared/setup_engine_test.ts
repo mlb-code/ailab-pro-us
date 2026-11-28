@@ -2,8 +2,8 @@
 // Supabase whose writes run the parity-tested onboarding_patch. Journeys for home services and real estate end with the
 // settings the forms would have saved; then every guard is attacked. Every response is checked against setup_contract.json.
 // deno-lint-ignore-file no-explicit-any
-import { runTurn, type Input } from "./setup_engine.ts";
-import { scriptedSetupModel as baseScripted, type SetupModel } from "./setup_model.ts";
+import { isDegenerateTurn, isPlaceholderReply, runTurn, type Input } from "./setup_engine.ts";
+import { costUsd, scriptedSetupModel as baseScripted, SETUP_MODEL, type SetupModel } from "./setup_model.ts";
 import { pathValues } from "./setup_rules.ts";
 import { assert, eq } from "./test_util.ts";
 import {
@@ -530,6 +530,65 @@ Deno.test(`[${WIRE}] logs carry ids, op names and counts, never the customer's w
   const all = lines.join("\n");
   assert(lines.length > 3 && /setup_ops/.test(all) && /setup_proposal_rejected/.test(all));
   for (const s of ["Secret", "sauce", "5551234", "Maria", "4242", "bad items"]) assert(!all.toLowerCase().includes(s.toLowerCase()), `log leaks "${s}"`);
+});
+// ------------------------------------------------------------------ degenerate replies (live test 2026-11-28: {"ops":[],"reply":"x"})
+const LIVE_HOURS = "Monday to Friday 7am to 6pm, Saturday 8 to noon, closed Sunday. After hours only real emergencies like a burst pipe should reach me.";
+const liveHours = () => propose("hours", { days: days({ mon: ["07:00", "18:00"], tue: ["07:00", "18:00"], wed: ["07:00", "18:00"], thu: ["07:00", "18:00"],
+  fri: ["07:00", "18:00"], sat: ["08:00", "12:00"] }) });
+const oneCall = () => costUsd(SETUP_MODEL, { input_tokens: 900, output_tokens: 250, cache_read_input_tokens: 6000, cache_creation_input_tokens: 0 });
+const r4 = (x: number) => Math.round(x * 10000) / 10000;
+Deno.test(`[${WIRE}] degenerate reply ("x", no ops) to a real answer: one retry with a repair note, the good answer is shown, both calls paid`, async () => {
+  const t = world();
+  const model = scriptedSetupModel([turn("x", []), turn("Here are your hours.", [liveHours()])]);
+  await send(t, model, { type: "resume" });
+  t.item("faq").status = "done";
+  const r = await send(t, model, msg(LIVE_HOURS));
+  eq(model.requests.length, 2, "exactly one retry");
+  assert(stateMsg(model.requests[1]).includes("REPAIR: Your last answer had no ops and no real reply"), stateMsg(model.requests[1]));
+  eq([r.body.status, card(r).topic], ["active", "hours"]);
+  eq(card(r).fields[0].text, "Mon–Fri 7:00 AM–6:00 PM · Sat 8:00 AM–12:00 PM · Sun closed");
+  assert(!r.body.messages.some((m: any) => m.text.trim() === "x"), "the placeholder never reaches the customer");
+  eq(lastText(r), "Here are your hours.");
+  const input = t.store.messages.find((m: any) => m.role === "user" && m.text === LIVE_HOURS)!;
+  eq(input.cost_usd, r4(2 * oneCall()), "both model calls are counted");
+});
+Deno.test(`[${WIRE}] degenerate reply twice: "assistant unavailable" + Try again (no junk bubble, no admin alert); usage of both calls kept`, async () => {
+  const t = world();
+  const lines: string[] = [];
+  const extra = { log: (ev: string, f: Record<string, unknown>) => lines.push(JSON.stringify({ ev, ...f })) };
+  const model = scriptedSetupModel([turn("x", []), turn("...", []), turn("Here are your hours.", [liveHours()])]);
+  await send(t, model, { type: "resume" });
+  t.item("faq").status = "done";
+  const id = tid();
+  let r = await send(t, model, msg(LIVE_HOURS), id, extra);
+  eq(model.requests.length, 2, "one retry, never more");
+  eq([r.body.status, r.body.fallback.reason, r.body.fallback.item_key, r.body.fallback.retry_after_s], ["unavailable", "assistant_unavailable", "hours", null]);
+  eq(r.body.messages.map((m: any) => [m.role, m.unanswered, m.client_turn_id]), [["user", true, id]]);
+  eq(t.store.messages.filter((m: any) => m.role === "assistant" && /^(x|\.\.\.)$/.test(m.text.trim())).length, 0, "nothing stored for the customer to see");
+  eq(t.store.alerts, [], "a degenerate turn is not an outage");
+  assert(lines.some((l) => l.includes('"ev":"setup_turn_degenerate"')) && !lines.join("").includes("burst pipe"), "logged, without the customer's words");
+  const input = t.store.messages.find((m: any) => m.role === "user" && m.text === LIVE_HOURS)!;
+  eq(input.cost_usd, r4(2 * oneCall()), "the failed turn still pays for its two calls");
+  eq(t.store.convs.values().next().value.lock_token, null, "the lock is released");
+  r = await send(t, model, msg(LIVE_HOURS), id);   // Try again = the same client_turn_id
+  eq(card(r).topic, "hours");
+  eq(model.requests.length, 3);
+});
+Deno.test(`[${WIRE}] a placeholder reply next to a good card is dropped; short real questions and empty-content input are left alone`, async () => {
+  const t = world();
+  const model = scriptedSetupModel([turn("x", [liveHours()]), turn("?", [])]);
+  await send(t, model, { type: "resume" });
+  t.item("faq").status = "done";
+  const r = await send(t, model, msg(LIVE_HOURS));
+  eq([model.requests.length, card(r).topic, lastText(r)], [1, "hours", "Here's what I understood."]);
+  const r2 = await send(t, model, msg("??"));   // no content from the customer: no retry; the "?" is not shown, the server asks
+  eq([model.requests.length, r2.body.status], [2, "active"]);
+  assert(/When is someone usually there to answer/.test(lastText(r2)), lastText(r2));
+  for (const [reply, ops, bad] of [["x", [], true], ["", [], true], ["...", [], true], ["TODO", [], true], ["ok", [], true], ["x", [{ op: "skip" }], false],
+    ["Got it.", [], false], ["What time do you close on Fridays?", [], false]] as const) {
+    eq(isDegenerateTurn({ reply, ops: [...ops] }), bad, JSON.stringify(reply));
+  }
+  eq([isPlaceholderReply("x"), isPlaceholderReply(" \"x\". "), isPlaceholderReply("Xavier's hours?"), isPlaceholderReply("✓")], [true, true, false, true]);
 });
 Deno.test(`[${WIRE}] a normal question is not mistaken for a claimed save`, async () => {
   const t = world();

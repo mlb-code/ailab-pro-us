@@ -444,9 +444,24 @@ async function checkProposals(c: Ctx, ops: any[], focus: Topic | null): Promise<
   }
   return "";
 }
-/** Up to 2 model calls: the turn, and one repair when the output is unusable or a proposal for the topic fails. */
+/** A reply that says nothing: empty, only punctuation or symbols, or a filler token such as "x", "..." or "TODO". */
+const FILLER = /^(?:x+|n\/?a|null|none|undefined|reply|string|text|todo|tbd|placeholder|lorem(?: ipsum)?)$/i;
+export function isPlaceholderReply(reply: string): boolean {
+  const t = String(reply ?? "").trim().replace(/^["'`]+|["'`.!]+$/g, "").trim();
+  return !/[\p{L}\p{N}]/u.test(t) || FILLER.test(t);
+}
+/** A degenerate model turn (live test 2026-11-28: {"ops":[],"reply":"x"} to a full hours answer): no ops and a reply that is
+ *  a placeholder or too short to say anything (fewer than 4 letters or digits). Only judged when the customer said something. */
+export function isDegenerateTurn(t: { reply: string; ops: unknown[] }): boolean {
+  return t.ops.length === 0 && (isPlaceholderReply(t.reply) || (String(t.reply).match(/[\p{L}\p{N}]/gu) ?? []).length < 4);
+}
+const DEGENERATE_REPAIR = "Your last answer had no ops and no real reply. Answer the customer's message now: propose the topic data if it is enough, " +
+  "otherwise ask one short question. The reply is always a full sentence.";
+/** Up to 2 model calls: the turn, and one repair when the output is unusable or a proposal for the topic fails. A degenerate turn
+ *  twice (or once, then a provider error) is "unavailable": the customer gets Try again, never a junk bubble. */
 async function modelTurn(c: Ctx, text: string, topic: Topic | null): Promise<{ parsed: { reply: string; ops: any[] } | null; failed: string } | SetupModelError> {
-  let parsed: { reply: string; ops: any[] } | null = null, failed = "", repair = "";
+  let parsed: { reply: string; ops: any[] } | null = null, failed = "", repair = "", degenerate = false;
+  const gaveContent = /[\p{L}\p{N}]/u.test(text);
   for (let attempt = 0; attempt < 2; attempt++) {
     if (attempt === 1 && now(c) - c.t0 > 25_000) break;   // 25 s + one call (30 s timeout, 1 SDK retry) stays inside the 90 s lock
     let out: unknown;
@@ -459,11 +474,19 @@ async function modelTurn(c: Ctx, text: string, topic: Topic | null): Promise<{ p
     }
     const p = parseTurn(out, c.deps.model!.wire);
     if (!p.ok) { failed = "schema: " + p.errors.join("; "); repair = `Your output did not match the schema (${p.errors.slice(0, 2).join("; ")}). Answer again.`; continue; }
+    if (gaveContent && isDegenerateTurn(p)) {
+      degenerate = true;
+      log(c, "setup_model_degenerate", { n: c.modelCalls, reply_chars: [...p.reply].length });   // the length, never the text
+      if (!parsed) failed = "degenerate_reply";
+      repair = DEGENERATE_REPAIR;
+      continue;
+    }
     parsed = { reply: p.reply, ops: p.ops };
     failed = await checkProposals(c, p.ops, topic);
     if (!failed) break;
     repair = `Proposal rejected: ${failed}. Fix it from the customer's words or ask one question.`;
   }
+  if (!parsed && degenerate) return new SetupModelError("bad_output", null, null, 0, "degenerate_reply");
   return { parsed, failed };
 }
 const CLAIMS = /\b(saved|all set|you'?re live|i'?ve (?:saved|updated|set|changed))\b/i;   // a reply may not claim a save that did not happen
@@ -552,7 +575,10 @@ async function message(c: Ctx, text: string, raw: string): Promise<"ok" | SetupM
     return "ok";
   }
   // the model's words, unless the server already answered (a confirm, a skip) or they claim a save that did not happen
-  if (!handled && parsed.reply) {
+  if (!handled && parsed.reply && isPlaceholderReply(parsed.reply)) {
+    log(c, "setup_reply_dropped", { reason: "placeholder" });
+    if (proposed) c.text.unshift("Here's what I understood.");
+  } else if (!handled && parsed.reply) {
     if (!CLAIMS.test(parsed.reply) || c.wrote) c.text.unshift(parsed.reply);
     else if (proposed) c.text.unshift("Here's what I understood.");
     else log(c, "setup_reply_dropped", { reason: "claims_a_save" });
@@ -700,9 +726,11 @@ export async function runTurn(deps: EngineDeps, req: TurnRequest): Promise<Engin
       const r = await message(c, text, b.retry ? text : inp.text);
       if (r instanceof SetupModelError) {
         await finish();   // the customer's message stays, unanswered; usage is kept; the lock is released
-        // one admin e-mail per kind per day (SQL); budget / auth / request also pause the assistant for an hour
+        // one admin e-mail per kind per day (SQL); budget / auth / request also pause the assistant for an hour. A degenerate
+        // reply (bad_output, after its repair) is the model's wording on one turn, not an outage: logged, not alerted.
         const kind = r.kind === "auth" || r.kind === "budget" ? r.kind : r.kind === "bad_request" ? "request" : "down";
-        await deps.store.alert(req.userId, kind, `model ${r.kind}${r.status ? ` (HTTP ${r.status})` : ""}${r.detail ? `: ${r.detail}` : ""}`).catch(() => {});
+        if (r.kind === "bad_output") log(c, "setup_turn_degenerate", { model_calls: c.modelCalls, cost_usd: c.usage.cost });
+        else await deps.store.alert(req.userId, kind, `model ${r.kind}${r.status ? ` (HTTP ${r.status})` : ""}${r.detail ? `: ${r.detail}` : ""}`).catch(() => {});
         const shown = inputMsg().map((m) => ({ ...m, unanswered: true, client_turn_id: req.client_turn_id, retry_input: { type: "message", text: m.text } }));
         return respond(open, c.snap, c.state, shown, { status: "unavailable", limits: c.limits,
           fallback: fallback(r.kind === "budget" ? "budget" : "assistant_unavailable", c.snap, c.state, r.retryAfterS ?? (kind === "down" ? null : 3600)) });
