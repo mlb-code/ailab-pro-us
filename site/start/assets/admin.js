@@ -57,6 +57,8 @@
     setup_agent_down: 'Setup assistant: AI provider not answering', setup_agent_request: 'Setup assistant: the AI provider refused our request',
     // setup assistant playbooks (public.setup_agent_set_playbook, 20261201100300): stopped for an audience we don't serve yet
     setup_agent_excluded: 'Setup assistant: stopped, a business type we don’t serve yet (contact the owner)',
+    // general account type (public.admin_set_call_rules, 20261201100200): the profession rules set (or removed) by an admin
+    call_rules_set_by_admin: 'Call rules set by an admin',
     setup_retention_run: 'Setup assistant: old conversations deleted' };
   const EVT_PREFIX = { sms: 'SMS', voice: 'Call', calendar: 'Calendar', zapier: 'Zapier', notify: 'Alert', email: 'Email', booking: 'Booking', alert: 'Alert', delivery: 'Delivery' };
   // every event type gets a label: known map, else "<area>: <type>" for runtime dotted types, else "System event"

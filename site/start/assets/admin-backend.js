@@ -17,6 +17,8 @@
      - runtime_state is service-role only: adminRuntimeState returns [] unless an admin read path is added.
    B7 (Tenants tab): adminTenantUsage(month) = RPC admin_tenant_usage (security definer + is_admin(); usage/cost keys only),
      adminSaveTenant({id?, client_id, slug, status, twilio_number, config}) = RPC admin_save_tenant (admin only, logged).
+   General account type (2026-11-28): adminSetCallRules(tenantId, rules) = RPC admin_set_call_rules (admin only; sets guard.rules
+     exactly, the one way to remove a profession rule; logged as call_rules_set_by_admin).
    FirstRing plans (Subscriptions tab): adminSubscriptions = RPC admin_subscriptions, adminRetryProvisioning(client, kind) =
      admin_retry_provisioning (number | golive_sim | setup), adminForceGolive, adminMarkMoneyBack (30-day money-back used). */
 (function () {
@@ -132,6 +134,7 @@
       async adminReleaseNumberNow(clientId) { return must(await sb.rpc('admin_release_number_now', { p_client: clientId })); },
       // 30-day money-back through Paddle: full refund of the first paid charge + the plan ends (paddle-billing, admin only)
       async adminPaddleRefund(clientId) { return fn('paddle-billing', { action: 'money_back', client_id: clientId, confirm: true }); },
+      async adminSetCallRules(tenantId, rules) { return must(await sb.rpc('admin_set_call_rules', { p_tenant: tenantId, p_rules: rules })); },
       async adminSaveTenant(row) {
         return must(await sb.rpc('admin_save_tenant', { p_id: row.id || null, p_client_id: row.client_id, p_slug: row.slug, p_status: row.status || 'sandbox',
           p_twilio_number: row.twilio_number || null, p_config: row.config }));
@@ -158,7 +161,7 @@
     'adminListQuestionnaires', 'adminListAttachments', 'downloadUrl', 'adminListQuotes', 'adminRegenerateDraft', 'adminSaveQuote',
     'quoteSend', 'adminGetQuoteReview', 'adminCreateClientFromQuote', 'adminListClients', 'adminSaveClient', 'adminListPayments', 'adminMarkPaid', 'adminRefundPayment',
     'adminListOnboarding', 'adminListTenants', 'adminRuntimeState', 'adminListRequests', 'adminSaveRequest', 'adminListEvents',
-    'adminLogEvent', 'adminGetNote', 'adminSaveNote', 'adminOutbox', 'adminTenantUsage', 'adminSaveTenant',
+    'adminLogEvent', 'adminGetNote', 'adminSaveNote', 'adminOutbox', 'adminTenantUsage', 'adminSaveTenant', 'adminSetCallRules',
     'adminSubscriptions', 'adminRetryProvisioning', 'adminForceGolive', 'adminMarkMoneyBack', 'adminPaddleRefund',
     'adminSubscriptionsExtra', 'adminPostponeNumberRelease', 'adminReleaseNumberNow'].forEach(fn => {
     api[fn] = async (...args) => { await readyP; if (!impl) throw new Error('backend_off'); return impl[fn](...args); };

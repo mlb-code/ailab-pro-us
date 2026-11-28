@@ -6,7 +6,11 @@
      blocked while invalid and goes through AB.adminSaveTenant = RPC admin_save_tenant (admin only, logged in events).
    - "Merge onboarding data": copies what the client entered in the setup checklist (time zone, emergency, calendar link, ...)
      into the editor, for review before saving. Nothing is saved without the button.
-   - Simulator run: needs a runtime endpoint (/admin/sim-run) that does not exist yet -> button disabled with a note. */
+   - Simulator run: needs a runtime endpoint (/admin/sim-run) that does not exist yet -> button disabled with a note.
+   - Call rules (2026-11-28, general account type): the tenant's profession rules (config guard.rules: fair housing, lending,
+     insurance, tax and financial), enforced on every call. The owner's checklist and the setup assistant can only ADD a rule;
+     "Set call rules" is the one way to take one off: AB.adminSetCallRules = RPC admin_set_call_rules (admin only, sets the
+     list exactly, logged as call_rules_set_by_admin), after a confirm. */
 (function () {
   const TS = window.TenantSchema;
   let C = null;           // ctx from admin.js
@@ -37,6 +41,46 @@
     return v ? { voice: v, sms: null } : base;
   }
   const keyOf = (t, cid) => t ? t.id : 'new-' + cid;
+  // guard.rules values (runtime/app/tenant_schema.json Guard.rules), in the runtime's order
+  const CALL_RULES = [['fair_housing', 'Fair housing', 'rentals, property management'], ['lending', 'Lending', 'no rates, APR or approvals'],
+    ['insurance', 'Insurance', 'no coverage, binding or claim outcomes'], ['tax_financial', 'Tax and financial', 'no tax or financial advice']];
+  const rulesOf = t => ((t && t.config && t.config.guard && Array.isArray(t.config.guard.rules)) ? t.config.guard.rules : []);
+  const ruleName = r => (CALL_RULES.find(x => x[0] === r) || [r, r])[1];
+  function callRulesHtml(t) {
+    const esc = C.esc, cur = rulesOf(t);
+    return '<section class="trules" aria-labelledby="tRulesH"><h3 id="tRulesH">Call rules</h3>' +
+      '<p class="small" id="tRulesNow">Now: <b>' + esc(cur.length ? cur.map(ruleName).join(', ') : 'none (the general rules only)') + '</b></p>' +
+      '<p class="muted small">Profession rules the receptionist enforces on every call. The owner (checklist, setup assistant) can only add a rule; taking one off is done here.</p>' +
+      '<fieldset class="field"><legend class="sr-only">Call rules for this tenant</legend><div class="choices choices--compact">' +
+      CALL_RULES.map(([v, l, h]) => '<label class="check"><input type="checkbox" name="tRule" value="' + esc(v) + '"' + (cur.indexOf(v) !== -1 ? ' checked' : '') + '> <span>' + esc(l) + ' <span class="muted small">(' + esc(h) + ')</span></span></label>').join('') +
+      '</div></fieldset><div id="tRulesMsg" aria-live="polite"></div>' +
+      '<div class="btnrow"><button type="button" class="btn btn--ghost btn--sm" id="tRulesSave">Set call rules</button></div></section>';
+  }
+  async function saveCallRules(t, k, b) {
+    const esc = C.esc, box = C.$('#tRulesMsg'), cur = rulesOf(t);
+    const picked = C.$$('input[name=tRule]').filter(x => x.checked).map(x => x.value);
+    // the rules already set keep their order, new ones are appended (the order the owner's add-only path gives)
+    const next = cur.filter(r => picked.indexOf(r) !== -1).concat(picked.filter(r => cur.indexOf(r) === -1));
+    const dropped = cur.filter(r => next.indexOf(r) === -1);
+    if (next.length === cur.length && !dropped.length) { box.innerHTML = '<div class="notice notice--info" role="status"><div>No change.</div></div>'; return; }
+    const q = 'Set the call rules of ' + t.slug + ' to: ' + (next.length ? next.map(ruleName).join(', ') : 'none') + '?' +
+      (dropped.length ? '\n\nThis takes off ' + dropped.map(ruleName).join(', ') + ': the receptionist stops enforcing it on calls.' : '');
+    if (!confirm(q)) return;
+    b.disabled = true;
+    try {
+      await C.AB.adminSetCallRules(t.id, next);
+      // an unsaved JSON draft must not bring the old list back on its next Save
+      if (draft[k] != null) {
+        try { const v = JSON.parse(draft[k]); if (v && typeof v === 'object' && !Array.isArray(v)) { v.guard = Object.assign({}, v.guard || {}, { rules: next }); draft[k] = JSON.stringify(v, null, 2); } }
+        catch (e) { /* not JSON: left as typed */ }
+      }
+      await C.refresh(); C.go('tenants', t.id); C.toast('Call rules saved.');
+    } catch (er) {
+      b.disabled = false;
+      const m = (er && [er.code, er.message].filter(Boolean).join(' ')) || '';
+      box.innerHTML = '<div class="notice notice--err" role="alert"><div>' + esc(/invalid_setting:guard\.rules/.test(m) ? 'Those call rules were not accepted.' : err(er)) + '</div></div>';
+    }
+  }
 
   function messageText(e) {
     const p = e.params || {};
@@ -126,6 +170,7 @@
       '<p class="muted small">Checks that exist only in the runtime model (open before close, "listed" needs items, dial needs a number, at least one alert contact) run when the runtime loads the tenant.</p>' +
       '<div class="btnrow"><button type="button" class="btn btn--ghost btn--sm" id="tSim" disabled aria-describedby="tSimNote">Run 20 simulator scenarios</button></div>' +
       '<p class="muted small" id="tSimNote">The check runs in the runtime (<bdi dir="ltr">POST /admin/sim-run/&lt;slug&gt;</bdi>, needs an admin token). For plan clients: "Subscriptions" tab → "Run the check again".</p>' +
+      (t ? callRulesHtml(t) : '') +
       '<h3>Onboarding data from the client</h3>' + (ob.length ? '<ul class="plist obdata">' + ob.map(o => '<li><span class="grow"><b dir="ltr" lang="en">' + esc(o.title) + '</b> ' + C.pill('ob', o.status) +
         (o.data && o.data.help_message ? '<br><span class="small">Help request: <bdi dir="auto">' + esc(o.data.help_message) + '</bdi></span>' : '') +
         (o.data && Object.keys(o.data).length ? '<details><summary class="small">Data</summary><pre dir="ltr" class="mono small">' + esc(JSON.stringify(o.data, null, 2)) + '</pre></details>' : '') + '</span></li>').join('') + '</ul>'
@@ -134,6 +179,7 @@
     const ta = C.$('#tJson');
     ta.addEventListener('input', () => { draft[k] = ta.value; });
     C.$('#tCheck').addEventListener('click', () => check(true));
+    if (t) C.$('#tRulesSave').addEventListener('click', e => saveCallRules(t, k, e.currentTarget));
     C.$('#tFmt').addEventListener('click', () => { const v = parse(); if (v.ok) { ta.value = JSON.stringify(v.value, null, 2); draft[k] = ta.value; } });
     C.$('#tMerge').addEventListener('click', () => {
       const v = parse(); if (!v.ok) return;

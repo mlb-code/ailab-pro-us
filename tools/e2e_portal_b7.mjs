@@ -515,6 +515,36 @@ async function main() {
     await page.$eval('#tNum', e => { e.value = '+17135550188'; }); await page.click('#tSave'); await sleep(400);
     ok((await db(page)).tenants.some(x => x.client_id === newC && x.slug === 'quick-fix-garage' && x.twilio_number === '+17135550188'), 'tenant created for client');
     ok(await page.$('#tSim[disabled]') !== null, 'simulator button present, disabled until the runtime endpoint exists');
+    // call rules (2026-11-28, general account type): shown on the tenant, set exactly by an admin through admin_set_call_rules
+    // after a confirm; the client's Services step keeps the same list; an admin-only event with its own label
+    const dialogs = []; page.on('dialog', dl => dialogs.push(dl.message()));
+    await page.evaluate(id => { const x = window.StartMock.admin.db(); const t = x.tenants.find(y => y.id === id); const it = x.onboarding_items.find(o => o.client_id === t.client_id && o.key === 'faq');
+      t.config.guard = { rules: ['insurance', 'lending'] }; it.data = Object.assign({}, it.data, { call_rules: ['insurance', 'lending'] }); localStorage.setItem('aplp_mock_db_v1', JSON.stringify(x)); }, tenant.id);
+    await page.goto(BASE + '/start/admin/?r=5#tenants/' + tenant.id, { waitUntil: 'load' }); await page.waitForSelector('#tRulesSave'); await sleep(150);
+    ok((await page.$eval('#tRulesNow', e => e.innerText)) === 'Now: Insurance, Lending', 'call rules shown on the tenant, in their order');
+    ok((await page.$$eval('input[name=tRule]', i => i.filter(x => x.checked).map(x => x.value))).join() === 'lending,insurance', 'the tenant’s rules are ticked');
+    await page.$eval('#tRulesSave', b => b.click()); await sleep(200);
+    ok(/No change/.test(await page.$eval('#tRulesMsg', e => e.innerText)) && dialogs.length === 0, 'nothing changed: no confirm, nothing sent');
+    await page.$eval('input[name=tRule][value=lending]', x => x.click()); await page.$eval('input[name=tRule][value=tax_financial]', x => x.click());
+    await page.$eval('#tRulesSave', b => b.click()); await sleep(500);
+    ok(dialogs.length === 1 && dialogs[0].startsWith('Set the call rules of ' + tenant.slug + ' to: Insurance, Tax and financial?') && /takes off Lending/.test(dialogs[0]), 'confirm names the new list and the rule taken off [' + dialogs.join(' | ') + ']');
+    D = await db(page);
+    {
+      const t = D.tenants.find(x => x.id === tenant.id), it = D.onboarding_items.find(o => o.client_id === t.client_id && o.key === 'faq');
+      ok(t.config.guard.rules.join() === 'insurance,tax_financial' && it.data.call_rules.join() === 'insurance,tax_financial', 'set exactly (kept order, new appended); the Services step holds the same list');
+      const ev = D.events.filter(e => e.type === 'call_rules_set_by_admin').pop();
+      ok(ev && ev.entity_id === tenant.id && ev.client_visible === false && ev.payload.from.join() === 'insurance,lending' && ev.payload.to.join() === 'insurance,tax_financial', 'admin-only event with from / to');
+    }
+    ok((await page.$eval('#tRulesNow', e => e.innerText)) === 'Now: Insurance, Tax and financial' && JSON.parse(await page.$eval('#tJson', e => e.value)).guard.rules.join() === 'insurance,tax_financial', 'the tenant view and the JSON editor show the new list');
+    await page.$$eval('input[name=tRule]', i => i.forEach(x => { if (x.checked) x.click(); }));
+    await page.$eval('#tRulesSave', b => b.click()); await sleep(500);
+    ok(/to: none\?/.test(dialogs[1] || '') && (await db(page)).tenants.find(x => x.id === tenant.id).config.guard.rules.length === 0, 'all rules taken off: confirm says none, guard.rules = []');
+    ok(await page.evaluate(id => window.AdminBackend.adminSetCallRules(id, ['lending', 'lending']).then(() => 'ok', e => e.message), tenant.id) === 'invalid_setting:guard.rules', 'a repeated rule is refused');
+    ok(await page.evaluate(id => window.AdminBackend.adminSetCallRules(id, ['hipaa']).then(() => 'ok', e => e.message), tenant.id) === 'invalid_setting:guard.rules', 'an unknown rule is refused');
+    ok(await page.evaluate(() => window.AdminBackend.adminSetCallRules(crypto.randomUUID(), []).then(() => 'ok', e => e.message)) === 'tenant_missing', 'an unknown tenant is refused');
+    await page.goto(BASE + '/start/admin/?r=6#events', { waitUntil: 'load' }); await page.waitForSelector('#evList'); await sleep(150);
+    ok((await page.$eval('#evList', e => e.innerText)).includes('Tenant: Call rules set by an admin'), 'events list: its own label');
+    await page.goto(BASE + '/start/admin/?r=7#tenants/' + tenant.id, { waitUntil: 'load' }); await page.waitForSelector('#tRulesSave'); await sleep(150);
     ok((await overflow(page)).length === 0, 'admin tenants: no overflow (LTR)');
     // retainer queue: client-paused request flagged, cannot be activated
     const pausedId = await page.evaluate(() => { const x = window.StartMock.admin.db(); const r = x.requests.find(q => q.status === 'queued'); r.paused = true; localStorage.setItem('aplp_mock_db_v1', JSON.stringify(x)); return r.id; });

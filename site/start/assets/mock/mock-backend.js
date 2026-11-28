@@ -1245,6 +1245,25 @@
           return x.db.tenants.slice().sort((a, b) => a.slug.localeCompare(b.slug)).map(t => Object.assign({ tenant_id: t.id, slug: t.slug }, usageOf(x.db, t.id, m)));
         });
       },
+      // public.admin_set_call_rules (20261201100200_us_general_account.sql): admin only; the list is checked like the SQL (only the
+      // four rules, no repeats, up to 8), set exactly on guard.rules, copied into the client's Services step when it has call_rules,
+      // and logged as the admin-only event call_rules_set_by_admin {from, to}
+      adminSetCallRules(tenantId, rules) {
+        return run(x => {
+          if (!isAdmin(x)) throw err('not_admin');
+          const ok = ['fair_housing', 'lending', 'insurance', 'tax_financial'];
+          if (!Array.isArray(rules) || rules.length > 8 || rules.some(r => typeof r !== 'string' || ok.indexOf(r) === -1) || new Set(rules).size !== rules.length) throw err('invalid_setting:guard.rules');
+          const t = x.db.tenants.find(y => y.id === tenantId);
+          if (!t) throw err('tenant_missing');
+          const was = (t.config.guard && Array.isArray(t.config.guard.rules)) ? t.config.guard.rules.slice() : [];
+          x.db.onboarding_items.filter(o => o.client_id === t.client_id && o.key === 'faq' && o.data && 'call_rules' in o.data).forEach(o => { o.data = Object.assign({}, o.data, { call_rules: rules.slice() }); });
+          t.config = Object.assign({}, t.config, { guard: Object.assign({}, t.config.guard || {}, { rules: rules.slice() }) }); t.updated_at = now();
+          const c = x.db.clients.find(cc => cc.id === t.client_id) || {};
+          x.db.events.push({ id: uuid(), actor: 'admin:' + x.u.id, entity: 'tenant', entity_id: t.id, user_id: c.user_id || null,
+            type: 'call_rules_set_by_admin', payload: { from: was, to: rules.slice() }, client_visible: false, created_at: now() });
+          return { ok: true, rules: rules.slice() };
+        });
+      },
       adminSaveTenant(row) {
         return run(x => {
           if (!isAdmin(x)) throw err('not_admin');
