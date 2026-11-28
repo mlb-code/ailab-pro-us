@@ -26,6 +26,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from . import settings as settings_mod
+from .calendar.base import has_bookable_window
 from .tenants import DAYS, TenantConfigError, load_record
 
 log = logging.getLogger("rt.golive")
@@ -155,6 +156,9 @@ def run_checks(row: dict[str, Any], *, store: Any = None, now: datetime | None =
     zip_ok = zips[0] if zips else "10001"
 
     def _booking():
+        if cfg.booking.enabled and not has_bookable_window(cfg):  # a config problem, not a calendar one: say so plainly
+            return False, ("no booking window falls inside the opening hours (windows "
+                           + ", ".join(f"{a}-{b}" for a, b in cfg.booking.windows) + "): callers can only leave a message")
         if cfg.business.niche == "real_estate":
             lines = ["Hi, we're starting to look for a house to buy", "In the next 3 months", "Between 450k and 700k",
                      "We're pre-approved", f"No, not working with anyone yet, zip {zip_ok}", "The first one works, this is Chris Kim",

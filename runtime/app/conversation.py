@@ -25,6 +25,7 @@ from zoneinfo import ZoneInfo
 from . import appointments as appt
 from . import dispatch, guard
 from .brain import run_turn
+from .calendar.base import has_bookable_window
 from .llm import LLMClient
 from .settings import Settings
 from .speech import TOOL_FILLERS, TOOL_FILLERS_ES, Speaker
@@ -884,6 +885,9 @@ class Engine:
                 return {"ok": False, "reason": "after_hours_message_only"}
             if policy == "no_booking":
                 return {"ok": False, "reason": "booking_off", "note": "This business takes messages only: take_message."}
+            if not has_bookable_window(cfg):  # no arrival window overlaps the opening hours on any day: nothing to offer
+                return {"ok": False, "reason": "no_booking_times",
+                        "note": "No appointment times are set up inside the opening hours: take_message for the team."}
             try:
                 date_from = date.fromisoformat(str(args["date_from"])) if args.get("date_from") else None
             except ValueError:
