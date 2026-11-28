@@ -216,7 +216,11 @@
     st.failures = 0; st.failed = null; st.limitedUntil = 0;
     if (turn.input.type !== 'resume' && turn.input.type !== 'event') { try { sessionStorage.removeItem(PEND_KEY); } catch (e) { /* storage blocked */ } }
     const p = st.progress || {};
-    const changed = prevDone !== null && (p.done !== prevDone || p.go_live !== prevLive);
+    // the page's data can be older than the server's progress (live test 2026-11-28: the number was assigned after the page
+    // loaded, so "We're getting your receptionist's phone number" stayed up the whole visit): read it again like a saved step
+    const d0 = st.d || {}, behind = (!!p.go_live && p.go_live !== 'waiting_number' && !(d0.tenant && d0.tenant.twilio_number)) ||
+      (p.go_live === 'live' && !!d0.client && d0.client.status !== 'live');
+    const changed = (prevDone !== null && (p.done !== prevDone || p.go_live !== prevLive)) || behind;
     if (!S.$('#saLog')) return;
     renderAll();
     afterRender(added, opts);

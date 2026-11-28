@@ -31,7 +31,8 @@ const server = http.createServer((req, rsp) => {
   if (p.endsWith('/')) p += 'index.html';
   if (p === '/assets/brand.json') {
     rsp.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-    rsp.end(JSON.stringify(brandOn ? { ...BRAND, setup_agent: { enabled: true } } : BRAND)); return;
+    // on = the chat; off = the switch off, whatever the shipped brand.json says (it may be switched on)
+    rsp.end(JSON.stringify({ ...BRAND, setup_agent: { enabled: brandOn } })); return;
   }
   const full = path.normalize(path.join(SITE, p));
   if (!full.startsWith(SITE) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) { rsp.writeHead(404); rsp.end('not found'); return; }
@@ -609,9 +610,30 @@ async function shortJourney(name, type) {
   } finally { await browser.close(); }
 }
 
+// ------------------------------------------------------------------ chromium: the number arrives between the page load and the chat
+// (live test 2026-11-28: "We're getting your receptionist's phone number" stayed up for the whole first visit)
+async function numberBeforeChat() {
+  const { browser, page, errs } = await newContext(chromium, 390);
+  try {
+    console.log('chromium: the number arrives before the chat opens');
+    await signUp(page, 'ned@number.test', 'Ned Park', 'Park Heating', '(312) 555-0100');
+    await portal(page);
+    ok(!(await tenant(page)).twilio_number, 'no receptionist number when the page loads');
+    await page.evaluate(() => window.StartMock.admin.runtimeTick());   // the number job runs; the page is not reloaded
+    ok(!!(await tenant(page)).twilio_number, 'the number is assigned');
+    await page.click('#goOnboarding');
+    await page.waitForSelector('#saLog'); await page.waitForFunction(() => document.querySelectorAll('#saLog .bubble--in').length >= 2);
+    const fresh = await page.waitForFunction(() => { const g = document.querySelector('#autoGoLive'); return g && !/getting your receptionist/i.test(g.textContent) && /Go-live is automatic/.test(g.textContent); },
+      { timeout: 6000 }).then(() => true).catch(() => false);
+    ok(fresh, 'the go-live line follows the server (number ready) without a reload: ' + (await page.textContent('#autoGoLive').catch(() => '')));
+    errs.forEach(e => ok(false, 'number before chat console: ' + e));
+  } finally { await browser.close(); }
+}
+
 try {
   await journey();
   await failures();
+  await numberBeforeChat();
   for (const [n, t] of [['webkit', webkit], ['firefox', firefox]]) await shortJourney(n, t);
 } catch (e) { console.log('  ERROR ' + (e && e.stack || e)); failN++; }
 finally { server.close(); }
