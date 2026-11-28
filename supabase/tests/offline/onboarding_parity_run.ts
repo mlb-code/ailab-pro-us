@@ -20,6 +20,9 @@ const base = { business: { name: "Cool Breeze HVAC", niche: "home_services", tim
   hours: { mon: ["08:00", "17:00"] }, booking: { provider: "calendly", windows: [["08:00", "12:00"]], job_types: ["Service call"] },
   notify: { sms: [], email: ["a@example.com"] } };
 const re = { ...base, business: { ...base.business, niche: "real_estate" } };
+const gen = { ...base, business: { ...base.business, niche: "general", trade: "hair salon" }, guard: { daily_budget_usd: 3, rules: ["insurance"] },
+  emergency: { keywords: ["server down"], dial: "+17135550111" }, handoff: { mode: "dial", number: "+17135550111", hours: "business" } };
+const bare = {};
 const CASES: Array<[string, unknown, unknown?]> = [
   ["hours", { timezone: "America/New_York", hours: { mon: ["07:00", "18:00"], sat: null }, after_hours: { mode: "message_only" } }],
   ["hours", { hours: { mon: ["18:00", "07:00"] } }], ["hours", { hours: { funday: ["08:00", "09:00"] } }], ["hours", { hours: { mon: null } }],
@@ -37,6 +40,16 @@ const CASES: Array<[string, unknown, unknown?]> = [
   ["tools", { zapier_webhook_url: "https://hooks.zapier.com/hooks/catch/1/abc/" }], ["tools", { zapier_webhook_url: null }],
   ["tools", { zapier_webhook_url: "http://x" }], ["forward_calls", { business_phone: "+17135550199" }], ["forward_calls", { business_phone: "713" }],
   ["sms", { legal_name: "X", ein: "12-3456789" }],
+  // general account type (20261201100200_us_general_account.sql)
+  ["faq", { trade: "  hair salon ", niche: "general", location_mode: "business_site", call_rules: [] }],
+  ["faq", { niche: "general", services: ["Haircut", "Color"], call_rules: ["insurance", "tax_financial"] }],
+  ["faq", { niche: "home_services" }, gen], ["faq", { niche: "general" }, re], ["faq", { niche: "real_estate" }], ["faq", { niche: "dental" }],
+  ["faq", { niche: 7 }], ["faq", { trade: "x".repeat(61) }], ["faq", { trade: 5 }], ["faq", { trade: "" }], ["faq", { location_mode: "everywhere" }],
+  ["faq", { location_mode: "remote" }, gen], ["faq", { call_rules: ["hipaa"] }], ["faq", { call_rules: ["lending", "lending"] }],
+  ["faq", { call_rules: "lending" }], ["faq", { call_rules: ["fair_housing"] }, bare],
+  ["alerts", { emergency: { keywords: [] } }, gen], ["alerts", { on_call_number: "+17135550188", handoff_number: null }],
+  ["alerts", { urgent_number: "+17135550177" }], ["alerts", { handoff_number: "+17135550166", urgent_number: null }, gen],
+  ["alerts", { handoff_number: "713" }], ["alerts", { urgent_number: "+447700900123" }], ["hours", { niche: "general", trade: "x" }],
 ];
 const norm = (v: unknown): unknown => Array.isArray(v) ? v.map(norm) : v && typeof v === "object"
   ? Object.fromEntries(Object.keys(v as object).sort().map((k) => [k, norm((v as Record<string, unknown>)[k])])) : v;

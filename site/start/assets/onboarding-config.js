@@ -1,5 +1,6 @@
 /* Setup checklist data -> tenant config, the browser copy of private.onboarding_patch / parse_price_lines /
-   parse_service_area (supabase/migrations/20261125100000_us_subscriptions.sql). Same rules, same error codes
+   parse_service_area (supabase/migrations/20261125100000_us_subscriptions.sql, and the general-account keys of
+   20261201100200_us_general_account.sql: trade, niche, location_mode, call_rules, handoff_number, urgent_number). Same rules, same error codes
    (invalid_setting:<path>); supabase/tests/offline/onboarding_parity_run.ts runs both on the same inputs and compares.
    Used by: the mock backend (every checklist save of a FirstRing plan client goes straight into the live config, like the
    database trigger) and the admin "merge onboarding data" button for quote clients. No DOM, no network.
@@ -92,6 +93,24 @@
           sub('real_estate').screening = ['intent'].concat(map.filter(([k]) => d.re_qualify.indexOf(k) !== -1).map(([, v]) => v), ['has_agent']);
         }
       }
+      // general account type (2026-11-28): the kind of business, the account type, where appointments happen, call rules
+      if ('trade' in d) {
+        if (typeof d.trade !== 'string' || d.trade.trim().length > 60) fail('business.trade');
+        sub('business').trade = d.trade.trim();
+      }
+      if ('niche' in d) {
+        if (['general', 'home_services'].indexOf(d.niche) === -1 || (cfg.business || {}).niche === 'real_estate') fail('business.niche');
+        sub('business').niche = d.niche;
+      }
+      if ('location_mode' in d) {
+        if (['auto', 'customer_site', 'business_site', 'remote'].indexOf(d.location_mode) === -1) fail('booking.location_mode');
+        sub('booking').location_mode = d.location_mode;
+      }
+      if ('call_rules' in d) {
+        const v = d.call_rules, known = ['fair_housing', 'lending', 'insurance', 'tax_financial'];
+        if (!Array.isArray(v) || v.length > 8 || v.some(x => known.indexOf(x) === -1) || v.some((x, i) => v.indexOf(x) !== i)) fail('guard.rules');
+        sub('guard').rules = v.slice();
+      }
     } else if (key === 'alerts') {
       if ('notify' in d) {
         const v = d.notify;
@@ -115,6 +134,17 @@
         const v = d.emergency.keywords;
         if (v.length > 40 || v.some(x => typeof x !== 'string' || x.trim().length < 1 || x.trim().length > 60)) fail('emergency.keywords');
         cfg.emergency = Object.assign({}, cfg.emergency || {}, { keywords: v.map(x => x.trim()) });
+      }
+      // general account type (2026-11-28): the two numbers apart (applied after on_call_number, which sets both)
+      if ('handoff_number' in d) {
+        const h = d.handoff_number;
+        if (!(h === null || US(h))) fail('handoff.number');
+        cfg.handoff = Object.assign({}, cfg.handoff || {}, { mode: h === null ? 'message' : 'dial', number: h });
+      }
+      if ('urgent_number' in d) {
+        const u = d.urgent_number;
+        if (!(u === null || US(u))) fail('emergency.dial');
+        cfg.emergency = Object.assign({}, cfg.emergency || {}, { dial: u });
       }
     } else if (key === 'calendar') {
       if (d.booking_mode === 'messages_only') sub('booking').enabled = false;

@@ -81,8 +81,9 @@ jobs.length === 6 && jobs.some((j) => j.jobname === "ailab-us-billing-sync") && 
 
 const law = await q<{ v: string }>(`select e.enumlabel v from pg_enum e join pg_type t on t.oid = e.enumtypid where t.typname = 'niche'`);
 const niches = law.map((r) => r.v).join(",");
-// "dental" is retired (2026-10-12) and stays in the enum for historical rows only; dropping an enum value is unsafe
-niches === "home_services,real_estate,dental" ? ok(`niche enum = ${niches}`) : bad("niche enum", niches);
+// "dental" is retired (2026-10-12) and stays in the enum for historical rows only; dropping an enum value is unsafe.
+// "general" (20261201100100_us_general_niche_enum.sql) = the general account type. Still an exact list: no law niche.
+niches === "home_services,real_estate,dental,general" ? ok(`niche enum = ${niches}`) : bad("niche enum", niches);
 
 // tests must never delete from storage.* (real Supabase: storage.protect_delete raises)
 /delete\s+from\s+storage\./i.test(read("tests/rls_test.sql").replace(/--[^\n]*/g, ""))
