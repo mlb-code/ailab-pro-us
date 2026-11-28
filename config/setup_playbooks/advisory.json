@@ -1,0 +1,1016 @@
+{
+  "$comment": "Setup assistant playbooks, family file. Schema: playbook.schema.json. A playbook = base merged with one entry of playbooks (objects merge key by key, lists and plain values are replaced, guardrails and gaps are joined by id). Validated by supabase/functions/_shared/setup_playbooks_test.ts.",
+  "v": 1,
+  "family": {
+    "id": "advisory",
+    "label": "Advisory and financial offices",
+    "kind": "office_or_remote",
+    "shape": "The product is a licensed or expert person's judgment. Book the call, collect one line of context, and never answer the question itself."
+  },
+  "base": {
+    "niche": "home_services",
+    "fit": "small_additions",
+    "gaps": [
+      "general_niche",
+      "location_mode",
+      "fixed_texts_trade_wording",
+      "rule_packs",
+      "trade_write",
+      "emergency_optional",
+      "keyword_substring_match"
+    ],
+    "topics": {
+      "hours": {
+        "mode": "ask",
+        "ask": "When is someone usually there to answer?",
+        "hint": "For example: Mon-Fri 9 to 5",
+        "example": "mon-thu 9 to 5, friday 9 to 3"
+      },
+      "alerts": {
+        "mode": "ask"
+      },
+      "tools": {
+        "mode": "optional"
+      },
+      "services": {
+        "mode": "ask",
+        "hint": "List the meetings or calls, separated by commas",
+        "example": "new client call, review meeting",
+        "why": "These are the calls and meetings it can put on your calendar. Anything else becomes a message for you."
+      },
+      "after_hours": {
+        "mode": "ask",
+        "ask": "After hours, what should happen when someone calls? Most offices like yours let it book the next open slot.",
+        "recommend": "after_hours:book_next_day"
+      },
+      "faq": {
+        "mode": "ask",
+        "ask": "What do callers ask you most? Give me a question and your answer. A few is plenty.",
+        "hint": "A question, then your answer",
+        "example": "do you take new clients - yes. where are you - 200 Main St, suite 4"
+      },
+      "on_call": {
+        "mode": "optional",
+        "ask": "If a caller asks for a person while you're open, is there a number we should ring? We also call it if something is urgent.",
+        "chips": [
+          {
+            "label": "No, just take messages",
+            "text": "no on-call number"
+          }
+        ],
+        "why": "Without one, the receptionist takes a message and you get an alert."
+      },
+      "emergency": {
+        "mode": "optional",
+        "why": "If a caller says one of these you're alerted right away. A short list is fine."
+      },
+      "calendar": {
+        "mode": "ask",
+        "ask": "Now your calendar, so the receptionist can book calls and meetings. Which do you use?",
+        "recommend": "calendar:google"
+      }
+    },
+    "guardrails": [
+      {
+        "id": "ai_disclosure",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Says it is an AI assistant on every call and never claims to be a person."
+      },
+      {
+        "id": "facts_only",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Answers only from the hours, services, prices and questions the owner set up. Anything else becomes a message for the owner."
+      },
+      {
+        "id": "no_unlisted_prices",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Says a price only if the owner listed it, exactly as listed. No discounts, coupons or deals."
+      },
+      {
+        "id": "no_advice",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Gives no medical, legal, financial or safety advice. If someone may be in danger it says to call 911."
+      },
+      {
+        "id": "no_false_booking",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Never says something is booked unless the calendar booking went through."
+      },
+      {
+        "id": "health_and_children",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Does not ask about health and does not save health details. Takes no personal details from a child under 13."
+      },
+      {
+        "id": "no_sensitive_numbers",
+        "layer": "setup",
+        "status": "setup_assistant",
+        "rule": "Never ask the owner for passwords, card numbers, Social Security numbers or bank details, and do not save them in any answer."
+      },
+      {
+        "id": "owner_words_only",
+        "layer": "setup",
+        "status": "setup_assistant",
+        "rule": "Suggested services, questions and urgent words are suggestions the owner accepts or edits. Never invent a price, an hour, an address, a license number or an answer."
+      },
+      {
+        "id": "specific_urgent_words",
+        "layer": "setup",
+        "status": "setup_assistant",
+        "rule": "Urgent words are matched anywhere in what a caller says, so prefer clear phrases of two or more words. Talk the owner out of everyday words like today, help or call."
+      },
+      {
+        "id": "message_not_advice",
+        "layer": "receptionist",
+        "status": "runtime_general",
+        "rule": "Anything that needs a licensed or qualified person's judgment becomes a message or a booked call. The receptionist never answers it itself."
+      },
+      {
+        "id": "no_account_details",
+        "layer": "receptionist",
+        "status": "runtime_general",
+        "rule": "Never looks up, confirms or discusses a client's account, policy, file or balance. It takes a message."
+      },
+      {
+        "id": "no_identity_numbers",
+        "layer": "receptionist",
+        "status": "runtime_general",
+        "rule": "Never asks a caller for a Social Security number, date of birth, account number, card number or bank details."
+      },
+      {
+        "id": "vendor_duty",
+        "layer": "setup",
+        "status": "setup_assistant",
+        "rule": "Tell the owner once that they stay responsible for how client information is handled by their vendors.",
+        "owner_flag": "Callers may share personal details with the receptionist, and calls may be recorded and transcribed by us and our providers. If your field has rules on vendors handling client information (for example the FTC Safeguards Rule for financial firms), check that this fits them. We're not lawyers."
+      }
+    ],
+    "extra_questions": [
+      {
+        "id": "location",
+        "ask": "Where are you located, and do you meet in person, by phone or by video?",
+        "faq_q": "Where are you located?",
+        "maps_to": {
+          "topic": "faq",
+          "item_key": "faq",
+          "config_path": "faq"
+        }
+      },
+      {
+        "id": "new_clients",
+        "ask": "Are you taking new clients? Anything a new caller should know first?",
+        "faq_q": "Are you taking new clients?",
+        "maps_to": {
+          "topic": "faq",
+          "item_key": "faq",
+          "config_path": "faq"
+        }
+      }
+    ],
+    "wished_questions": [
+      {
+        "gap": "location_mode",
+        "ask": "Do clients come to your office, or do you meet by phone or video? (Today the receptionist asks callers for a ZIP code and an address before booking.)"
+      }
+    ]
+  },
+  "playbooks": [
+    {
+      "id": "insurance_agent",
+      "label": "Insurance agent or agency",
+      "trade_label": "insurance agency",
+      "detect": {
+        "keywords": [
+          "insurance",
+          "insurance agen*",
+          "medicare"
+        ],
+        "examples": [
+          "Garcia Insurance Agency",
+          "Lakeside Insurance Group"
+        ]
+      },
+      "audience": {
+        "who_calls": "People shopping for a quote (auto, home, renters, business, life), current clients who need a change, an ID card or proof of insurance, clients who just had an accident or damage, and lenders or landlords asking for a certificate.",
+        "first_20_seconds": "New callers: can I get a quote and how fast. Clients: I need to change something, I need proof of insurance, I had an accident, what do I do.",
+        "never": [
+          "Quote a premium, or say coverage is in place, added, changed or cancelled",
+          "Say whether a claim or a loss is covered",
+          "Take a payment or card number",
+          "Recommend a coverage amount or a carrier"
+        ]
+      },
+      "brief": "Insurance agencies: only a licensed person may quote, bind, change or cancel coverage or say what a policy covers. The receptionist books the quote call or review, takes service requests as messages, and for a claim gives only the carrier claims numbers the owner listed, then alerts the agent. It never says a change is done or that someone is covered. Useful facts for a quote call: which kind of insurance and when they need it.",
+      "topics": {
+        "services": {
+          "ask": "What should the receptionist book for you? Agencies usually list a new quote call, a policy review and a claim help call back.",
+          "suggest": {
+            "items": [
+              "New quote call",
+              "Policy review",
+              "Coverage change request call",
+              "Claim help call back",
+              "Commercial insurance consultation"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use these",
+              "text": "use these: New quote call, Policy review, Coverage change request call, Claim help call back, Commercial insurance consultation"
+            }
+          ]
+        },
+        "area": {
+          "mode": "optional",
+          "ask": "Which states are you licensed to write in? The receptionist takes a message instead of booking for callers elsewhere.",
+          "hint": "For example: Texas, Oklahoma",
+          "example": "texas and oklahoma",
+          "why": "A caller from a state you aren't licensed in gets a message taken, not a quote appointment."
+        },
+        "prices": {
+          "mode": "preset",
+          "ask": "Insurance prices depend on the person, so I've set the receptionist to say no prices by phone. OK?",
+          "suggest": {
+            "mention": false,
+            "items": []
+          },
+          "why": "Premiums can only come from a licensed agent after the caller's details are in."
+        },
+        "faq": {
+          "caller_questions": [
+            "How do I file a claim?",
+            "How do I get proof of insurance or an ID card?",
+            "Which companies do you work with?",
+            "What kinds of insurance do you offer?",
+            "How do I make a payment?",
+            "How do I add a car or a driver?",
+            "Can I get a quote today?",
+            "Do you offer business insurance?"
+          ]
+        },
+        "emergency": {
+          "ask": "Is there anything a caller might say that you'd want to hear about right away? Agencies often pick \"car accident\", \"policy cancels today\", \"need proof of insurance today\". Tell me yours, or say \"use those\".",
+          "suggest": {
+            "keywords": [
+              "car accident",
+              "had an accident",
+              "policy cancels today",
+              "cancellation notice",
+              "need proof of insurance today",
+              "tree fell on",
+              "broken into"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use those",
+              "text": "use these: car accident, had an accident, policy cancels today, cancellation notice, need proof of insurance today, tree fell on, broken into"
+            }
+          ]
+        }
+      },
+      "extra_questions": [
+        {
+          "id": "location",
+          "ask": "Where are you located, and do you meet in person, by phone or by video?",
+          "faq_q": "Where are you located?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "new_clients",
+          "ask": "Are you taking new clients? Anything a new caller should know first?",
+          "faq_q": "Are you taking new clients?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "claims",
+          "ask": "When a client calls to report a claim, what should the receptionist tell them? Usually the carrier's 24-hour claims number for each company you write with.",
+          "faq_q": "How do I file a claim?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "proof",
+          "ask": "How do clients get an ID card or proof of insurance fast? An app, a website, an email to your office?",
+          "faq_q": "How do I get proof of insurance?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "payments",
+          "ask": "How do clients pay their bill? The receptionist will not take payments.",
+          "faq_q": "How do I make a payment?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "lines",
+          "ask": "Which kinds of insurance do you write, and which don't you?",
+          "faq_q": "What kinds of insurance do you offer?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        }
+      ],
+      "wished_questions": [
+        {
+          "gap": "location_mode",
+          "ask": "Do clients come to your office, or do you meet by phone or video? (Today the receptionist asks callers for a ZIP code and an address before booking.)"
+        },
+        {
+          "gap": "intake_questions",
+          "ask": "For quote calls, should the receptionist always ask which kind of insurance and when it's needed?"
+        }
+      ],
+      "guardrails": [
+        {
+          "id": "no_binding",
+          "layer": "receptionist",
+          "status": "needs_runtime",
+          "rule": "Never says coverage is bound, added, changed, renewed or cancelled, and never says a request is done. It says the request was passed to the agent.",
+          "owner_flag": "Only a licensed person can quote, bind or change coverage. The receptionist takes the request and tells the caller nothing changes until your office confirms. State rules and your carriers' rules decide what unlicensed staff may do; an AI is at most that. This isn't legal advice.",
+          "gap": "rule_packs"
+        },
+        {
+          "id": "no_coverage_opinion",
+          "layer": "receptionist",
+          "status": "needs_runtime",
+          "rule": "Never says whether a loss or claim is covered and never recommends a coverage amount or a company.",
+          "gap": "rule_packs"
+        },
+        {
+          "id": "claims_number_only",
+          "layer": "receptionist",
+          "status": "runtime_general",
+          "rule": "For a claim it gives only the claims phone numbers the owner listed, then alerts the agent. It does not take the claim."
+        },
+        {
+          "id": "no_premiums_saved",
+          "layer": "setup",
+          "status": "setup_assistant",
+          "rule": "Do not save a premium, a rate, a discount or a savings claim as a price or an answer."
+        },
+        {
+          "id": "no_medicare_details",
+          "layer": "setup",
+          "status": "setup_assistant",
+          "rule": "If the owner sells Medicare or health plans, keep answers to how to book a call. Do not save plan comparisons, benefits or enrollment advice.",
+          "owner_flag": "Medicare and health plan calls have their own federal marketing rules, including call recording and scope-of-appointment steps. The receptionist only books the call with you. Check your carrier and CMS rules. This isn't legal advice."
+        }
+      ],
+      "gaps": [
+        "life_safety_scope",
+        "intake_questions",
+        "rule_packs"
+      ]
+    },
+    {
+      "id": "mortgage_broker",
+      "label": "Mortgage broker or loan officer",
+      "trade_label": "mortgage lending",
+      "detect": {
+        "keywords": [
+          "mortgage*",
+          "home loan*",
+          "lending",
+          "lender*",
+          "loan officer*",
+          "refinanc*"
+        ],
+        "examples": [
+          "Harbor Home Loans",
+          "First Coast Mortgage",
+          "Keystone Lending Group"
+        ]
+      },
+      "audience": {
+        "who_calls": "Home buyers who need a pre-approval, often sent by a real estate agent; homeowners asking about refinancing; borrowers in process asking about status; agents and title companies chasing a closing.",
+        "first_20_seconds": "What's your rate today, can I get pre-approved, and how long does it take.",
+        "never": [
+          "Quote or hint at a rate, APR, payment, fees or how much someone can borrow",
+          "Say a caller is approved, pre-qualified or likely to qualify",
+          "Ask for a Social Security number, income documents or bank details",
+          "Give, read back or confirm wire instructions"
+        ]
+      },
+      "brief": "Mortgage: nearly every caller asks for today's rate. The receptionist never states a rate, payment, fee or approval and never asks for identity or income details; it books a call with the licensed loan officer. Fair lending applies: no questions or comments about protected characteristics or neighborhoods. Wire instructions are never given or confirmed by phone. Borrowers close to closing are urgent.",
+      "topics": {
+        "services": {
+          "ask": "What should the receptionist book for you? Loan officers usually list a purchase consultation, a refinance consultation and a pre-approval call.",
+          "suggest": {
+            "items": [
+              "Purchase loan consultation",
+              "Refinance consultation",
+              "Pre-approval call",
+              "Loan status call back"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use these",
+              "text": "use these: Purchase loan consultation, Refinance consultation, Pre-approval call, Loan status call back"
+            }
+          ]
+        },
+        "area": {
+          "mode": "optional",
+          "ask": "Which states are you licensed to lend in? The receptionist takes a message instead of booking for callers elsewhere.",
+          "hint": "For example: Florida, Georgia",
+          "example": "florida and georgia",
+          "why": "A caller buying in a state you aren't licensed in gets a message taken, not an appointment."
+        },
+        "prices": {
+          "mode": "preset",
+          "ask": "Rates and fees can't be said by phone without the required disclosures, so I've set the receptionist to say no prices. OK?",
+          "suggest": {
+            "mention": false,
+            "items": []
+          },
+          "why": "A rate or payment said out loud can trigger federal advertising disclosures. Your licensed loan officer handles that."
+        },
+        "faq": {
+          "caller_questions": [
+            "What are your rates today?",
+            "How do I get pre-approved?",
+            "What documents will I need?",
+            "How long does a loan take to close?",
+            "Do you offer FHA or VA loans?",
+            "Do you work with first-time buyers?",
+            "How do I check on my loan?",
+            "What is your NMLS number?"
+          ]
+        },
+        "emergency": {
+          "ask": "Is there anything a caller might say that you'd want to hear about right away? Loan officers often pick \"closing today\", \"rate lock expires\", \"wire instructions\". Tell me yours, or say \"use those\".",
+          "suggest": {
+            "keywords": [
+              "closing today",
+              "closing tomorrow",
+              "rate lock expires",
+              "wire instructions",
+              "underwriter needs",
+              "offer deadline"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use those",
+              "text": "use these: closing today, closing tomorrow, rate lock expires, wire instructions, underwriter needs, offer deadline"
+            }
+          ]
+        }
+      },
+      "extra_questions": [
+        {
+          "id": "location",
+          "ask": "Where are you located, and do you meet in person, by phone or by video?",
+          "faq_q": "Where are you located?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "new_clients",
+          "ask": "Are you taking new clients? Anything a new caller should know first?",
+          "faq_q": "Are you taking new clients?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "rates_answer",
+          "ask": "Callers will ask \"what's your rate today?\". What should the receptionist say instead of a number? For example: rates depend on your situation, let's set up a quick call.",
+          "faq_q": "What are your rates today?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "nmls",
+          "ask": "Do you want your NMLS number and company name said when asked? Give them exactly.",
+          "faq_q": "What is your NMLS number?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "programs",
+          "ask": "Which loan types do you offer? Just the names, no terms: for example conventional, FHA, VA, jumbo.",
+          "faq_q": "What loan programs do you offer?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "status",
+          "ask": "How should borrowers already in process check on their loan?",
+          "faq_q": "How do I check on my loan?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        }
+      ],
+      "wished_questions": [
+        {
+          "gap": "location_mode",
+          "ask": "Do clients come to your office, or do you meet by phone or video? (Today the receptionist asks callers for a ZIP code and an address before booking.)"
+        },
+        {
+          "gap": "intake_questions",
+          "ask": "Should the receptionist always ask purchase or refinance, the state, and whether they already have an agent or an accepted offer?"
+        }
+      ],
+      "guardrails": [
+        {
+          "id": "no_rates",
+          "layer": "receptionist",
+          "status": "needs_runtime",
+          "rule": "Never states or hints at an interest rate, APR, points, payment, fee, or how much a caller can borrow.",
+          "owner_flag": "The receptionist never says a rate, APR, payment or fee, and never says anyone is approved or pre-qualified. Stating loan terms can require federal disclosures, and only licensed loan originators may discuss them. This isn't legal advice.",
+          "gap": "rule_packs"
+        },
+        {
+          "id": "no_approval_talk",
+          "layer": "receptionist",
+          "status": "needs_runtime",
+          "rule": "Never says a caller is approved, pre-approved, pre-qualified, or likely or unlikely to qualify.",
+          "gap": "rule_packs"
+        },
+        {
+          "id": "fair_lending",
+          "layer": "receptionist",
+          "status": "needs_runtime",
+          "rule": "Fair lending: never asks about or reacts to race, color, religion, national origin, sex, marital or family status, age, disability, or whether income is from public assistance, and never comments on a neighborhood.",
+          "owner_flag": "Fair lending laws apply to every contact with an applicant. The receptionist's built-in fair housing rule runs only for real estate accounts today, so this rule is on our list to add for lenders before we market to them.",
+          "gap": "rule_packs"
+        },
+        {
+          "id": "wire_fraud",
+          "layer": "receptionist",
+          "status": "runtime_general",
+          "rule": "Never gives, repeats or confirms wire instructions or account numbers, and never accepts changed ones. It says the loan officer will call back on the number on file and alerts the owner."
+        },
+        {
+          "id": "no_rates_saved",
+          "layer": "setup",
+          "status": "setup_assistant",
+          "rule": "Do not save a rate, APR, payment example, fee, or a promise like \"lowest rates\" or \"guaranteed approval\" as a price or an answer. Save program names without terms."
+        },
+        {
+          "id": "no_doc_collection",
+          "layer": "setup",
+          "status": "setup_assistant",
+          "rule": "Do not set up any answer that asks callers to read out identity, income or bank details. Point to the owner's secure portal if they name one."
+        }
+      ],
+      "gaps": [
+        "intake_questions",
+        "rule_packs"
+      ]
+    },
+    {
+      "id": "consultant",
+      "label": "Consultant, advisor or coach",
+      "trade_label": "consulting",
+      "detect": {
+        "keywords": [
+          "consult*",
+          "advisor*",
+          "advisory",
+          "coach*",
+          "strateg*",
+          "it services",
+          "it support",
+          "managed services",
+          "fractional"
+        ],
+        "examples": [
+          "Northwind Consulting",
+          "Peak Performance Coaching",
+          "BlueRiver IT Services"
+        ]
+      },
+      "audience": {
+        "who_calls": "Prospects who found you online or by referral and want to know if you can help; current clients moving a meeting or needing something fast; vendors and recruiters.",
+        "first_20_seconds": "Do you work with businesses like mine, what does it cost, and how do I get time with you.",
+        "never": [
+          "Give advice, an opinion or a recommendation on the caller's situation",
+          "Quote a project",
+          "Promise a result",
+          "Share anything about another client"
+        ]
+      },
+      "brief": "Consultants, advisors and coaches sell time and judgment, so the receptionist gives neither away: it finds out what the caller needs help with, in a sentence, and books an intro call or takes a message. Good screening facts: the kind of business and what prompted the call. Current clients get a message marked as a client. Most owners share no prices, or one intro-call price.",
+      "topics": {
+        "services": {
+          "ask": "What should the receptionist book for you? Consultants usually list an intro call and a paid session.",
+          "suggest": {
+            "items": [
+              "Intro call",
+              "Strategy session",
+              "Follow-up meeting",
+              "Proposal review call"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use these",
+              "text": "use these: Intro call, Strategy session, Follow-up meeting, Proposal review call"
+            }
+          ]
+        },
+        "area": {
+          "mode": "skip",
+          "why": "Most advisors work by phone or video, so there's no service area to set."
+        },
+        "prices": {
+          "mode": "ask",
+          "ask": "Should the receptionist say any prices, like your intro call or hourly rate? Many consultants say none by phone.",
+          "hint": "For example: intro call is free",
+          "example": "intro call is free, nothing else",
+          "chips": [
+            {
+              "label": "No prices on the phone",
+              "text": "No prices on the phone"
+            }
+          ],
+          "price_names": [
+            "Intro call",
+            "Hourly rate",
+            "Strategy session"
+          ],
+          "why": "It only says prices you list. For anything else it offers a call with you."
+        },
+        "faq": {
+          "caller_questions": [
+            "What kinds of clients do you work with?",
+            "How much do you charge?",
+            "Is the first call free?",
+            "Do you work remotely or in person?",
+            "How soon can we start?",
+            "Do you offer packages or retainers?",
+            "What industries do you know best?"
+          ]
+        },
+        "emergency": {
+          "ask": "Is there anything a caller might say that you'd want to hear about right away? Consultants often pick \"deadline today\" or \"system is down\". Tell me yours, or say \"use those\".",
+          "suggest": {
+            "keywords": [
+              "deadline today",
+              "site is down",
+              "system is down",
+              "need to cancel today",
+              "running late"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use those",
+              "text": "use these: deadline today, site is down, system is down, need to cancel today, running late"
+            }
+          ]
+        }
+      },
+      "extra_questions": [
+        {
+          "id": "location",
+          "ask": "Where are you located, and do you meet in person, by phone or by video?",
+          "faq_q": "Where are you located?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "new_clients",
+          "ask": "Are you taking new clients? Anything a new caller should know first?",
+          "faq_q": "Are you taking new clients?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "who",
+          "ask": "Who do you work with, and who is not a fit? One or two sentences a caller should hear.",
+          "faq_q": "What kinds of clients do you work with?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "first_call",
+          "ask": "What happens on a first call, and is it free?",
+          "faq_q": "Is the first call free?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "how",
+          "ask": "How do you usually work: projects, retainers, hourly?",
+          "faq_q": "How do you work with clients?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        }
+      ],
+      "wished_questions": [
+        {
+          "gap": "location_mode",
+          "ask": "Do clients come to your office, or do you meet by phone or video? (Today the receptionist asks callers for a ZIP code and an address before booking.)"
+        },
+        {
+          "gap": "intake_questions",
+          "ask": "Should the receptionist always ask what kind of business the caller has and what prompted the call?"
+        }
+      ],
+      "guardrails": [
+        {
+          "id": "no_free_consulting",
+          "layer": "receptionist",
+          "status": "runtime_general",
+          "rule": "Does not answer the caller's actual business, technical or financial question. It books the call."
+        },
+        {
+          "id": "no_results_promise",
+          "layer": "receptionist",
+          "status": "runtime_general",
+          "rule": "Never promises an outcome, a return or savings."
+        },
+        {
+          "id": "investment_caution",
+          "layer": "setup",
+          "status": "setup_assistant",
+          "rule": "If the owner gives investment, securities, tax, legal or credit advice for a living, keep every answer to who they are and how to book. Do not save performance figures, returns, testimonials about results, or product recommendations.",
+          "owner_flag": "If you are a registered investment adviser or a broker-dealer representative, your firm has rules on recorded calls, advertising and record keeping. Ask your compliance contact before you forward your line. This isn't legal advice."
+        }
+      ],
+      "gaps": [
+        "intake_questions"
+      ]
+    },
+    {
+      "id": "accountant_bookkeeper",
+      "label": "Accountant, tax preparer or bookkeeper",
+      "trade_label": "accounting and tax",
+      "detect": {
+        "keywords": [
+          "accounting",
+          "accountant*",
+          "bookkeep*",
+          "cpa",
+          "tax",
+          "taxes",
+          "payroll",
+          "enrolled agent"
+        ],
+        "examples": [
+          "Summit Tax & Accounting",
+          "Ledger Lane Bookkeeping",
+          "Rivera CPA"
+        ]
+      },
+      "audience": {
+        "who_calls": "Individuals and business owners who need a return done, got a letter from the IRS or the state, need books cleaned up or payroll run; current clients asking where their return is or what to bring.",
+        "first_20_seconds": "Are you taking new clients, what does it cost, and what do I need to bring. In tax season: where is my return.",
+        "never": [
+          "Answer a tax or accounting question, or say whether something is deductible",
+          "Estimate a refund or what someone owes",
+          "Ask for a Social Security number, bank details or tax documents by phone",
+          "Discuss a client's return or account"
+        ]
+      },
+      "brief": "Accountants, tax preparers and bookkeepers: calls peak January to April and at filing deadlines, and many callers want a quick tax answer. The receptionist never gives one and never estimates a refund or a bill. It books the consultation, says what the owner told it about documents and fees, and takes a message for current clients. A letter from the IRS or the state, a levy and a payroll problem are urgent. No tax or identity details are taken by phone.",
+      "topics": {
+        "services": {
+          "ask": "What should the receptionist book for you? Accounting offices usually list a new client consultation, a tax appointment and a document drop-off.",
+          "suggest": {
+            "items": [
+              "New client consultation",
+              "Tax preparation appointment",
+              "Document drop-off",
+              "Bookkeeping review call",
+              "Payroll setup call"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use these",
+              "text": "use these: New client consultation, Tax preparation appointment, Document drop-off, Bookkeeping review call, Payroll setup call"
+            }
+          ]
+        },
+        "area": {
+          "mode": "skip",
+          "why": "Most accounting work isn't limited by area. If you only take clients in certain states, tell me and I'll add it."
+        },
+        "hours": {
+          "ask": "When is someone usually there to answer? If your hours change in tax season, give me the hours for now and you can update them later.",
+          "hint": "For example: Mon-Fri 9 to 5",
+          "example": "mon-fri 9 to 6, saturday 9 to 1 until april 15"
+        },
+        "prices": {
+          "mode": "ask",
+          "ask": "Should the receptionist say any prices, like a consultation fee? Many firms say none by phone because every return is different.",
+          "hint": "For example: consultation is 75",
+          "example": "first consultation is free, nothing else",
+          "chips": [
+            {
+              "label": "No prices on the phone",
+              "text": "No prices on the phone"
+            }
+          ],
+          "price_names": [
+            "Initial consultation",
+            "Hourly rate",
+            "Monthly bookkeeping minimum"
+          ],
+          "why": "It only says prices you list. For anything else it offers a consultation."
+        },
+        "faq": {
+          "caller_questions": [
+            "Are you taking new clients?",
+            "How much does a tax return cost?",
+            "What do I need to bring?",
+            "How do I send you my documents?",
+            "When will my return be ready?",
+            "Do you do business returns and bookkeeping?",
+            "Can you help with an IRS letter?",
+            "Do you file extensions?",
+            "Where is my refund?"
+          ]
+        },
+        "emergency": {
+          "ask": "Is there anything a caller might say that you'd want to hear about right away? Accounting offices often pick \"IRS notice\", \"audit letter\", \"payroll didn't go out\". Tell me yours, or say \"use those\".",
+          "suggest": {
+            "keywords": [
+              "IRS notice",
+              "audit letter",
+              "deadline today",
+              "payroll didn't go out",
+              "bank levy",
+              "wage garnishment"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use those",
+              "text": "use these: IRS notice, audit letter, deadline today, payroll didn't go out, bank levy, wage garnishment"
+            }
+          ]
+        }
+      },
+      "extra_questions": [
+        {
+          "id": "location",
+          "ask": "Where are you located, and do you meet in person, by phone or by video?",
+          "faq_q": "Where are you located?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "new_clients",
+          "ask": "Are you taking new clients? Anything a new caller should know first?",
+          "faq_q": "Are you taking new clients?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "bring",
+          "ask": "What should a new tax client bring or have ready? A short list is fine.",
+          "faq_q": "What do I need to bring?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "send_docs",
+          "ask": "How should clients send documents? Name your portal or drop-off; the receptionist won't take documents or numbers by phone.",
+          "faq_q": "How do I send you my documents?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "status",
+          "ask": "What should the receptionist say when a client asks if their return is done?",
+          "faq_q": "When will my return be ready?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "refund",
+          "ask": "When someone asks \"where's my refund?\", what should the receptionist point them to?",
+          "faq_q": "Where is my refund?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        }
+      ],
+      "wished_questions": [
+        {
+          "gap": "location_mode",
+          "ask": "Do clients come to your office, or do you meet by phone or video? (Today the receptionist asks callers for a ZIP code and an address before booking.)"
+        },
+        {
+          "gap": "seasonal_hours",
+          "ask": "Do your hours change in tax season? (Today there is one weekly schedule; you change it by hand when the season starts.)"
+        }
+      ],
+      "guardrails": [
+        {
+          "id": "no_tax_answers",
+          "layer": "receptionist",
+          "status": "runtime_general",
+          "rule": "Never answers a tax, accounting or payroll question and never estimates a refund, a balance due or a penalty."
+        },
+        {
+          "id": "client_file_private",
+          "layer": "receptionist",
+          "status": "needs_runtime",
+          "rule": "Never confirms that someone is a client and never discusses a return, a balance or a filing. It takes a message.",
+          "owner_flag": "Tax return information is confidential by law, and tax preparers must have a written security plan that covers their vendors. The receptionist takes messages only and asks for no tax details. Check that forwarding your line fits your plan. This isn't legal advice.",
+          "gap": "rule_packs"
+        },
+        {
+          "id": "no_deadline_claims",
+          "layer": "receptionist",
+          "status": "runtime_general",
+          "rule": "Says a filing deadline or due date only if the owner gave it as an answer."
+        },
+        {
+          "id": "no_refund_promises_saved",
+          "layer": "setup",
+          "status": "setup_assistant",
+          "rule": "Do not save answers that promise a refund size, a fastest refund, or an outcome with the IRS. Do not save a price tied to the refund amount.",
+          "owner_flag": "Federal rules limit what tax preparers may promise and how fees are set. Keep answers factual. This isn't legal advice."
+        }
+      ],
+      "gaps": [
+        "seasonal_hours",
+        "rule_packs"
+      ]
+    }
+  ]
+}

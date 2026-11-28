@@ -1,0 +1,260 @@
+{
+  "$comment": "Setup assistant playbooks, family file. Schema: playbook.schema.json. A playbook = base merged with one entry of playbooks (objects merge key by key, lists and plain values are replaced, guardrails and gaps are joined by id). Validated by supabase/functions/_shared/setup_playbooks_test.ts.",
+  "v": 1,
+  "family": {
+    "id": "generic",
+    "label": "Fallback for any business not listed",
+    "kind": "unknown",
+    "shape": "Follow the owner's words. Ask what kind of business it is first, then run the standard topics with neutral wording."
+  },
+  "base": {
+    "niche": "home_services",
+    "fit": "small_additions",
+    "gaps": [],
+    "topics": {},
+    "guardrails": [],
+    "extra_questions": [],
+    "wished_questions": []
+  },
+  "playbooks": [
+    {
+      "id": "generic",
+      "label": "Any other business",
+      "trade_label": "",
+      "detect": {
+        "keywords": [],
+        "examples": [
+          "Blue Heron Kayak Rentals",
+          "Third Coast Print Shop"
+        ]
+      },
+      "audience": {
+        "who_calls": "New customers asking what you do, what it costs and when you're open; existing customers with a question; vendors and sales calls.",
+        "first_20_seconds": "Do you do this, what does it cost, are you open, and can I book or talk to someone.",
+        "never": [
+          "Guess at a service, a price or a policy the owner did not give",
+          "Give advice in place of the owner",
+          "Promise a call back by a certain time unless the owner said so"
+        ]
+      },
+      "brief": "No ready-made playbook fits this business, so follow the owner's own words closely. Early on, ask what kind of business it is and whether customers come to them, they go to customers, or it's by phone or online; use that to choose natural wording (job, visit, appointment, order, session). Suggest nothing specific to a trade. If the business turns out to be medical, dental, mental health, veterinary or legal, stop and use request_help: we don't serve those yet.",
+      "topics": {
+        "services": {
+          "mode": "ask",
+          "ask": "What do people call you for? List the things they can book or ask for.",
+          "hint": "List them, separated by commas",
+          "example": "rentals, group bookings, repairs",
+          "chips": [
+            {
+              "label": "Just take messages",
+              "text": "call back request"
+            }
+          ],
+          "why": "The receptionist can only book what's on this list. Anything else becomes a message for you."
+        },
+        "area": {
+          "mode": "optional",
+          "ask": "Do you go to your customers? If so, which cities or ZIP codes? If they come to you or it's all by phone or online, say skip.",
+          "hint": "For example: Mesa, Tempe, 85281",
+          "example": "skip",
+          "chips": [
+            {
+              "label": "Skip, they come to me",
+              "text": "skip"
+            }
+          ]
+        },
+        "hours": {
+          "mode": "ask",
+          "ask": "When is someone usually there to answer?",
+          "hint": "For example: Mon-Fri 9 to 5",
+          "example": "mon-fri 9 to 5"
+        },
+        "after_hours": {
+          "mode": "ask",
+          "ask": "After hours, what should happen when someone calls?",
+          "recommend": "after_hours:book_next_day"
+        },
+        "prices": {
+          "mode": "ask",
+          "ask": "Should the receptionist say any prices? Only the ones you give me; for anything else it says your team will give the price.",
+          "hint": "For example: delivery is 25",
+          "example": "no prices on the phone",
+          "chips": [
+            {
+              "label": "No prices on the phone",
+              "text": "No prices on the phone"
+            }
+          ],
+          "price_names": []
+        },
+        "faq": {
+          "mode": "ask",
+          "ask": "What do callers ask you most? Give me a question and your answer. A few is plenty.",
+          "hint": "A question, then your answer",
+          "example": "where are you - 5 Dock St. do you take cards - yes",
+          "caller_questions": [
+            "What are your hours?",
+            "Where are you located?",
+            "How much does it cost?",
+            "Do I need an appointment?",
+            "What payment do you take?",
+            "How soon can I get in?",
+            "Are you taking new customers?"
+          ]
+        },
+        "alerts": {
+          "mode": "ask"
+        },
+        "on_call": {
+          "mode": "optional",
+          "ask": "If a caller asks for a person while you're open, is there a number we should ring? We also call it if something is urgent.",
+          "chips": [
+            {
+              "label": "No, just take messages",
+              "text": "no on-call number"
+            }
+          ],
+          "why": "Without one, the receptionist takes a message and you get an alert."
+        },
+        "emergency": {
+          "mode": "optional",
+          "ask": "Is there anything a caller might say that you'd want to hear about right away? Tell me the words, or say \"use those\" for \"it's an emergency\" and \"it's urgent\".",
+          "suggest": {
+            "keywords": [
+              "it's an emergency",
+              "it's urgent",
+              "need someone right now"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use those",
+              "text": "use these: it's an emergency, it's urgent, need someone right now"
+            }
+          ],
+          "why": "If a caller says one of these you're alerted right away."
+        },
+        "calendar": {
+          "mode": "ask",
+          "ask": "Now your calendar, so the receptionist can book for you. Which do you use?",
+          "recommend": "calendar:google"
+        },
+        "tools": {
+          "mode": "optional"
+        }
+      },
+      "extra_questions": [
+        {
+          "id": "location",
+          "ask": "Where are you located, or do you go to your customers?",
+          "faq_q": "Where are you located?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "how_start",
+          "ask": "What's the first step for a new customer?",
+          "faq_q": "How do I get started?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        }
+      ],
+      "wished_questions": [
+        {
+          "gap": "trade_write",
+          "ask": "In a few words, what kind of business is this? (The receptionist should introduce the business in your words; today it can't save that from this chat.)"
+        },
+        {
+          "gap": "location_mode",
+          "ask": "Do customers come to you, do you go to them, or is it by phone or online?"
+        }
+      ],
+      "guardrails": [
+        {
+          "id": "ai_disclosure",
+          "layer": "receptionist",
+          "status": "runtime_today",
+          "rule": "Says it is an AI assistant on every call and never claims to be a person."
+        },
+        {
+          "id": "facts_only",
+          "layer": "receptionist",
+          "status": "runtime_today",
+          "rule": "Answers only from the hours, services, prices and questions the owner set up. Anything else becomes a message for the owner."
+        },
+        {
+          "id": "no_unlisted_prices",
+          "layer": "receptionist",
+          "status": "runtime_today",
+          "rule": "Says a price only if the owner listed it, exactly as listed. No discounts, coupons or deals."
+        },
+        {
+          "id": "no_advice",
+          "layer": "receptionist",
+          "status": "runtime_today",
+          "rule": "Gives no medical, legal, financial or safety advice. If someone may be in danger it says to call 911."
+        },
+        {
+          "id": "no_false_booking",
+          "layer": "receptionist",
+          "status": "runtime_today",
+          "rule": "Never says something is booked unless the calendar booking went through."
+        },
+        {
+          "id": "health_and_children",
+          "layer": "receptionist",
+          "status": "runtime_today",
+          "rule": "Does not ask about health and does not save health details. Takes no personal details from a child under 13."
+        },
+        {
+          "id": "no_sensitive_numbers",
+          "layer": "setup",
+          "status": "setup_assistant",
+          "rule": "Never ask the owner for passwords, card numbers, Social Security numbers or bank details, and do not save them in any answer."
+        },
+        {
+          "id": "owner_words_only",
+          "layer": "setup",
+          "status": "setup_assistant",
+          "rule": "Suggested services, questions and urgent words are suggestions the owner accepts or edits. Never invent a price, an hour, an address, a license number or an answer."
+        },
+        {
+          "id": "specific_urgent_words",
+          "layer": "setup",
+          "status": "setup_assistant",
+          "rule": "Urgent words are matched anywhere in what a caller says, so prefer clear phrases of two or more words. Talk the owner out of everyday words like today, help or call."
+        },
+        {
+          "id": "regulated_stop",
+          "layer": "setup",
+          "status": "setup_assistant",
+          "rule": "If the owner describes a medical, dental, mental health, veterinary or legal practice, stop the interview with request_help. Do not set up answers about treatment, cases or patients.",
+          "owner_flag": "We don't serve medical, therapy or legal practices yet, because caller information there is protected by special rules. Our team will contact you."
+        },
+        {
+          "id": "no_trade_assumptions",
+          "layer": "setup",
+          "status": "setup_assistant",
+          "rule": "Do not suggest services, prices, urgent words or answers from another trade. Use the owner's words."
+        }
+      ],
+      "niche": "home_services",
+      "fit": "small_additions",
+      "gaps": [
+        "general_niche",
+        "location_mode",
+        "fixed_texts_trade_wording",
+        "trade_write",
+        "emergency_optional",
+        "keyword_substring_match"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,740 @@
+{
+  "$comment": "Setup assistant playbooks, family file. Schema: playbook.schema.json. A playbook = base merged with one entry of playbooks (objects merge key by key, lists and plain values are replaced, guardrails and gaps are joined by id). Validated by supabase/functions/_shared/setup_playbooks_test.ts.",
+  "v": 1,
+  "family": {
+    "id": "field_scheduled",
+    "label": "Scheduled home services",
+    "kind": "on_site",
+    "shape": "A planned visit to the customer's home on a route. The area matters, prices are estimates or flat rates, and very little is a true emergency."
+  },
+  "base": {
+    "niche": "home_services",
+    "fit": "ready",
+    "gaps": [
+      "trade_write",
+      "emergency_optional",
+      "keyword_substring_match"
+    ],
+    "topics": {
+      "hours": {
+        "mode": "ask",
+        "ask": "When is someone usually there to answer?",
+        "hint": "For example: Mon-Fri 8 to 5, Sat 9 to 1",
+        "example": "mon-fri 8 to 5, saturday 9 to 1"
+      },
+      "alerts": {
+        "mode": "ask"
+      },
+      "tools": {
+        "mode": "optional"
+      },
+      "services": {
+        "mode": "ask",
+        "hint": "List the jobs, separated by commas",
+        "example": "weekly mowing, cleanups, mulch. tree work needs an estimate",
+        "why": "The receptionist can only book the jobs on this list. Anything else becomes a message for you."
+      },
+      "area": {
+        "mode": "ask",
+        "ask": "Where do you work? Cities or ZIP codes are fine.",
+        "hint": "For example: Plano, Frisco, 75024",
+        "example": "plano, frisco, allen, 75024",
+        "why": "Route-based work lives on the service area. Callers outside it get a polite no and you get the message."
+      },
+      "after_hours": {
+        "mode": "ask",
+        "ask": "After hours, what should happen when someone calls? Most owners in your line of work let it book the next open slot.",
+        "recommend": "after_hours:book_next_day"
+      },
+      "prices": {
+        "mode": "ask",
+        "hint": "For example: first visit is 99",
+        "example": "estimates are free, nothing else on the phone",
+        "chips": [
+          {
+            "label": "No prices on the phone",
+            "text": "No prices on the phone"
+          }
+        ],
+        "why": "It only says prices you list. For anything else it says your team will give the exact price."
+      },
+      "faq": {
+        "mode": "ask",
+        "ask": "What do callers ask you most? Give me a question and your answer. A few is plenty.",
+        "hint": "A question, then your answer",
+        "example": "do i need to be home - no. are you insured - yes"
+      },
+      "on_call": {
+        "mode": "optional",
+        "ask": "If a caller asks for a person while you're open, is there a number we should ring? We also call it if something is urgent.",
+        "chips": [
+          {
+            "label": "No, just take messages",
+            "text": "no on-call number"
+          }
+        ],
+        "why": "Without one, the receptionist takes a message and you get an alert."
+      },
+      "emergency": {
+        "mode": "optional",
+        "why": "If a caller says one of these you're alerted right away. In your line of work a short list is fine."
+      },
+      "calendar": {
+        "mode": "ask",
+        "ask": "Now your calendar, so the receptionist can book visits and estimates. Which do you use?",
+        "recommend": "calendar:google"
+      }
+    },
+    "guardrails": [
+      {
+        "id": "ai_disclosure",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Says it is an AI assistant on every call and never claims to be a person."
+      },
+      {
+        "id": "facts_only",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Answers only from the hours, services, prices and questions the owner set up. Anything else becomes a message for the owner."
+      },
+      {
+        "id": "no_unlisted_prices",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Says a price only if the owner listed it, exactly as listed. No discounts, coupons or deals."
+      },
+      {
+        "id": "no_advice",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Gives no medical, legal, financial or safety advice. If someone may be in danger it says to call 911."
+      },
+      {
+        "id": "no_false_booking",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Never says something is booked unless the calendar booking went through."
+      },
+      {
+        "id": "health_and_children",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Does not ask about health and does not save health details. Takes no personal details from a child under 13."
+      },
+      {
+        "id": "no_sensitive_numbers",
+        "layer": "setup",
+        "status": "setup_assistant",
+        "rule": "Never ask the owner for passwords, card numbers, Social Security numbers or bank details, and do not save them in any answer."
+      },
+      {
+        "id": "owner_words_only",
+        "layer": "setup",
+        "status": "setup_assistant",
+        "rule": "Suggested services, questions and urgent words are suggestions the owner accepts or edits. Never invent a price, an hour, an address, a license number or an answer."
+      },
+      {
+        "id": "specific_urgent_words",
+        "layer": "setup",
+        "status": "setup_assistant",
+        "rule": "Urgent words are matched anywhere in what a caller says, so prefer clear phrases of two or more words. Talk the owner out of everyday words like today, help or call."
+      },
+      {
+        "id": "no_arrival_promise",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Never promises an arrival time or day unless that slot was booked."
+      },
+      {
+        "id": "no_phone_quotes",
+        "layer": "receptionist",
+        "status": "runtime_today",
+        "rule": "Does not price a job nobody has seen. It books the estimate or takes a message."
+      },
+      {
+        "id": "license_from_owner",
+        "layer": "setup",
+        "status": "setup_assistant",
+        "rule": "Mention a license, bond or insurance only if the owner gives the exact wording. Rules differ by state and city; we are not lawyers.",
+        "owner_flag": "If you want callers to hear that you're licensed, bonded or insured, give me the exact wording. Rules differ by state."
+      }
+    ],
+    "extra_questions": [],
+    "wished_questions": []
+  },
+  "playbooks": [
+    {
+      "id": "pest_control",
+      "label": "Pest control",
+      "trade_label": "pest control",
+      "detect": {
+        "keywords": [
+          "pest*",
+          "exterminat*",
+          "termite*",
+          "bed bug*",
+          "mosquito*",
+          "rodent*",
+          "wildlife removal"
+        ],
+        "examples": [
+          "Shield Pest Control",
+          "Bug Busters Termite & Pest"
+        ]
+      },
+      "audience": {
+        "who_calls": "Homeowners and renters who just saw something (roaches, ants, mice, wasps, bed bugs), people wanting a recurring plan, and realtors needing a termite inspection.",
+        "first_20_seconds": "Do you treat this pest, how soon can you come, and is it safe for kids and pets.",
+        "never": [
+          "Say a product or treatment is safe, or give health advice about bites or stings",
+          "Identify a pest for sure from a description",
+          "Promise the pests will be gone"
+        ]
+      },
+      "brief": "Pest control: the caller names the pest first. Two kinds of work: a one-time treatment and a recurring plan (monthly or quarterly). Safety questions about kids and pets are constant; the receptionist uses only the owner's own wording and never says a product is safe. No promises that pests will be gone. Stinging insects and bed bugs feel urgent to callers.",
+      "topics": {
+        "services": {
+          "ask": "What jobs should the receptionist book for you? Pest control companies usually list things like general pest treatment, termite inspection, rodent control.",
+          "suggest": {
+            "items": [
+              "General pest treatment",
+              "Termite inspection",
+              "Rodent control",
+              "Mosquito treatment",
+              "Bed bug inspection",
+              "Wasp or bee removal",
+              "Quarterly service plan"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use these",
+              "text": "use these: General pest treatment, Termite inspection, Rodent control, Mosquito treatment, Bed bug inspection, Wasp or bee removal, Quarterly service plan"
+            }
+          ]
+        },
+        "after_hours": {
+          "recommend": "after_hours:book_next_day"
+        },
+        "prices": {
+          "ask": "Should the receptionist say any prices? Pest control companies often share only one or two, such as initial visit or quarterly plan.",
+          "price_names": [
+            "Initial visit",
+            "Quarterly plan",
+            "Termite inspection"
+          ]
+        },
+        "faq": {
+          "caller_questions": [
+            "Do you treat for this pest?",
+            "Is the treatment safe for kids and pets?",
+            "How soon can you come?",
+            "Do I need to leave the house?",
+            "Do you have a monthly or quarterly plan?",
+            "Do you guarantee the treatment?",
+            "Are inspections free?",
+            "Do you do termite letters for a home sale?"
+          ]
+        },
+        "emergency": {
+          "ask": "Is there anything a caller might say that you'd want to hear about right away? Pest control callers often say \"wasp nest\", \"bee swarm\", \"bed bugs\". Tell me yours, or say \"use those\".",
+          "suggest": {
+            "keywords": [
+              "wasp nest",
+              "bee swarm",
+              "got stung",
+              "bed bugs",
+              "rat in the house",
+              "snake in the house",
+              "bat in the house"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use those",
+              "text": "use these: wasp nest, bee swarm, got stung, bed bugs, rat in the house, snake in the house, bat in the house"
+            }
+          ]
+        }
+      },
+      "extra_questions": [
+        {
+          "id": "safety",
+          "ask": "When callers ask \"is it safe for kids and pets?\", what exactly should the receptionist say? Use your own words; it will not add to them.",
+          "faq_q": "Is the treatment safe for kids and pets?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "guarantee",
+          "ask": "Do you offer free re-treatments or a guarantee? How do you word it?",
+          "faq_q": "Do you guarantee your service?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "prep",
+          "ask": "Does the customer need to do anything before a visit, or leave the house?",
+          "faq_q": "Do I need to do anything before you come?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        }
+      ],
+      "wished_questions": [],
+      "guardrails": [
+        {
+          "id": "no_safety_claims",
+          "layer": "setup",
+          "status": "setup_assistant",
+          "rule": "Do not save answers that call a product safe, non-toxic or harmless unless those are the owner's exact words, and flag it once: product claims are regulated.",
+          "owner_flag": "Be careful with words like \"safe\" or \"non-toxic\" for pesticides. Label and state rules limit those claims. Tell me your approved wording. This isn't legal advice."
+        },
+        {
+          "id": "no_results_promise",
+          "layer": "receptionist",
+          "status": "runtime_general",
+          "rule": "Never promises that pests will be gone or will not come back."
+        }
+      ]
+    },
+    {
+      "id": "landscaping",
+      "label": "Lawn & landscaping",
+      "trade_label": "lawn care and landscaping",
+      "detect": {
+        "keywords": [
+          "lawn*",
+          "landscap*",
+          "mowing",
+          "tree service*",
+          "tree care",
+          "irrigation",
+          "sprinkler*",
+          "yard*",
+          "hardscap*",
+          "snow removal"
+        ],
+        "examples": [
+          "GreenEdge Lawn Care",
+          "Oak & Stone Landscaping",
+          "Tri-County Tree Service"
+        ]
+      },
+      "audience": {
+        "who_calls": "Homeowners wanting regular mowing or a one-time cleanup, people planning a bigger project (patio, plantings, sprinklers, tree work), and HOAs or businesses wanting a bid.",
+        "first_20_seconds": "Do you serve my area, do you do this kind of work, and when can someone come give an estimate.",
+        "never": [
+          "Price a yard nobody has seen",
+          "Promise a start date",
+          "Tell a caller to deal with a fallen tree or a limb on a wire themselves"
+        ]
+      },
+      "brief": "Lawn and landscaping: route-based and seasonal. Two kinds of caller: recurring maintenance (mowing, cleanups) and one-time projects that need an on-site estimate. Service area matters a lot. Few true emergencies: a fallen tree or a broken sprinkler line flooding the yard. A tree on a power line is the utility company or 911, never the crew.",
+      "topics": {
+        "services": {
+          "ask": "What jobs should the receptionist book for you? Lawn and landscape companies usually list things like weekly mowing, spring or fall cleanup, landscape design estimate.",
+          "suggest": {
+            "items": [
+              "Weekly mowing",
+              "Spring or fall cleanup",
+              "Landscape design estimate",
+              "Mulch and bed maintenance",
+              "Tree trimming estimate",
+              "Sprinkler repair",
+              "Sod or planting estimate",
+              "Hardscape estimate"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use these",
+              "text": "use these: Weekly mowing, Spring or fall cleanup, Landscape design estimate, Mulch and bed maintenance, Tree trimming estimate, Sprinkler repair, Sod or planting estimate, Hardscape estimate"
+            }
+          ]
+        },
+        "after_hours": {
+          "recommend": "after_hours:book_next_day"
+        },
+        "prices": {
+          "ask": "Should the receptionist say any prices? Lawn and landscape companies often share only one or two, such as minimum visit or estimate visit.",
+          "price_names": [
+            "Minimum visit",
+            "Estimate visit",
+            "Sprinkler service call"
+          ]
+        },
+        "faq": {
+          "caller_questions": [
+            "Do you serve my area?",
+            "Are estimates free?",
+            "Do you do one-time cleanups?",
+            "How often do you mow?",
+            "Do you require a contract?",
+            "Do you do tree removal?",
+            "Are you insured?",
+            "When can you start?"
+          ]
+        },
+        "emergency": {
+          "ask": "Is there anything a caller might say that you'd want to hear about right away? Landscapers often pick \"tree fell\" and \"sprinkler is flooding\". Tell me yours, or say \"use those\".",
+          "suggest": {
+            "keywords": [
+              "tree fell",
+              "tree on the house",
+              "sprinkler is flooding",
+              "broken sprinkler line",
+              "branch blocking the driveway"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use those",
+              "text": "use these: tree fell, tree on the house, sprinkler is flooding, broken sprinkler line, branch blocking the driveway"
+            }
+          ]
+        }
+      },
+      "extra_questions": [
+        {
+          "id": "contract",
+          "ask": "Do customers need a contract or a minimum for regular service?",
+          "faq_q": "Do I need to sign a contract?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "one_time",
+          "ask": "Do you take one-time jobs, or regular customers only?",
+          "faq_q": "Do you do one-time jobs?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "season",
+          "ask": "Are there months you don't work, or winter services like snow removal?",
+          "faq_q": "Do you work year round?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        }
+      ],
+      "wished_questions": [],
+      "guardrails": [
+        {
+          "id": "power_line",
+          "layer": "receptionist",
+          "status": "needs_runtime",
+          "rule": "A tree or limb on a power line: tells the caller to stay away and call the utility or 911. It does not book a crew for it.",
+          "owner_flag": "A limb on a power line is for the utility or 911. Today the receptionist's built-in 911 line covers fire, gas and smoke; add \"power line\" to your urgent words so you hear about it at once.",
+          "gap": "life_safety_scope"
+        }
+      ],
+      "gaps": [
+        "life_safety_scope"
+      ]
+    },
+    {
+      "id": "cleaning",
+      "label": "Cleaning service",
+      "trade_label": "cleaning",
+      "detect": {
+        "keywords": [
+          "clean*",
+          "maid*",
+          "janitorial",
+          "housekeep*",
+          "pressure wash*",
+          "window washing"
+        ],
+        "examples": [
+          "Sparkle Maids",
+          "Fresh Start Cleaning Co",
+          "Summit Janitorial"
+        ]
+      },
+      "audience": {
+        "who_calls": "Homeowners wanting a regular cleaner or a one-time deep clean, people moving in or out, Airbnb hosts, and offices wanting a janitorial quote.",
+        "first_20_seconds": "What it costs for my home, when you have an opening, and whether your cleaners are insured and checked.",
+        "never": [
+          "Give a firm price for a home nobody has seen unless the owner listed flat rates",
+          "Promise a specific cleaner or a result",
+          "Discuss a damage or theft complaint; it takes the message and alerts the owner"
+        ]
+      },
+      "brief": "Cleaning: the first question is always price, and it depends on size and condition. Owners either list flat or hourly rates or book a walkthrough. Trust questions come next: insured, bonded, background checks, same cleaner each time, who brings supplies. Recurring versus one-time, move-out and short-term-rental turnovers are the main job types. Complaints go to the owner as a message.",
+      "topics": {
+        "services": {
+          "ask": "What jobs should the receptionist book for you? Cleaning companies usually list things like standard cleaning, deep cleaning, move-in or move-out cleaning.",
+          "suggest": {
+            "items": [
+              "Standard cleaning",
+              "Deep cleaning",
+              "Move-in or move-out cleaning",
+              "Recurring cleaning estimate",
+              "Office cleaning estimate",
+              "Short-term rental turnover",
+              "Post-construction cleaning"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use these",
+              "text": "use these: Standard cleaning, Deep cleaning, Move-in or move-out cleaning, Recurring cleaning estimate, Office cleaning estimate, Short-term rental turnover, Post-construction cleaning"
+            }
+          ]
+        },
+        "after_hours": {
+          "recommend": "after_hours:book_next_day"
+        },
+        "prices": {
+          "ask": "Should the receptionist say any prices? Cleaning companies often share only one or two, such as hourly rate or minimum charge.",
+          "price_names": [
+            "Hourly rate",
+            "Minimum charge",
+            "Deep cleaning",
+            "Move-out cleaning"
+          ]
+        },
+        "faq": {
+          "caller_questions": [
+            "How much for my home?",
+            "Do you bring your own supplies?",
+            "Are your cleaners insured and background checked?",
+            "Do I need to be home?",
+            "Do you do move-out cleanings?",
+            "Will I get the same cleaner each time?",
+            "What is your cancellation policy?",
+            "Do you clean offices?"
+          ]
+        },
+        "emergency": {
+          "ask": "Is there anything a caller might say that you'd want to hear about right away? Cleaning companies often pick \"cleaner didn't show\", \"locked out\", \"alarm is going off\". Tell me yours, or say \"use those\".",
+          "suggest": {
+            "keywords": [
+              "cleaner didn't show",
+              "locked out",
+              "alarm is going off",
+              "something broke",
+              "move-out is today"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use those",
+              "text": "use these: cleaner didn't show, locked out, alarm is going off, something broke, move-out is today"
+            }
+          ]
+        }
+      },
+      "extra_questions": [
+        {
+          "id": "pricing_how",
+          "ask": "How do you price: by the hour, by the home's size, or after a walkthrough? Say it the way a caller should hear it.",
+          "faq_q": "How do you price a cleaning?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "supplies",
+          "ask": "Do you bring supplies and equipment?",
+          "faq_q": "Do you bring your own supplies?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "cancel",
+          "ask": "What's your cancellation or reschedule policy, in a sentence?",
+          "faq_q": "What is your cancellation policy?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "trust",
+          "ask": "What should callers hear about insurance, bonding or background checks? Only what's true for you.",
+          "faq_q": "Are your cleaners insured and background checked?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        }
+      ],
+      "wished_questions": [
+        {
+          "gap": "intake_questions",
+          "ask": "Should the receptionist always ask bedrooms, bathrooms and pets before booking?"
+        }
+      ],
+      "guardrails": []
+    },
+    {
+      "id": "handyman",
+      "label": "Handyman",
+      "trade_label": "handyman services",
+      "detect": {
+        "keywords": [
+          "handyman",
+          "handy man",
+          "home repair*",
+          "odd jobs",
+          "fix-it",
+          "drywall",
+          "tv mounting"
+        ],
+        "examples": [
+          "Dave's Handyman Service",
+          "HomeFix Handyman"
+        ]
+      },
+      "audience": {
+        "who_calls": "Homeowners, landlords and realtors with a list of small repairs: doors, drywall, fixtures, mounting, caulking, punch lists before a sale.",
+        "first_20_seconds": "Do you do this kind of job, what's your rate or minimum, and when can you come.",
+        "never": [
+          "Take on work that needs a license the owner did not mention (electrical, plumbing, gas, structural)",
+          "Price a job list nobody has seen unless the owner listed rates",
+          "Promise a date that is not booked"
+        ]
+      },
+      "brief": "Handyman: callers have a list, not one problem. Owners price by the hour, by a minimum, or by estimate. The key boundary is what the owner does not do: many states limit handyman work by job size or by trade (electrical, plumbing, gas), so the list of jobs is the guardrail. Jobs outside the list become a message.",
+      "topics": {
+        "services": {
+          "ask": "What jobs should the receptionist book for you? Handyman businesses usually list things like small repairs visit, drywall repair, door or lock repair.",
+          "suggest": {
+            "items": [
+              "Small repairs visit",
+              "Drywall repair",
+              "Door or lock repair",
+              "TV or shelf mounting",
+              "Fixture install",
+              "Furniture assembly",
+              "Punch list estimate",
+              "Caulking and weatherproofing"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use these",
+              "text": "use these: Small repairs visit, Drywall repair, Door or lock repair, TV or shelf mounting, Fixture install, Furniture assembly, Punch list estimate, Caulking and weatherproofing"
+            }
+          ]
+        },
+        "after_hours": {
+          "recommend": "after_hours:book_next_day"
+        },
+        "prices": {
+          "ask": "Should the receptionist say any prices? Handyman businesses often share only one or two, such as hourly rate or minimum charge.",
+          "price_names": [
+            "Hourly rate",
+            "Minimum charge",
+            "Trip charge"
+          ]
+        },
+        "faq": {
+          "caller_questions": [
+            "What's your hourly rate?",
+            "Is there a minimum?",
+            "Do you do this kind of job?",
+            "Are you insured?",
+            "Do you bring materials?",
+            "How soon can you come?",
+            "Do you do small jobs?",
+            "Do you work for landlords or realtors?"
+          ]
+        },
+        "emergency": {
+          "ask": "Is there anything a caller might say that you'd want to hear about right away? Handymen often pick \"water leak\", \"door won't lock\", \"broken window\". Tell me yours, or say \"use those\".",
+          "suggest": {
+            "keywords": [
+              "water leak",
+              "door won't lock",
+              "broken window",
+              "ceiling is sagging",
+              "railing came off"
+            ]
+          },
+          "chips": [
+            {
+              "label": "Use those",
+              "text": "use these: water leak, door won't lock, broken window, ceiling is sagging, railing came off"
+            }
+          ]
+        }
+      },
+      "extra_questions": [
+        {
+          "id": "not_do",
+          "ask": "What jobs do you NOT do? For example electrical, plumbing, roofing, anything needing a permit.",
+          "faq_q": "Is there work you don't do?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "materials",
+          "ask": "Do you bring materials, or should the customer have them ready?",
+          "faq_q": "Do you bring the materials?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        },
+        {
+          "id": "minimum",
+          "ask": "Is there a minimum charge or minimum time?",
+          "faq_q": "Is there a minimum?",
+          "maps_to": {
+            "topic": "faq",
+            "item_key": "faq",
+            "config_path": "faq"
+          }
+        }
+      ],
+      "wished_questions": [],
+      "guardrails": [
+        {
+          "id": "scope_limits",
+          "layer": "receptionist",
+          "status": "runtime_general",
+          "rule": "Books only the listed jobs. It does not say the business can do licensed-trade work (electrical, plumbing, gas, structural) unless the owner listed it."
+        },
+        {
+          "id": "ask_scope",
+          "layer": "setup",
+          "status": "setup_assistant",
+          "rule": "Always ask the owner what they do not do, and keep licensed-trade jobs off the list unless the owner says they are licensed for them.",
+          "owner_flag": "Many states cap handyman jobs by dollar amount or bar unlicensed electrical, plumbing and gas work. Only list what you're allowed to do where you work. This isn't legal advice."
+        }
+      ]
+    }
+  ]
+}
