@@ -580,18 +580,38 @@ Deno.test("FirstRing sign-up mails: trial / paid welcome to the customer, Hebrew
     included_usage: { voice_minutes: number } }> }).plans;
   const pro = plans.find((p) => p.code === "FR_PRO")!;
   const cancelText = (PRICEBOOK.rules as unknown as { subscription: { texts: { cancel: string } } }).subscription.texts.cancel;
-  const t = render("trial_welcome", s.trial_welcome.ctx);
-  eq(t.subject, `Your free trial of ${pro.product} ${pro.name} has started`);
-  has(t, ["Hi Dani,", "Free trial until: December 10, 2026", `Included in the trial: Up to ${pro.trial_minutes} minutes of calls`,
-    `First charge: ${usd(pro.monthly_cents)} on December 10, 2026, unless you cancel`, "Next step:", "finish the setup checklist in your portal",
-    "goes live on its own", "Cancel anytime in your portal (Billing) before December 10, 2026 and you pay nothing.", "Paddle"], "trial_welcome");
-  assert(t.html.includes(`href="${SITE}/start/#onboarding"`) && t.html.includes(">Finish my setup</a>"), "trial_welcome: one button, the checklist");
-  assert(!/SMS|text message|guarantee/i.test(t.text) && t.text.split(/\s+/).length < 170, "trial_welcome: short, no SMS / guarantee claims");
-  const p = render("plan_welcome", s.plan_welcome.ctx);
-  eq(p.subject, `Your ${pro.product} ${pro.name} plan has started`);
-  has(p, [`Monthly: ${usd(pro.monthly_cents)}/mo`, `Included: ${pro.included_usage.voice_minutes} minutes of calls a month`, "Next charge: December 26, 2026",
-    "finish the setup checklist", cancelText], "plan_welcome");
-  assert(!/free trial/i.test(p.text), "plan_welcome: no trial wording");
+  // The next-step wording follows brand.json setup_agent.enabled (setup assistant on = plan clients set up by chat). Both states
+  // are checked explicitly, and the shipped brand.json renders exactly like the state it is in, whichever that is.
+  const shippedOn = (B as EmailBrand & { setup_agent?: { enabled?: boolean } }).setup_agent?.enabled === true;
+  const nextStep = (on: boolean) => on
+    ? ["Next step:", "finish setup in your portal", "Our AI setup assistant asks a few short questions", "prefer forms? They're one tap away"]
+    : ["Next step:", "finish the setup checklist in your portal"];
+  for (const on of [false, true]) {
+    const brand = brandWith({ setup_agent: { enabled: on } }), st = on ? "on" : "off";
+    const rb = (k: string, ctx: EmailCtx) => TEMPLATES[k].render(ctx, { brand, now: NOON_IL });
+    const t = rb("trial_welcome", s.trial_welcome.ctx);
+    eq(t.subject, `Your free trial of ${pro.product} ${pro.name} has started`);
+    has(t, ["Hi Dani,", "Free trial until: December 10, 2026", `Included in the trial: Up to ${pro.trial_minutes} minutes of calls`,
+      `First charge: ${usd(pro.monthly_cents)} on December 10, 2026, unless you cancel`, ...nextStep(on),
+      "goes live on its own", "Cancel anytime in your portal (Billing) before December 10, 2026 and you pay nothing.", "Paddle"], `trial_welcome (${st})`);
+    assert(on === !/checklist/i.test(t.text + t.html), `trial_welcome (${st}): the checklist is named only with the assistant off`);
+    assert(t.html.includes(`href="${SITE}/start/#onboarding"`) && t.html.includes(">Finish my setup</a>"), `trial_welcome (${st}): one button, the Setup tab`);
+    // "short": under 170 words with the checklist wording (as before); the assistant wording is longer (179 words on 2026-11-28),
+    // so it gets its own bound until the owner decides whether to trim that copy
+    const words = t.text.split(/\s+/).length;
+    assert(!/SMS|text message|guarantee/i.test(t.text) && words < (on ? 190 : 170), `trial_welcome (${st}): short (${words} words), no SMS / guarantee claims`);
+    const p = rb("plan_welcome", s.plan_welcome.ctx);
+    eq(p.subject, `Your ${pro.product} ${pro.name} plan has started`);
+    has(p, [`Monthly: ${usd(pro.monthly_cents)}/mo`, `Included: ${pro.included_usage.voice_minutes} minutes of calls a month`, "Next charge: December 26, 2026",
+      ...nextStep(on), cancelText], `plan_welcome (${st})`);
+    assert(!/free trial/i.test(p.text), `plan_welcome (${st}): no trial wording`);
+    if (on === shippedOn) {
+      for (const k of ["trial_welcome", "plan_welcome"]) {
+        const a = render(k, s[k].ctx), b = rb(k, s[k].ctx);
+        eq([a.subject, a.text, a.html], [b.subject, b.text, b.html], `${k}: the shipped brand.json renders as "${st}"`);
+      }
+    }
+  }
   // a customer whose line is already live has nothing left to set up; no provider note outside Paddle
   const live = render("plan_welcome", { ...s.plan_welcome.ctx, client: { ...s.plan_welcome.ctx.client!, status: "live" },
     subscription: { ...s.plan_welcome.ctx.subscription!, provider: "mock" } });
@@ -696,12 +716,13 @@ Deno.test("dispatch: sign-up mails go out while client reminders are off (client
   eq([t2.status, a2.status, (a2.done as { error?: string }).error], ["sent", "pending", "admin_quiet_hours"]);
 });
 
-Deno.test("setup assistant copy follows brand.json setup_agent.enabled: off (shipped) = the checklist words unchanged; on = plan clients only", async () => {
+Deno.test("setup assistant copy follows brand.json setup_agent.enabled: off = the checklist words unchanged; on = plan clients only; shipped = its own state", async () => {
   const s = await samples();
   const ON = brandWith({ setup_agent: { enabled: true } }), OFF = brandWith({ setup_agent: { enabled: false } });
   const ABSENT = brandWith({}) as EmailBrand & { setup_agent?: unknown };
   delete ABSENT.setup_agent;
-  eq((B as EmailBrand & { setup_agent?: { enabled?: boolean } }).setup_agent?.enabled, false, "shipped brand.json: the switch is off");
+  const shipped = (B as EmailBrand & { setup_agent?: { enabled?: unknown } }).setup_agent?.enabled;
+  assert(typeof shipped === "boolean", "shipped brand.json: setup_agent.enabled is an explicit true / false");
   const r = (k: string, ctx: EmailCtx, brand: EmailBrand, payload?: Record<string, unknown>) => TEMPLATES[k].render(ctx, { brand, now: NOON_IL, payload });
   const plan = (ctx: EmailCtx, status = "onboarding"): EmailCtx => ({ ...ctx, client: { ...ctx.client!, billing_mode: "subscription", status } });
   const cases: Array<[string, EmailCtx, Record<string, unknown>?]> = [
@@ -712,6 +733,8 @@ Deno.test("setup assistant copy follows brand.json setup_agent.enabled: off (shi
   for (const [k, ctx, payload] of cases) {
     const off = r(k, ctx, OFF, payload), absent = r(k, ctx, ABSENT, payload), on = r(k, ctx, ON, payload);
     eq([off.subject, off.text, off.html], [absent.subject, absent.text, absent.html], `${k}: off = no switch at all`);
+    const live = r(k, ctx, B, payload), same = shipped ? on : off;
+    eq([live.subject, live.text, live.html], [same.subject, same.text, same.html], `${k}: the shipped brand.json (${shipped ? "on" : "off"}) renders as that state`);
     assert(/checklist|on the step/.test(off.text), `${k}: off keeps the checklist wording`);
     assert(!/checklist/i.test(on.text + on.html), `${k}: on, no checklist left`);
     assert(/setup assistant|Setup in your portal|your setup is complete/.test(on.text), `${k}: on, the assistant / Setup wording`);
