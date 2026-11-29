@@ -327,7 +327,7 @@
     want.forEach(li => { const at = prev ? prev.nextSibling : log.firstChild; if (at !== li) log.insertBefore(li, at); prev = li; });
     const ty = S.$('#saTyping'); if (ty) log.appendChild(ty);
     log.setAttribute('aria-busy', st.busy && !st.msgs.length ? 'true' : 'false');
-    renderBanner(); renderQuick(); renderComposer(); bindLive(); bindHelpBox();
+    renderBanner(); renderQuick(); renderComposer(); bindLive(); mountForwarding(); bindHelpBox();
   }
   function syncMsg(li, m, live, failed) {
     if (!live && li.querySelector('.sa-live')) { li.querySelectorAll('.sa-live').forEach(x => x.remove()); li.dataset.stripped = '1'; }
@@ -466,69 +466,38 @@
       s.appendChild(el('div', 'sa-amsg sa-live'));
       return s;
     }
-    if (b.action === 'forwarding_instructions') {
-      const label = P().carrierLabel(b.carrier) || 'your phone provider';
-      head('Forwarding for ' + label);
-      const num = b.forward_to || (d.tenant && d.tenant.twilio_number) || '';
-      if (!num) {   // no receptionist number yet: the provider's steps come with it
-        const x = el('div'); x.innerHTML = S.msgHtml('Your receptionist’s number is being set up (usually a few minutes). The forwarding steps for ' + label + ' show here as soon as it’s ready; we’ll also email you.', 'info');
-        s.appendChild(x); return s;
-      }
-      { const p = el('p'); p.appendChild(document.createTextNode('Forward to your receptionist’s number: ')); p.appendChild(el('b', 'mono bignum', P().fmtPhone(num))); s.appendChild(p); }
-      const how = el('div', 'sa-how'); how.innerHTML = P().carrierHow(b.carrier, num) || '<p>' + esc('Look for “conditional call forwarding” or “forward when busy / no answer” in your phone provider’s settings.') + '</p>';   // our own copy (CARRIERS), number escaped
-      s.appendChild(how);
-      {
-        const f = el('div', 'field sa-live sa-car'); const id = 'sa_car';
-        const lab = el('label', null, 'Different provider?'); lab.htmlFor = id; f.appendChild(lab);
-        const sel = el('select', 'select'); sel.id = id; sel.innerHTML = '<option value="">Choose…</option>' + P().carrierOptions(b.carrier || ''); sel.dataset.num = num; f.appendChild(sel); s.appendChild(f);
-        const it = fwdItem();
-        if (it) { const h = el('div', 'sa-live sa-help'); h.innerHTML = P().helpBox(it); s.appendChild(h); }
-      }
-      return s;
-    }
+    // the older "forwarding instructions" card: its steps live in the forwarding card now (the test_call action below)
+    if (b.action === 'forwarding_instructions') { s.hidden = true; return s; }
     if (b.action === 'test_call') return testEl(b, live, s, head, said);
     return null;
   }
-  // said = the assistant's message already explains the state: the card then holds only the action (no repeated text)
-  function testEl(b, live, s, head, said) {
-    const d = st.d || {}, it = fwdItem() || { data: {}, status: 'todo' }, data = it.data || {};
-    const num = b.number || (d.tenant && d.tenant.twilio_number) || '';
-    head(b.state === 'passed' ? 'Test call: forwarding works' : 'Test call');
-    const box = el('div', 'sa-test');
-    const add = h => { const x = el('div'); x.innerHTML = h; box.appendChild(x); };   // S.msgHtml / forwardStateHtml escape their text
-    const btn = (label, key, primary) => { const x = el('button', 'btn btn--sm ' + (primary ? 'btn--primary' : 'btn--ghost'), label); x.type = 'button'; x.dataset.test = key; x.dataset.item = b.item_id || it.id || ''; return x; };
-    const row = el('div', 'btn-row sa-live');
-    switch (b.state) {
-      case 'no_number': add(S.msgHtml('Your receptionist’s number is being set up (usually a few minutes). The test call opens here when it’s ready; we’ll also email you. You can do the other steps first.', 'info')); break;
-      case 'waiting':
-        add('<p class="sa-wait"><span class="spin" aria-hidden="true"></span><span>Waiting for the call to reach <b class="mono">' + esc(P().fmtPhone(num)) + '</b>…' + (said ? '' : ' From another phone, call your business number and let it ring out.') + '</span></p>');
-        if (mock()) row.appendChild(btn('Simulate the forwarded call (demo mode)', 'sim'));
-        break;
-      case 'unverified': case 'direct': case 'mismatch': {
-        // the checklist's wording (forwardStateHtml) for the state the server reported
-        const fake = Object.assign({}, it, { status: 'todo' }), at = data.test_unverified_at || new Date().toISOString();
-        const h = b.state === 'mismatch' ? (data.test_mismatch_from ? P().forwardStateHtml(fake, Object.assign({}, data, { test_unverified_at: null }), d)
-            : S.msgHtml('A call reached your receptionist, but not through your business number. Check your business number and test again.', 'err'))
-          : P().forwardStateHtml(fake, Object.assign({}, data, { test_mismatch_from: null, test_unverified_at: at, test_direct: b.state === 'direct' }), d);
-        if (said && b.state === 'unverified') { const c = btn('Yes, I called my business number', 'confirm', true); c.id = 'ob_fwdconfirm'; row.appendChild(c); break; }
-        if (said) { row.appendChild(btn('Test again', 'start', true)); break; }
-        const x = el('div', b.state === 'unverified' ? 'sa-live' : null); x.innerHTML = h; box.appendChild(x);
-        if (b.state === 'unverified') { const c = x.querySelector('#ob_fwdconfirm'); if (c) { c.dataset.test = 'confirm'; c.dataset.item = c.dataset.item || b.item_id || it.id || ''; } }
-        if (b.state !== 'unverified') row.appendChild(btn('Test again', 'start', true));
-        break;
-      }
-      case 'passed': add(S.msgHtml(data.test_call_at ? 'Call received ' + P().when(data.test_call_at, d) + ' through your business line. Forwarding works.' : 'Forwarding works.', 'ok')); break;
-      default:
-        if (!said) box.appendChild(el('p', null, 'Press “Test call”. You then have 30 minutes: from another phone, call your business number (not the receptionist’s number), let it ring out, and say a few words to the receptionist.'));
-        add('<p class="notice small" role="note">' + esc('Heads-up: once business texting is live (after US carrier registration), hanging up without speaking sends the phone you called from our “Sorry we missed your call” text-back message. That’s expected during a test. Until then, nothing is texted.') + '</p>');
-        row.appendChild(btn('Test call', 'start', true));
+  // The call-forwarding card = the checklist's forwarding step (forwarding.js): who the line is with, "Only calls I miss" /
+  // "Every call", the code with Copy, the automatic check call and its results. One live card; an older one is stripped
+  // like every other live control.
+  function testEl(b, live, s, head) {
+    const d = st.d || {}, it = fwdItem();
+    head('Send your calls to your receptionist');
+    if (!it || !window.Forwarding) { s.appendChild(el('p', null, 'Open “Forward your missed calls” in Edit manually to finish this step.')); return s; }
+    if (b.state === 'no_number' && !(d.tenant && d.tenant.twilio_number)) {
+      const x = el('div'); x.innerHTML = S.msgHtml('Your receptionist’s number is being set up (usually a few minutes). This card opens when it’s ready; we’ll also email you. You can do the other steps first.', 'info');
+      s.appendChild(x); return s;
     }
+    const box = el('div', 'sa-live sa-fwd');
+    box.innerHTML = '<div class="fw" id="fw" data-item="' + esc(it.id) + '"><p class="muted">Loading your steps…</p></div><div class="sa-help">' + P().helpBox(it) + '</div>';
     s.appendChild(box);
-    if (row.childNodes.length) s.appendChild(row);
-    s.appendChild(el('div', 'sa-amsg sa-live'));
     return s;
   }
-
+  // the forwarding card on screen is wired once per drawing; after each change the item is read again and the assistant is told
+  function mountForwarding() {
+    const root = S.$('#saLog #fw'); if (!root || !window.Forwarding || root.dataset.mounted) return;
+    root.dataset.mounted = '1';
+    window.Forwarding.bind(st.d, null, fwdChanged);
+  }
+  async function fwdChanged() {
+    try { await P().load(st.d); } catch (e) { /* the card repaints from what we have */ }
+    await send({ type: 'event', event: 'test_changed' }, { silent: true });   // the assistant speaks only when the state it tracks changed
+    const root = S.$('#saLog #fw'); if (root) { delete root.dataset.mounted; mountForwarding(); }
+  }
   function renderBanner() {
     const box = S.$('#saBanner'); if (!box) return;
     const off = navigator.onLine === false;
@@ -606,14 +575,6 @@
     };
     log.addEventListener('click', onClick);
     if (comp) comp.addEventListener('click', onClick);
-    log.addEventListener('change', async e => {
-      const sel = e.target.closest('#sa_car'); if (!sel) return;
-      const how = sel.closest('.acard').querySelector('.sa-how');
-      if (how) how.innerHTML = P().carrierHow(sel.value, sel.dataset.num) || '';
-      const h = sel.closest('.acard').querySelector('.acard__t'); if (h && sel.value) h.textContent = 'Forwarding for ' + P().carrierLabel(sel.value);
-      const it = fwdItem();
-      try { if (it) await B.updateOnboarding(it.id, null, { carrier: sel.value || null }); } catch (er) { /* the carrier choice is a convenience, as in the form */ }
-    });
   }
   // "Need help with this step?" in the forwarding card: the checklist's own handler (portal-b.js bindHelp)
   function bindHelpBox() {

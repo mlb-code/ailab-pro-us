@@ -233,7 +233,7 @@ function forwardingSteps(ctx: EmailCtx, brand: EmailBrand, reminder: boolean): O
     preheader: `${m.steps.length} short steps. Your receptionist’s number is already inside.`,
     heading: m.heading,
     blocks: [
-      { p: `${f.asked_by ? "Hi," : hi(ctx)} ${m.intro[0]}` },
+      { p: f.asked_by ? `Hi, ${m.intro[0]}` : `${hi(ctx)} ${String(m.intro[0]).charAt(0).toLowerCase()}${String(m.intro[0]).slice(1)}` },
       { p: m.intro[1] },
       { steps: m.steps as string[] },
       ...(m.link ? [{ button: m.link as { label: string; url: string } } as Block] : []),
@@ -798,7 +798,7 @@ export const TEMPLATES: Record<string, TemplateDef> = {
           : `${hi(ctx)} no calls reached your receptionist${since ? ` since ${since}` : " for a few days"}. It may just be quiet. It can also mean calls stopped coming through, for example after a new phone or a phone update.` },
         { steps: ["Open your portal with the button below.", "Tap **Check it now**. We call your business number to make sure it works.",
           "If it says Not connected, follow the steps on the screen. They take about a minute."] },
-        { small: "Need a hand? Tap **Do it with me** on the same screen, or reply to this e-mail." },
+        { small: "Need a hand? Tap **Do it with me** on the same screen, or reply to this email." },
       ],
       cta: { label: "Check it now", url },
     };

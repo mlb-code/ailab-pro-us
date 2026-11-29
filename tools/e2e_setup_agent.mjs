@@ -349,38 +349,43 @@ async function journey() {
     it = await item(page, 'tools');
     ok(it.status === 'done' && it.data.skipped === true, 'tools skipped');
 
-    // forwarding: the number isn't ready yet -> no_number; it arrives -> resume shows the instructions
+    // call forwarding: ONE card = the checklist's forwarding step (forwarding.js), and no question about the phone company in
+    // the chat. The number isn't ready yet -> said plainly; it arrives -> resume shows the card
     ok(/Is that the number your customers call/.test(await lastText(page)), 'business number confirmation question');
     await press(page, '#saQuick .chip:nth-child(1)');   // Yes (a quick reply)
-    await press(page, '#saLog .sa-chips.sa-live .chip:nth-child(1)');   // Verizon
-    ok(await page.$('#saLog .acard--test_call') !== null && /being set up/.test(await page.textContent('#saLog .acard--test_call')), 'no number yet: test card says the number is coming');
+    ok(await page.$('#saLog .acard--test_call') !== null && /being set up/.test(await page.textContent('#saLog .acard--test_call')), 'no number yet: the card says the number is coming');
+    ok(await page.$('#saLog .sa-chips.sa-live') === null && !/provider/i.test(await lastText(page)), 'no phone-company question in the chat');
     await page.evaluate(() => window.StartMock.admin.runtimeTick());
     t = await tenant(page);
     await portal(page, 'onboarding');
-    await page.waitForFunction(() => document.querySelector('#saLog .acard--forwarding_instructions'));
+    await page.waitForFunction(() => document.querySelector('#saLog #fw [data-fw-car]'));
     await sleep(200);
     const digits = t.twilio_number.slice(2);
-    const fw = await page.textContent('#saLog .acard--forwarding_instructions');
-    ok(/Forwarding for Verizon/.test(fw) && fw.includes('*71' + digits), 'Verizon instructions with the dial code *71<number> (the checklist’s carrier table)');
-    ok(await page.$('#saLog #sa_car') !== null && await page.$('#saLog .acard [data-help]') !== null, 'provider picker and "Need help with this step?" in the forwarding card');
+    ok(/Who do you pay for this phone line\?/.test(await page.textContent('#saLog #fw')), 'the card asks who the line is with, in plain words');
+    await page.click('#saLog #fw [data-fw-car="verizon"]'); await sleep(150);
+    await press(page, '#saLog #fw [data-fw-mode="missed"]');
+    await page.waitForSelector('#saLog #fw_code');
+    ok((await page.textContent('#saLog #fw_code')) === '*71' + digits, 'Verizon code with the receptionist number inside (config/carriers.json)');
+    ok(await page.$('#saLog #fw_code_copy') !== null && await page.$('#saLog .acard [data-help]') !== null, 'Copy beside the dial button, and "Need help with this step?" in the card');
+    ok((await page.$$('#saLog #fw')).length === 1, 'one forwarding card on screen');
     await shot(page, 'forwarding', '#saLog .acard--test_call');
-    // test call -> unverified -> self-confirm
-    await press(page, '#saLog [data-test="start"]');
+    // "Check it now" with no check number yet (dry mode) -> the manual test -> a call without carrier data -> the owner's word
+    await page.evaluate(() => window.StartMock.admin.probe('manual'));
+    await page.click('#saLog #ob_test');
+    await page.waitForFunction(() => /Test it yourself: from another phone/.test(document.querySelector('#saLog #fw').textContent));
     it = await item(page, 'forward_calls');
-    ok(!!it.data.test_started_at, 'Test call uses start_forwarding_test');
-    ok(/Waiting for the call/.test(await page.textContent('#saLog .acard--test_call:last-of-type')) || /Waiting for the call/.test(await page.textContent('#saLog')), 'waiting state');
+    ok(!!it.data.test_started_at && it.data.check_attempts === 1, '"Check it now" goes through the server (the check call, or the manual test window)');
     const n2 = await count(page);
     await page.evaluate(tid => window.StartMock.admin.simulateCall(tid, { forwardedFrom: null }), t.id);
-    await idle(page, n2);
-    ok((await calls(page)).slice(n2).some(c => c.input.type === 'event' && c.input.event === 'test_changed'), 'the poll reports test_changed');
-    ok(await page.$('#saLog #ob_fwdconfirm') !== null && /didn’t say which line forwarded it/.test(await lastText(page)), 'unverified: the self-confirm question and button');
-    ok(!/didn’t tell us which line/.test(await page.$$eval('#saLog .acard--test_call', a => a[a.length - 1].textContent)), 'the card does not repeat what the message says');
+    await page.waitForSelector('#saLog #ob_fwdconfirm', { timeout: 8000 });
+    ok((await calls(page)).slice(n2).some(c => c.input.type === 'event' && c.input.event === 'test_changed'), 'the card reports test_changed');
     await shot(page, 'test-unverified', '#saLog #ob_fwdconfirm');
     await press(page, '#saLog #ob_fwdconfirm');
     it = await item(page, 'forward_calls');
-    ok(it.status === 'done' && it.data.verified === 'self_confirmed', 'self-confirm uses confirm_forwarding_test');
+    ok(it.status === 'done' && it.data.verified === 'self_confirmed', 'the owner’s word uses confirm_forwarding_test');
     await page.waitForFunction(() => /All required steps are done/.test(document.querySelector('#saLog') ? document.querySelector('#saLog').textContent : ''));
     await sleep(300);
+    ok(/It isn’t confirmed yet/.test(await page.textContent('#saLog')) && !/Forwarding works/.test(await page.textContent('#saLog')), 'the chat says it is not confirmed yet, never "works"');
     const cl = (await db(page)).clients[0];
     ok(cl.status === 'testing', 'client in testing (automatic go-live checks)');
     ok(await page.$('#saDone') !== null && /You’re all set/.test(await page.textContent('#saDone')), '"You’re all set" with every step');
@@ -470,7 +475,7 @@ async function journey() {
     const breq = all.map(c => schemaErrors({ v: 1, client_turn_id: c.turn, input: c.input }, 'Request')).filter(e => e.length);
     ok(!breq.length, 'every request matches the contract (' + JSON.stringify(breq.slice(0, 2)) + ')');
     const types = new Set(); all.forEach(c => ((c.res || {}).messages || []).forEach(m => (m.blocks || []).forEach(b => types.add(b.type + (b.action ? ':' + b.action : '')))));
-    ok(['summary_card', 'choices', 'action:connect_calendar', 'action:forwarding_instructions', 'action:test_call', 'notice', 'open_form'].every(x => types.has(x)), 'every block type was rendered (' + [...types].join(', ') + ')');
+    ok(['summary_card', 'choices', 'action:connect_calendar', 'action:test_call', 'notice', 'open_form'].every(x => types.has(x)), 'every block type was rendered (' + [...types].join(', ') + ')');
     const ids = all.filter(c => c.input.type !== 'resume').map(c => c.turn);
     ok(ids.every(x => typeof x === 'string' && x.length >= 16) && new Set(ids).size === ids.length, 'each turn has its own client_turn_id');
 
@@ -642,12 +647,19 @@ async function shortJourney(name, type) {
     await press(page, '#saLog .sa-chips.sa-live .chip:nth-child(1)');   // tools: skip
     await press(page, '#saQuick .chip:nth-child(1)');                    // the business number: yes
     await page.evaluate(() => window.StartMock.admin.runtimeTick());
-    await press(page, '#saLog .sa-chips.sa-live .chip:nth-child(2)');   // AT&T (long instructions)
-    ok(/Forwarding for AT&T/.test(await page.textContent('#saLog')), name + ': AT&T instructions');
-    ok((await overflowAt(page, [320, 375, 390, 414, 768, 1280])).length === 0, name + ': forwarding + test card, no horizontal scroll');
-    await page.selectOption('#saLog #sa_car', 'zoom'); await sleep(150);
-    ok(/Forwarding for Zoom Phone/.test(await page.textContent('#saLog .acard--forwarding_instructions')), name + ': provider picker redraws the instructions');
-    ok((await overflowAt(page, [320, 375, 390, 414, 768, 1280])).length === 0, name + ': longest VoIP instructions, no horizontal scroll');
+    await portal(page, 'onboarding');
+    await page.waitForFunction(() => document.querySelector('#saLog #fw [data-fw-car]'));
+    await page.click('#saLog #fw [data-fw-car="att"]'); await sleep(150);
+    await press(page, '#saLog #fw [data-fw-mode="missed"]');
+    await page.waitForSelector('#saLog #fw_choice');
+    ok(/AT&T/.test(await page.textContent('#saLog #fw_choice')), name + ': the forwarding card for AT&T');
+    ok((await overflowAt(page, [320, 375, 390, 414, 768, 1280])).length === 0, name + ': the forwarding card, no horizontal scroll');
+    await page.click('#saLog #fw [data-fw="change"]'); await page.click('#saLog #fw [data-fw="notcar"]'); await page.click('#saLog #fw [data-fw="allcars"]');
+    await page.selectOption('#saLog #ob_car', 'zoom'); await sleep(150);
+    await press(page, '#saLog #fw [data-fw-mode="missed"]');
+    await page.waitForSelector('#saLog #fw_steps');
+    ok(/Zoom Phone/.test(await page.textContent('#saLog #fw_choice')) && /Call Handling/.test(await page.textContent('#saLog #fw_steps')), name + ': another phone system redraws the steps');
+    ok((await overflowAt(page, [320, 375, 390, 414, 768, 1280])).length === 0, name + ': longest phone-system steps, no horizontal scroll');
     const before = await page.$$eval('#saLog > li[data-key]', l => l.length);
     await portal(page, 'onboarding');
     await page.waitForFunction(n => document.querySelectorAll('#saLog > li[data-key]').length >= n, before);

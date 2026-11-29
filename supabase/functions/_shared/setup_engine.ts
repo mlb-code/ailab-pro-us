@@ -373,35 +373,43 @@ async function askNext(c: Ctx, lead = ""): Promise<void> {
       } else say("Last step: call forwarding. What's the number your customers call?");
       break;
     }
-    case "carrier": say("Who's your phone provider?"); choices(c, "carrier", CARRIERS.map(([k, l]) => [`carrier:${k}`, l])); break;
+    case "carrier": say("You can change who the line is with in the card below."); testBlock(c); break;   // only on a revisit: the card asks it
     case "test_call": testCallStep(c, say); break;
     default: say(ask); chips([]);   // re_leads, area, re_screening, hours, prices, faq
   }
   c.state.asked_first = true;
 }
-function forwardingBlock(c: Ctx) {
-  const car = itemOf(c.snap, "forward_calls")?.data?.carrier;
-  if (car && CARRIER_KEYS.includes(car)) {
-    c.blocks.push({ type: "action", action: "forwarding_instructions", carrier: car, forward_to: c.snap.tenant?.twilio_number ?? null,
-      business_phone: c.snap.cfg?.business?.main_phone ?? null });
-  }
-}
+// The forwarding card (the portal's forwarding.js, mounted by the test_call action): who the line is with, "Only calls I miss"
+// or "Every call", the code with Copy, and the automatic check call. One card per message; the older
+// forwarding_instructions action is not sent any more (the card holds the steps).
+function forwardingBlock(c: Ctx) { testBlock(c); }
 function testBlock(c: Ctx) {
   const it = itemOf(c.snap, "forward_calls");
-  if (it) c.blocks.push({ type: "action", action: "test_call", item_id: it.id, number: c.snap.tenant?.twilio_number ?? null, state: testState(c.snap, now(c)) });
+  if (it && !c.blocks.some((b) => b?.type === "action" && b.action === "test_call")) {
+    c.blocks.push({ type: "action", action: "test_call", item_id: it.id, number: c.snap.tenant?.twilio_number ?? null, state: testState(c.snap, now(c)) });
+  }
+}
+/** What the forwarding step shows the owner, in the chat's words: passed is said by what was really proven. */
+function forwardingPassedText(c: Ctx): string {
+  const d = itemOf(c.snap, "forward_calls")?.data ?? {};
+  return d.verified === "own_number" ? "Done: your receptionist's number is your business number, so every call to it is answered."
+    : d.verified === "probe" || d.verified === "forwarded_from" ? "Connected. A call to your business number reached your receptionist."
+    : "Saved. It isn't confirmed yet: tap Check it now in the forwarding step when you can, and we'll call to make sure.";
+}
+/** passed / no_number / skipped / open: the states the chat says something about (the card itself shows every detail) */
+function forwardingPhase(c: Ctx): string {
+  const st = testState(c.snap, now(c));
+  if (st === "passed" || st === "no_number") return st;
+  return itemOf(c.snap, "forward_calls")?.data?.skipped_at ? "skipped" : "open";
 }
 function testCallStep(c: Ctx, say: (t: string) => void) {
-  const num = c.snap.tenant?.twilio_number, st = testState(c.snap, now(c));
-  if (!num) { say("Your receptionist's number isn't ready yet (usually a few minutes). We'll email you; then come back here for the test call."); testBlock(c); return; }
-  forwardingBlock(c);
-  const biz = fmtPhone(c.snap.cfg?.business?.main_phone);
-  say(st === "waiting" ? `Test started. From another phone, call ${biz || "your business number"} and let it ring out. I'm watching for it.`
-    : st === "unverified" ? "A call reached your receptionist, but your phone company didn't say which line forwarded it. Did you call your business number and let it ring out?"
-    : st === "direct" ? "That call came straight from your business phone to the receptionist's number, so it doesn't test forwarding. From another phone, call your business number and let it ring out."
-    : st === "mismatch" ? `A call reached your receptionist forwarded from ${fmtPhone(itemOf(c.snap, "forward_calls")?.data?.test_mismatch_from)}, not from your business number ${biz}. If that is your business line, tell me and I'll update it.`
-    : `Turn on forwarding with the steps above. First, try it yourself: call ${fmtPhone(num)} and talk to your receptionist like a customer would. Then press Test call.`);
+  const num = c.snap.tenant?.twilio_number;
+  if (!num) { say("Your receptionist's number isn't ready yet (usually a few minutes). We'll email you; then come back here to send your calls to it."); testBlock(c); c.state.last_test = "no_number"; return; }
+  const phase = forwardingPhase(c);
+  say(phase === "skipped" ? "Skipped for now. Your calls won't reach your receptionist until this is done; the card below stays ready."
+    : `Now let's send your calls to your receptionist at ${fmtPhone(num)}. The card below takes about a minute, and we check it for you.`);
   testBlock(c);
-  c.state.last_test = st;
+  c.state.last_test = phase;
 }
 
 // ------------------------------------------------------------------ proposals
@@ -598,9 +606,9 @@ async function event(c: Ctx, ev: string) {
     return askNext(c);
   }
   if (ev === "test_started" || ev === "test_changed") {
-    const st = testState(c.snap, now(c));
-    if (ev === "test_changed" && st === c.state.last_test) return;   // polling: nothing new to say
-    if (st === "passed") { c.state.last_test = st; return askNext(c, "Your test call came through. Forwarding works."); }
+    const st = forwardingPhase(c);
+    if (ev === "test_changed" && st === c.state.last_test) return;   // the card shows every step itself: nothing new to say
+    if (st === "passed") { c.state.last_test = st; return askNext(c, forwardingPassedText(c)); }
     return testCallStep(c, (t) => c.text.push(t));
   }
   if (ev === "forms_saved") {

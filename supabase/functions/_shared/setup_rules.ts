@@ -9,6 +9,7 @@
 // deno-lint-ignore-file no-explicit-any
 import { canonical } from "./quote_engine.ts";
 import { BRAND } from "./config.ts";
+import carriersJson from "./carriers.json" with { type: "json" };
 
 /** Apple Calendar kill switch (brand.json apple_calendar.enabled; absent or anything but true = off). Off: the assistant
  *  offers Google Calendar or messages only, never shows the Apple form, and its prompt does not name Apple. `on` is a
@@ -42,10 +43,9 @@ export const AFTER_HOURS: Array<[string, string]> = [["book_next_day", "Book the
 export const RE_LEAD_TYPES: Array<[string, string]> = [["buyers", "Buyers"], ["sellers", "Sellers"], ["renters", "Renters"], ["investors", "Investors"]];
 export const RE_QUALIFY: Array<[string, string]> = [["timeline", "When they plan to buy, sell or move"], ["preapproval", "Mortgage pre-approval status"],
   ["budget", "Budget or price range"], ["areas", "Neighborhoods they want"], ["property", "Address of the property to sell"]];
-// CARRIERS keys and labels of portal-b.js:39-70 (the instructions themselves stay in the portal: phase 2 moves them to config)
-export const CARRIERS: Array<[string, string]> = [["verizon", "Verizon"], ["att", "AT&T"], ["tmobile", "T-Mobile"], ["comcast", "Comcast Business"],
-  ["ringcentral", "RingCentral"], ["googlevoice", "Google Voice"], ["nextiva", "Nextiva"], ["grasshopper", "Grasshopper"], ["ooma", "Ooma Office"],
-  ["dialpad", "Dialpad"], ["zoom", "Zoom Phone"], ["vonage", "Vonage Business"], ["other", "Other / not sure"]];
+// The phone companies of the call-forwarding step: keys and labels of config/carriers.json (the steps themselves are built by
+// forwarding_steps.mjs for the portal's forwarding card and the e-mails; the chat only stores the key).
+export const CARRIERS: Array<[string, string]> = (carriersJson as { carriers: Array<{ key: string; label: string }> }).carriers.map((c) => [c.key, c.label]);
 export const CARRIER_KEYS = CARRIERS.map((c) => c[0]);
 /** Where a general account's appointments happen, the owner's choice (booking.location_mode; the same words as portal-b.js
  *  MEETING_TYPES). "remote" (phone or video, not said which) and "auto" stay valid in the config but are never offered. */
@@ -90,7 +90,7 @@ export const TOPIC_KEYS: Record<Topic, string[]> = {
 export const TITLES: Record<Topic, string> = {
   services: "Services you book", meeting: "Where appointments happen", area: "Where you work", prices: "Prices it may say", re_leads: "Leads that call you", re_screening: "Questions for every caller",
   faq: "Questions & answers", hours: "Business hours", after_hours: "After hours", alerts: "Lead alerts", on_call: "On-call number", emergency: "Emergency words",
-  calendar: "Your calendar", tools: "Other tools", business_phone: "Your business number", carrier: "Your phone provider", test_call: "Test call",
+  calendar: "Your calendar", tools: "Other tools", business_phone: "Your business number", carrier: "Your phone line", test_call: "Call forwarding",
 };
 const ORDER: Record<Niche, Topic[]> = {
   home_services: ["services", "area", "hours", "after_hours", "prices", "faq", "alerts", "on_call", "emergency", "calendar", "tools",
@@ -132,7 +132,7 @@ export function topicDone(t: Topic, s: Snapshot, st: ConvState): boolean {
   switch (t) {
     case "calendar": return false;                                                  // done only by OAuth / messages only
     case "tools": return !!(it.data.skipped || it.data.zapier_webhook_url || confirmedAt(it, t));
-    case "carrier": return typeof it.data.carrier === "string" && CARRIER_KEYS.includes(it.data.carrier);
+    case "carrier": return true;   // asked inside the forwarding card (forwarding.js: detected or a short list), never as a chat question
     case "business_phone": return confirmedAt(it, t) || (st.answered ?? []).includes(t);
     case "test_call": return it.status === "done";
     default: return confirmedAt(it, t) || ((SKIPPABLE as string[]).includes(t) && (st.skipped ?? []).includes(t));
@@ -618,9 +618,10 @@ export function settingsErr(code: string, niche?: string): string {
   }
   if (/data_too_large/.test(m)) return "This is too long to save. Please shorten some answers.";
   if (/calendar_not_connected/.test(m)) return "Connect your calendar account first, or choose “No calendar: take messages only”.";
-  if (/called_directly/.test(m)) return "That call came straight from your business phone, so it doesn’t test forwarding. Call your business number from another phone.";
-  if (/no_test_call/.test(m)) return "We haven’t seen a test call yet. Press “Test call” and call your business number.";
-  if (/no_forwarding_number/.test(m)) return "Your forwarding number isn’t ready yet. We’ll email you when it is.";
+  if (/called_directly/.test(m)) return "That call came straight from your business phone, so it doesn’t test anything. Call your business number from another phone.";
+  if (/no_test_call/.test(m)) return "We haven’t seen a call yet. From another phone, call your business number and let it ring.";
+  if (/forwarding_not_verified/.test(m)) return "Open “Forward your missed calls” and tap “Check it now” so we can confirm it.";
+  if (/no_forwarding_number/.test(m)) return "Your receptionist’s number isn’t ready yet. We’ll email you when it is.";
   return "That didn’t save. Please try again, or use the form.";
 }
 

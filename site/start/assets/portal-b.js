@@ -90,42 +90,7 @@
   const appleOn = () => !!(S.BRAND && S.BRAND.apple_calendar && S.BRAND.apple_calendar.enabled === true);
   const EIN_RX = /^[0-9]{2}-?[0-9]{7}$/;
   const EXT = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'heic', 'heif', 'pdf', 'txt', 'csv', 'xls', 'xlsx', 'doc', 'docx', 'zip'];
-  // carrier instructions for "forward when busy / no answer". {n} = 10-digit forwarding number, {N} = 1 + number.
-  // [key, label, steps, optgroup?] — entries without a group are listed on their own ("Other / not sure").
-  const LINES = 'Mobile & landline carriers', VOIP = 'Business phone systems (VoIP)';
-  const CARRIERS = [
-    ['verizon', 'Verizon', ['On your business phone, dial <b class="mono">*71{n}</b> and press Call. Wait for the confirmation tone, then hang up.', 'To turn it off later: dial <b class="mono">*73</b>.'], LINES],
-    // AT&T publishes no dial codes: forwarding is set in the phone itself (att.com/support/article/wireless/KM1011513,
-    // Android path from att.com/device-support/article/140337/Google/pixel-10). iOS has only "forward all calls".
-    ['att', 'AT&T', ['AT&T sets this in your phone, not with a dial code. <b>Android:</b> Phone app → Settings → Calling accounts → your SIM → Call forwarding. Turn on <b>When unanswered</b> and <b>When busy</b> (and <b>When unreachable</b>) and enter <b class="mono">{fmt}</b> for each.', 'Leave <b>Always forward</b> off, so your phone still rings first.', '<b>iPhone:</b> Settings → Phone → Call Forwarding forwards <i>every</i> call. For “busy / no answer” only, use “Need help with this step?” below and we’ll set it up with you.', 'To turn it off later: switch the same options off.'], LINES],
-    ['tmobile', 'T-Mobile', ['Dial <b class="mono">**61*{N}#</b> (no answer), then <b class="mono">**67*{N}#</b> (busy) and <b class="mono">**62*{N}#</b> (unreachable). Press Call after each.', 'To turn it off later: dial <b class="mono">##004#</b>.'], LINES],
-    // Comcast Business VoiceEdge star codes (Comcast sheet SLS90624, 2018): busy *90 / off *91, no answer *92 / off *93.
-    ['comcast', 'Comcast Business', ['On your Comcast Business (VoiceEdge) phone, dial <b class="mono">*92</b>, then <b class="mono">{n}</b> (no answer). Then dial <b class="mono">*90</b>, then <b class="mono">{n}</b> (busy). Wait for the confirmation after each.', 'Or in the Comcast Business app / VoiceEdge portal: Call Forwarding → turn on <b>No Answer</b> and <b>Busy</b>, forward to <b class="mono">{fmt}</b>. Save.', 'To turn it off later: dial <b class="mono">*93</b> (no answer) and <b class="mono">*91</b> (busy).', 'Other Comcast Business phone products use their own guide: use “Need help with this step?” if these don’t match your phone.'], LINES],
-    // --- Business phone systems (VoIP): forwarding is set in the app / web portal, not with a dial code. 4th element = <optgroup>.
-    // Sources checked 23.10.2026 (official help pages only):
-    // RingCentral: support.ringcentral.com/s/article/4618 — Settings → Phone → Incoming call rules; "If no one answers" → "Forward the call"; ring settings 1–15 rings (5 s each).
-    ['ringcentral', 'RingCentral', ['In the RingCentral app: Settings → Phone → <b>Incoming call rules</b> → Incoming calls (with a custom schedule: Work hours, then After hours).', 'Under <b>Ring settings</b> choose how long your phones ring (4 rings ≈ 20 seconds). Under <b>If no one answers</b> choose <b>Forward the call</b> and enter <b class="mono">{fmt}</b>. Save.', 'Admins can set this for any user: Admin Portal → Users → the user → Phone → Incoming call rules.', 'To turn it off later: set “If no one answers” back to Send to voicemail.'], VOIP],
-    // Google Voice: support.google.com/voice/answer/165221 (linked numbers ring together; forwarding to an automated system unsupported);
-    // knowledge.workspace.google.com/admin/voice/set-up-google-voice-ring-groups (updated 2026-10-22): "Unanswered calls" after 30 s → "Forward the caller" → Phone number.
-    ['googlevoice', 'Google Voice', ['Personal and Starter Google Voice ring all your linked phones at once and can’t forward only the unanswered calls to an outside number.', '<b>Google Workspace Voice (Standard / Premier):</b> an admin opens Admin console → Apps → Google Workspace → Google Voice → <b>Ring groups</b> → Create. Add your people, and under <b>Unanswered calls</b> choose <b>Forward the caller</b> → <b>Phone number</b> and enter <b class="mono">{fmt}</b>. Calls forward after 30 seconds. Save.', 'Not sure which plan you have? Use “Need help with this step?” below and we’ll work it out with you in writing.'], VOIP],
-    // Nextiva: help.nextiva.com/article/call-forward-no-answer (updated Sep 29, 2025) — Users → Actions → Voice Settings → Forwarding → Call forwarding (unanswered), number of rings; direct calls only.
-    ['nextiva', 'Nextiva', ['In the Nextiva voice portal (admin): Users → hover your user → Actions → <b>Voice Settings</b> → <b>Forwarding</b> → <b>Call forwarding (unanswered)</b>.', 'Enter <b class="mono">{fmt}</b>, choose how many rings to wait (3–4 rings ≈ 15–20 seconds), Save.', 'This covers calls that come straight to your user, not call-center or call-group calls.', 'To turn it off later: switch the same option off.'], VOIP],
-    // Grasshopper: support.grasshopper.com/help/forward-incoming-calls-for-an-extension (Call forwarding numbers → Add call forwarding; ring order; Direct connect)
-    // and support.grasshopper.com/help/change-an-extensions-ring-time (default 25 s = lowest recommended; above 50 s not recommended).
-    ['grasshopper', 'Grasshopper', ['Grasshopper rings your forwarding numbers in the order you set. Admin portal → Call management → <b>Extensions</b> → edit your extension → <b>Call forwarding numbers</b> → <b>Add call forwarding</b>: enter <b class="mono">{fmt}</b>, Status <b>Active</b>, Save.', 'Under <b>Preferences</b> choose <b>Ring in specific order</b> with your own phone first and the receptionist’s number last. Keep your own number’s <b>Ring duration</b> at about 25 seconds (Grasshopper’s default).', 'For the receptionist’s number pick <b>Direct connect</b> as the call-handling option, so the call connects without an announcement.', 'To turn it off later: set that forwarding number to Inactive or delete it.'], VOIP],
-    // Ooma Office: ooma.ca/small-business-systems/how-to/how-to-direct-incoming-calls (updated Jan 6, 2026): "Then send to" = voicemail / extension / busy tone only;
-    // ooma.ca/small-business-phone-systems/how-to/how-to-add-a-new-shared-external-line (Pro Plus, updated Jan 6, 2026): one shared external line, appears in Call Handling.
-    ['ooma', 'Ooma Office', ['Ooma Office doesn’t forward one user’s unanswered calls to an outside number: the <b>Then send to</b> menu offers only voicemail, another extension or a busy tone.', '<b>Ooma Office Pro Plus:</b> sign in at office.ooma.com as admin → Settings → Add → <b>Shared External Line</b>, enter <b class="mono">{fmt}</b>, Save. Then in your ring group’s <b>Call Handling</b>: <b>Ring for</b> about 20 seconds, then send to the shared external line.', 'On other Ooma Office plans, use “Need help with this step?” below and we’ll set it up with you.'], VOIP],
-    // Dialpad: help.dialpad.com/docs/manage-a-main-line (updated Oct 2026) — Main Line → Business Hours & Call Routing → Edit Call Routing → Ring Duration (15 s ≈ 4 rings);
-    // Operators → Fallback Options → "To another team member, room phone or external number" (external numbers: Dialpad support must enable first).
-    ['dialpad', 'Dialpad', ['Dialpad forwards unanswered calls from your <b>Main Line</b> (not from a personal number): Admin Settings → Office → Main Line → Business Hours & Call Routing → <b>Edit Call Routing</b>.', 'Set <b>Ring Duration</b> (about 15 seconds ≈ 4 rings). Under <b>Operators → Fallback Options</b> choose <b>To another team member, room phone or external number</b> and enter <b class="mono">{fmt}</b>. Save. Repeat under Closed Hours Routing if you want after-hours calls answered too.', 'Dialpad switches on forwarding to an outside number only after you ask their support team, so send them that one message first.', 'To turn it off later: set the fallback back to voicemail.'], VOIP],
-    // Zoom Phone: support.zoom.com KB0069180 — Phone → Settings → Business Hours → Call Handling → Edit; "Add Phone Number" (external), Sequential / Ringing Duration for Each Device;
-    // external forwarding needs a direct (DID) number; options can be locked by the admin (KB0069338: Admin Center → Phone system → Users & Rooms).
-    ['zoom', 'Zoom Phone', ['Zoom web portal → Phone → Settings → Business Hours → <b>Call Handling</b> → Edit. Click <b>Add Phone Number</b> and enter <b class="mono">{fmt}</b>: Zoom treats an outside number as one more device.', 'Choose <b>Sequential</b> ring order with your own devices first and the receptionist’s number last, and set <b>Ringing Duration for Each Device</b> to about 20 seconds. Save. Repeat under Closed Hours if you want after-hours calls answered too.', 'Forwarding to an outside number needs a direct (DID) number on your Zoom Phone user. If the option is locked, your Zoom admin can change it (Admin Center → Phone system → Users &amp; Rooms).', 'To turn it off later: remove the added phone number.'], VOIP],
-    // Vonage Business Communications: businesssupport.vonage.com/articles/answer/Follow-Me-24816 (updated Oct 7, 2025) — up to 5 numbers in sequence, 10–60 s each;
-    // user: avatar → Settings → Call Forwarding → Follow Me; admin: Phone System → Extensions → pencil → Call Forwarding → Forward Calls on → Follow Me.
-    ['vonage', 'Vonage Business', ['Sign in to your Vonage Business online account → your avatar → Settings → <b>Call Forwarding</b> → <b>Follow Me</b>.', 'Add your own extension first with a ring time of about 20 seconds, then <b class="mono">{fmt}</b> as the next number with 60 seconds (each number rings 10–60 seconds). Choose the voicemail extension and the caller ID, Save.', 'Admins: Admin Portal → Phone System → Extensions → pencil icon → Call Forwarding → turn <b>Forward Calls</b> on → <b>Follow Me</b>.', 'Don’t add the phone that runs the Vonage mobile app: Vonage warns it would ring twice and drop to that phone’s voicemail.', 'To turn it off later: turn Forward Calls off.'], VOIP],
-    ['other', 'Other / not sure', ['Look for “conditional call forwarding” or “forward when busy / no answer” in your phone provider’s settings or support pages.', 'Forward to <b class="mono">{fmt}</b>.', 'Can’t find it? Use “Need help with this step?” below and we’ll set it up with you.']]];
+  // Call forwarding: the steps per phone company are data (config/carriers.json) and the step itself is forwarding.js.
   const SMS_CONSENT = 'I confirm that my business will text only people who contacted us first (a call or a text), to reply about their request, confirm a booking and send one reminder — no marketing. Every first message names my business and says “Reply STOP to opt out”, and anyone who replies STOP gets no more texts. I am responsible for my business’s use of text messages under the Service Agreement.';
 
   let state = { open: null, testPoll: null, calendarReturn: null };
@@ -186,7 +151,7 @@
     return '<section class="card mmode" role="status" aria-labelledby="mmH"><h2 class="h-card" id="mmH">Your receptionist is in message mode</h2>' +
       '<p>' + esc(MM_WHY[why] || 'Your plan isn’t active right now.') + '</p>' +
       '<p>Calls are still answered: it takes the caller’s name, number and reason and emails them to you. It doesn’t ' + genWord(d, 'book', 'book visits') + ' or answer other questions.</p>' +
-      '<p class="muted small">Don’t want calls to reach it at all? Turn off call forwarding on your business phone (the “Forward your missed calls” step shows how for your provider).</p>' +
+      '<p class="muted small">Don’t want calls to reach it at all? Turn off call forwarding on your business phone (the “Forward your missed calls” step shows how).</p>' +
       '<div id="msg_plan_mm" aria-live="polite"></div>' + (act ? '<div class="btn-row">' + act + '</div>' : '') + '</section>';
   }
 
@@ -381,9 +346,13 @@
   /** The checklist steps (one <details> per item). noVideo: the setup assistant's "Edit manually" view (no video slots). */
   function stepsHtml(d, noVideo) {
     const items = obProgress(d).items;
+    // a link from an e-mail opens one step directly (/start/?step=forward_calls#onboarding), once
+    const want = state.linked ? null : new URLSearchParams(location.search).get('step');
+    state.linked = true;
+    if (want && items.some(i => i.key === want)) state.open = want;
     if (!state.open || !items.some(i => i.key === state.open)) state.open = (items.find(i => i.status !== 'done') || {}).key || null;
     return '<div id="calReturn"></div><ol class="obsteps">' + items.map((it, i) => '<li><details class="obstep" id="ob-' + esc(it.key) + '" data-key="' + esc(it.key) + '"' + (state.open === it.key ? ' open' : '') + '>' +
-        '<summary><span class="obstep__n" aria-hidden="true">' + (i + 1) + '</span><span class="obstep__t">' + esc(stepTitle(it, d)) + '</span>' + pill(it.status, OB_STATUS[it.status] || it.status) + '</summary>' +
+        '<summary><span class="obstep__n" aria-hidden="true">' + (i + 1) + '</span><span class="obstep__t">' + esc(stepTitle(it, d)) + '</span>' + (it.key === 'forward_calls' && window.Forwarding ? window.Forwarding.pillHtml(it) : pill(it.status, OB_STATUS[it.status] || it.status)) + '</summary>' +
         '<div class="obstep__b">' + (noVideo ? '' : videoSlot(it)) + stepBody(it, d) + helpBox(it) + '</div></details></li>').join('') + '</ol>';
   }
   // plan clients: no "Request go-live" and no final payment; the server goes live after the automatic test calls
@@ -393,12 +362,15 @@
     const job = k => ((d.billing || {}).setup || []).find(j => j.kind === k) || {};
     const num = job('number'), sim = job('golive_sim'), st = d.client.status;
     let text, kind = 'info';
-    if (st === 'live') { text = 'You’re live. Calls forwarded from your business line are answered.'; kind = 'ok'; }
+    // call forwarding is shown as it really is (forwarding.js): a reminder while it is skipped, not confirmed or lost
+    const fwd = window.Forwarding && window.Forwarding.reminder(d);
+    const fwdNote = fwd ? '<div class="notice notice--' + (fwd.kind === 'warn' ? 'warn' : 'err') + '" role="status" id="fwdReminder">' + esc(fwd.text) + ' <button type="button" class="linkbtn" id="fwdReminderGo">Open the step</button></div>' : '';
+    if (st === 'live') { text = fwd ? 'You’re live. Your receptionist answers every call that reaches it.' : 'You’re live. Calls to your business number are answered by your receptionist.'; kind = 'ok'; }
     else if (!(d.tenant && d.tenant.twilio_number)) text = num.status === 'delayed' ? 'Getting your receptionist’s phone number is taking longer than usual. We’re on it and will email you.' : 'We’re getting your receptionist’s phone number (usually a few minutes). You can fill in the other steps now.';
-    else if (left) text = 'Go-live is automatic: finish the ' + left + ' step' + (left === 1 ? '' : 's') + ' left (the test call through your business line is the last one), then we run test calls against your settings and switch you live. No extra payment.';
+    else if (left) text = 'Go-live is automatic: finish the ' + left + ' step' + (left === 1 ? '' : 's') + ' left (sending your calls to your receptionist is the last one), then we run test calls against your settings and switch you live. No extra payment.';
     else if (sim.status === 'delayed') text = 'Our final checks found something to fix. We’re looking at it and will email you shortly.';
     else text = 'All steps done. We’re running automatic test calls against your settings now; you’ll be live within minutes and get an email.';
-    return '<div class="golive golive--auto" id="autoGoLive">' + S.msgHtml(text, kind) + '</div>';
+    return '<div class="golive golive--auto" id="autoGoLive">' + S.msgHtml(text, kind) + fwdNote + '</div>';
   }
   function helpBox(it) {
     const sent = it.status === 'need_help' && it.data && it.data.help_message;
@@ -483,25 +455,7 @@
     const data = it.data || {}, cfg = (d.tenant && d.tenant.config) || {};
     const prof = window.__profile || {};
     switch (it.key) {
-      case 'forward_calls': {
-        const num = d.tenant && d.tenant.twilio_number;
-        const car = data.carrier || '';
-        return '<p>Send the calls you miss to your receptionist. Your phone still rings first; only unanswered or busy calls are forwarded.</p>' +
-          // Service Agreement section 8, "Your own privacy notice" (legal decisions 2026-11-27, item 5)
-          '<p class="notice" role="note" id="ob_privnote">Your privacy notice to your customers (for example on your website) needs to say that you use service providers, including AI providers, to answer, transcribe and record calls and messages for your business. You may use this sentence: <i>“We use service providers, including AI assistants, to answer, transcribe and record calls and messages on our behalf.”</i></p>' +
-          (num ? '<p>Your receptionist’s number: <b class="mono bignum" id="ob_fwdnum">' + esc(fmtPhone(num)) + '</b></p>' : S.msgHtml('Your receptionist’s number appears here when your receptionist is ready to test. We’ll email you. You can do the other steps first.', 'info')) +
-          '<div class="field"><label for="ob_car">Your phone provider</label><select class="select" id="ob_car"><option value="">Choose…</option>' + carrierOptions(car) + '</select></div>' +
-          '<div id="ob_carhow">' + carrierHow(car, num) + '</div>' +
-          (num ? '<h3 class="h-sub">Try it first</h3><p>Call <b class="mono">' + esc(fmtPhone(num)) + '</b> yourself and talk to your receptionist like a customer would. Then turn on forwarding above.</p>' : '') +
-          '<div class="field"><label for="ob_bizphone">Your business phone number</label><span class="hint" id="ob_bizphoneH">The number your customers call, the one you forward. The test below checks the call really comes from this line.</span>' +
-          '<input class="input" id="ob_bizphone" inputmode="tel" autocomplete="tel" aria-describedby="ob_bizphoneH" value="' + esc(fmtPhone(data.business_phone || ((cfg.business || {}).main_phone) || '')) + '"></div>' +
-          '<div id="msg_bizphone" aria-live="polite"></div><div class="btn-row"><button type="button" class="btn btn--ghost btn--sm" id="ob_bizsave">Save business number</button></div>' +
-          (num ? '<h3 class="h-sub">Test call</h3><p>Press “Test call”. You then have 30 minutes: from another phone, call your <b>business</b> number (not the receptionist’s number), let it ring out, and say a few words to the receptionist. This step turns to Done when the call arrives through your business line.</p>' +
-            '<p class="notice" role="note" id="ob_textback">Heads-up: once business texting is live (after US carrier registration), hanging up without speaking sends the phone you called from our “Sorry we missed your call” text-back message. That’s expected during a test. Until then, nothing is texted.</p>' +
-            '<div class="btn-row"><button type="button" class="btn btn--primary btn--sm" id="ob_test"' + (it.status === 'done' ? ' disabled' : '') + ' aria-describedby="ob_textback">Test call</button>' +
-            (B.mode === 'mock' ? '<button type="button" class="btn btn--ghost btn--sm" id="ob_testsim" hidden>Simulate the forwarded call (demo mode)</button>' : '') + '</div><div id="msg_forward_calls" aria-live="polite">' +
-            (data.test_call_at ? S.msgHtml('Call received ' + when(data.test_call_at, d) + ' through your business line. Forwarding works.', 'ok') : forwardStateHtml(it, data, d)) + '</div>' : '');
-      }
+      case 'forward_calls': return window.Forwarding.stepHtml(it, d);   // forwarding.js: who you pay, one code, our check call
       case 'calendar': {
         // Google Calendar (OAuth) or Apple Calendar (iCloud: the form in apple-calendar.js). A provider saved before 2026-11-29
         // that is no longer offered reads as "nothing chosen yet".
@@ -585,33 +539,6 @@
         return saveBtn(it, 'Mark as done');
     }
   }
-  // the test call arrived, but not (provably) through the business line
-  function forwardStateHtml(it, data, d) {
-    if (it.status === 'done') return '';
-    if (data.test_mismatch_from && (!data.test_unverified_at || data.test_mismatch_at >= data.test_unverified_at)) {
-      return S.msgHtml('A call reached your receptionist forwarded from ' + fmtPhone(data.test_mismatch_from) + ', not from your business number ' +
-        fmtPhone(((d.tenant || {}).config || {}).business ? d.tenant.config.business.main_phone : '') + '. If that is your business line, save it as your business number above and test again.', 'err');
-    }
-    if (data.test_unverified_at) {
-      if (data.test_direct) return S.msgHtml('That call came straight from your business phone to the receptionist’s number, so it doesn’t test forwarding. From another phone, call your business number and let it ring out.', 'err');
-      return S.msgHtml('A call reached your receptionist, but your phone company didn’t tell us which line forwarded it. Did you call your business number (not the receptionist’s number) and let it ring out?', 'info') +
-        '<div class="btn-row"><button type="button" class="btn btn--primary btn--sm" id="ob_fwdconfirm" data-item="' + esc(it.id) + '">Yes, I called my business number</button></div>';
-    }
-    return '';
-  }
-  // <option>s grouped by CARRIERS[i][3] (optgroup label) in first-seen order; ungrouped entries stand alone
-  function carrierOptions(car) {
-    const opt = c => '<option value="' + c[0] + '"' + (c[0] === car ? ' selected' : '') + '>' + esc(c[1]) + '</option>';
-    const groups = [...new Set(CARRIERS.map(c => c[3]).filter(Boolean))];
-    return groups.map(g => '<optgroup label="' + esc(g) + '">' + CARRIERS.filter(c => c[3] === g).map(opt).join('') + '</optgroup>').join('') + CARRIERS.filter(c => !c[3]).map(opt).join('');
-  }
-  function carrierHow(car, num) {
-    const c = CARRIERS.find(x => x[0] === car); if (!c) return '';
-    const digits = (num || '').replace(/^\+1/, '').replace(/\D/g, '');
-    const fill = s => s.replace(/\{n\}/g, digits ? esc(digits) : 'your-forwarding-number').replace(/\{N\}/g, digits ? '1' + esc(digits) : 'your-forwarding-number').replace(/\{fmt\}/g, num ? esc(fmtPhone(num)) : 'your forwarding number');
-    return '<ol class="how">' + c[2].map(s => '<li>' + fill(s) + '</li>').join('') + '</ol><p class="muted small">Codes and menu names can differ by plan and app version; your provider’s support page has the final word.</p>';
-  }
-
   // save handlers per step -> {status, data, settings?} or {errs}
   function collect(key, d) {
     switch (key) {
@@ -729,15 +656,16 @@
     }
     if (/data_too_large/.test(m)) return 'This is too long to save. Please shorten some answers.';
     if (/calendar_not_connected/.test(m)) return 'Connect your calendar account first (the button below), or choose “No calendar: take messages only”.';
-    if (/called_directly/.test(m)) return 'That call came straight from your business phone, so it doesn’t test forwarding. Call your business number from another phone.';
-    if (/no_test_call/.test(m)) return 'We haven’t seen a test call yet. Press “Test call” and call your business number.';
+    if (/called_directly/.test(m)) return 'That call came straight from your business phone, so it doesn’t test anything. Call your business number from another phone.';
+    if (/no_test_call/.test(m)) return 'We haven’t seen a call yet. From another phone, call your business number and let it ring.';
+    if (/forwarding_not_verified/.test(m)) return 'Open “Forward your missed calls” and tap “Check it now” so we can confirm it.';
     const inv2 = /invalid_setting:(business\.timezone|booking\.job_types|emergency\.keywords|booking\.booking_link|booking\.provider|zapier\.webhook_url|business\.main_phone)/.exec(m);
     if (inv2) return ({ 'business.timezone': 'Time zone wasn’t accepted. Pick one from the list.', 'booking.job_types': 'Services weren’t accepted (1 to 30 services, each up to 80 characters).',
       'emergency.keywords': 'Emergency words weren’t accepted (up to 40 words, each up to 60 characters).', 'booking.booking_link': 'That booking link wasn’t accepted.',
       'booking.provider': appleOn() ? 'Choose Google Calendar or Apple Calendar.' : 'Choose Google Calendar, or take messages only.', 'zapier.webhook_url': 'The Zapier webhook URL must start with https://',
       'business.main_phone': 'Your business number should be a US phone number, like (713) 555-0100.' })[inv2[1]];
     if (/go_live_not_ready/.test(m)) return 'Go-live opens once every step is done and your receptionist is ready to test.';
-    if (/no_forwarding_number/.test(m)) return 'Your forwarding number isn’t ready yet. We’ll email you when it is.';
+    if (/no_forwarding_number/.test(m)) return 'Your receptionist’s number isn’t ready yet. We’ll email you when it is.';
     return S.errText(e);
   }
 
@@ -765,20 +693,10 @@
       try { await B.updateOnboarding(cn.dataset.item, 'done', { booking_mode: 'messages_only', provider: null, saved_at: new Date().toISOString() }); S.toast('Saved'); state.open = null; await api.refresh('onboarding', ['#ob-calendar > summary']); }
       catch (e) { cn.disabled = false; errBox('msg_calnone', [settingsErr(e)]); }
     });
-    const bz = S.$('#ob_bizsave');
-    if (bz) bz.addEventListener('click', async () => {
-      const it = d.ob.find(o => o.key === 'forward_calls'), n = toE164(S.$('#ob_bizphone').value);
-      if (!n || /^invalid:/.test(n) || !/^\+1[2-9]\d{9}$/.test(n)) { errBox('msg_bizphone', ['Your business number should be a US phone number, like (713) 555-0100.']); return; }
-      bz.disabled = true;
-      try { await B.updateOnboarding(it.id, null, { business_phone: n }); S.toast('Saved'); state.open = 'forward_calls'; await api.refresh('onboarding', ['#ob_bizphone']); }
-      catch (e) { bz.disabled = false; errBox('msg_bizphone', [settingsErr(e)]); }
-    });
-    const fc = S.$('#ob_fwdconfirm');
-    if (fc) fc.addEventListener('click', async () => {
-      fc.disabled = true;
-      try { await B.confirmForwardingTest(fc.dataset.item); S.toast('Forwarding confirmed'); state.open = null; await api.refresh('onboarding', ['#ob-forward_calls > summary']); }
-      catch (e) { fc.disabled = false; errBox('msg_forward_calls', [settingsErr(e)]); }
-    });
+    // call forwarding: its own module wires everything inside the step
+    if (window.Forwarding) window.Forwarding.bind(d, api);
+    const fr = S.$('#fwdReminderGo');
+    if (fr) fr.addEventListener('click', () => { state.open = 'forward_calls'; const det = S.$('#ob-forward_calls'); if (det) { det.open = true; det.scrollIntoView({ block: 'start' }); const sm = det.querySelector('summary'); if (sm) sm.focus(); } });
     bindPlanActions(d, api, 'onboarding');
     if (state.savedNote && S.$('#msg_' + state.savedNote.key)) { okBox('msg_' + state.savedNote.key, state.savedNote.text); state.savedNote = null; }
     const gb = S.$('#ob_google');
@@ -798,25 +716,6 @@
           await api.refresh('onboarding', ['#ob-calendar > summary']);
         } });
     }
-    const car = S.$('#ob_car');
-    if (car) car.addEventListener('change', async () => {
-      S.$('#ob_carhow').innerHTML = carrierHow(car.value, d.tenant && d.tenant.twilio_number);
-      const it = d.ob.find(o => o.key === 'forward_calls');
-      try { await B.updateOnboarding(it.id, null, { carrier: car.value || null }); } catch (e) { /* carrier choice is a convenience */ }
-    });
-    const tb = S.$('#ob_test');
-    if (tb) tb.addEventListener('click', async () => {
-      const it = d.ob.find(o => o.key === 'forward_calls');
-      tb.disabled = true;
-      try {
-        const r = await B.startForwardingTest(it.id);
-        S.$('#msg_forward_calls').innerHTML = S.msgHtml('Test started. Call your business number now from another phone and don’t answer. Waiting for the call to reach ' + fmtPhone(r.number) + '…', 'info');
-        const sim = S.$('#ob_testsim'); if (sim) sim.hidden = false;
-        pollTest(d, it.id, api);
-      } catch (e) { tb.disabled = false; errBox('msg_forward_calls', [settingsErr(e)]); }
-    });
-    const sim = S.$('#ob_testsim');
-    if (sim) sim.addEventListener('click', () => { try { window.StartMock.admin.simulateCall(d.tenant.id); } catch (e) { /* demo only */ } });
     const gl = S.$('#ob_golive');
     if (gl) gl.addEventListener('click', async () => {
       const it = d.ob.find(o => o.id === gl.dataset.item);
@@ -845,18 +744,6 @@
       try { await B.updateOnboarding(it.id, 'need_help', { help_message: text, help_at: new Date().toISOString() }); S.toast('Sent — we’ll reply in writing'); await after(it); }
       catch (e) { b.disabled = false; errBox('helpMsg_' + it.key, [settingsErr(e)]); }
     }));
-  }
-  function pollTest(d, itemId, api) {
-    clearInterval(state.testPoll);
-    const until = Date.now() + 30 * 60000;
-    state.testPoll = setInterval(async () => {
-      if (Date.now() > until || !S.$('#ob_test')) { clearInterval(state.testPoll); return; }
-      try {
-        const ob = await B.listOnboarding(); const it = ob.find(o => o.id === itemId);
-        if (it && it.status === 'done') { clearInterval(state.testPoll); S.toast('Test call received'); state.open = 'forward_calls'; await api.refresh('onboarding', ['#ob-forward_calls > summary']); }
-        else if (it && ((it.data || {}).test_unverified_at || (it.data || {}).test_mismatch_at)) { clearInterval(state.testPoll); state.open = 'forward_calls'; await api.refresh('onboarding', ['#ob-forward_calls > summary']); }
-      } catch (e) { /* keep polling */ }
-    }, B.mode === 'mock' ? 700 : 5000);
   }
   // return from the runtime's OAuth callback: /start/?calendar=google&result=connected|cancelled|error
   async function handleCalendarReturn(d) {
@@ -1281,10 +1168,10 @@
     return false;
   }
   // shared with the setup assistant (setup-chat.js): the same editors, wording and actions as the checklist, not copies
-  const carrierLabel = car => (CARRIERS.find(x => x[0] === car) || [])[1] || '';
+  const carrierLabel = car => (window.Forwarding ? window.Forwarding.label(car) : '');
   const takeCalendarReturn = () => { const r = state.calendarReturn; state.calendarReturn = null; return r; };
   const setOpen = key => { state.open = key || null; };
   window.PortalB = { appleOn, load, tabs, bind, usageHtml, handleCalendarReturn, toE164, finalPay, finalPayHtml, mountFinalPay, isPlan, planTerms, messageMode, numberRelease, obProgress,
-    messageModeHtml, autoGoLiveHtml, onboardingHtml, stepsHtml, bindOnboarding, bindPlanActions, carrierHow, carrierOptions, carrierLabel, forwardStateHtml, helpBox, bindHelp, settingsErr,
+    messageModeHtml, autoGoLiveHtml, onboardingHtml, stepsHtml, bindOnboarding, bindPlanActions, carrierLabel, helpBox, bindHelp, settingsErr,
     fmtPhone, when, textingOn, takeCalendarReturn, setOpen, genWord };
 })();

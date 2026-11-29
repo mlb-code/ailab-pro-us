@@ -144,10 +144,10 @@ begin
 
   -- the cap per hour
   update private.settings set forwarding_probe_min_gap_s = 1 where id = 1;
-  update public.onboarding_items set data = data || jsonb_build_object('probe_log', (select jsonb_agg(now() - make_interval(mins => g)) from generate_series(2, 7) g)) where id = ia;
+  update public.onboarding_items set data = data || jsonb_build_object('probe_log', (select jsonb_agg(now() - make_interval(mins => g)) from generate_series(2, 11) g)) where id = ia;
   perform set_config('role', 'authenticated', true);
   perform set_config('request.jwt.claims', json_build_object('sub', ua, 'role', 'authenticated')::text, true);
-  begin perform public.forwarding_check_begin(ia); raise exception 'FAIL seventh check in an hour';
+  begin perform public.forwarding_check_begin(ia); raise exception 'FAIL eleventh check in an hour';
   exception when sqlstate 'P0001' then if sqlerrm <> 'check_limit' then raise; end if; end; c := c + 1;
 
   -- ================================================================ B: our number is the business number

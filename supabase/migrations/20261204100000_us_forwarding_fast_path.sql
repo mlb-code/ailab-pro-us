@@ -41,8 +41,8 @@
 set check_function_bodies = off;
 
 alter table private.settings add column if not exists forwarding_probe_min_gap_s int not null default 20;
-alter table private.settings add column if not exists forwarding_probe_max_per_hour int not null default 6;
-alter table private.settings add column if not exists forwarding_probe_max_per_day int not null default 15;
+alter table private.settings add column if not exists forwarding_probe_max_per_hour int not null default 10;
+alter table private.settings add column if not exists forwarding_probe_max_per_day int not null default 25;
 alter table private.settings add column if not exists forwarding_reminder_enabled boolean not null default true;
 alter table private.settings add column if not exists forwarding_reminder_delay_hours int not null default 24;
 alter table private.settings add column if not exists forwarding_monitor_enabled boolean not null default true;

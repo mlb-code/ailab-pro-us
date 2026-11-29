@@ -189,22 +189,29 @@ async function main() {
     ok((await item(page, 'calendar')).status === 'done' && (await tenantOf(page)).config.booking.enabled === false, '"take messages only": step done, booking off');
     await openStep(page, 'tools'); await click(page, '#ob_skip');
 
-    // forwarding: the test call must come through the business line
+    // call forwarding (2026-11-29, the fast path; every screen: tools/e2e_forwarding.mjs). Here its place in the plan journey: the
+    // manual test that stays while no check number exists must come through the business line, and the owner's word alone is
+    // "Not confirmed yet" (the step is done for go-live, the admin is told)
     console.log('forwarding');
     await openStep(page, 'forward_calls');
-    ok(/Try it first/.test(await body(page)) && /call your <?b?>?business/i.test(await page.$eval('#ob-forward_calls', e => e.innerText)), 'forward step: try it first, then the test via the business number');
+    await page.waitForSelector('#fw [data-fw-car="verizon"]');
+    await click(page, '#fw [data-fw-car="verizon"]'); await click(page, '#fw [data-fw-mode="missed"]'); await sleep(300);
+    const fwTxt = () => page.$eval('#ob-forward_calls', e => e.innerText);
+    ok(/Want to hear it first\? Call this number yourself/.test(await fwTxt()) && /We’ll call \(713\) 555-0100 from our number/.test(await fwTxt()), 'forward step: try it first, then our check call to the business number');
+    await page.evaluate(() => window.StartMock.admin.probe('manual'));   // no check number yet: the manual test
     await click(page, '#ob_test'); await sleep(200);
     const tid = (await tenantOf(page)).id;
-    await page.evaluate(id => window.StartMock.admin.simulateCall(id, { forwardedFrom: '+18325550000' }), tid); await sleep(1600);
-    ok((await item(page, 'forward_calls')).status !== 'done' && /forwarded from \(832\) 555-0000, not from your business number/.test(await body(page)), 'call from another line: not accepted, explained');
-    await page.evaluate(id => window.StartMock.admin.simulateCall(id, { forwardedFrom: null, from: '+17135550100' }), tid); await portal(page, 'onboarding'); await openStep(page, 'forward_calls');
-    if (!/came straight from your business phone/.test(await body(page))) console.log('    debug', JSON.stringify((await item(page, 'forward_calls')).data), (await page.$eval('#ob-forward_calls', e => e.innerText)).slice(-400));
-    ok(/came straight from your business phone/.test(await body(page)), 'direct call from the business phone: explained, no confirm button');
-    await page.evaluate(id => window.StartMock.admin.simulateCall(id, { forwardedFrom: null, from: '+12815550177' }), tid); await portal(page, 'onboarding'); await openStep(page, 'forward_calls');
-    ok(await page.$('#ob_fwdconfirm') !== null, 'no carrier data: the client can confirm the call came through the business number');
+    await page.evaluate(id => window.StartMock.admin.simulateCall(id, { forwardedFrom: '+18325550000' }), tid); await sleep(900);
+    ok((await item(page, 'forward_calls')).status !== 'done' && /through \(832\) 555-0000, not through \(713\) 555-0100/.test(await body(page)), 'call from another line: not accepted, explained');
+    await page.evaluate(id => window.StartMock.admin.simulateCall(id, { forwardedFrom: null, from: '+17135550100' }), tid); await sleep(900);
+    if (!/came straight from your business phone/.test(await body(page))) console.log('    debug', JSON.stringify((await item(page, 'forward_calls')).data), (await fwTxt()).slice(-400));
+    ok(/came straight from your business phone/.test(await body(page)) && await page.$('#ob_fwdconfirm') === null, 'direct call from the business phone: explained, no confirm button');
+    await page.evaluate(id => window.StartMock.admin.simulateCall(id, { forwardedFrom: null, from: '+12815550177' }), tid); await sleep(900);
+    ok(await page.$('#ob_fwdconfirm') !== null, 'no carrier data: the client can say the call came through the business number');
     await click(page, '#ob_fwdconfirm'); await sleep(300);
     d = await db(page);
     ok(d.onboarding_items.find(o => o.key === 'forward_calls').data.verified === 'self_confirmed', 'forwarding confirmed (self_confirmed)');
+    ok((await page.$eval('#ob-forward_calls summary .pill', e => e.textContent)) === 'Not confirmed yet' && !/Forwarding works/.test(await body(page)), 'the owner sees "Not confirmed yet", never "works"');
     ok(d.clients[0].status === 'testing' && d.provisioning_jobs.some(j => j.kind === 'golive_sim' && j.status === 'pending'), 'checklist done (texting optional): testing + go-live check queued');
     await portal(page, 'onboarding');
     ok(/running automatic test calls/.test(await body(page)), 'portal: final checks running');
@@ -425,6 +432,14 @@ async function main() {
     await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.subs .sub', { timeout: 5000 });
     ok(!(await page.$eval('#subsBody', e => e.innerText)).includes('Forwarding unverified') && (await page.$$('[data-fwd-unverified]')).length === 0,
        'admin: a verified forward shows no badge');
+    // the same three states the owner sees (2026-11-29): connected with what proved it, then lost after a failed re-check
+    ok((await page.$$('[data-fwd-state="connected"]')).length === 1 && /Call forwarding\s+Connected: a real call came through the business line · only missed calls · line: verizon/.test(await page.$eval('#subsBody', e => e.innerText)),
+       'admin: forwarding connected, with the proof, the choice and the line');
+    await page.evaluate(() => { const k = 'aplp_mock_db_v1', d = JSON.parse(localStorage.getItem(k)); const it = d.onboarding_items.find(o => o.key === 'forward_calls');
+      it.data = Object.assign({}, it.data, { lost_at: new Date().toISOString(), probe: { id: 'p', status: 'done', outcome: 'no_answer', finished_at: new Date().toISOString() } }); localStorage.setItem(k, JSON.stringify(d)); });
+    await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.subs .sub', { timeout: 5000 });
+    ok((await page.$$('[data-fwd-state="not_connected"]')).length >= 1 && /Forwarding not connected \(lost\)/.test(await page.$eval('#subsBody', e => e.innerText)) && /last check: rang out, not forwarded/.test(await page.$eval('#subsBody', e => e.innerText)),
+       'admin: a lost connection is red, with the last check');
     ok((await overflow(page)).length === 0, 'admin subscriptions: no overflow');
     await sleep(3500);   // let the toast go before the screenshot
     await shot(page, 'admin-subscriptions');

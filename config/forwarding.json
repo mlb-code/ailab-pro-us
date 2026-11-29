@@ -5,8 +5,8 @@
     "ring_seconds_all": 12,
     "window_seconds": 75,
     "min_gap_seconds": 20,
-    "max_per_hour": 6,
-    "max_per_day": 15,
+    "max_per_hour": 10,
+    "max_per_day": 25,
     "answering_machine_detection": false,
     "announcement": "This is an automatic check from {product}. No action is needed. Goodbye."
   },

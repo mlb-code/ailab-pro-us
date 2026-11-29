@@ -138,7 +138,7 @@ export function emailParts(data, key, mode, number, urls, opts) {
   if (p && p.liveVoicemail && p.kind === "code" && p.carrier.dial_from === "this_phone") {
     trouble.push("On an iPhone, turn off Live Voicemail: Settings, Apps, Phone, Live Voicemail. Then tap Check it now again.");
   }
-  trouble.push("Still not working? Open your portal and tap **Do it with me**, or reply to this e-mail.");
+  trouble.push("Still not working? Open your portal and tap **Do it with me**, or reply to this email.");
   return { subject, heading: every ? "Send every call to your receptionist" : "Send your missed calls to your receptionist", intro, steps, code, link,
     off: offSentence(p), trouble, checkUrl: urls.check, helpUrl: urls.help, carrierLabel: label, mode: p ? p.mode : mode };
 }

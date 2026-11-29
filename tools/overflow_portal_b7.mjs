@@ -80,9 +80,17 @@ async function runEngine(name, type) {
   await page.waitForTimeout(300);
   await measure('checklist with errors');
   await page.evaluate(() => document.querySelectorAll('details').forEach(d => { d.open = true; }));
-  await page.selectOption('#ob_car', 'att'); await page.waitForTimeout(80);
+  // call forwarding (forwarding.js): who pays for the line, a dial code (with its QR code on wide screens), a phone system's steps
+  await page.waitForSelector('#fw [data-fw-car]');
+  await measure('checklist forwarding: who pays for the line');
+  await page.click('#fw [data-fw-car="tmobile"]'); await page.click('#fw [data-fw-mode="missed"]'); await page.waitForSelector('#fw_code'); await page.waitForTimeout(80);
+  await page.evaluate(() => document.querySelectorAll('#fw details').forEach(d => { d.open = true; }));
   await measure('checklist carrier codes');
-  await page.selectOption('#ob_car', 'zoom'); await page.waitForTimeout(80);
+  await page.click('#fw [data-fw="own"]'); await page.waitForSelector('#fw_own');
+  await measure('checklist forwarding: own number panel');
+  await page.click('#fw [data-fw="panel_close"]');
+  await page.click('#fw [data-fw="change"]'); await page.click('#fw [data-fw="notcar"]'); await page.click('#fw [data-fw="allcars"]');
+  await page.selectOption('#ob_car', 'zoom'); await page.click('#fw [data-fw-mode="missed"]'); await page.waitForSelector('#fw_steps'); await page.waitForTimeout(80);
   await measure('checklist VoIP menu path (Zoom Phone, longest entry)');
   await fresh('/start/?r=2#receptionist', '#rxPause');
   await page.evaluate(() => document.querySelectorAll('details').forEach(d => { d.open = true; }));

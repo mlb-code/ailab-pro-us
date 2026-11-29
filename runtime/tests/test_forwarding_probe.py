@@ -218,12 +218,12 @@ def test_rate_limit_per_tenant(store):
     p.status({"CallSid": "CA" + "a" * 32, "CallStatus": "no-answer"}, T0 + timedelta(seconds=10))
     assert p.start(row(store), PID, "missed", T0 + timedelta(seconds=12)) == {"mode": "limited"}         # inside the gap
     t = T0
-    for i in range(5):                                                                                    # 6 an hour in all
+    for i in range(9):                                                                                    # 10 an hour in all
         t += timedelta(minutes=2)
         assert p.start(row(store), f"{i}{PID[1:]}", "missed", t)["mode"] == "auto"
         p.status({"CallSid": "CA" + "a" * 32, "CallStatus": "no-answer"}, t + timedelta(seconds=1))
     assert p.start(row(store), PID, "missed", t + timedelta(minutes=2)) == {"mode": "limited"}
-    assert len(calls.created) == 6
+    assert len(calls.created) == 10
 
 
 def test_a_check_whose_callback_never_came_ends_as_failed(store):
@@ -346,3 +346,22 @@ def test_default_simulator_reports_manual_and_a_real_caller_is_still_answered(si
 
 def test_jobs_tick_reports_the_forwarding_part(sim):
     assert sim.tick().json()["forwarding"] == {"started": 0, "skipped": 0}
+
+
+# --- the Supabase store: results and the due list go through the service-role RPCs ---------------------------------------------
+def test_supabase_store_uses_the_forwarding_rpcs():
+    import json as _json
+
+    from app.store import SupabaseStore
+    seen = []
+
+    def handle(req: httpx.Request) -> httpx.Response:
+        seen.append((req.url.path, _json.loads(req.content or b"{}")))
+        if req.url.path.endswith("/rpc/runtime_forwarding_due"):
+            return httpx.Response(200, json=[{"tenant_id": TENANT, "probe_id": PID, "mode": "all", "silent": True}])
+        return httpx.Response(200, json=True)
+    s = SupabaseStore("https://proj.supabase.co", "service-key", transport=httpx.MockTransport(handle))
+    assert s.forwarding_result(TENANT, PID, "forwarded", {"proof": {"caller_id": True}}) is True
+    assert s.forwarding_due(3) == [{"tenant_id": TENANT, "probe_id": PID, "mode": "all", "silent": True}]
+    assert seen[0] == ("/rest/v1/rpc/runtime_forwarding_result", {"p_tenant": TENANT, "p_probe": PID, "p_outcome": "forwarded", "p_detail": {"proof": {"caller_id": True}}})
+    assert seen[1] == ("/rest/v1/rpc/runtime_forwarding_due", {"p_limit": 3})
