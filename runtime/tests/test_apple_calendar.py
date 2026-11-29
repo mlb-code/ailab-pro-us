@@ -525,3 +525,17 @@ def test_go_live_checks_the_apple_connection(tmp_path, demo_raw):
     rep = golive.run_checks(row, now=MON_9, store=e.store)
     cal = next(c for c in rep["checks"] if c["name"] == "calendar_connected")
     assert not cal["ok"] and "Google Calendar or Apple Calendar" in cal["detail"]
+
+
+def test_disconnect_never_reports_success_when_the_database_cannot_delete(web, monkeypatch):
+    """A database from before migration 20261202100100 has no delete function: the answer is an error, not "disconnected"."""
+    from app.store import StoreError
+    client, svc, tenant, up = web
+    assert post(client, "connect", tenant_id=tenant.id, apple_id=APPLE_ID, app_password=APP_PASSWORD).json()["ok"]
+
+    def refuse(tenant_id, provider):
+        raise StoreError("supabase POST /rest/v1/rpc/runtime_delete_credential -> 404 PGRST202")
+    monkeypatch.setattr(svc.store, "delete_credential", refuse)
+    r = post(client, "disconnect", tenant_id=tenant.id)
+    assert r.status_code == 503 and r.json() == {"error": "storage_unavailable"}
+    assert post(client, "status", tenant_id=tenant.id).json()["connected"] is True

@@ -28,6 +28,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
 from .. import crypto
+from ..store import StoreError
 from .apple import EMAIL_RX, AppleCalendarProvider, normalize_app_password
 from .base import CalendarAuthError, CalendarError
 
@@ -78,7 +79,11 @@ def _run(svc: Any, action: str, tenant_id: str, body: dict[str, Any]) -> Any:
     if action == "status":
         return {"ok": True, **apple.creds.public_status(tenant_id)}
     if action == "disconnect":
-        apple.disconnect(tenant_id)
+        try:
+            apple.disconnect(tenant_id)
+        except StoreError:   # the database refused: say so, never report "disconnected" while the sign-in is still stored
+            log.error("apple calendar disconnect (tenant %s): the stored sign-in could not be deleted", tenant_id[:8])
+            return JSONResponse({"error": "storage_unavailable"}, status_code=503)
         events.log_event("calendar.disconnected", {"provider": "apple"})
         return {"ok": True, "connected": False}
 

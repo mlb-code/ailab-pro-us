@@ -330,6 +330,10 @@ def test_store_contract(store, demo_raw):
     store.put_credential(t.id, "google", "v1.cipher")
     store.put_credential(t.id, "google", "v1.cipher2")
     assert store.get_credential(t.id, "google") == "v1.cipher2"
+    store.put_credential(t.id, "apple", "v1.apple")
+    store.delete_credential(t.id, "apple")
+    store.delete_credential(t.id, "apple")  # nothing left to delete: not an error
+    assert store.get_credential(t.id, "apple") is None and store.get_credential(t.id, "google") == "v1.cipher2"
 
     with pytest.raises(StoreError):
         store.select("profiles")

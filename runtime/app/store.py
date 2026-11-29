@@ -301,13 +301,10 @@ class SupabaseStore(Store):
         return (resp.json() if resp.content else None) or None
 
     def delete_credential(self, tenant_id, provider):
-        """`runtime_delete_credential` removes the row. If the database does not have that function yet (runtime
-        deployed before the migration), the secret is still destroyed: the row is overwritten with an empty value."""
-        try:
-            self._ok(self._client.post("/rpc/runtime_delete_credential",
-                                       json={"p_tenant_id": tenant_id, "p_provider": provider}))
-        except StoreError:
-            self.put_credential(tenant_id, provider, "", None)
+        """`public.runtime_delete_credential` (migration 20261202100100) removes the row. A database without that
+        function refuses the call (StoreError): the stored secret is never silently left behind."""
+        self._ok(self._client.post("/rpc/runtime_delete_credential",
+                                   json={"p_tenant_id": tenant_id, "p_provider": provider}))
 
 
 class TenantStore:

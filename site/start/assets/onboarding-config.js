@@ -155,7 +155,9 @@
     } else if (key === 'calendar') {
       if (d.booking_mode === 'messages_only') sub('booking').enabled = false;
       else if ('provider' in d) {
-        if (['google', 'calendly'].indexOf(d.provider) === -1) fail('booking.provider');
+        // google | apple (iCloud, 20261202100100_us_apple_calendar.sql). 'calendly' is retired: no screen offers it, the database
+        // still reads it for rows saved before 2026-11-29, and this mirror stays equal to the database.
+        if (['google', 'apple', 'calendly'].indexOf(d.provider) === -1) fail('booking.provider');
         sub('booking').provider = d.provider; cfg.booking.enabled = true;
       }
       if (typeof d.booking_link === 'string') {
