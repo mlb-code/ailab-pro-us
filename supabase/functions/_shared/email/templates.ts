@@ -8,6 +8,8 @@ import { paypalOn } from "../quote_view.mjs";
 import { quoteUrl, renderQuoteEmail, usd } from "../quote_email.ts";
 import type { QuoteRow } from "../store.ts";
 import { type Block, type EmailBrand, type EmailSpec, type Rendered, renderEmail, siteUrl } from "./layout.ts";
+import carriersJson from "../carriers.json" with { type: "json" };
+import { emailParts, fmtPhone as fwdPhone } from "../forwarding_steps.mjs";
 
 /** names containing the analytics event `quote_accept` are joined from parts (tools/check_hardcoded.py) */
 export const T_ACCEPTED = ["quote", "accepted"].join("_");
@@ -44,6 +46,9 @@ export interface EmailCtx {
   request?: { id: string; title: string; status: string; admin_reply: string | null };
   item?: { id: string; key: string; title: string; status: string; message: string };
   lead?: { niche: string | null; source_page: string | null };
+  /** call-forwarding mails (20261204100000_us_forwarding_fast_path.sql): the owner's phone company and choice, from the checklist item */
+  forwarding?: { carrier: string; mode: string; business_phone?: string | null; state?: string; asked_by?: string | null; since?: string | null;
+    reason?: string | null };
 }
 
 export interface RenderEnv {
@@ -212,6 +217,32 @@ const toMeir = (spec: (ctx: EmailCtx, env: RenderEnv) => Omit<EmailSpec, "lang" 
   audience: "admin", transactional: true, sender: "alerts",
   render: (ctx, env) => renderEmail({ lang: "en", footer: "admin", ...spec(ctx, env) }, env.brand),
 });
+
+// ------------------------------------------------------------------ call forwarding (2026-11-29)
+/** The portal's forwarding step, opened directly. */
+const forwardingUrl = (b: EmailBrand) => `${siteUrl(b)}/start/?step=forward_calls#onboarding`;
+/** One short mail per phone company, built from config/carriers.json and the customer's own number by the same module the
+    portal uses (forwarding_steps.mjs): two intro lines, three to five numbered steps, the settings link where one exists,
+    how to turn it off, what to do when it does not work. Nothing else. */
+function forwardingSteps(ctx: EmailCtx, brand: EmailBrand, reminder: boolean): Omit<EmailSpec, "lang" | "footer" | "unsubUrl"> {
+  const f = ctx.forwarding ?? { carrier: "other", mode: "missed" };
+  const url = forwardingUrl(brand);
+  const m = emailParts(carriersJson, f.carrier, f.mode, ctx.tenant_number ?? "", { check: url, help: url }, { forOwner: f.asked_by ?? "", reminder });
+  return {
+    subject: m.subject,
+    preheader: `${m.steps.length} short steps. Your receptionist’s number is already inside.`,
+    heading: m.heading,
+    blocks: [
+      { p: `${f.asked_by ? "Hi," : hi(ctx)} ${m.intro[0]}` },
+      { p: m.intro[1] },
+      { steps: m.steps as string[] },
+      ...(m.link ? [{ button: m.link as { label: string; url: string } } as Block] : []),
+      ...(m.off ? [{ small: m.off as string } as Block] : []),
+      { title: "If it doesn’t work", list: m.trouble as string[] },
+    ],
+    cta: { label: "Check it now", url },
+  };
+}
 
 const REQUEST_LABEL: Record<string, string> = {
   queued: "queued", active: "in progress", waiting_on_you: "waiting on you", done: "done", declined: "declined",
@@ -744,6 +775,32 @@ export const TEMPLATES: Record<string, TemplateDef> = {
         ...paddleNote(ctx),
       ],
       cta: startedCta(ctx, brand),
+    };
+  }),
+
+  // ---------------------------------------------------------------- call forwarding (2026-11-29)
+  // forwarding_steps: on request ("E-mail me these steps" / "Send these steps to the account owner"). forwarding_reminder: the
+  // same steps, ONE automatic reminder when setup was left with forwarding not connected (a reminder: client e-mail switch +
+  // unsubscribe). forwarding_quiet: no calls reached the receptionist for a while, or a silent re-check failed.
+  forwarding_steps: client("transactional", true, (ctx, { brand }) => forwardingSteps(ctx, brand, false)),
+  forwarding_reminder: client("transactional", false, (ctx, { brand }) => forwardingSteps(ctx, brand, true)),
+  forwarding_quiet: client("transactional", true, (ctx, { brand }) => {
+    const f = ctx.forwarding, biz = fwdPhone(f?.business_phone ?? ""), url = forwardingUrl(brand);
+    const failed = f?.reason === "check_failed";
+    const since = f?.since ? fmtDate(f.since) : "";
+    return {
+      subject: failed ? "Your calls are not reaching your receptionist" : `No calls reached your receptionist${since ? ` since ${since}` : " lately"}`,
+      preheader: "One tap checks it. It takes under a minute.",
+      heading: failed ? "Your calls are not reaching your receptionist" : "No calls reached your receptionist lately",
+      blocks: [
+        { p: failed
+          ? `${hi(ctx)} we checked ${biz || "your business number"} and the call did not reach your receptionist. Something may have switched it off, for example a new phone or a phone update.`
+          : `${hi(ctx)} no calls reached your receptionist${since ? ` since ${since}` : " for a few days"}. It may just be quiet. It can also mean calls stopped coming through, for example after a new phone or a phone update.` },
+        { steps: ["Open your portal with the button below.", "Tap **Check it now**. We call your business number to make sure it works.",
+          "If it says Not connected, follow the steps on the screen. They take about a minute."] },
+        { small: "Need a hand? Tap **Do it with me** on the same screen, or reply to this e-mail." },
+      ],
+      cta: { label: "Check it now", url },
     };
   }),
 

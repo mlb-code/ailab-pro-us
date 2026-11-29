@@ -92,6 +92,12 @@ export async function samples(): Promise<Record<string, Sample>> {
     plan_yearly_reminder: { ctx: { to: profile.email, profile, client: { ...planClient, status: "live" }, subscription: {
       id: "0d9e8f7a-6b5c-4d3e-8f1a-2b3c4d5e6f71", plan_code: "FR_PRO", status: "active", provider: "paddle",
       current_period_end: "2027-12-10T15:00:00Z", cancel_at_period_end: false } }, payload: { year: 1 } },
+    forwarding_steps: { ctx: { to: profile.email, profile, client: planClient, tenant_number: "+17135550142",
+      forwarding: { carrier: "verizon", mode: "missed", business_phone: "+17135550100", state: "not_connected" } } },
+    forwarding_reminder: { ctx: { to: profile.email, profile, client: planClient, tenant_number: "+17135550142",
+      forwarding: { carrier: "tmobile", mode: "missed", business_phone: "+17135550100", state: "not_connected" } } },
+    forwarding_quiet: { ctx: { to: profile.email, profile, client: { ...planClient, status: "live" }, tenant_number: "+17135550142",
+      forwarding: { carrier: "verizon", mode: "missed", business_phone: "+17135550100", state: "connected", reason: "quiet", since: "2026-12-01T17:00:00Z" } } },
     admin_upwork_requested:{ ctx: { to: "owner@example.com", profile, quote: { ...accepted, pay_method: "upwork", pay_link: null } } },
   };
 }

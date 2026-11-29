@@ -458,7 +458,7 @@ class TestSetup(Base):
         # + ailab-us-billing-sync (20261125100000_us_subscriptions.sql) + ailab-us-number-release (*_us_firstring_p2.sql)
         # + ailab-us-plan-yearly-reminder (20261130100000_us_subscription_cancel_yearly_emails.sql)
         # + ailab-us-setup-retention (20261201100000_us_setup_agent.sql)
-        self.assertEqual(len(names), 11)
+        self.assertEqual(len(names), 13)
         self.assertTrue(S.has_email_jobs())
         self.assertIn("email-unsubscribe", S.NO_VERIFY_JWT)
         self.assertTrue({"quote-view", "quote-accept"} <= S.NO_VERIFY_JWT)

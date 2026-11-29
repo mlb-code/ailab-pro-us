@@ -1,0 +1,28 @@
+{
+  "$comment": "Settings of the call-forwarding step (portal, setup chat, runtime, database jobs read their own copy; copies by tools/sync_config.py). probe: the automatic check call our system places to the customer's business number. It is placed for real only when the runtime has FORWARDING_PROBE_NUMBER and FORWARDING_PROBE_LIVE=1 (server variables, not here); otherwise the check falls back to the manual test. lookup.enabled: carrier detection from the business number (Twilio Lookup, Line Type Intelligence, billed per lookup); false = the portal asks with a short list. reminder_email: one automatic e-mail with the forwarding steps when setup was left with forwarding not connected. monitor: the 'no calls reached your receptionist' notice and the silent re-check for 'every call' accounts. The database keeps its own copy of the numbers it needs in private.settings (see the forwarding migration); change both together.",
+  "probe": {
+    "ring_seconds_missed": 40,
+    "ring_seconds_all": 12,
+    "window_seconds": 75,
+    "min_gap_seconds": 20,
+    "max_per_hour": 6,
+    "max_per_day": 15,
+    "answering_machine_detection": false,
+    "announcement": "This is an automatic check from {product}. No action is needed. Goodbye."
+  },
+  "lookup": {
+    "enabled": false,
+    "cache_days": 30
+  },
+  "reminder_email": {
+    "enabled": true,
+    "delay_hours": 24
+  },
+  "monitor": {
+    "enabled": true,
+    "quiet_business_days": 3,
+    "min_calls_30d": 5,
+    "repeat_days": 14,
+    "silent_probe_days": 7
+  }
+}

@@ -601,6 +601,10 @@ async def voice_incoming(request: Request) -> Response:
     form = await request.form()
     caller, call_sid = str(form.get("From", "")), str(form.get("CallSid", ""))
     tenant, problem = rt.resolve_tenant(str(form.get("To", "")))
+    # a call-forwarding check call coming back (app.forwarding_probe): rejected here, before any call row, AI or usage
+    from .forwarding_probe import intercept
+    if (probe := await run_in_threadpool(intercept, rt, None if problem else tenant, form)) is not None:
+        return _xml(probe)
     if problem == "unknown":
         return _xml(twiml_say_hangup(NOT_IN_SERVICE))
     if problem == "invalid_config":

@@ -1,0 +1,2187 @@
+{
+  "$comment": "Call-forwarding data per phone company: the ONE source for the portal's forwarding step, the setup chat and the forwarding e-mails. Copies are made by tools/sync_config.py (never edit a copy). Placeholders in codes and steps: {n} = the customer's FirstRing number as 10 digits, {fmt} = the same number formatted like (713) 555-0142. Grades (`verified`): official = read on the company's own support page on the `checked` date; third_party = seen in a search-engine snippet of the official page or in independent guides, not read on the page itself; unverified = neither. `certain: false` = customer copy must say 'try this' and rely on the automatic check. Customer copy never says 'conditional forwarding' or 'provider'. Tests: tools/carriers_test.py.",
+  "version": 1,
+  "checked": "2026-11-29",
+  "main_carriers": [
+    "verizon",
+    "att",
+    "tmobile",
+    "xfinity_mobile",
+    "spectrum_mobile",
+    "metro",
+    "mint",
+    "cricket"
+  ],
+  "short_lists": {
+    "verizon": [
+      "verizon",
+      "xfinity_mobile",
+      "spectrum_mobile",
+      "visible",
+      "us_mobile"
+    ],
+    "tmobile": [
+      "tmobile",
+      "metro",
+      "mint",
+      "google_fi",
+      "us_mobile"
+    ],
+    "att": [
+      "att",
+      "cricket",
+      "us_mobile"
+    ],
+    "mobile": [
+      "verizon",
+      "att",
+      "tmobile",
+      "xfinity_mobile",
+      "spectrum_mobile"
+    ],
+    "landline": [
+      "att_landline",
+      "spectrum_business",
+      "comcast",
+      "verizon_onetalk"
+    ],
+    "voip": [
+      "ringcentral",
+      "nextiva",
+      "zoom",
+      "openphone",
+      "googlevoice"
+    ]
+  },
+  "iphone": {
+    "live_voicemail": {
+      "why": "On an iPhone, Live Voicemail can answer the call before it reaches your receptionist.",
+      "steps": [
+        "Open **Settings**.",
+        "Tap **Apps**, then **Phone**.",
+        "Tap **Live Voicemail** and turn it off."
+      ],
+      "older": "On an older iPhone: Settings, then Phone, then Live Voicemail.",
+      "verified": "official",
+      "sources": [
+        {
+          "url": "https://www.verizon.com/support/knowledge-base-305781/",
+          "checked": "2026-11-29",
+          "how": "official_page_read",
+          "covers": [
+            "path",
+            "on by default",
+            "blocks *71"
+          ]
+        },
+        {
+          "url": "https://support.apple.com/guide/iphone/set-up-voicemail-iph3c99490e/ios",
+          "checked": "2026-11-29",
+          "how": "official_page_read",
+          "covers": [
+            "path: Settings, Apps, Phone, Live Voicemail"
+          ]
+        }
+      ]
+    },
+    "dial_links": {
+      "note": "Apple: iPhone alerts the user and blocks links in messages, e-mail, web pages or apps that ask to turn on call forwarding; Apple's 2017 developer note says the Phone app does not dial tel: links that contain * or #. Field reports differ. The dial button is therefore never the only way: Copy is always beside it, and on an iPhone Copy comes first.",
+      "verified": "official",
+      "sources": [
+        {
+          "url": "https://support.apple.com/guide/iphone/set-up-call-forwarding-iph7405291c4/ios",
+          "checked": "2026-11-29",
+          "how": "official_page_read",
+          "covers": [
+            "links that turn on call forwarding are blocked"
+          ]
+        },
+        {
+          "url": "https://developer.apple.com/library/archive/featuredarticles/iPhoneURLScheme_Reference/PhoneLinks/PhoneLinks.html",
+          "checked": "2026-11-29",
+          "how": "official_page_read",
+          "covers": [
+            "* and # in tel: links"
+          ],
+          "note": "Updated 2017-09-19"
+        }
+      ]
+    }
+  },
+  "carriers": [
+    {
+      "key": "verizon",
+      "label": "Verizon",
+      "group": "mobile",
+      "family": "verizon",
+      "lookup_names": [
+        "verizon",
+        "cellco"
+      ],
+      "dial_from": "this_phone",
+      "conditional": {
+        "value": true,
+        "verified": "official"
+      },
+      "missed": {
+        "kind": "code",
+        "code": {
+          "dial": "*71{n}",
+          "verified": "official",
+          "certain": true
+        },
+        "retry": null,
+        "more": [],
+        "off": [
+          {
+            "dial": "*73",
+            "verified": "official",
+            "certain": true
+          }
+        ],
+        "hears": {
+          "text": "You’ll hear a few beeps, then the call ends by itself.",
+          "verified": "official"
+        }
+      },
+      "all": {
+        "kind": "code",
+        "code": {
+          "dial": "*72{n}",
+          "verified": "official",
+          "certain": true
+        },
+        "off": [
+          {
+            "dial": "*73",
+            "verified": "official",
+            "certain": true
+          }
+        ],
+        "hears": {
+          "text": "You’ll hear a few beeps, then the call ends by itself.",
+          "verified": "official"
+        }
+      },
+      "portal": null,
+      "live_voicemail": {
+        "blocks_missed": true,
+        "verified": "official"
+      },
+      "notes": [
+        "Verizon's own pages contradict each other on managing forwarding online: the FAQ says it cannot be done without the mobile phone, a support hub teaser and a 2023 article say My Verizon can. No official page gives a menu path, so no web path is offered.",
+        "Verizon's pages also disagree on the ring count before a missed call forwards (3-6 rings on the support page, three or four in the 2023 article).",
+        "Star codes may not work outside Verizon coverage or abroad.",
+        "Forwarded calls use plan minutes on plans without unlimited minutes.",
+        "No leading 1: every official example is the code plus 10 digits."
+      ],
+      "sources": [
+        {
+          "url": "https://www.verizon.com/support/knowledge-base-181139/",
+          "checked": "2026-11-29",
+          "how": "official_page_read",
+          "covers": [
+            "missed.code",
+            "all.code",
+            "hears",
+            "conditional"
+          ]
+        },
+        {
+          "url": "https://www.verizon.com/support/call-forwarding-faqs/",
+          "checked": "2026-11-29",
+          "how": "official_page_read",
+          "covers": [
+            "missed.code",
+            "all.code",
+            "off",
+            "portal"
+          ]
+        },
+        {
+          "url": "https://www.verizon.com/support/knowledge-base-17268/",
+          "checked": "2026-11-29",
+          "how": "official_page_read",
+          "covers": [
+            "off",
+            "hears"
+          ]
+        },
+        {
+          "url": "https://www.verizon.com/support/knowledge-base-305781/",
+          "checked": "2026-11-29",
+          "how": "official_page_read",
+          "covers": [
+            "live_voicemail"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "att",
+      "label": "AT&T",
+      "group": "mobile",
+      "family": "att",
+      "lookup_names": [
+        "at&t",
+        "att ",
+        "cingular",
+        "new cingular"
+      ],
+      "dial_from": "this_phone",
+      "conditional": {
+        "value": true,
+        "verified": "official",
+        "note": "AT&T describes When busy / When unanswered / When unreachable only in its Android tutorials (phone menu). Its iPhone tutorial shows one switch that forwards every call."
+      },
+      "missed": {
+        "kind": "code",
+        "official_silent": true,
+        "code": {
+          "dial": "**61*{n}#",
+          "verified": "third_party",
+          "certain": false,
+          "note": "AT&T publishes no dial code for wireless forwarding. Setup guides from three independent third parties agree on this code (names are kept in the internal research report of 2026-11-29)."
+        },
+        "retry": {
+          "dial": "**004*{n}#",
+          "verified": "third_party",
+          "certain": false,
+          "note": "One code for no answer, busy and unreachable together. Not published by AT&T."
+        },
+        "more": [
+          {
+            "dial": "**67*{n}#",
+            "verified": "third_party",
+            "certain": false,
+            "label": "When you’re on another call"
+          },
+          {
+            "dial": "**62*{n}#",
+            "verified": "third_party",
+            "certain": false,
+            "label": "When your phone is off or has no signal"
+          }
+        ],
+        "off": [
+          {
+            "dial": "##004#",
+            "verified": "third_party",
+            "certain": false
+          }
+        ],
+        "hears": {
+          "text": "Your phone shows a short message. Tap OK or Dismiss.",
+          "verified": "unverified"
+        },
+        "android_steps": {
+          "lines": [
+            "Open the **Phone** app, then **Settings**.",
+            "Tap **Calling accounts**, then your SIM, then **Call forwarding**. On some Samsung phones it is **Supplementary services**, then **Call forwarding**.",
+            "Tap **When unanswered**, enter **{fmt}**, and turn it on. Do the same for **When busy** and **When unreachable**.",
+            "Leave **Always forward** off."
+          ],
+          "verified": "official"
+        }
+      },
+      "all": {
+        "kind": "steps",
+        "steps": {
+          "lines": [
+            "On an iPhone, open **Settings**, then **Apps**, then **Phone**.",
+            "Tap **Call Forwarding** and turn it on.",
+            "Tap **Forward To** and enter **{fmt}**.",
+            "On Android: **Phone** app, **Settings**, **Calling accounts**, your SIM, **Call forwarding**, **Always forward**, enter **{fmt}**."
+          ],
+          "verified": "official"
+        },
+        "off_text": {
+          "text": "Turn the same switch off.",
+          "verified": "official"
+        },
+        "alt_code": {
+          "dial": "*21*{n}#",
+          "verified": "unverified",
+          "certain": false,
+          "note": "An AT&T device page for a flip phone shows this pattern with the stars lost in the page markup; #21# to turn off appears on an AT&T Prepaid page."
+        }
+      },
+      "portal": null,
+      "live_voicemail": {
+        "blocks_missed": true,
+        "verified": "unverified"
+      },
+      "notes": [
+        "AT&T: forwarding can only be changed from the wireless phone, not online.",
+        "Forwarded calls are billed for the length of the call; on some plans they do not count against plan minutes.",
+        "The codes for missed calls are NOT published by AT&T. The flow words them as something to try and relies on the automatic check."
+      ],
+      "sources": [
+        {
+          "url": "https://www.att.com/support/article/wireless/KM1011513/",
+          "checked": "2026-11-29",
+          "how": "official_page_read",
+          "covers": [
+            "portal",
+            "notes",
+            "no codes published"
+          ],
+          "note": "Last updated April 2, 2025"
+        },
+        {
+          "url": "https://www.att.com/device-support/article/142305/apple/iphone-17/",
+          "checked": "2026-11-29",
+          "how": "official_page_read",
+          "covers": [
+            "all.steps (iPhone)"
+          ]
+        },
+        {
+          "url": "https://www.att.com/device-support/article/140337/samsung/s25-edge/",
+          "checked": "2026-11-29",
+          "how": "official_page_read",
+          "covers": [
+            "all.steps (Android)",
+            "missed.android_steps",
+            "conditional"
+          ]
+        },
+        {
+          "url": "https://www.att.com/device-support/article/145190/samsung/s25-ultra/",
+          "checked": "2026-11-29",
+          "how": "official_page_read",
+          "covers": [
+            "missed.android_steps (Samsung menu name)"
+          ]
+        },
+        {
+          "url": "https://www.att.com/support/article/wireless/KM1062187/",
+          "checked": "2026-11-29",
+          "how": "official_page_read",
+          "covers": [
+            "all.alt_code (off: #21#)"
+          ],
+          "note": "AT&T Prepaid troubleshooting page, last updated August 26, 2025"
+        },
+        {
+          "url": "https://www.att.com/device-support/article/147973/att/cingular-flip-iv/",
+          "checked": "2026-11-29",
+          "how": "official_page_read",
+          "covers": [
+            "all.alt_code"
+          ],
+          "note": "Stars missing in the page markup"
+        },
+        {
+          "url": null,
+          "checked": "2026-11-29",
+          "how": "third_party",
+          "covers": [
+            "missed.code",
+            "missed.retry",
+            "missed.more",
+            "missed.off"
+          ],
+          "note": "Setup guides from three independent third parties agree on this code (names are kept in the internal research report of 2026-11-29)."
+        }
+      ]
+    },
+    {
+      "key": "tmobile",
+      "label": "T-Mobile",
+      "group": "mobile",
+      "family": "tmobile",
+      "lookup_names": [
+        "t-mobile",
+        "tmobile",
+        "sprint"
+      ],
+      "dial_from": "this_phone",
+      "conditional": {
+        "value": true,
+        "verified": "third_party"
+      },
+      "missed": {
+        "kind": "code",
+        "code": {
+          "dial": "**61*1{n}#",
+          "verified": "third_party",
+          "certain": true
+        },
+        "retry": {
+          "dial": "**61*1{n}**15#",
+          "verified": "third_party",
+          "certain": false,
+          "note": "Same code with a 15-second wait before the call moves over (the official page lists delays of 5 to 30 seconds; the exact string was not visible)."
+        },
+        "more": [
+          {
+            "dial": "**67*1{n}#",
+            "verified": "third_party",
+            "certain": true,
+            "label": "When you’re on another call"
+          },
+          {
+            "dial": "**62*1{n}#",
+            "verified": "third_party",
+            "certain": true,
+            "label": "When your phone is off or has no signal"
+          }
+        ],
+        "off": [
+          {
+            "dial": "##004#",
+            "verified": "third_party",
+            "certain": true
+          }
+        ],
+        "hears": {
+          "text": "Your phone shows a short message. Tap OK or Dismiss.",
+          "verified": "unverified"
+        },
+        "combined": {
+          "dial": "**004*1{n}#",
+          "verified": "unverified",
+          "certain": false,
+          "note": "Not on T-Mobile's page. A private analysis (April 2026) reports that it can fail silently while the phone shows success. Not used by the flow."
+        }
+      },
+      "all": {
+        "kind": "code",
+        "code": {
+          "dial": "**21*1{n}#",
+          "verified": "third_party",
+          "certain": true
+        },
+        "off": [
+          {
+            "dial": "##21#",
+            "verified": "third_party",
+            "certain": true
+          }
+        ],
+        "hears": {
+          "text": "Your phone shows a short message. Tap OK or Dismiss.",
+          "verified": "unverified"
+        }
+      },
+      "portal": null,
+      "live_voicemail": {
+        "blocks_missed": true,
+        "verified": "unverified",
+        "note": "T-Mobile only says its voicemail features may not be compatible with Live Voicemail."
+      },
+      "notes": [
+        "Every code on T-Mobile's page is written with a 1 before the 10-digit number.",
+        "No official statement was found on setting forwarding in the T-Mobile account or app."
+      ],
+      "sources": [
+        {
+          "url": "https://www.t-mobile.com/support/plans-features/self-service-short-codes",
+          "checked": "2026-11-29",
+          "how": "official_page_via_search_snippet",
+          "covers": [
+            "missed",
+            "all",
+            "off",
+            "delay"
+          ],
+          "note": "The page refuses automated reading (HTTP 403). The text was seen only in search-engine snippets of this official page, so it is graded third_party."
+        },
+        {
+          "url": "https://www.t-mobile.com/support/devices/device-troubleshooting/cant-call-dropped-calls-and-other-calling-issues",
+          "checked": "2026-11-29",
+          "how": "official_page_via_search_snippet",
+          "covers": [
+            "missed.off (##004#)",
+            "all.off (##21#)"
+          ],
+          "note": "The page refuses automated reading (HTTP 403). The text was seen only in search-engine snippets of this official page, so it is graded third_party."
+        },
+        {
+          "url": "https://www.t-mobile.com/support/plans-features/voicemail",
+          "checked": "2026-11-29",
+          "how": "official_page_via_search_snippet",
+          "covers": [
+            "live_voicemail"
+          ],
+          "note": "The page refuses automated reading (HTTP 403). The text was seen only in search-engine snippets of this official page, so it is graded third_party."
+        }
+      ]
+    },
+    {
+      "key": "xfinity_mobile",
+      "label": "Xfinity Mobile",
+      "group": "mobile",
+      "family": "verizon",
+      "lookup_names": [
+        "comcast",
+        "xfinity"
+      ],
+      "dial_from": "this_phone",
+      "conditional": {
+        "value": true,
+        "verified": "official",
+        "note": "The page says *71 forwards unanswered calls; it does not mention busy."
+      },
+      "missed": {
+        "kind": "code",
+        "code": {
+          "dial": "*71{n}",
+          "verified": "official",
+          "certain": true
+        },
+        "retry": null,
+        "more": [],
+        "off": [
+          {
+            "dial": "*73",
+            "verified": "official",
+            "certain": true
+          }
+        ],
+        "hears": {
+          "text": "Wait for the confirmation tone and message, then end the call.",
+          "verified": "official"
+        }
+      },
+      "all": {
+        "kind": "code",
+        "code": {
+          "dial": "*72{n}",
+          "verified": "official",
+          "certain": true
+        },
+        "off": [
+          {
+            "dial": "*73",
+            "verified": "official",
+            "certain": true
+          }
+        ],
+        "hears": {
+          "text": "Wait for the confirmation tone and message, then end the call.",
+          "verified": "official"
+        }
+      },
+      "portal": null,
+      "live_voicemail": {
+        "blocks_missed": true,
+        "verified": "unverified"
+      },
+      "notes": [
+        "Can only be turned on from the Xfinity Mobile phone itself, not from another phone or a computer.",
+        "With forwarding on, unanswered calls do not go to the mobile voicemail.",
+        "The number of rings cannot be changed (forum answer by a former employee, not a support article)."
+      ],
+      "sources": [
+        {
+          "url": "https://www.xfinity.com/support/articles/how-to-use-call-forwarding",
+          "checked": "2026-11-29",
+          "how": "official_page_read",
+          "covers": [
+            "missed",
+            "all",
+            "off",
+            "hears",
+            "notes"
+          ],
+          "note": "Page metadata: modified 2026-08-31"
+        }
+      ]
+    },
+    {
+      "key": "spectrum_mobile",
+      "label": "Spectrum Mobile",
+      "group": "mobile",
+      "family": "verizon",
+      "lookup_names": [
+        "spectrum",
+        "charter"
+      ],
+      "dial_from": "this_phone",
+      "conditional": {
+        "value": true,
+        "verified": "third_party"
+      },
+      "missed": {
+        "kind": "code",
+        "code": {
+          "dial": "*71{n}",
+          "verified": "third_party",
+          "certain": true
+        },
+        "retry": null,
+        "more": [],
+        "off": [
+          {
+            "dial": "*73",
+            "verified": "third_party",
+            "certain": true
+          }
+        ],
+        "hears": {
+          "text": "Wait for the confirmation tone and message, then end the call.",
+          "verified": "third_party"
+        }
+      },
+      "all": {
+        "kind": "code",
+        "code": {
+          "dial": "*72{n}",
+          "verified": "third_party",
+          "certain": true
+        },
+        "off": [
+          {
+            "dial": "*73",
+            "verified": "third_party",
+            "certain": true
+          }
+        ],
+        "hears": {
+          "text": "Wait for the confirmation tone and message, then end the call.",
+          "verified": "third_party"
+        }
+      },
+      "portal": {
+        "url": "https://www.spectrum.net/",
+        "label": "Spectrum account",
+        "who": "Only the account holder can change it.",
+        "path": {
+          "text": "Your Services, Mobile, your line, Call Forwarding. Spectrum sends a one-time passcode.",
+          "verified": "third_party"
+        },
+        "verified": "official"
+      },
+      "live_voicemail": {
+        "blocks_missed": true,
+        "verified": "unverified"
+      },
+      "notes": [
+        "Official, read: forwarding is managed in the Spectrum account or the My Spectrum App, and only the account holder can change it."
+      ],
+      "sources": [
+        {
+          "url": "https://www.spectrum.net/support/mobile/spectrum-mobile-call-forwarding",
+          "checked": "2026-11-29",
+          "how": "official_page_read",
+          "covers": [
+            "portal (exists, account holder only)"
+          ],
+          "note": "Logged-out view, read through a text reader"
+        },
+        {
+          "url": "https://www.spectrum.net/support/mobile/spectrum-mobile-call-forwarding",
+          "checked": "2026-11-29",
+          "how": "official_page_via_search_snippet",
+          "covers": [
+            "missed",
+            "all",
+            "off",
+            "portal.path"
+          ],
+          "note": "The page shows its steps only to signed-in customers. The codes and the menu path were seen only in search-engine snippets of this official page, so they are graded third_party."
+        }
+      ]
+    },
+    {
+      "key": "metro",
+      "label": "Metro by T-Mobile",
+      "group": "mobile",
+      "family": "tmobile",
+      "lookup_names": [
+        "metro",
+        "metropcs"
+      ],
+      "dial_from": "this_phone",
+      "conditional": {
+        "value": true,
+        "verified": "unverified"
+      },
+      "missed": {
+        "kind": "code",
+        "official_silent": true,
+        "code": {
+          "dial": "**61*1{n}#",
+          "verified": "unverified",
+          "certain": false,
+          "note": "Metro publishes no forwarding codes. Third-party guides disagree with each other; these are the T-Mobile network codes."
+        },
+        "retry": {
+          "dial": "**61*1{n}**15#",
+          "verified": "unverified",
+          "certain": false
+        },
+        "more": [
+          {
+            "dial": "**67*1{n}#",
+            "verified": "unverified",
+            "certain": false,
+            "label": "When you’re on another call"
+          },
+          {
+            "dial": "**62*1{n}#",
+            "verified": "unverified",
+            "certain": false,
+            "label": "When your phone is off or has no signal"
+          }
+        ],
+        "off": [
+          {
+            "dial": "##004#",
+            "verified": "unverified",
+            "certain": false
+          }
+        ],
+        "hears": {
+          "text": "Your phone shows a short message. Tap OK or Dismiss.",
+          "verified": "unverified"
+        }
+      },
+      "all": {
+        "kind": "code",
+        "official_silent": true,
+        "code": {
+          "dial": "**21*1{n}#",
+          "verified": "unverified",
+          "certain": false
+        },
+        "off": [
+          {
+            "dial": "##21#",
+            "verified": "unverified",
+            "certain": false
+          }
+        ],
+        "hears": {
+          "text": "Your phone shows a short message. Tap OK or Dismiss.",
+          "verified": "unverified"
+        }
+      },
+      "portal": null,
+      "live_voicemail": {
+        "blocks_missed": true,
+        "verified": "unverified"
+      },
+      "notes": [
+        "Some Metro lines need a call forwarding add-on (about $1 a month) before any code works (third-party guides and an old Metro form; not on a current Metro page).",
+        "Metro customer care from the phone: 611."
+      ],
+      "sources": [
+        {
+          "url": "https://www.metrobyt-mobile.com/terms-and-conditions",
+          "checked": "2026-11-29",
+          "how": "official_page_via_search_snippet",
+          "covers": [
+            "call forwarding exists as a feature"
+          ],
+          "note": "No Metro support page with codes was found"
+        },
+        {
+          "url": null,
+          "checked": "2026-11-29",
+          "how": "third_party",
+          "covers": [
+            "missed",
+            "all",
+            "off",
+            "notes"
+          ],
+          "note": "Third-party setup guides, which contradict each other (one lists *72 / *74 instead)."
+        }
+      ]
+    },
+    {
+      "key": "mint",
+      "label": "Mint Mobile",
+      "group": "mobile",
+      "family": "tmobile",
+      "lookup_names": [
+        "mint"
+      ],
+      "dial_from": "this_phone",
+      "conditional": {
+        "value": true,
+        "verified": "third_party"
+      },
+      "missed": {
+        "kind": "code",
+        "code": {
+          "dial": "**61*1{n}#",
+          "verified": "third_party",
+          "certain": true
+        },
+        "retry": {
+          "dial": "**61*1{n}**15#",
+          "verified": "unverified",
+          "certain": false,
+          "note": "The delay form is not on Mint's page."
+        },
+        "more": [
+          {
+            "dial": "**67*1{n}#",
+            "verified": "third_party",
+            "certain": true,
+            "label": "When you’re on another call"
+          },
+          {
+            "dial": "**62*1{n}#",
+            "verified": "third_party",
+            "certain": true,
+            "label": "When your phone is off or has no signal"
+          }
+        ],
+        "off": [
+          {
+            "dial": "##61#",
+            "verified": "third_party",
+            "certain": true
+          },
+          {
+            "dial": "##67#",
+            "verified": "third_party",
+            "certain": true
+          },
+          {
+            "dial": "##62#",
+            "verified": "third_party",
+            "certain": true
+          }
+        ],
+        "hears": {
+          "text": "Your phone shows a short message. Tap OK or Dismiss.",
+          "verified": "unverified"
+        }
+      },
+      "all": {
+        "kind": "code",
+        "code": {
+          "dial": "**21*1{n}#",
+          "verified": "third_party",
+          "certain": true
+        },
+        "off": [
+          {
+            "dial": "##21#",
+            "verified": "third_party",
+            "certain": true
+          }
+        ],
+        "hears": {
+          "text": "Your phone shows a short message. Tap OK or Dismiss.",
+          "verified": "unverified"
+        }
+      },
+      "portal": null,
+      "live_voicemail": {
+        "blocks_missed": true,
+        "verified": "unverified"
+      },
+      "notes": [
+        "Mint writes every code with a 1 before the 10-digit number.",
+        "The snippets disagree on whether **67* or **62* covers out of coverage; both are offered as extra codes."
+      ],
+      "sources": [
+        {
+          "url": "https://www.mintmobile.com/help/how-to-turn-on-off-call-forwarding/",
+          "checked": "2026-11-29",
+          "how": "official_page_via_search_snippet",
+          "covers": [
+            "missed",
+            "all",
+            "off"
+          ],
+          "note": "The page refuses automated reading (HTTP 403). The text was seen only in search-engine snippets of this official page, so it is graded third_party."
+        }
+      ]
+    },
+    {
+      "key": "cricket",
+      "label": "Cricket Wireless",
+      "group": "mobile",
+      "family": "att",
+      "lookup_names": [
+        "cricket"
+      ],
+      "dial_from": "this_phone",
+      "conditional": {
+        "value": true,
+        "verified": "unverified"
+      },
+      "missed": {
+        "kind": "code",
+        "official_silent": true,
+        "code": {
+          "dial": "**61*{n}#",
+          "verified": "unverified",
+          "certain": false,
+          "note": "Cricket lists Call Forwarding as a standard feature and publishes no code or steps. Third-party guides disagree (some say use the phone's settings)."
+        },
+        "retry": {
+          "dial": "**004*{n}#",
+          "verified": "unverified",
+          "certain": false
+        },
+        "more": [
+          {
+            "dial": "**67*{n}#",
+            "verified": "unverified",
+            "certain": false,
+            "label": "When you’re on another call"
+          },
+          {
+            "dial": "**62*{n}#",
+            "verified": "unverified",
+            "certain": false,
+            "label": "When your phone is off or has no signal"
+          }
+        ],
+        "off": [
+          {
+            "dial": "##004#",
+            "verified": "unverified",
+            "certain": false
+          }
+        ],
+        "hears": {
+          "text": "Your phone shows a short message. Tap OK or Dismiss.",
+          "verified": "unverified"
+        }
+      },
+      "all": {
+        "kind": "code",
+        "official_silent": true,
+        "code": {
+          "dial": "*21*{n}#",
+          "verified": "unverified",
+          "certain": false
+        },
+        "off": [
+          {
+            "dial": "##21#",
+            "verified": "unverified",
+            "certain": false
+          }
+        ],
+        "hears": {
+          "text": "Your phone shows a short message. Tap OK or Dismiss.",
+          "verified": "unverified"
+        }
+      },
+      "portal": null,
+      "live_voicemail": {
+        "blocks_missed": true,
+        "verified": "unverified"
+      },
+      "notes": [
+        "Official (Cricket terms, revised October 1, 2026, section 2.5.1): more than 1,000 forwarded minutes a month may get the line terminated or moved to another plan. Warn customers with heavy call volume."
+      ],
+      "sources": [
+        {
+          "url": "https://www.cricketwireless.com/support/plans-and-features/features",
+          "checked": "2026-11-29",
+          "how": "official_page_read",
+          "covers": [
+            "call forwarding is a standard feature; no codes"
+          ]
+        },
+        {
+          "url": "https://www.cricketwireless.com/terms",
+          "checked": "2026-11-29",
+          "how": "official_page_read",
+          "covers": [
+            "notes (1,000 minutes)"
+          ]
+        },
+        {
+          "url": null,
+          "checked": "2026-11-29",
+          "how": "third_party",
+          "covers": [
+            "missed",
+            "all",
+            "off"
+          ],
+          "note": "Third-party setup guides (search summaries only), which contradict each other."
+        }
+      ]
+    },
+    {
+      "key": "visible",
+      "label": "Visible",
+      "group": "mobile",
+      "family": "verizon",
+      "lookup_names": [
+        "visible"
+      ],
+      "dial_from": "this_phone",
+      "conditional": {
+        "value": true,
+        "verified": "unverified",
+        "note": "Visible documents *71 only for busy / on another call."
+      },
+      "missed": {
+        "kind": "code",
+        "code": {
+          "dial": "*71{n}",
+          "verified": "third_party",
+          "certain": false,
+          "note": "Documented by Visible for busy only; whether it also covers no answer is unknown."
+        },
+        "retry": null,
+        "more": [],
+        "off": [
+          {
+            "dial": "*73",
+            "verified": "third_party",
+            "certain": true
+          }
+        ],
+        "hears": {
+          "text": "You’ll hear a few beeps, then the call ends by itself.",
+          "verified": "unverified"
+        }
+      },
+      "all": {
+        "kind": "code",
+        "code": {
+          "dial": "*72{n}",
+          "verified": "third_party",
+          "certain": true
+        },
+        "off": [
+          {
+            "dial": "*73",
+            "verified": "third_party",
+            "certain": true
+          }
+        ],
+        "hears": {
+          "text": "You’ll hear a few beeps, then the call ends by itself.",
+          "verified": "unverified"
+        }
+      },
+      "portal": null,
+      "live_voicemail": {
+        "blocks_missed": true,
+        "verified": "unverified"
+      },
+      "notes": [
+        "From the research of 2026-11-29; not re-read for this table."
+      ],
+      "sources": [
+        {
+          "url": "https://www.visible.com/m/help/about-visible/plan-features",
+          "checked": "2026-11-29",
+          "how": "official_page_via_search_snippet",
+          "covers": [
+            "missed",
+            "all",
+            "off"
+          ],
+          "note": "From the research of 2026-11-29; not re-read for this table."
+        }
+      ]
+    },
+    {
+      "key": "us_mobile",
+      "label": "US Mobile",
+      "group": "mobile",
+      "family": "other",
+      "lookup_names": [
+        "us mobile"
+      ],
+      "dial_from": "this_phone",
+      "conditional": {
+        "value": true,
+        "verified": "unverified",
+        "note": "Depends on which network the line runs on."
+      },
+      "missed": {
+        "kind": "code",
+        "code": {
+          "dial": "*71{n}",
+          "verified": "third_party",
+          "certain": false,
+          "note": "Works on lines that run on the Verizon network."
+        },
+        "retry": {
+          "dial": "**61*1{n}#",
+          "verified": "third_party",
+          "certain": false,
+          "note": "For lines on the other networks."
+        },
+        "more": [],
+        "off": [
+          {
+            "dial": "*73",
+            "verified": "third_party",
+            "certain": false
+          },
+          {
+            "dial": "##004#",
+            "verified": "third_party",
+            "certain": false
+          }
+        ],
+        "hears": {
+          "text": "You’ll hear a few beeps, then the call ends by itself.",
+          "verified": "unverified"
+        }
+      },
+      "all": {
+        "kind": "code",
+        "code": {
+          "dial": "*72{n}",
+          "verified": "third_party",
+          "certain": false
+        },
+        "off": [
+          {
+            "dial": "*73",
+            "verified": "third_party",
+            "certain": false
+          }
+        ],
+        "hears": {
+          "text": "You’ll hear a few beeps, then the call ends by itself.",
+          "verified": "unverified"
+        }
+      },
+      "portal": null,
+      "live_voicemail": {
+        "blocks_missed": true,
+        "verified": "unverified"
+      },
+      "notes": [
+        "From the research of 2026-11-29; not re-read for this table."
+      ],
+      "sources": [
+        {
+          "url": "https://www.usmobile.com/help/docs/troubleshooting-and-setup/setting-up-device/advanced-device-setup",
+          "checked": "2026-11-29",
+          "how": "official_page_via_search_snippet",
+          "covers": [
+            "missed",
+            "all",
+            "off"
+          ],
+          "note": "From the research of 2026-11-29; not re-read for this table."
+        }
+      ]
+    },
+    {
+      "key": "google_fi",
+      "label": "Google Fi",
+      "group": "mobile",
+      "family": "tmobile",
+      "lookup_names": [
+        "google fi"
+      ],
+      "dial_from": "this_phone",
+      "conditional": {
+        "value": false,
+        "verified": "third_party"
+      },
+      "missed": {
+        "kind": "none",
+        "why": "Google Fi can’t send only the calls you miss."
+      },
+      "all": {
+        "kind": "steps",
+        "steps": {
+          "lines": [
+            "Open the **Google Fi** app, or sign in at fi.google.com.",
+            "Go to **Phone settings**, then **Call forwarding**.",
+            "Add **{fmt}** and choose **Always forward**."
+          ],
+          "verified": "third_party"
+        },
+        "off_text": {
+          "text": "Turn Always forward off in the same place.",
+          "verified": "third_party"
+        }
+      },
+      "portal": {
+        "url": "https://fi.google.com/",
+        "label": "Google Fi",
+        "who": "The Google account that owns the line.",
+        "path": {
+          "text": "Phone settings, then Call forwarding.",
+          "verified": "third_party"
+        },
+        "verified": "third_party"
+      },
+      "live_voicemail": {
+        "blocks_missed": false,
+        "verified": "unverified"
+      },
+      "notes": [
+        "Dial codes do not apply to Google Fi.",
+        "From the research of 2026-11-29; not re-read for this table."
+      ],
+      "sources": [
+        {
+          "url": "https://support.google.com/fi/answer/6201380?hl=en",
+          "checked": "2026-11-29",
+          "how": "official_page_via_search_snippet",
+          "covers": [
+            "all",
+            "portal",
+            "conditional"
+          ],
+          "note": "From the research of 2026-11-29; not re-read for this table."
+        }
+      ]
+    },
+    {
+      "key": "boost",
+      "label": "Boost Mobile",
+      "group": "mobile",
+      "family": "other",
+      "lookup_names": [
+        "boost",
+        "dish"
+      ],
+      "dial_from": "this_phone",
+      "conditional": {
+        "value": false,
+        "verified": "third_party"
+      },
+      "missed": {
+        "kind": "none",
+        "why": "Boost can’t reliably send only the calls you miss."
+      },
+      "all": {
+        "kind": "code",
+        "code": {
+          "dial": "*72{n}",
+          "verified": "third_party",
+          "certain": false
+        },
+        "off": [
+          {
+            "dial": "*73",
+            "verified": "third_party",
+            "certain": false
+          }
+        ],
+        "hears": {
+          "text": "You’ll hear a few beeps, then the call ends by itself.",
+          "verified": "unverified"
+        }
+      },
+      "portal": null,
+      "live_voicemail": {
+        "blocks_missed": false,
+        "verified": "unverified"
+      },
+      "notes": [
+        "From the research of 2026-11-29; not re-read for this table."
+      ],
+      "sources": [
+        {
+          "url": null,
+          "checked": "2026-11-29",
+          "how": "third_party",
+          "covers": [
+            "all",
+            "off",
+            "conditional"
+          ],
+          "note": "Third-party setup guides. From the research of 2026-11-29; not re-read for this table."
+        }
+      ]
+    },
+    {
+      "key": "att_landline",
+      "label": "AT&T office line",
+      "group": "landline",
+      "family": "att_landline",
+      "lookup_names": [
+        "at&t",
+        "bellsouth",
+        "southwestern bell",
+        "pacific bell",
+        "ameritech"
+      ],
+      "dial_from": "desk_phone",
+      "conditional": {
+        "value": true,
+        "verified": "official"
+      },
+      "missed": {
+        "kind": "code",
+        "code": {
+          "dial": "*92{n}#",
+          "verified": "official",
+          "certain": true
+        },
+        "retry": null,
+        "more": [
+          {
+            "dial": "*90{n}#",
+            "verified": "official",
+            "certain": true,
+            "label": "When the line is busy"
+          }
+        ],
+        "off": [
+          {
+            "dial": "*93#",
+            "verified": "official",
+            "certain": true
+          },
+          {
+            "dial": "*91#",
+            "verified": "official",
+            "certain": true
+          }
+        ],
+        "hears": {
+          "text": "Wait for the confirmation tone, then hang up.",
+          "verified": "unverified"
+        }
+      },
+      "all": {
+        "kind": "code",
+        "code": {
+          "dial": "*72{n}#",
+          "verified": "official",
+          "certain": true
+        },
+        "off": [
+          {
+            "dial": "*73#",
+            "verified": "official",
+            "certain": true
+          }
+        ],
+        "hears": {
+          "text": "Wait for the confirmation tone, then hang up.",
+          "verified": "unverified"
+        }
+      },
+      "portal": null,
+      "live_voicemail": {
+        "blocks_missed": false,
+        "verified": "official"
+      },
+      "notes": [
+        "Dial from the office phone itself. A code covers one line only: a line with an auto attendant or several extensions needs help."
+      ],
+      "sources": [
+        {
+          "url": "https://www.att.com/support/article/home-phone/KM1000459",
+          "checked": "2026-11-29",
+          "how": "official_page_read",
+          "covers": [
+            "missed",
+            "all",
+            "off"
+          ],
+          "note": "Last updated July 15, 2025"
+        }
+      ]
+    },
+    {
+      "key": "spectrum_business",
+      "label": "Spectrum Business",
+      "group": "landline",
+      "family": "spectrum_business",
+      "lookup_names": [
+        "spectrum",
+        "charter",
+        "time warner"
+      ],
+      "dial_from": "desk_phone",
+      "conditional": {
+        "value": true,
+        "verified": "third_party"
+      },
+      "missed": {
+        "kind": "code",
+        "code": {
+          "dial": "*92{n}",
+          "verified": "third_party",
+          "certain": true
+        },
+        "retry": null,
+        "more": [
+          {
+            "dial": "*90{n}",
+            "verified": "third_party",
+            "certain": true,
+            "label": "When the line is busy"
+          }
+        ],
+        "off": [
+          {
+            "dial": "*93",
+            "verified": "third_party",
+            "certain": true
+          },
+          {
+            "dial": "*91",
+            "verified": "third_party",
+            "certain": true
+          }
+        ],
+        "hears": {
+          "text": "Wait for the confirmation tone, then hang up.",
+          "verified": "unverified"
+        }
+      },
+      "all": {
+        "kind": "code",
+        "code": {
+          "dial": "*72{n}",
+          "verified": "third_party",
+          "certain": true
+        },
+        "off": [
+          {
+            "dial": "*73",
+            "verified": "third_party",
+            "certain": true
+          }
+        ],
+        "hears": {
+          "text": "Wait for the confirmation tone, then hang up.",
+          "verified": "unverified"
+        }
+      },
+      "portal": {
+        "url": "https://www.spectrumbusiness.net/",
+        "label": "Spectrum Business account",
+        "who": "The account administrator.",
+        "path": {
+          "text": "Services, Business Phone, Manage Voice, Global Call Settings, Call Forwarding.",
+          "verified": "third_party"
+        },
+        "verified": "third_party"
+      },
+      "live_voicemail": {
+        "blocks_missed": false,
+        "verified": "official"
+      },
+      "notes": [
+        "Dial from the office phone itself.",
+        "From the research of 2026-11-29; not re-read for this table."
+      ],
+      "sources": [
+        {
+          "url": "https://www.spectrumbusiness.net/support/voice/call-forwarding-features-and-access-codes",
+          "checked": "2026-11-29",
+          "how": "official_page_via_search_snippet",
+          "covers": [
+            "missed",
+            "all",
+            "off",
+            "portal"
+          ],
+          "note": "From the research of 2026-11-29; not re-read for this table."
+        }
+      ]
+    },
+    {
+      "key": "comcast",
+      "label": "Comcast Business",
+      "group": "landline",
+      "family": "comcast_business",
+      "lookup_names": [
+        "comcast"
+      ],
+      "dial_from": "desk_phone",
+      "conditional": {
+        "value": true,
+        "verified": "third_party"
+      },
+      "missed": {
+        "kind": "code",
+        "code": {
+          "dial": "*92{n}",
+          "verified": "third_party",
+          "certain": false
+        },
+        "retry": null,
+        "more": [
+          {
+            "dial": "*90{n}",
+            "verified": "third_party",
+            "certain": false,
+            "label": "When the line is busy"
+          }
+        ],
+        "off": [
+          {
+            "dial": "*93",
+            "verified": "third_party",
+            "certain": false
+          },
+          {
+            "dial": "*91",
+            "verified": "third_party",
+            "certain": false
+          }
+        ],
+        "hears": {
+          "text": "Wait for the confirmation tone, then hang up.",
+          "verified": "unverified"
+        }
+      },
+      "all": {
+        "kind": "code",
+        "code": {
+          "dial": "*72{n}",
+          "verified": "third_party",
+          "certain": false
+        },
+        "off": [
+          {
+            "dial": "*73",
+            "verified": "third_party",
+            "certain": false
+          }
+        ],
+        "hears": {
+          "text": "Wait for the confirmation tone, then hang up.",
+          "verified": "unverified"
+        }
+      },
+      "portal": {
+        "url": "https://business.comcast.com/myaccount",
+        "label": "Comcast Business account",
+        "who": "The account owner or an administrator.",
+        "path": {
+          "text": "Services or Phone, Features, Call Forwarding. Turn on No Answer and Busy and enter {fmt}.",
+          "verified": "third_party"
+        },
+        "verified": "third_party"
+      },
+      "live_voicemail": {
+        "blocks_missed": false,
+        "verified": "official"
+      },
+      "notes": [
+        "The star codes come from a Comcast VoiceEdge sheet from about 2018 and third-party guides; other Comcast Business phone products differ.",
+        "From the research of 2026-11-29; not re-read for this table."
+      ],
+      "sources": [
+        {
+          "url": null,
+          "checked": "2026-11-29",
+          "how": "third_party",
+          "covers": [
+            "missed",
+            "all",
+            "off",
+            "portal"
+          ],
+          "note": "A Comcast VoiceEdge star-code sheet (about 2018) and third-party guides. From the research of 2026-11-29; not re-read for this table."
+        }
+      ]
+    },
+    {
+      "key": "ringcentral",
+      "label": "RingCentral",
+      "group": "system",
+      "family": "system",
+      "lookup_names": [
+        "ringcentral"
+      ],
+      "dial_from": "none",
+      "conditional": {
+        "value": true,
+        "verified": "third_party"
+      },
+      "missed": {
+        "kind": "steps",
+        "steps": {
+          "lines": [
+            "In the RingCentral app, open **Settings**, then **Phone**, then **Incoming call rules**.",
+            "Under **Ring settings**, choose 4 rings (about 20 seconds).",
+            "Under **If no one answers**, choose **Forward the call** and enter **{fmt}**. Save."
+          ],
+          "verified": "third_party"
+        },
+        "off_text": {
+          "text": "Set “If no one answers” back to Send to voicemail.",
+          "verified": "third_party"
+        }
+      },
+      "all": {
+        "kind": "none",
+        "why": "Use Only calls I miss for this phone system, or ask us to set it up with you."
+      },
+      "portal": null,
+      "live_voicemail": {
+        "blocks_missed": false,
+        "verified": "official"
+      },
+      "notes": [
+        "Official help page, read 2026-10-23 (earlier research); not re-read for this table."
+      ],
+      "sources": [
+        {
+          "url": "https://support.ringcentral.com/s/article/4618",
+          "checked": "2026-11-29",
+          "how": "official_page_read",
+          "covers": [
+            "missed",
+            "all"
+          ],
+          "note": "Read 2026-10-23"
+        }
+      ]
+    },
+    {
+      "key": "nextiva",
+      "label": "Nextiva",
+      "group": "system",
+      "family": "system",
+      "lookup_names": [
+        "nextiva"
+      ],
+      "dial_from": "none",
+      "conditional": {
+        "value": true,
+        "verified": "third_party"
+      },
+      "missed": {
+        "kind": "steps",
+        "steps": {
+          "lines": [
+            "In the Nextiva voice portal, open **Users**, point at your user, then **Actions**, **Voice Settings**, **Forwarding**.",
+            "Open **Call forwarding (unanswered)** and enter **{fmt}**.",
+            "Choose 3 or 4 rings. Save."
+          ],
+          "verified": "third_party"
+        },
+        "off_text": {
+          "text": "Switch the same option off.",
+          "verified": "third_party"
+        }
+      },
+      "all": {
+        "kind": "none",
+        "why": "Use Only calls I miss for this phone system, or ask us to set it up with you."
+      },
+      "portal": null,
+      "live_voicemail": {
+        "blocks_missed": false,
+        "verified": "official"
+      },
+      "notes": [
+        "Official help page, read 2026-10-23 (earlier research); not re-read for this table.",
+        "Covers calls that come straight to the user, not call-group calls."
+      ],
+      "sources": [
+        {
+          "url": "https://help.nextiva.com/article/call-forward-no-answer",
+          "checked": "2026-11-29",
+          "how": "official_page_read",
+          "covers": [
+            "missed",
+            "all"
+          ],
+          "note": "Read 2026-10-23"
+        }
+      ]
+    },
+    {
+      "key": "zoom",
+      "label": "Zoom Phone",
+      "group": "system",
+      "family": "system",
+      "lookup_names": [
+        "zoom"
+      ],
+      "dial_from": "none",
+      "conditional": {
+        "value": true,
+        "verified": "third_party"
+      },
+      "missed": {
+        "kind": "steps",
+        "steps": {
+          "lines": [
+            "Sign in at zoom.us, then open **Phone**, **Settings**, **Business Hours**, **Call Handling**, **Edit**.",
+            "Click **Add Phone Number** and enter **{fmt}**.",
+            "Choose **Sequential**, with your own devices first and **{fmt}** last, 20 seconds each. Save."
+          ],
+          "verified": "third_party"
+        },
+        "off_text": {
+          "text": "Remove the phone number you added.",
+          "verified": "third_party"
+        }
+      },
+      "all": {
+        "kind": "none",
+        "why": "Use Only calls I miss for this phone system, or ask us to set it up with you."
+      },
+      "portal": {
+        "url": "https://zoom.us/signin",
+        "label": "Zoom Phone",
+        "who": "You, unless your Zoom administrator locked it.",
+        "path": {
+          "text": "Phone, Settings, Business Hours, Call Handling.",
+          "verified": "third_party"
+        },
+        "verified": "third_party"
+      },
+      "live_voicemail": {
+        "blocks_missed": false,
+        "verified": "official"
+      },
+      "notes": [
+        "Official help page, read 2026-10-23 (earlier research); not re-read for this table.",
+        "Zoom article KB0069180. Needs a direct number on the Zoom Phone user. An administrator can lock the option."
+      ],
+      "sources": [
+        {
+          "url": "https://support.zoom.com/",
+          "checked": "2026-11-29",
+          "how": "official_page_read",
+          "covers": [
+            "missed",
+            "all"
+          ],
+          "note": "Read 2026-10-23"
+        }
+      ]
+    },
+    {
+      "key": "vonage",
+      "label": "Vonage Business",
+      "group": "system",
+      "family": "system",
+      "lookup_names": [
+        "vonage"
+      ],
+      "dial_from": "none",
+      "conditional": {
+        "value": true,
+        "verified": "third_party"
+      },
+      "missed": {
+        "kind": "steps",
+        "steps": {
+          "lines": [
+            "Sign in to your Vonage Business account, then open your avatar, **Settings**, **Call Forwarding**, **Follow Me**.",
+            "Add your own extension first with about 20 seconds.",
+            "Add **{fmt}** as the next number with 60 seconds. Save."
+          ],
+          "verified": "third_party"
+        },
+        "off_text": {
+          "text": "Turn Forward Calls off.",
+          "verified": "third_party"
+        }
+      },
+      "all": {
+        "kind": "none",
+        "why": "Use Only calls I miss for this phone system, or ask us to set it up with you."
+      },
+      "portal": null,
+      "live_voicemail": {
+        "blocks_missed": false,
+        "verified": "official"
+      },
+      "notes": [
+        "Official help page, read 2026-10-23 (earlier research); not re-read for this table.",
+        "Do not add the phone that runs the Vonage mobile app."
+      ],
+      "sources": [
+        {
+          "url": "https://businesssupport.vonage.com/articles/answer/Follow-Me-24816",
+          "checked": "2026-11-29",
+          "how": "official_page_read",
+          "covers": [
+            "missed",
+            "all"
+          ],
+          "note": "Read 2026-10-23"
+        }
+      ]
+    },
+    {
+      "key": "grasshopper",
+      "label": "Grasshopper",
+      "group": "system",
+      "family": "system",
+      "lookup_names": [
+        "grasshopper"
+      ],
+      "dial_from": "none",
+      "conditional": {
+        "value": true,
+        "verified": "third_party"
+      },
+      "missed": {
+        "kind": "steps",
+        "steps": {
+          "lines": [
+            "In the Grasshopper admin portal, open **Call management**, **Extensions**, and edit your extension.",
+            "Under **Call forwarding numbers**, add **{fmt}** and set it to **Active**.",
+            "Choose **Ring in specific order**: your own phone first (25 seconds), **{fmt}** last, with **Direct connect**. Save."
+          ],
+          "verified": "third_party"
+        },
+        "off_text": {
+          "text": "Set that forwarding number to Inactive, or delete it.",
+          "verified": "third_party"
+        }
+      },
+      "all": {
+        "kind": "none",
+        "why": "Use Only calls I miss for this phone system, or ask us to set it up with you."
+      },
+      "portal": null,
+      "live_voicemail": {
+        "blocks_missed": false,
+        "verified": "official"
+      },
+      "notes": [
+        "Official help page, read 2026-10-23 (earlier research); not re-read for this table."
+      ],
+      "sources": [
+        {
+          "url": "https://support.grasshopper.com/help/forward-incoming-calls-for-an-extension",
+          "checked": "2026-11-29",
+          "how": "official_page_read",
+          "covers": [
+            "missed",
+            "all"
+          ],
+          "note": "Read 2026-10-23"
+        },
+        {
+          "url": "https://support.grasshopper.com/help/change-an-extensions-ring-time",
+          "checked": "2026-11-29",
+          "how": "official_page_read",
+          "covers": [
+            "missed",
+            "all"
+          ],
+          "note": "Read 2026-10-23"
+        }
+      ]
+    },
+    {
+      "key": "openphone",
+      "label": "Quo (OpenPhone)",
+      "group": "system",
+      "family": "system",
+      "lookup_names": [
+        "openphone",
+        "quo"
+      ],
+      "dial_from": "none",
+      "conditional": {
+        "value": true,
+        "verified": "third_party"
+      },
+      "missed": {
+        "kind": "steps",
+        "steps": {
+          "lines": [
+            "Open **Settings**, then **Phone Numbers**, then your number.",
+            "Open **Call flow**.",
+            "Ring your users first, then choose **Forward call** and enter **{fmt}**. Save."
+          ],
+          "verified": "third_party"
+        },
+        "off_text": {
+          "text": "Remove the forward step from the call flow.",
+          "verified": "third_party"
+        }
+      },
+      "all": {
+        "kind": "none",
+        "why": "Use Only calls I miss for this phone system, or ask us to set it up with you."
+      },
+      "portal": null,
+      "live_voicemail": {
+        "blocks_missed": false,
+        "verified": "official"
+      },
+      "notes": [
+        "Official help page, read 2026-10-23 (earlier research); not re-read for this table.",
+        "Read 2026-11-29."
+      ],
+      "sources": [
+        {
+          "url": "https://support.quo.com/core-concepts/administration/call-flows/call-forwarding",
+          "checked": "2026-11-29",
+          "how": "official_page_read",
+          "covers": [
+            "missed",
+            "all"
+          ],
+          "note": "Read 2026-10-23"
+        }
+      ]
+    },
+    {
+      "key": "verizon_onetalk",
+      "label": "Verizon One Talk",
+      "group": "system",
+      "family": "system",
+      "lookup_names": [
+        "verizon"
+      ],
+      "dial_from": "none",
+      "conditional": {
+        "value": true,
+        "verified": "third_party"
+      },
+      "missed": {
+        "kind": "steps",
+        "steps": {
+          "lines": [
+            "Sign in to **My Business**, then open **Manage Account**, **One Talk**.",
+            "Open **Manage features**, **User Features**, **Call Forwarding**.",
+            "Turn on forwarding for calls that are not answered and enter **{fmt}**. Save."
+          ],
+          "verified": "third_party"
+        },
+        "off_text": {
+          "text": "Turn the same option off.",
+          "verified": "third_party"
+        }
+      },
+      "all": {
+        "kind": "none",
+        "why": "Use Only calls I miss for this phone system, or ask us to set it up with you."
+      },
+      "portal": null,
+      "live_voicemail": {
+        "blocks_missed": false,
+        "verified": "official"
+      },
+      "notes": [
+        "Official help page, read 2026-10-23 (earlier research); not re-read for this table.",
+        "Read 2026-11-29."
+      ],
+      "sources": [
+        {
+          "url": "https://www.verizon.com/support/knowledge-base-220163/",
+          "checked": "2026-11-29",
+          "how": "official_page_read",
+          "covers": [
+            "missed",
+            "all"
+          ],
+          "note": "Read 2026-10-23"
+        }
+      ]
+    },
+    {
+      "key": "googlevoice",
+      "label": "Google Voice",
+      "group": "system",
+      "family": "system",
+      "lookup_names": [
+        "google voice",
+        "google (grand central)",
+        "bandwidth"
+      ],
+      "dial_from": "none",
+      "conditional": {
+        "value": false,
+        "verified": "third_party"
+      },
+      "missed": {
+        "kind": "none",
+        "why": "Personal Google Voice rings all your linked phones together and can’t send only missed calls to another number."
+      },
+      "all": {
+        "kind": "none",
+        "why": "Use Only calls I miss for this phone system, or ask us to set it up with you."
+      },
+      "portal": null,
+      "live_voicemail": {
+        "blocks_missed": false,
+        "verified": "official"
+      },
+      "notes": [
+        "Official help page, read 2026-10-23 (earlier research); not re-read for this table.",
+        "Google Workspace Voice (Standard or Premier): an administrator can create a ring group that forwards unanswered calls after 30 seconds. This needs help from us.",
+        "Google says forwarding to an automated system is not supported. Linking a number needs a verification code sent to that number."
+      ],
+      "sources": [
+        {
+          "url": "https://support.google.com/voice/answer/165221",
+          "checked": "2026-11-29",
+          "how": "official_page_read",
+          "covers": [
+            "missed",
+            "all"
+          ],
+          "note": "Read 2026-10-23"
+        }
+      ],
+      "needs_help": true
+    },
+    {
+      "key": "dialpad",
+      "label": "Dialpad",
+      "group": "system",
+      "family": "system",
+      "lookup_names": [
+        "dialpad"
+      ],
+      "dial_from": "none",
+      "conditional": {
+        "value": false,
+        "verified": "third_party"
+      },
+      "missed": {
+        "kind": "none",
+        "why": "Dialpad forwards unanswered calls only from the Main Line, and Dialpad support has to switch on forwarding to an outside number first."
+      },
+      "all": {
+        "kind": "none",
+        "why": "Use Only calls I miss for this phone system, or ask us to set it up with you."
+      },
+      "portal": null,
+      "live_voicemail": {
+        "blocks_missed": false,
+        "verified": "official"
+      },
+      "notes": [
+        "Official help page, read 2026-10-23 (earlier research); not re-read for this table."
+      ],
+      "sources": [
+        {
+          "url": "https://help.dialpad.com/docs/manage-a-main-line",
+          "checked": "2026-11-29",
+          "how": "official_page_read",
+          "covers": [
+            "missed",
+            "all"
+          ],
+          "note": "Read 2026-10-23"
+        }
+      ],
+      "needs_help": true
+    },
+    {
+      "key": "ooma",
+      "label": "Ooma Office",
+      "group": "system",
+      "family": "system",
+      "lookup_names": [
+        "ooma"
+      ],
+      "dial_from": "none",
+      "conditional": {
+        "value": false,
+        "verified": "third_party"
+      },
+      "missed": {
+        "kind": "none",
+        "why": "Ooma Office forwards to an outside number only on the Pro Plus plan."
+      },
+      "all": {
+        "kind": "none",
+        "why": "Use Only calls I miss for this phone system, or ask us to set it up with you."
+      },
+      "portal": null,
+      "live_voicemail": {
+        "blocks_missed": false,
+        "verified": "official"
+      },
+      "notes": [
+        "Official help page, read 2026-10-23 (earlier research); not re-read for this table."
+      ],
+      "sources": [
+        {
+          "url": "https://www.ooma.ca/small-business-systems/how-to/how-to-direct-incoming-calls",
+          "checked": "2026-11-29",
+          "how": "official_page_read",
+          "covers": [
+            "missed",
+            "all"
+          ],
+          "note": "Read 2026-10-23"
+        }
+      ],
+      "needs_help": true
+    },
+    {
+      "key": "other",
+      "label": "Someone else / not sure",
+      "group": "other",
+      "family": "other",
+      "lookup_names": [],
+      "dial_from": "this_phone",
+      "conditional": {
+        "value": true,
+        "verified": "unverified"
+      },
+      "missed": {
+        "kind": "code",
+        "code": {
+          "dial": "*71{n}",
+          "verified": "unverified",
+          "certain": false,
+          "note": "The most common code on US mobile lines; the automatic check tells whether it worked."
+        },
+        "retry": {
+          "dial": "**61*1{n}#",
+          "verified": "unverified",
+          "certain": false
+        },
+        "more": [],
+        "off": [
+          {
+            "dial": "*73",
+            "verified": "unverified",
+            "certain": false
+          },
+          {
+            "dial": "##004#",
+            "verified": "unverified",
+            "certain": false
+          }
+        ],
+        "hears": {
+          "text": "Your phone beeps or shows a short message.",
+          "verified": "unverified"
+        }
+      },
+      "all": {
+        "kind": "code",
+        "code": {
+          "dial": "*72{n}",
+          "verified": "unverified",
+          "certain": false
+        },
+        "off": [
+          {
+            "dial": "*73",
+            "verified": "unverified",
+            "certain": false
+          }
+        ],
+        "hears": {
+          "text": "Your phone beeps or shows a short message.",
+          "verified": "unverified"
+        }
+      },
+      "portal": null,
+      "live_voicemail": {
+        "blocks_missed": true,
+        "verified": "unverified"
+      },
+      "notes": [
+        "Generic fallback when the line's company is unknown."
+      ],
+      "sources": []
+    }
+  ]
+}

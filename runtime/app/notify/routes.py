@@ -194,6 +194,9 @@ def jobs_tick(request: Request):
     except Exception:  # noqa: BLE001
         log.exception("number release tick failed")
         out["number_releases"] = "error"
+    if rt is not None:  # call forwarding: silent re-checks for "every call" accounts (nothing is dialled unless FORWARDING_PROBE_LIVE=1)
+        from ..forwarding_probe import tick as forwarding_tick
+        out["forwarding"] = forwarding_tick(rt)
     return out
 
 

@@ -11,6 +11,8 @@ Also: supabase/functions/_shared/{pricing,quote_view}.mjs -> site/assets/ (one p
       runtime/app/tenant_schema.json -> site/assets/tenant_schema.json (tenant config validation in the portal/admin, B7),
       config/setup_playbooks/*.json -> supabase/functions/_shared/setup_playbooks/ (setup assistant playbooks; setup_playbooks.ts
       imports them statically so the hosted function bundle carries them; a stale extra file there is drift too).
+      config/carriers.json + config/forwarding.json -> site/assets/, supabase/functions/_shared/, runtime/app/ (call forwarding),
+      supabase/functions/_shared/forwarding_steps.mjs -> site/assets/forwarding_steps.mjs.
 
 usage:
   python3 tools/sync_config.py           validate, then write copies
@@ -37,7 +39,12 @@ MODULES = [('supabase/functions/_shared/pricing.mjs', ['site/assets/pricing.mjs'
            # B7: the tenant config JSON schema (generated from the runtime's pydantic model) for the portal + admin editor
            ('runtime/app/tenant_schema.json', ['site/assets/tenant_schema.json']),
            # setup assistant (2026-12-01): the request/response contract of the setup-agent function, for the portal + iOS
-           ('supabase/functions/_shared/setup_contract.json', ['site/assets/setup_contract.json'])]
+           ('supabase/functions/_shared/setup_contract.json', ['site/assets/setup_contract.json']),
+           # call forwarding (2026-11-29): the data per phone company, the step's settings, and the one module that turns
+           # both into steps for the portal, the setup chat and the e-mails (checked by tools/carriers_test.py)
+           ('config/carriers.json', ['site/assets/carriers.json', 'supabase/functions/_shared/carriers.json', 'runtime/app/carriers.json']),
+           ('config/forwarding.json', ['site/assets/forwarding.json', 'supabase/functions/_shared/forwarding.json', 'runtime/app/forwarding.json']),
+           ('supabase/functions/_shared/forwarding_steps.mjs', ['site/assets/forwarding_steps.mjs'])]
 # Folders copied file by file (every *.json of the source): source -> target. Same drift check, plus extra files in the target.
 DIRS = [('config/setup_playbooks', 'supabase/functions/_shared/setup_playbooks')]
 BRAND_REQUIRED = ['name', 'domain', 'site_url', 'support_email', 'senders', 'claude', 'niches', 'disclaimers']

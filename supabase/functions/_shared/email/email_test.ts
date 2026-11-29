@@ -26,6 +26,8 @@ const NOON_IL = new Date("2026-10-12T09:00:00Z"); // 12:00 owner time (inside Me
 const NIGHT_IL = new Date("2026-10-12T00:30:00Z"); // 03:30 owner time
 const brandWith = (patch: Record<string, unknown>) => ({ ...structuredClone(B), ...patch }) as EmailBrand;
 const HEBREW = /[\u0590-\u05FF]/;
+import carriersForLinks from "../carriers.json" with { type: "json" };
+const CARRIER_LINKS = new Set((carriersForLinks as { carriers: Array<{ portal: { url: string } | null }> }).carriers.filter((c) => c.portal).map((c) => c.portal!.url));
 
 // ------------------------------------------------------------------ templates
 Deno.test("went_live: satisfaction guarantee (from pricebook) for RCP/BNDL only, with its end date", async () => {
@@ -207,7 +209,8 @@ Deno.test("every template: html+text, no leftovers, ≤ 600 px, dark-mode, langu
     // every link is the brand site, the quote page (#t=), the unsubscribe endpoint, the pay link or Calendly
     for (const [, href] of r.html.matchAll(/href="([^"]+)"/g)) {
       const u = href.replace(/&amp;/g, "&");
-      assert(u.startsWith(SITE + "/") || u === unsub || u.startsWith("https://www.paypal.com/") || (B.calendly_url && u === B.calendly_url),
+      assert(u.startsWith(SITE + "/") || u === unsub || u.startsWith("https://www.paypal.com/") || (B.calendly_url && u === B.calendly_url)
+        || (k.startsWith("forwarding_") && CARRIER_LINKS.has(u)),   // the phone company's own settings page (config/carriers.json)
         `${k}: foreign link ${u}`);
       if (u.includes("/quote/")) assert(u.startsWith(`${SITE}/quote/#t=`), `${k}: quote link must use #t=`);
     }

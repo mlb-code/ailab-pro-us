@@ -35,6 +35,7 @@ qa-fast: secrets
 	$(PY) tools/check_hardcoded.py
 	$(PY) tools/sync_config.py --check
 	$(PY) tools/pricebook_test.py
+	$(PY) tools/carriers_test.py
 	$(PY) tools/us_setup.py --self-test
 	$(PY) tools/build_landing.py --check
 	$(PY) tools/asset_version.py --check
@@ -153,6 +154,7 @@ qa-sql:
 	$(DENO_RUN) supabase/tests/offline/retention_runtime_state_run.ts
 	$(DENO_RUN) supabase/tests/offline/consent_retention_run.ts
 	$(DENO_RUN) supabase/tests/offline/forwarding_self_confirmed_run.ts
+	$(DENO_RUN) supabase/tests/offline/forwarding_fast_path_run.ts
 	$(DENO_RUN) supabase/tests/offline/call_notice_record_run.ts
 	$(DENO_RUN) supabase/tests/offline/setup_agent_run.ts
 	$(DENO_RUN) supabase/tests/offline/general_account_run.ts
