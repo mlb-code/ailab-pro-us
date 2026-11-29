@@ -72,6 +72,8 @@ async function salon() {
     [["location_mode"], ["life_safety"]], "the owner's own words and the general niche are already there; only where and the 911 mode are written");
   r = await send(t, model, msg("haircut, color and blowouts")); eq(card(r).topic, "services");
   r = await send(t, model, msg("yes"));
+  assert(/Where do your appointments happen\?/.test(lastText(r)), lastText(r));
+  r = await send(t, model, { type: "choose", choice_id: "meeting:business_site" });
   assert(/When are you open\?/.test(lastText(r)), "no service area for a salon: " + lastText(r));
   r = await send(t, model, msg("mon to fri 9 to 6, saturday 10 to 3")); eq(card(r).topic, "hours");
   r = await confirm(t, model, r);
@@ -117,6 +119,8 @@ async function insurance() {
   eq(conv(t).playbook, "insurance_agent");
   eq([t.cfg().business.niche, t.cfg().guard?.rules], ["general", ["insurance"]], "the rule is written before the first question");
   r = await send(t, model, msg("quote reviews and policy reviews")); r = await send(t, model, msg("yes"));
+  eq(blocks(r, "choices")[0].options[0], { id: "meeting:phone", label: "By phone: I call the customer (most common)" }, "insurance: by phone suggested");
+  r = await send(t, model, { type: "choose", choice_id: "meeting:phone" });
   r = await send(t, model, msg("weekdays 8:30 to 5")); r = await confirm(t, model, r);
   r = await send(t, model, { type: "choose", choice_id: "after_hours:message_only" });
   eq([card(r).topic, card(r).fields[0].text], ["prices", "No prices on the phone: your team gives prices."], "the playbook's preset");
@@ -152,7 +156,7 @@ Deno.test("journeys: salon (general sign-up), insurance (rules locked), plumber 
     ["general", "hair salon", "business_site", true, "calendly", [], "present_danger", undefined], "salon: what the receptionist will run on");
   eq([sc.business.service_area_zips, sc.business.service_area_places ?? []], [[], []], "salon: no area, so no ZIP is ever asked");
   eq([ic.business.niche, ic.business.trade, ic.booking.location_mode, ic.booking.enabled, ic.guard.rules, ic.emergency.life_safety, ic.pricing.mode],
-    ["general", "insurance agency", "remote", false, ["insurance"], "present_danger", "none"], "insurance: moved to general, rule locked in");
+    ["general", "insurance agency", "phone", false, ["insurance"], "present_danger", "none"], "insurance: moved to general, rule locked in, by phone");
   eq([pc.business.niche, pc.business.trade, pc.emergency.life_safety, pc.booking.location_mode, pc.guard], ["home_services", "plumbing", "words", undefined, undefined],
     "plumber: home services as before (its words and the trade 911 mode)");
   for (const [name, cfg] of [["salon", sc], ["insurance", ic], ["plumber", pc]] as const) eq(schemaErrors(cfg), [], `${name}: valid against tenant_schema.json`);

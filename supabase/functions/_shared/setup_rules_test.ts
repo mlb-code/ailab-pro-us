@@ -3,7 +3,8 @@
 // deno-lint-ignore-file no-explicit-any
 import {
   cardFor, currentTopic, fromConfig, hoursText, ITEM_PATHS, parseArea, parsePrices, pathValues, priceLine, provenance, addProv, emptyProv, redact,
-  settingsErr, type Snapshot, testState, toE164, topicToData, topicsFor, fullItemData,
+  settingsErr, type Snapshot, testState, toE164, topicToData, topicsFor, fullItemData, MEETING_NOTES, MEETING_TYPES, TOPIC_ITEM, TOPIC_KEYS,
+  topicFromConfig,
 } from "./setup_rules.ts";
 import { isAffirmative } from "./setup_engine.ts";
 import { assert, eq } from "./test_util.ts";
@@ -111,7 +112,9 @@ Deno.test("urgent words: an empty list on a general account and where the playbo
     const r: any = topicToData("emergency", empty, snap({ niche }));
     eq(r.ok ? "ok" : r.reason, "Add at least one emergency word.", `${niche}: today's rule`);
   }
-  eq(topicsFor("general"), topicsFor("home_services"), "a general account has the home-services checklist");
+  eq(topicsFor("general").filter((t) => t !== "meeting"), topicsFor("home_services"), "a general account has the home-services checklist");
+  eq(topicsFor("general").slice(0, 3), ["services", "meeting", "area"], "plus where its appointments happen, right after the services");
+  assert(!topicsFor("home_services").includes("meeting") && !topicsFor("real_estate").includes("meeting"), "the trades and real estate always visit: no question");
   const card = cardFor("emergency", { emergency: { keywords: [] } }, snap({ niche: "general" }));
   eq([card.title, card.fields[0].text], ["Urgent words", "None: no words count as urgent"]);
   eq(cardFor("emergency", { emergency: { keywords: ["flood"] } }, snap()).title, "Emergency words", "home services unchanged");
@@ -214,4 +217,28 @@ Deno.test("topics: order per niche, optional skips, revisit first; test-call sta
   fc.data.test_mismatch_from = "+12815550100"; fc.data.test_mismatch_at = new Date(Date.now() + 1000).toISOString(); eq(testState(s), "mismatch");
   fc.status = "done"; eq(testState(s), "passed");
   eq(testState(snap({ tenant: { id: "t", twilio_number: null } })), "no_number");
+});
+
+Deno.test("meeting type: the four choices of the portal, converted to booking.location_mode, with what it means for callers", () => {
+  const s = snap({ niche: "general" });
+  eq(MEETING_TYPES.map((m) => m[0]), ["customer_site", "business_site", "phone", "video"]);
+  for (const [mode] of MEETING_TYPES) eq((topicToData("meeting", { mode }, s) as any).patch, { location_mode: mode });
+  for (const mode of ["remote", "auto", "zoom", "", null]) {
+    const r: any = topicToData("meeting", { mode }, s);
+    assert(!r.ok && r.reason.startsWith("invalid_setting:booking.location_mode"), `${mode} is not offered`);
+  }
+  const card = cardFor("meeting", { location_mode: "phone" }, s);
+  eq([card.title, card.fields[0].label, card.fields[0].text, card.note],
+    ["Where appointments happen", "Appointments", "By phone: I call the customer", MEETING_NOTES.phone]);
+  eq(cardFor("meeting", { location_mode: "video" }, s).note, "Callers are never asked for an address. The receptionist tells them you’ll send the video call link.");
+  eq([TOPIC_ITEM.meeting, TOPIC_KEYS.meeting], ["faq", ["location_mode"]], "saved with the services step, as location_mode");
+  // the current value, for "change where my appointments happen": only a value the owner can pick is shown as the saved one
+  const cfg = (m: string) => ({ ...s, cfg: { booking: { location_mode: m } } });
+  eq(topicFromConfig("meeting", cfg("video")), { mode: "video" });
+  eq(topicFromConfig("meeting", cfg("remote")), null);
+  eq(topicFromConfig("meeting", cfg("auto")), null);
+  // a full faq write carries the owner's choice, and the location copy the step already has is rebuilt from the live config
+  const item = { id: "i", key: "faq", status: "todo" as const, data: { location_mode: "business_site", services: ["Haircut"] } };
+  eq(fullItemData("meeting", { location_mode: "phone" }, item, cfg("business_site")).location_mode, "phone");
+  eq(fullItemData("services", { services: ["Cut"] }, item, cfg("video")).location_mode, "video");
 });

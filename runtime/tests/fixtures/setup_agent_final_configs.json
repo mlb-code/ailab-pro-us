@@ -167,7 +167,7 @@
         "Quote review call",
         "Policy review call"
       ],
-      "location_mode": "remote"
+      "location_mode": "phone"
     },
     "notify": {
       "sms": [],

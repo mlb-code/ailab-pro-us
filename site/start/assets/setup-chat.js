@@ -14,7 +14,7 @@
   const VIEW_KEY = 'start_setup_view', SNAP_KEY = 'start_setup_snap', PEND_KEY = 'start_setup_pending';
   const STALE_MS = 60000, SOFT_MS = 30000, HARD_MS = 95000, MAX = 1000;
   // conversation topic -> checklist item (progress.topic, design section 2.5)
-  const TOPIC_ITEM = { services: 'faq', area: 'faq', prices: 'faq', re_leads: 'faq', re_screening: 'faq', faq: 'faq', hours: 'hours', after_hours: 'hours',
+  const TOPIC_ITEM = { services: 'faq', meeting: 'faq', area: 'faq', prices: 'faq', re_leads: 'faq', re_screening: 'faq', faq: 'faq', hours: 'hours', after_hours: 'hours',
     alerts: 'alerts', on_call: 'alerts', emergency: 'alerts', calendar: 'calendar', tools: 'tools', business_phone: 'forward_calls', carrier: 'forward_calls',
     test_call: 'forward_calls', forwarding: 'forward_calls' };
   const mock = () => B.mode === 'mock';

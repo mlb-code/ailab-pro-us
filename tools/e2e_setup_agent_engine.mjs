@@ -501,7 +501,14 @@ async function generalSignup() {
     ok(tc.business.trade === 'Hair salon' && tc.booking.location_mode === 'business_site' && tc.emergency.life_safety === 'present_danger', 'the owner\'s words kept; where and the 911 mode written');
     await say(page, 'haircut, color and blowouts', () => __sa.push(__sa.turn("Here's what I understood.", [__sa.propose('services', { items: ['Haircut', 'Color', 'Blowout'] })])));
     await press(page, pendingCard + ' [data-card=confirm]');
-    ok(/When are you open\?/.test(await lastText(page)), 'no service area question for a salon');
+    // where appointments happen (2026-11-29): the owner's choice, the salon's usual one first, saved by a click (no model call)
+    const meet = await page.$$eval('#saLog .sa-chips.sa-live .chip', c => c.map(x => x.textContent));
+    ok(/Where do your appointments happen\?/.test(await lastText(page)) && meet.join('|') === 'At my business (most common)|At the customer’s address|By phone: I call the customer|By video call: I send the link',
+      'the meeting type question with its four choices [' + meet.join(' | ') + ']');
+    const calls = await page.evaluate(() => window.__saH.model.requests.length);
+    await press(page, '#saLog .sa-chips.sa-live .chip:nth-child(3)');   // By phone: the owner says otherwise
+    ok((await tenant(page)).config.booking.location_mode === 'phone' && (await page.evaluate(() => window.__saH.model.requests.length)) === calls, 'by phone saved from a click, no model call');
+    ok(/Saved: by phone\. When are you open\?/.test(await lastText(page)), 'no service area question by phone [' + (await lastText(page)).slice(0, 80) + ']');
     await say(page, 'mon to fri 9 to 6, sat 10 to 3', () => __sa.push(__sa.turn('Your hours.', [__sa.propose('hours', { days: __sa.days({ mon: ['09:00', '18:00'], tue: ['09:00', '18:00'], wed: ['09:00', '18:00'], thu: ['09:00', '18:00'], fri: ['09:00', '18:00'], sat: ['10:00', '15:00'] }) })])));
     await press(page, pendingCard + ' [data-card=confirm]');
     const ah = await page.$$eval('#saLog .sa-chips.sa-live .chip', c => c.map(x => x.textContent));
@@ -529,8 +536,8 @@ async function generalSignup() {
     ok(Array.isArray(tc.emergency.keywords) && tc.emergency.keywords.length === 0 && tc.after_hours.mode === 'book_next_day', 'saved: no urgent words, book after hours');
     const v = runtimeValidates(tc, 'setup-salon-browser');
     ok(v.ok && /^OK /m.test(v.out), 'the runtime accepts the config the chat wrote (python -m sim validate) [' + v.out.trim().slice(0, 160) + ']');
-    ok(tc.business.niche === 'general' && tc.booking.location_mode === 'business_site' && !(tc.business.service_area_zips || []).length && tc.emergency.life_safety === 'present_danger' && !tc.guard,
-      'general, at the business, no ZIP list, present danger, no call rules');
+    ok(tc.business.niche === 'general' && tc.booking.location_mode === 'phone' && !(tc.business.service_area_zips || []).length && tc.emergency.life_safety === 'present_danger' && !tc.guard,
+      'general, by phone (the owner\'s choice), no ZIP list, present danger, no call rules');
     const steps2 = (await recs(page)).filter(r => r.status === 200).pop().res.progress.steps.map(x => x.title).join('|');
     ok(!/Emergencies/.test(steps2) && /Alerts & urgent calls/.test(steps2), 'the step titles the server sends a general account [' + steps2 + ']');
     contractCheck(ALL, 'general salon');
@@ -541,8 +548,8 @@ async function generalSignup() {
     await page.waitForFunction(() => document.querySelectorAll('#saLog .bubble--in').length >= 2);
     await sleep(200);
     tc = (await tenant(page)).config;
-    ok(tc.business.niche === 'general' && (tc.guard || {}).rules && tc.guard.rules.join() === 'insurance' && tc.booking.location_mode === 'remote',
-      'insurance: moved to general, the insurance rule and "by phone or video" written before the first question');
+    ok(tc.business.niche === 'general' && (tc.guard || {}).rules && tc.guard.rules.join() === 'insurance' && tc.booking.location_mode === 'phone',
+      'insurance: moved to general, the insurance rule and "by phone" (the suggestion the owner confirms later) written before the first question');
     const vi = runtimeValidates(tc, 'setup-insurance-browser');
     ok(vi.ok, 'the runtime accepts it [' + vi.out.trim().slice(0, 120) + ']');
     contractCheck(ALL, 'general insurance');

@@ -9,7 +9,7 @@ import { BRAND, PRICEBOOK } from "./config.ts";
 import { buildModelMessages, parseTurn, type HistoryRow } from "./setup_prompt.ts";
 import { type SetupModel, SetupModelError, type Usage } from "./setup_model.ts";
 import {
-  addProv, afterHoursFor, baseHash, CARRIER_KEYS, CARRIERS, cardFor, type ConvState, currentTopic, DATA_TOPICS, emptyProv, fmtPhone,
+  addProv, afterHoursFor, baseHash, CARRIER_KEYS, CARRIERS, cardFor, MEETING_TYPES, type ConvState, currentTopic, DATA_TOPICS, emptyProv, fmtPhone,
   fromConfig, fullItemData, isTopic, type Item, itemStatusAfter, type Niche, OPTIONAL_ITEMS, provenance, redact, settingsErr, SKIPPABLE, type Snapshot,
   testState, titleFor, type Topic, TOPIC_ITEM, topicDataFromItemData, topicDone, topicFromConfig, topicsFor, topicToData, tzLabel,
 } from "./setup_rules.ts";
@@ -214,6 +214,7 @@ async function afterOnCall(c: Ctx, lead: string): Promise<boolean> {
 function generalAsk(topic: Topic): string | null {
   switch (topic) {
     case "services": return "What should the receptionist book for you?";
+    case "meeting": return "Where do your appointments happen?";
     case "area": return "Do you go to your customers? If so, which cities or ZIP codes? If they come to you, say skip.";
     case "on_call": return "Is there a number we should ring when a caller asks for a person or something is urgent?";
     case "emergency": return "Which words should count as urgent for your business, if any? Tell me yours, or say \"no urgent words\".";
@@ -256,12 +257,31 @@ function choiceOptions(c: Ctx, topic: "after_hours" | "calendar", base: Array<[s
   if (i >= 0) { const [r] = opts.splice(i, 1); opts.unshift([r[0], `${r[1]} (most common)`]); }
   return opts;
 }
+/** The meeting type options, the playbook's usual one first ("(most common)"); "remote" (phone or video) suggests phone. */
+function meetingOptions(c: Ctx): Array<[string, string]> {
+  const opts = MEETING_TYPES.map(([k, l]) => [`meeting:${k}`, l] as [string, string]);
+  const usual = c.pb?.location_mode === "remote" ? "phone" : c.pb?.location_mode;
+  const i = opts.findIndex(([id]) => id === `meeting:${usual}`);
+  if (i >= 0) { const [r] = opts.splice(i, 1); opts.unshift([r[0], `${r[1]} (most common)`]); }
+  return opts;
+}
+/** A topic's mode for this account: the playbook's, except the area of a general account, which follows where its appointments
+ *  happen (the owner's choice, booking.location_mode): asked only at the customer's address, never at the business, by
+ *  phone or by video call (the playbook's mode when nothing is chosen yet, "auto"). */
+function modeOf(c: Ctx, topic: Topic): string | undefined {
+  if (topic === "area" && c.snap.niche === "general") {
+    const m = c.snap.cfg?.booking?.location_mode;
+    if (m === "customer_site") return "ask";
+    if (["business_site", "remote", "phone", "video"].includes(m)) return "skip";
+  }
+  return c.pb ? topicPlan(c.pb, topic)?.mode : undefined;
+}
 /** The playbook's topics that do not apply (mode skip, skippable topics only) are passed without a question; tools is
  *  saved as skipped like the "No, skip this" button. Never a topic the customer is revisiting or already gave an answer for. */
 async function skipNotApplicable(c: Ctx): Promise<void> {
   for (let n = 0; n < 4 && c.pb; n++) {
     const topic = currentTopic(c.snap, c.state);
-    if (!topic || !SKIPPABLE.includes(topic) || topicPlan(c.pb, topic)?.mode !== "skip" || c.state.revisit === topic || c.state.drafts?.[topic]) return;
+    if (!topic || !SKIPPABLE.includes(topic) || modeOf(c, topic) !== "skip" || c.state.revisit === topic || c.state.drafts?.[topic]) return;
     if (topic === "tools") {
       const item = itemOf(c.snap, "tools");
       if (!item) return;
@@ -320,6 +340,7 @@ async function askNext(c: Ctx, lead = ""): Promise<void> {
       say(first(ask)); chips([]);
       break;
     case "after_hours": say(ask); choices(c, "after_hours", choiceOptions(c, "after_hours", afterHoursFor(s.niche))); break;
+    case "meeting": say(first(ask)); choices(c, "meeting", meetingOptions(c)); break;
     case "alerts":
       say(defaultAsk(c, topic));   // the e-mail on file and the texting status are server facts: today's wording
       if ((s.cfg?.notify?.email ?? [])[0]) c.quick.push({ label: "Just email", input: { type: "message", text: "just email" } });
@@ -486,6 +507,10 @@ async function confirmFlow(c: Ctx, proposalId: string, typed: boolean): Promise<
   log(c, "setup_confirmed", { topic, item: item.key, status });
   c.state.last_card = null; c.state.changing = null;
   if (c.state.revisit === topic) c.state.revisit = null;
+  // appointments at the customer's address: the area question applies again even if it was passed before
+  if (topic === "meeting" && p.data.location_mode === "customer_site" && c.state.skipped?.includes("area")) {
+    c.state.skipped = c.state.skipped.filter((t: string) => t !== "area");
+  }
   (c.state.attempts ??= {})[topic] = 0;
   await reload(c);
   if (topic === "calendar" && p.data.provider === "calendly") {
@@ -520,6 +545,13 @@ async function choose(c: Ctx, choiceId: string) {
     await reload(c);
     return true;
   };
+  if (group === "meeting" && MEETING_TYPES.some((m) => m[0] === value)) {
+    if (!await direct("meeting", { location_mode: value }, null)) return;
+    if (c.state.revisit === "meeting") c.state.revisit = null;
+    // at the customer's address: the area question applies again even if it was passed before
+    if (value === "customer_site" && c.state.skipped?.includes("area")) c.state.skipped = c.state.skipped.filter((t: string) => t !== "area");
+    return askNext(c, `Saved: ${MEETING_TYPES.find((m) => m[0] === value)![1].replace(/:.*$/, "").toLowerCase()}.`);
+  }
   if (group === "after_hours") {
     const later = onCallLater(c, { mode: value });   // before the write: "on-call not answered yet" is read from the same snapshot
     if (await direct("after_hours", { after_hours: { mode: value } }, null)) return askNext(c, later ? `Saved. ${later}` : "Saved.");

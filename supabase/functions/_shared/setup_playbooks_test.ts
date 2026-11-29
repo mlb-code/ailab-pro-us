@@ -37,7 +37,9 @@ const FAMILIES: Array<{ file: string; doc: any }> = INDEX.families.map((f: strin
 const PLAYBOOKS: any[] = FAMILIES.flatMap(({ doc }) => doc.playbooks.map((e: any) => ({ ...resolvePlaybook(doc.base, e), family: doc.family.id })));
 const GAPS = new Map<string, any>(INDEX.product_gaps.map((g: any) => [g.id, g]));
 const CLOSED_GAPS = new Map<string, any>(INDEX.closed_gaps.map((g: any) => [g.id, g]));
-const FORWARDING: Topic[] = ["business_phone", "carrier", "test_call"];   // not profession-specific: never in a playbook
+// not profession-specific: never in a playbook. "meeting" (where a general account's appointments happen, 2026-11-29) is a
+// server-written choice question whose suggested answer is the playbook's own location_mode field, not a topics entry.
+const FORWARDING: Topic[] = ["business_phone", "carrier", "test_call", "meeting"];
 const contentTopics = (niche: Niche) => topicsFor(niche).filter((t) => !FORWARDING.includes(t));
 const strings = (v: any, out: string[] = []): string[] => {
   if (typeof v === "string") out.push(v);
@@ -248,8 +250,10 @@ const LIFE_SAFETY_FAMILY: Record<string, string> = {
 const LIFE_SAFETY_OVERRIDE: Record<string, [string, string]> = {
   auto_repair: ["words", "vehicles on the road: a car smoking, a fuel smell or a car on fire is reported in the words the 911 line knows"],
 };
+// 2026-11-29: the office-or-phone professions suggest "by phone" (the owner's decision: phone appointments will be common); the
+// owner confirms or changes it in the meeting question. "remote" (phone or video, not said which) is no longer suggested.
 const LOCATION: Record<string, string> = {
-  insurance_agent: "remote", mortgage_broker: "remote", consultant: "remote", accountant_bookkeeper: "business_site",
+  insurance_agent: "phone", mortgage_broker: "phone", consultant: "phone", accountant_bookkeeper: "business_site",
   salon_barber: "business_site", auto_repair: "business_site", pet_groomer_trainer: "auto", fitness_trainer: "auto", tutor: "auto",
   photographer: "auto", event_services: "customer_site", freelancer: "auto", private_individual: "auto", multi_team: "auto", generic: "auto",
 };
@@ -270,13 +274,14 @@ Deno.test("playbooks: the account type, the 911 mode, where appointments happen 
       eq(p.location_mode, LOCATION[p.id], `${p.id}: where appointments happen`);
       // the runtime reads the service area only when the customer is visited (tenants.py visits_customer): a playbook that
       // never visits does not ask for an area, and one that always visits does not skip it
-      if (["business_site", "remote"].includes(p.location_mode)) {
+      if (["business_site", "remote", "phone", "video"].includes(p.location_mode)) {
         eq(p.topics.area.mode, "skip", `${p.id}: ${p.location_mode} never reads a service area, so the area is not asked`);
         assert(!p.extra_questions.some((x: any) => x.maps_to.topic === "area"), `${p.id}: no question lands in the unused service area`);
       }
       if (p.location_mode === "customer_site") assert(p.topics.area.mode !== "skip", `${p.id}: visits customers, so the area is asked`);
       assert(p.trade_label || p.id === "generic" || p.label, `${p.id}: a kind of business for business.trade`);
     } else eq(p.location_mode, "customer_site", `${p.id}: trades and real estate always visit (the runtime ignores the field for them)`);
+    assert(p.location_mode !== "remote", `${p.id}: suggests phone or video, not the older "remote"`);
     eq(p.call_rules, RULES[p.id] ?? [], `${p.id}: call rules`);
     eq(new Set(p.call_rules).size, p.call_rules.length, `${p.id}: no repeated rule`);
   }

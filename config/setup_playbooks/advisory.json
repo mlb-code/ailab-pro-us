@@ -370,7 +370,7 @@
         "licensed_states"
       ],
       "life_safety": "present_danger",
-      "location_mode": "remote",
+      "location_mode": "phone",
       "call_rules": [
         "insurance"
       ],
@@ -588,7 +588,7 @@
         "licensed_states"
       ],
       "life_safety": "present_danger",
-      "location_mode": "remote",
+      "location_mode": "phone",
       "call_rules": [
         "lending"
       ]
@@ -779,7 +779,7 @@
         "intake_questions"
       ],
       "life_safety": "present_danger",
-      "location_mode": "remote",
+      "location_mode": "phone",
       "call_rules": [],
       "fit": "ready"
     },

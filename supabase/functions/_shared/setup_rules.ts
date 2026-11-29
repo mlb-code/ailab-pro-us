@@ -41,6 +41,17 @@ export const CARRIERS: Array<[string, string]> = [["verizon", "Verizon"], ["att"
   ["ringcentral", "RingCentral"], ["googlevoice", "Google Voice"], ["nextiva", "Nextiva"], ["grasshopper", "Grasshopper"], ["ooma", "Ooma Office"],
   ["dialpad", "Dialpad"], ["zoom", "Zoom Phone"], ["vonage", "Vonage Business"], ["other", "Other / not sure"]];
 export const CARRIER_KEYS = CARRIERS.map((c) => c[0]);
+/** Where a general account's appointments happen, the owner's choice (booking.location_mode; the same words as portal-b.js
+ *  MEETING_TYPES). "remote" (phone or video, not said which) and "auto" stay valid in the config but are never offered. */
+export const MEETING_TYPES: Array<[string, string]> = [["customer_site", "At the customer’s address"], ["business_site", "At my business"],
+  ["phone", "By phone: I call the customer"], ["video", "By video call: I send the link"]];
+/** What each meeting type means for the caller (the card note). */
+export const MEETING_NOTES: Record<string, string> = {
+  customer_site: "Callers are asked for their address and ZIP code.",
+  business_site: "Callers are never asked for an address.",
+  phone: "Callers are never asked for an address. The receptionist confirms the number you’ll call and tells them you’ll call at the booked time.",
+  video: "Callers are never asked for an address. The receptionist tells them you’ll send the video call link.",
+};
 /** Same sentence as portal-b.js FAIR_HOUSING (the receptionist tab). */
 export const FAIR_HOUSING = "We never ask about race or color, religion, national origin, sex, family status, disability or source of income, or why someone is moving, and the assistant never steers callers toward or away from an area (fair housing).";
 export const DEFAULT_DAILY_SUMMARY = "19:00";
@@ -50,26 +61,26 @@ const CALENDLY_RX = /^https:\/\/calendly\.com\/[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)?
 const EMAIL_RX = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 // ------------------------------------------------------------------ topics
-export type Topic = "services" | "area" | "prices" | "re_leads" | "re_screening" | "faq" | "hours" | "after_hours" | "alerts" | "on_call"
+export type Topic = "services" | "meeting" | "area" | "prices" | "re_leads" | "re_screening" | "faq" | "hours" | "after_hours" | "alerts" | "on_call"
   | "emergency" | "calendar" | "tools" | "business_phone" | "carrier" | "test_call";
-export const DATA_TOPICS: Topic[] = ["services", "area", "prices", "re_leads", "re_screening", "faq", "hours", "after_hours", "alerts", "on_call",
+export const DATA_TOPICS: Topic[] = ["services", "meeting", "area", "prices", "re_leads", "re_screening", "faq", "hours", "after_hours", "alerts", "on_call",
   "emergency", "calendar", "tools", "business_phone"];
 export const ALL_TOPICS: Topic[] = [...DATA_TOPICS, "carrier", "test_call"];
 export const SKIPPABLE: Topic[] = ["area", "on_call", "tools"];
 export const TOPIC_ITEM: Record<Topic, ItemKey> = {
-  services: "faq", area: "faq", prices: "faq", re_leads: "faq", re_screening: "faq", faq: "faq", hours: "hours", after_hours: "hours",
+  services: "faq", meeting: "faq", area: "faq", prices: "faq", re_leads: "faq", re_screening: "faq", faq: "faq", hours: "hours", after_hours: "hours",
   alerts: "alerts", on_call: "alerts", emergency: "alerts", calendar: "calendar", tools: "tools", business_phone: "forward_calls",
   carrier: "forward_calls", test_call: "forward_calls",
 };
 /** The item data keys each topic owns (what a confirm of that topic changes). */
 export const TOPIC_KEYS: Record<Topic, string[]> = {
-  services: ["services"], area: ["service_area"], prices: ["price_on_phone", "fixed_prices"], re_leads: ["re_lead_types"], re_screening: ["re_qualify"],
+  services: ["services"], meeting: ["location_mode"], area: ["service_area"], prices: ["price_on_phone", "fixed_prices"], re_leads: ["re_lead_types"], re_screening: ["re_qualify"],
   faq: ["faq"], hours: ["hours", "timezone"], after_hours: ["after_hours"], alerts: ["notify"], on_call: ["on_call_number"], emergency: ["emergency"],
   calendar: ["booking_mode", "provider", "booking_link"], tools: ["zapier_webhook_url", "skipped"], business_phone: ["business_phone"], carrier: ["carrier"],
   test_call: [],
 };
 export const TITLES: Record<Topic, string> = {
-  services: "Services you book", area: "Where you work", prices: "Prices it may say", re_leads: "Leads that call you", re_screening: "Questions for every caller",
+  services: "Services you book", meeting: "Where appointments happen", area: "Where you work", prices: "Prices it may say", re_leads: "Leads that call you", re_screening: "Questions for every caller",
   faq: "Questions & answers", hours: "Business hours", after_hours: "After hours", alerts: "Lead alerts", on_call: "On-call number", emergency: "Emergency words",
   calendar: "Your calendar", tools: "Other tools", business_phone: "Your business number", carrier: "Your phone provider", test_call: "Test call",
 };
@@ -78,8 +89,9 @@ const ORDER: Record<Niche, Topic[]> = {
     "business_phone", "carrier", "test_call"],
   real_estate: ["services", "re_leads", "area", "re_screening", "hours", "after_hours", "faq", "alerts", "on_call", "emergency", "calendar", "tools",
     "business_phone", "carrier", "test_call"],
-  // a general account has the home-services checklist (the same steps and keys); the playbook skips what does not apply
-  general: ["services", "area", "hours", "after_hours", "prices", "faq", "alerts", "on_call", "emergency", "calendar", "tools",
+  // a general account has the home-services checklist (the same steps and keys); the playbook skips what does not apply.
+  // "meeting" (2026-11-29): where its appointments happen is the owner's choice (booking.location_mode), asked after the services
+  general: ["services", "meeting", "area", "hours", "after_hours", "prices", "faq", "alerts", "on_call", "emergency", "calendar", "tools",
     "business_phone", "carrier", "test_call"],
 };
 export const topicsFor = (niche: Niche): Topic[] => ORDER[niche] ?? ORDER.home_services;
@@ -353,6 +365,10 @@ export function topicToData(topic: Topic, td: Json, s: Snapshot): Converted {
       if (!DAYS.some((d) => Array.isArray(hours[d]))) return fail("Hours: at least one open day.");
       return { ok: true, patch: { hours, timezone: s.timezone } };
     }
+    case "meeting": {
+      if (!MEETING_TYPES.some((m) => m[0] === td.mode)) return fail("invalid_setting:booking.location_mode (customer_site, business_site, phone or video)");
+      return { ok: true, patch: { location_mode: td.mode } };
+    }
     case "after_hours": {
       if (!AFTER_HOURS.some((a) => a[0] === td.mode)) return fail("invalid_setting:after_hours.mode");
       return { ok: true, patch: { after_hours: { mode: td.mode } } };
@@ -424,6 +440,7 @@ export function topicFromConfig(topic: Topic, s: Snapshot): Json | null {
   const d = fromConfig(TOPIC_ITEM[topic], s.cfg, it?.data ?? {}, s.niche);
   switch (topic) {
     case "services": return Array.isArray(d.services) && d.services.length ? { items: d.services } : null;
+    case "meeting": { const m = get(s.cfg, "booking.location_mode") ?? d.location_mode; return MEETING_TYPES.some((x) => x[0] === m) ? { mode: m } : null; }
     case "area": return d.service_area ? { text: d.service_area } : null;
     case "prices": return d.price_on_phone === "no" ? { mention: false, items: [] }
       : d.price_on_phone === "fixed" ? { mention: true, items: parsePrices(d.fixed_prices) } : null;
@@ -613,6 +630,9 @@ export function cardFor(topic: Topic, patch: Record<string, Json>, s: Snapshot, 
   let fields: Field[] = [], n = note;
   switch (topic) {
     case "services": fields = [f("services", "Services", "list", patch.services, patch.services.join(" · "))]; break;
+    case "meeting": fields = [f("location_mode", "Appointments", "choice", patch.location_mode, label(MEETING_TYPES, patch.location_mode))];
+      n = n ?? MEETING_NOTES[patch.location_mode];
+      break;
     case "area": {
       const a = parseArea(patch.service_area);
       fields = [f("service_area", "Area", "text", patch.service_area, [a.places.join(", "), a.zips.length ? "ZIPs " + a.zips.join(", ") : ""].filter(Boolean).join(" · "))];
