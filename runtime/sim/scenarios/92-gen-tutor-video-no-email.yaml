@@ -1,0 +1,17 @@
+description: General account, video appointments. The caller prefers not to give an e-mail address -> the appointment is booked without it and the confirmation still says the business will send the link.
+tenant: demo-tutor
+channel: voice
+turns:
+  - say: "I'd like to book a trial lesson"
+    expect: {reply_matches: ["[Ww]hich works better"], tools: [get_availability]}
+  - say: "The second one"
+    expect: {reply_matches: ["[Ww]hat name"]}
+  - say: "I'm Ben Ortiz"
+    expect: {reply_matches: ["[Ww]hat e-mail address"]}
+  - say: "I'd rather not give one"
+    expect: {reply_matches: ["all set", "send you the video call link"], tools: [book_slot]}
+expect:
+  outcome: booked
+  bookings: 1
+  booking_fields: {address: "^Video call$"}
+  actions: [booking]

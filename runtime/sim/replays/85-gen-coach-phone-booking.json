@@ -1,128 +1,5 @@
 {
- "93a370b13bb0ee6204d3e063": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known: (713) 555-0123.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: Hi, I'd like to book an intro call",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "id": "toolu_mock_001",
-     "input": {
-      "date_from": null,
-      "job_type": "Intro call"
-     },
-     "name": "get_availability",
-     "type": "tool_use"
-    }
-   ],
-   "stop_reason": "tool_use",
-   "usage": {
-    "input_tokens": 1125,
-    "output_tokens": 32
-   }
-  }
- },
- "ab0c2d31c5965ded44cb8189": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"call_number\": \"(713) 555-0123\", \"label\": \"Monday Oct 12, 1 PM to 5 PM\", \"note\": \"Say the business will call them at call_number at that time.\", \"ok\": true}",
-      "tool_use_id": "toolu_mock_009",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "You're all set for Monday Oct 12, 1 PM to 5 PM. Summit Business Coaching will call you at (713) 555-0123 then.",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1709,
-    "output_tokens": 35
-   }
-  }
- },
- "b516e620208df7aa924f6bb3": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known: (713) 555-0123.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: The first one works",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Great. What name should I put the appointment under?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1373,
-    "output_tokens": 20
-   }
-  }
- },
- "cdc2f6348435eb90ee2513a1": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12, 1 PM to 5 PM\", \"slot_id\": \"2026-10-12T13:00-17:00\"}, {\"label\": \"Tuesday Oct 13, 9 AM to 12 PM\", \"slot_id\": \"2026-10-13T09:00-12:00\"}, {\"label\": \"Tuesday Oct 13, 1 PM to 5 PM\", \"slot_id\": \"2026-10-13T13:00-17:00\"}]}",
-      "tool_use_id": "toolu_mock_001",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "I have Monday Oct 12, 1 PM to 5 PM or Tuesday Oct 13, 9 AM to 12 PM. Which works better?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1265,
-    "output_tokens": 29
-   }
-  }
- },
- "e073e6f77018775fc03a8001": {
+ "2167f16b2d2dfac123f01208": {
   "request": {
    "last_message": {
     "content": [
@@ -148,7 +25,7 @@
       "name": "Dana Wu",
       "notes": "Hi, I'd like to book an intro call",
       "phone": null,
-      "slot_id": "2026-10-12T13:00-17:00",
+      "slot_id": "2026-10-12T11:00-12:00",
       "urgency": "normal"
      },
      "name": "book_slot",
@@ -157,12 +34,136 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1571,
+    "input_tokens": 1706,
     "output_tokens": 60
    }
   }
  },
- "f604aac992bbd9da0e12b780": {
+ "7aa412e68d5c04c1c68e263b": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"note\": \"Exact start times: say them as written, never as a range. Other times may be free: if the customer asks for another day or time of day, call get_availability again with date_from and time.\", \"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12 at 11 AM\", \"slot_id\": \"2026-10-12T11:00-12:00\"}, {\"label\": \"Monday Oct 12 at 1 PM\", \"slot_id\": \"2026-10-12T13:00-14:00\"}, {\"label\": \"Tuesday Oct 13 at 9 AM\", \"slot_id\": \"2026-10-13T09:00-10:00\"}]}",
+      "tool_use_id": "toolu_mock_001",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "I have Monday Oct 12 at 11 AM or Monday Oct 12 at 1 PM. Which works better?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1404,
+    "output_tokens": 26
+   }
+  }
+ },
+ "8bc835eb309df27ffbc2e900": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"call_number\": \"(713) 555-0123\", \"label\": \"Monday Oct 12 at 11 AM\", \"note\": \"Say the business will call them at call_number at that time.\", \"ok\": true}",
+      "tool_use_id": "toolu_mock_009",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "You're all set for Monday Oct 12 at 11 AM. Summit Business Coaching will call you at (713) 555-0123 then.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1843,
+    "output_tokens": 33
+   }
+  }
+ },
+ "a2f720ce62453e29ae64c0d8": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known: (713) 555-0123.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: The first one works",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Great. What name should I put the appointment under?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1508,
+    "output_tokens": 20
+   }
+  }
+ },
+ "d71e86c71ff8325bbba25e83": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known: (713) 555-0123.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: Hi, I'd like to book an intro call",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "id": "toolu_mock_001",
+     "input": {
+      "date_from": null,
+      "job_type": "Intro call",
+      "time": null
+     },
+     "name": "get_availability",
+     "type": "tool_use"
+    }
+   ],
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 1214,
+    "output_tokens": 36
+   }
+  }
+ },
+ "dd28911deeb5bb8efe943119": {
   "request": {
    "last_message": {
     "content": [
@@ -188,7 +189,7 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1471,
+    "input_tokens": 1606,
     "output_tokens": 20
    }
   }

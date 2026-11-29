@@ -134,6 +134,14 @@
           ],
           "title": "Location Mode",
           "type": "string"
+        },
+        "slot_minutes": {
+          "default": 60,
+          "description": "General accounts with appointments at the business, by phone or by video: length of one appointment in minutes (exact start times are offered)",
+          "maximum": 240,
+          "minimum": 15,
+          "title": "Slot Minutes",
+          "type": "integer"
         }
       },
       "required": [

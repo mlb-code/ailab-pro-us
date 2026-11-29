@@ -143,6 +143,12 @@ class Booking(_Strict):
                                     "is asked; business_site / remote (phone or video) / phone (the business calls the "
                                     "customer) / video (the business sends a link) = never; auto = customer_site only "
                                     "when a service area is set")
+    # 2026-11-29 (owner decision after the live test: a salon caller was offered "9 AM to 12 PM" for a haircut). A general
+    # account whose appointments are at the business, by phone or by video (location_mode business_site / phone / video /
+    # remote; see `exact_times`) is offered and booked an exact start time, not an arrival window: every `windows` entry,
+    # clipped to the opening hours, is cut into appointments of this many minutes. Not used by any other account.
+    slot_minutes: int = Field(default=60, ge=15, le=240, description="General accounts with appointments at the business, "
+                              "by phone or by video: length of one appointment in minutes (exact start times are offered)")
 
     @model_validator(mode="after")
     def _windows(self) -> "Booking":
@@ -451,6 +457,17 @@ def meeting_kind(cfg: "TenantConfig") -> Literal["phone", "video"] | None:
         return None
     mode = cfg.booking.location_mode
     return mode if mode in ("phone", "video") else None
+
+
+EXACT_TIME_MODES = ("business_site", "phone", "video", "remote")
+
+
+def exact_times(cfg: "TenantConfig") -> bool:
+    """Whether callers are offered an exact start time ("Wednesday at 10 AM") instead of an arrival window: a general
+    account whose appointments happen at the business, by phone or by video (the owner chose it in `location_mode`).
+    Arrival windows stay for trades and real estate, for `customer_site` (someone drives to the customer) and for `auto`
+    (nothing chosen: exactly as before)."""
+    return cfg.business.niche == "general" and cfg.booking.location_mode in EXACT_TIME_MODES
 
 
 def sms_business_name(tenant: "TenantRecord | TenantConfig") -> str:

@@ -102,8 +102,16 @@ def test_phone_prompt_confirms_the_number_and_never_asks_for_a_location(channel)
 def test_video_prompt_says_the_business_sends_the_link(channel):
     p = brain.system_prompt(cfg_of("demo-tutor"), channel)
     assert "Appointments are video calls: Bright Path Tutoring sends the customer the link before the booked time." in p
-    assert "say Bright Path Tutoring will send them the video call link before the appointment" in p
-    assert "read back" not in p and "should call" not in p
+    # owner decision 2026-11-29: the e-mail address the link goes to is asked and read back; a caller may decline
+    assert ("ask for the e-mail address Bright Path Tutoring should send the video call link to and read it back to check it "
+            "(if they prefer not to give one, go on without it)") in p
+    assert "say Bright Path Tutoring will send the video call link (to that e-mail address, if they gave one) before the appointment" in p
+    assert "should call" not in p and not LOCATION_WORDS.search(p.replace("Never ask the caller for a ZIP code or an address.", "")
+                                                                .replace("e-mail address", "e-mail").replace("name, address, email", "")
+                                                                .replace("(no name, no address)", ""))
+    book = next(t for t in brain.tools(cfg_of("demo-tutor"), channel) if t["name"] == "book_slot")
+    assert "email" in book["input_schema"]["properties"] and "email" in book["input_schema"]["required"]
+    assert "email" not in json.dumps(next(t for t in brain.tools(cfg_of("demo-coach"), channel) if t["name"] == "book_slot"))
 
 
 @pytest.mark.parametrize("mode", ["remote", "business_site", "customer_site", "auto"])

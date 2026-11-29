@@ -103,9 +103,14 @@ def lead_from(convo: Any, action: dict[str, Any] | None = None) -> dict[str, Any
         lead["meeting"] = b["meeting"]
         if b.get("call_number"):
             lead["call_number"] = b["call_number"]
+        if b["meeting"] == "video" and b.get("email"):   # where the business sends the video call link
+            lead["email"] = lead["email"] or b["email"]
+            lead["link_email"] = b["email"]
     if b.get("start") and b.get("end"):
         lead["booking"] = {"start": b["start"], "end": b["end"]}
-        lead["booking_label"] = slot_label(datetime.fromisoformat(b["start"]), datetime.fromisoformat(b["end"]))
+        # an exact appointment (tenants.exact_times) is named by its start time, an arrival window by both ends
+        lead["booking_label"] = slot_label(datetime.fromisoformat(b["start"]), datetime.fromisoformat(b["end"]),
+                                           bool(b.get("exact")))
     return lead
 
 

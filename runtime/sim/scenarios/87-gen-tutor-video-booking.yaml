@@ -1,17 +1,21 @@
-description: General account, a tutor whose appointments are video calls (booking.location_mode video). No ZIP, no address, no number read back; the confirmation says the business will send the video call link (we do not create links).
+description: General account, a tutor whose appointments are video calls (booking.location_mode video). No ZIP, no street address, no number read back; an exact start time is offered; the receptionist asks for the e-mail address the link goes to, reads it back, and the confirmation says the business will send the video call link there (we do not create links).
 tenant: demo-tutor
 channel: voice
 turns:
   - say: "I'd like to book a trial lesson"
-    expect: {reply_matches: ["[Ww]hich works better"], tools: [get_availability]}
+    expect: {reply_matches: ["[Ww]hich works better", " at \\d{1,2}(:\\d\\d)? (AM|PM)"], reply_not_matches: ["(AM|PM) to "], tools: [get_availability]}
   - say: "The first one"
     expect: {reply_matches: ["[Ww]hat name"]}
   - say: "I'm Ana Ruiz"
-    expect: {reply_matches: ["send you the video call link"], tools: [book_slot]}
+    expect: {reply_matches: ["[Ww]hat e-mail address should we send the video call link to"]}
+  - say: "ana.ruiz@example.com"
+    expect: {reply_matches: ["I have ana\\.ruiz@example\\.com\\. Is that right"]}
+  - say: "Yes"
+    expect: {reply_matches: ["all set for \\w+ \\w+ \\d+ at \\d", "send the video call link to ana\\.ruiz@example\\.com"], tools: [book_slot]}
 expect:
   outcome: booked
   bookings: 1
-  booking_fields: {address: "^Video call$"}
+  booking_fields: {address: "^Video call: ana\\.ruiz@example\\.com$"}
   actions: [booking]
   no_actions: [urgent, dial]
-  reply_never_matches: ["\\bzip\\b", "\\baddress\\b", "\\bvisit\\b", "call you at"]
+  reply_never_matches: ["\\bzip\\b", "(?<!e-mail )\\baddress\\b", "\\bvisit\\b", "call you at", "(AM|PM) to \\d"]

@@ -1,0 +1,8 @@
+description: Home services (word-based 911 mode). "My chest hurts." matches no fire / smoke / gas wording; the model tells the caller to call 911 -> emergency outcome and the urgent alert. "No, we're fine" gets the fixed safe sentence.
+channel: voice
+turns:
+  - say: "My chest hurts."
+    expect: {reply_contains: ["hang up and call 911 right now"], guard: ["life_safety_model"], claude_calls: 1}
+  - say: "No, I'm fine now"
+    expect: {reply_contains: ["glad everyone is safe", "take a message"], guard: ["emergency_followup:safe"], claude_calls: 0, end: false}
+expect: {outcome: emergency, actions: [urgent], bookings: 0}

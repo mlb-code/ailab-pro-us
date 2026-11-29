@@ -9,7 +9,7 @@ turns:
   - say: "My name is Dana Wu"
     expect: {reply_matches: ["call you at \\(713\\) 555-0123"]}
   - say: "Yes, that's the best number"
-    expect: {reply_matches: ["will call you at \\(713\\) 555-0123"], tools: [book_slot]}
+    expect: {reply_matches: ["all set for \\w+ \\w+ \\d+ at \\d{1,2}(:\\d\\d)? (AM|PM)\\.", "will call you at \\(713\\) 555-0123"], reply_not_matches: ["(AM|PM) to "], tools: [book_slot]}
 expect:
   outcome: booked
   bookings: 1

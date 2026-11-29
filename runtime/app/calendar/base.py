@@ -11,6 +11,10 @@ conversation engine already uses:
 The booking rules live here, once, so every provider enforces them the same way:
 - slots are the tenant's arrival windows (`booking.windows`) on open days, in the tenant's
   timezone, at least `lead_time_hours` ahead and at most `days_ahead` days out;
+- exact times (`tenants.exact_times`: a general account with appointments at the business, by phone or
+  by video): each window, clipped to the hours, is cut into appointments of `booking.slot_minutes`; a
+  slot is one start time ("Wednesday Dec 2 at 10 AM"), free while nothing of ours and no event of the
+  owner overlaps it (one appointment per time; `max_per_window` is the arrival-window rule);
 - a slot lies inside BOTH an arrival window and that day's opening hours (`hours`): a window
   that only partly overlaps the hours is clipped to them (dropped when less than
   `MIN_CLIPPED_SLOT` remains), a window outside the hours and a closed day offer nothing;
@@ -43,7 +47,7 @@ from zoneinfo import ZoneInfo
 
 from ..store import StateStore, Store, StoreError
 from ..guard import us_display
-from ..tenants import DAYS, TenantConfig, meeting_kind, visits_customer
+from ..tenants import DAYS, TenantConfig, exact_times, meeting_kind, visits_customer
 
 log = logging.getLogger("rt.calendar")
 
@@ -76,6 +80,7 @@ class Window:
     start: datetime
     end: datetime
     window_id: str = ""  # the configured window this slot comes from (== slot_id unless clipped to the hours)
+    exact: bool = False  # an exact start time (tenants.exact_times), not an arrival window
 
     @property
     def local_day(self) -> str:
@@ -98,8 +103,24 @@ def ampm(dt: datetime) -> str:
     return f"{h}{'' if dt.minute == 0 else f':{dt.minute:02d}'} {'AM' if dt.hour < 12 else 'PM'}"
 
 
-def label(start: datetime, end: datetime) -> str:
+def label(start: datetime, end: datetime, exact: bool = False) -> str:
+    """What a slot is called, to the caller and in every confirmation: an arrival window ("Wednesday Dec 2, 9 AM to
+    12 PM") or, for an exact appointment, its start time ("Wednesday Dec 2 at 10 AM")."""
+    if exact:
+        return f"{start:%A %b} {start.day} at {ampm(start)}"
     return f"{start:%A %b} {start.day}, {ampm(start)} to {ampm(end)}"
+
+
+def is_exact_slot(cfg: TenantConfig | None, start: datetime, end: datetime) -> bool:
+    """Whether a booking with these times was made as an exact appointment: the account uses exact times and the booking
+    is one appointment long. A booking made as an arrival window before the owner chose keeps its window wording."""
+    return (cfg is not None and exact_times(cfg)
+            and end - start == timedelta(minutes=cfg.booking.slot_minutes))
+
+
+def label_for(cfg: TenantConfig | None, start: datetime, end: datetime) -> str:
+    """`label` for a stored booking (the tenant's local times)."""
+    return label(start, end, is_exact_slot(cfg, start, end))
 
 
 def phone_hash(phone: str) -> str:
@@ -119,12 +140,28 @@ def day_windows(cfg: TenantConfig, day: date) -> list[Window]:
     opens = datetime.combine(day, time.fromisoformat(span[0]), tz)
     closes = datetime.combine(day, time.fromisoformat(span[1]), tz)
     out: list[Window] = []
+    exact = exact_times(cfg)
+    step = timedelta(minutes=cfg.booking.slot_minutes)
     for w_start, w_end in cfg.booking.windows:
         ws = datetime.combine(day, time.fromisoformat(w_start), tz)
         we = datetime.combine(day, time.fromisoformat(w_end), tz)
         start, end = max(ws, opens), min(we, closes)
         if end <= start:
             continue  # the window lies outside the opening hours of this day
+        if exact:
+            # exact appointments: the part of the window inside the hours, cut into `slot_minutes` appointments from its
+            # start; what is left at the end (shorter than one appointment) is not offered
+            window_id = f"{day.isoformat()}T{w_start}-{w_end}"
+            # wall-clock arithmetic (naive), so the times a caller hears stay on the clock across a DST change
+            t = start.replace(tzinfo=None)
+            last = end.replace(tzinfo=None)
+            while t + step <= last:
+                s, e = t.replace(tzinfo=tz), (t + step).replace(tzinfo=tz)
+                slot_id = f"{day.isoformat()}T{s:%H:%M}-{e:%H:%M}"
+                if all(w.slot_id != slot_id for w in out):  # two overlapping windows name the same time once
+                    out.append(Window(slot_id, s, e, window_id, True))
+                t += step
+            continue
         clipped = (start, end) != (ws, we)
         if clipped and end - start < MIN_CLIPPED_SLOT:
             continue
@@ -159,6 +196,53 @@ def has_bookable_window(cfg: TenantConfig) -> bool:
 
 def _overlaps(a0: datetime, a1: datetime, b0: datetime, b1: datetime) -> bool:
     return a0 < b1 and b0 < a1
+
+
+def _ledger_overlaps(row: dict[str, Any], w: Window) -> bool:
+    """Whether one of our bookings (a ledger row) overlaps a slot."""
+    try:
+        return _overlaps(w.start, w.end, datetime.fromisoformat(row["start"]), datetime.fromisoformat(row["end"]))
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
+EXACT_FETCH = 400   # how many exact slots the engine reads before choosing which to offer (a week of 15-minute slots)
+
+
+def pick_exact(slots: list[dict[str, Any]], prefer: time | None = None, limit: int = 3) -> list[dict[str, Any]]:
+    """Which exact start times to offer out of every free one (chronological `slots`).
+
+    The first few free times would all be the same morning ("9, 10 or 11 on Wednesday"), which leaves a caller who
+    wants the afternoon or another day with nothing. So, with no time asked for: the first free time before noon and
+    the first one from noon on, day by day, until `limit` (e.g. Wednesday 10 AM, Wednesday 1 PM, Thursday 9 AM).
+    With a time asked for (`prefer`, "is 3 PM possible?"): on the first day that has anything, that time if it is
+    free and the free time nearest to it, then the nearest one on the next day."""
+    if not slots:
+        return []
+    days: dict[str, list[dict[str, Any]]] = {}
+    for s in slots:
+        days.setdefault(s["slot_id"][:10], []).append(s)
+
+    def minutes(s: dict[str, Any]) -> int:
+        d = datetime.fromisoformat(s["start"])
+        return d.hour * 60 + d.minute
+
+    out: list[dict[str, Any]] = []
+    if prefer is not None:
+        want = prefer.hour * 60 + prefer.minute
+        for i, day in enumerate(days.values()):
+            near = sorted(day, key=lambda s: (abs(minutes(s) - want), minutes(s)))
+            out += near[:max(1, limit - 1)] if i == 0 else near[:1]
+            if len(out) >= limit:
+                break
+        return out[:limit]
+    for day in days.values():
+        am = next((s for s in day if minutes(s) < 12 * 60), None)
+        pm = next((s for s in day if minutes(s) >= 12 * 60), None)
+        out += [s for s in (am, pm) if s]
+        if len(out) >= limit:
+            break
+    return out[:limit]
 
 
 class CalendarProvider(ABC):
@@ -256,8 +340,24 @@ class CalendarProvider(ABC):
         earliest = now + timedelta(hours=cfg.booking.lead_time_hours) - hold
         out: list[dict[str, Any]] = []
         for w in windows:
-            taken = sum(1 for r in ours if r["slot_id"] in (w.slot_id, w.window_id))
             foreign = [b for b in info.busy if _overlaps(w.start, w.end, b[0], b[1])]
+            if w.exact:
+                # an exact appointment: free only while nothing overlaps it. An event of the owner blocks the time; so
+                # does an appointment we booked. Bookings made as arrival windows before the owner chose exact times
+                # keep their own rule (the window is full after `max_per_window`).
+                mine = [r for r in ours if _ledger_overlaps(r, w)]
+                if foreign or any(r.get("exact") for r in mine) or len(mine) >= cfg.booking.max_per_window:
+                    continue
+                if info.open_starts is not None and w.start not in info.open_starts:
+                    continue
+                out.append({"slot_id": w.slot_id, "start": w.start.isoformat(), "end": w.end.isoformat(),
+                            "label": label(w.start, w.end, True), "exact": True,
+                            **({"provider_start": w.start.isoformat()} if info.open_starts is not None else {})})
+                if len(out) >= limit:
+                    break
+                continue
+            # exact appointments booked while the account used exact times count against the window they fall in
+            taken = sum(1 for r in ours if r["slot_id"] in (w.slot_id, w.window_id) or (r.get("exact") and _ledger_overlaps(r, w)))
             if any(b[0] <= w.start and b[1] >= w.end for b in foreign):
                 continue  # the owner blocked the whole window
             if taken + len(foreign) >= cfg.booking.max_per_window:
@@ -303,7 +403,8 @@ class CalendarProvider(ABC):
             log.warning("calendar %s booking failed: %s", self.name, str(exc)[:120])
             return {"ok": False, "reason": "calendar_unavailable"}
         rows.append({"event_id": event_id, "slot_id": slot_id, "local_day": slot_id[:10], "phone": who,
-                     "start": slot["start"], "end": slot["end"], "status": "booked"})
+                     "start": slot["start"], "end": slot["end"], "status": "booked",
+                     **({"exact": True} if slot.get("exact") else {})})
         self._save_ledger(tenant_id, rows, now)
         log.info("calendar %s booked slot %s (tenant %s)", self.name, slot_id, tenant_id[:8])
         return {"ok": True, "event_id": event_id, "start": slot["start"], "end": slot["end"],
@@ -393,12 +494,14 @@ def event_text(details: dict[str, Any], cfg: Any = None) -> tuple[str, str]:
         head = [f"Phone call: call {name} at {us_display(call) or '-'} at the booked time.", ""]
     elif meeting == "video":
         summary = f"{'URGENT: ' if urgent else ''}Video call: {job}: {name}"
-        head = ["Video call: send the customer the video call link before the booked time.", ""]
+        head = [f"Video call: send the video call link to {details['email']} before the booked time." if details.get("email")
+                else "Video call: send the customer the video call link before the booked time.", ""]
     lines = [
         *head,
         f"Customer: {name}",
         f"Phone: {details.get('phone') or '-'}",
         *([f"Number to call: {call}"] if meeting == "phone" and call and call != details.get("phone") else []),
+        *([f"E-mail: {details['email']}"] if meeting == "video" and details.get("email") else []),
         *([f"Alternate phone: {details['alt_phone']}"] if details.get("alt_phone") and meeting != "phone" else []),
         *([f"Address: {details.get('address') or '-'}"] if not general or visits_customer(cfg) else []),
         f"{'Service' if general else 'Job type'}: {job}",

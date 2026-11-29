@@ -1,14 +1,14 @@
 {
- "35bd2d5774d34c73e1be77c8": {
+ "1743c888aa0df7ee36169248": {
   "request": {
    "last_message": {
     "content": [
      {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:02 AM. The business is open now. The customer's phone number is already known.",
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
       "type": "text"
      },
      {
-      "text": "Customer: I'm Ana Ruiz",
+      "text": "Customer: I'd like to book a trial lesson",
       "type": "text"
      }
     ],
@@ -19,83 +19,24 @@
   "response": {
    "content": [
     {
-     "id": "toolu_mock_007",
+     "id": "toolu_mock_001",
      "input": {
+      "date_from": null,
       "job_type": "Trial lesson",
-      "name": "Ana Ruiz",
-      "notes": "I'd like to book a trial lesson",
-      "phone": null,
-      "slot_id": "2026-10-12T13:00-17:00",
-      "urgency": "normal"
+      "time": null
      },
-     "name": "book_slot",
+     "name": "get_availability",
      "type": "tool_use"
     }
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1423,
-    "output_tokens": 60
-   }
-  }
- },
- "43a1edbef5b26f486b4f970e": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"label\": \"Monday Oct 12, 1 PM to 5 PM\", \"note\": \"Say the business will send them the video call link before the appointment.\", \"ok\": true}",
-      "tool_use_id": "toolu_mock_007",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "You're all set for Monday Oct 12, 1 PM to 5 PM. Bright Path Tutoring will send you the video call link before then.",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1556,
+    "input_tokens": 1214,
     "output_tokens": 36
    }
   }
  },
- "4e6b433d482edb3c73b46727": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12, 1 PM to 5 PM\", \"slot_id\": \"2026-10-12T13:00-17:00\"}, {\"label\": \"Tuesday Oct 13, 9 AM to 12 PM\", \"slot_id\": \"2026-10-13T09:00-12:00\"}, {\"label\": \"Tuesday Oct 13, 1 PM to 5 PM\", \"slot_id\": \"2026-10-13T13:00-17:00\"}]}",
-      "tool_use_id": "toolu_mock_001",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "I have Monday Oct 12, 1 PM to 5 PM or Tuesday Oct 13, 9 AM to 12 PM. Which works better?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1229,
-    "output_tokens": 29
-   }
-  }
- },
- "69f3aa58b8e6263f41645fd4": {
+ "1d54732125a18a34ccc6a299": {
   "request": {
    "last_message": {
     "content": [
@@ -121,21 +62,21 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1331,
+    "input_tokens": 1503,
     "output_tokens": 20
    }
   }
  },
- "84018875e3feb109ce728820": {
+ "2333a96c2851ea84cf678b43": {
   "request": {
    "last_message": {
     "content": [
      {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:03 AM. The business is open now. The customer's phone number is already known.",
       "type": "text"
      },
      {
-      "text": "Customer: I'd like to book a trial lesson",
+      "text": "Customer: ana.ruiz@example.com",
       "type": "text"
      }
     ],
@@ -146,19 +87,142 @@
   "response": {
    "content": [
     {
-     "id": "toolu_mock_001",
-     "input": {
-      "date_from": null,
-      "job_type": "Trial lesson"
+     "text": "I have ana.ruiz@example.com. Is that right?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1694,
+    "output_tokens": 18
+   }
+  }
+ },
+ "63f183ba3b9e3cab543b43b6": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:02 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
      },
-     "name": "get_availability",
+     {
+      "text": "Customer: I'm Ana Ruiz",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Thanks, Ana. What e-mail address should we send the video call link to?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1595,
+    "output_tokens": 25
+   }
+  }
+ },
+ "6eaa1bc6d39ecb2783fa1020": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"email\": \"ana.ruiz@example.com\", \"label\": \"Monday Oct 12 at 11 AM\", \"note\": \"Say the business will send the video call link to that e-mail address before the appointment.\", \"ok\": true}",
+      "tool_use_id": "toolu_mock_011",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "You're all set for Monday Oct 12 at 11 AM. Bright Path Tutoring will send the video call link to ana.ruiz@example.com before then.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1936,
+    "output_tokens": 40
+   }
+  }
+ },
+ "c9597707003ebcbc3a5f92c0": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:04 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: Yes",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "id": "toolu_mock_011",
+     "input": {
+      "email": "ana.ruiz@example.com",
+      "job_type": "Trial lesson",
+      "name": "Ana Ruiz",
+      "notes": "I'd like to book a trial lesson",
+      "phone": null,
+      "slot_id": "2026-10-12T11:00-12:00",
+      "urgency": "normal"
+     },
+     "name": "book_slot",
      "type": "tool_use"
     }
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1088,
-    "output_tokens": 33
+    "input_tokens": 1782,
+    "output_tokens": 69
+   }
+  }
+ },
+ "f3ef3e2371043bb586a8b82e": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"note\": \"Exact start times: say them as written, never as a range. Other times may be free: if the customer asks for another day or time of day, call get_availability again with date_from and time.\", \"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12 at 11 AM\", \"slot_id\": \"2026-10-12T11:00-12:00\"}, {\"label\": \"Monday Oct 12 at 1 PM\", \"slot_id\": \"2026-10-12T13:00-14:00\"}, {\"label\": \"Tuesday Oct 13 at 9 AM\", \"slot_id\": \"2026-10-13T09:00-10:00\"}]}",
+      "tool_use_id": "toolu_mock_001",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "I have Monday Oct 12 at 11 AM or Monday Oct 12 at 1 PM. Which works better?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1404,
+    "output_tokens": 26
    }
   }
  }

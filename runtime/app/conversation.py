@@ -25,12 +25,14 @@ from zoneinfo import ZoneInfo
 from . import appointments as appt
 from . import dispatch, guard
 from .brain import run_turn
-from .calendar.base import has_bookable_window
+from datetime import time as dtime
+
+from .calendar.base import EXACT_FETCH, has_bookable_window, pick_exact
 from .llm import LLMClient
 from .settings import Settings
 from .speech import TOOL_FILLERS, TOOL_FILLERS_ES, Speaker
 from .store import StateStore, Store, StoreError, TenantStore
-from .tenants import TenantRecord, meeting_kind, sms_business_name, visits_customer
+from .tenants import TenantRecord, exact_times, meeting_kind, sms_business_name, visits_customer
 from .usage import UsageMeter
 from . import message_mode
 
@@ -56,6 +58,7 @@ def reprompt_for(transcript: list[dict]) -> str:
 SILENT_END_TEXT = "Sorry, I can't hear you. Someone from our team will call you back. Goodbye."
 CONFIRMED_DANGER_TEXT = guard.CONFIRMED_DANGER_TEXT
 URGENT_DIAL_TEXT = guard.URGENT_DIAL_TEXT  # home services / real estate; a general account: guard.wording(cfg).urgent_dial
+EMERGENCY_SUMMARY = "Possible life-safety emergency reported"  # the owner's urgent alert, both 911 paths
 OUTCOME_RANK = {"booked": 6, "emergency": 5, "handoff": 4, "message": 3, "spam": 2, "abandoned": 1}
 TEXT_CHANNELS = ("sms", "chat")  # "chat" = ADD-CHAT, the chat box on the client's website (app.chat_widget)
 LEAD_FIELDS = ("intent", "area", "timeline", "price_range", "pre_approval", "property_address", "has_agent",
@@ -109,6 +112,19 @@ class Convo:
         c = cls(**{k: v for k, v in d.items() if k in names})
         c.alerted = set(c.alerted or ())
         return c
+
+
+def _clock(value: Any) -> dtime | None:
+    """The `time` argument of get_availability ("15:00", "3:30 PM", "9am") as a time of day; None when absent or unreadable."""
+    m = re.fullmatch(r"\s*(\d{1,2})(?::(\d{2}))?\s*(?:([ap])\.?m\.?)?\s*", str(value or "").lower())
+    if not m:
+        return None
+    hour, minute = int(m.group(1)), int(m.group(2) or 0)
+    if m.group(3):
+        if not 1 <= hour <= 12:
+            return None
+        hour = hour % 12 + (12 if m.group(3) == "p" else 0)
+    return dtime(hour, minute) if hour < 24 and minute < 60 else None
 
 
 def _backing(c: "Convo") -> dict[str, bool]:
@@ -407,6 +423,7 @@ class Engine:
                 self.state.put(f"lang:{tenant.id}:{self._who(contact)}", det, tenant.id)
 
         # emergencies: 911 first, then the conversation continues unless danger is confirmed
+        after_911 = bool(c.meta.get("emergency_911")) and not c.meta.get("emergency_followed")  # first answer after it
         if c.awaiting_safety:
             c.awaiting_safety = False
             if guard.confirms_danger(text):
@@ -416,8 +433,10 @@ class Engine:
         if emergency == "life_safety":
             c.urgency = "urgent"
             c.awaiting_safety = True
+            c.meta["emergency_911"] = "guard"
+            c.meta.pop("emergency_followed", None)
             notes.append("life_safety")
-            self._alert(c, actions, "urgent", "Possible life-safety emergency reported")
+            self._alert(c, actions, "urgent", EMERGENCY_SUMMARY)
             return done(guard.life_safety_reply(text), outcome="emergency")
         if emergency == "urgent":
             c.urgency = "urgent"
@@ -440,6 +459,17 @@ class Engine:
             if channel == "voice" and "dispatch_collect" not in c.meta and cfg.emergency.dial:
                 actions.append({"type": "dial", "number": cfg.emergency.dial, "reason": "urgent"})
                 return done(guard.wording(cfg).urgent_dial, end=True)
+
+        # The caller's first answer after the 911 line (ours or the model's), when it is only an acknowledgement or a short
+        # "we're fine": a fixed sentence that stays on the emergency, never the after-hours script (2026-11-29).
+        if after_911:
+            c.meta["emergency_followed"] = True
+            answer = None if guard.objects_to_recording(text) else guard.emergency_answer(text)
+            if answer:
+                notes.append(f"emergency_followup:{answer}")
+                if answer == "safe":
+                    return done(guard.EMERGENCY_SAFE_TEXT_ES if es() else guard.EMERGENCY_SAFE_TEXT)
+                return done(guard.EMERGENCY_ACK_TEXT_ES if es() else guard.EMERGENCY_ACK_TEXT)
 
         # consent rules (SA §8): recording objection, the texting-consent answer, "don't text me" on a call
         consent = self._consent_rules(tenant, ts, c, channel, text, actions, notes)
@@ -520,6 +550,7 @@ class Engine:
         if "unbacked_action" in checked.violations:
             self._alert(c, actions, "lead", "Customer asked for a change the assistant cannot make")
             c.set_outcome("message")
+        self._model_emergency(c, actions, notes, checked.text)
         dialing = any(a["type"] == "dial" for a in actions)
         reply = checked.text
         if sms and self._should_ask_consent(ts, c):  # by text the reply is the confirmation; ask only about the reminder
@@ -680,6 +711,7 @@ class Engine:
             if "unbacked_action" in late:
                 self._alert(c, actions, "lead", "Customer asked for a change the assistant cannot make")
                 c.set_outcome("message")
+        self._model_emergency(c, actions, notes, speaker.text)
         dialing = any(a["type"] == "dial" for a in actions)
         if not dialing and self._should_ask_consent(ts, c):
             # SA §8 item 3b: no confirmation or reminder text without a yes; the question follows the confirmation,
@@ -691,6 +723,27 @@ class Engine:
             speaker.say(guard.SMS_CONSENT_Q_VOICE_ES if "es" in cfg.voice.languages and c.meta.get("lang") == "es"
                         else guard.SMS_CONSENT_Q_VOICE)
         return finish(end=c.ended or dialing)
+
+    def _model_emergency(self, c: Convo, actions: list, notes: list[str], reply: str) -> None:
+        """The model told the caller to call 911 (guard.directs_to_911: an instruction, not a hedged "if anyone is in
+        danger"): the deterministic patterns did not match, the model's own safety rule did. Recorded and alerted the
+        same way as the deterministic path: outcome emergency, urgency urgent, the owner's urgent alert (once per
+        conversation), and a message taken in this turn is marked urgent too (2026-11-29, live test: "My chest hurts."
+        was saved as "Message (normal)" with no alert)."""
+        if c.meta.get("emergency_911") or not guard.directs_to_911(reply):
+            return
+        c.meta["emergency_911"] = "model"
+        c.meta.pop("emergency_followed", None)
+        c.urgency = "urgent"
+        c.set_outcome("emergency")
+        c.awaiting_safety = guard.asks_about_danger(reply) and not c.ended
+        notes.append("life_safety_model")
+        if c.message:
+            c.message["urgency"] = "urgent"
+        for a in actions:
+            if a.get("type") == "alert" and a.get("kind") in ("lead", "human_needed"):
+                a["urgency"] = "urgent"
+        self._alert(c, actions, "urgent", EMERGENCY_SUMMARY)
 
     def _out_of_area_lead(self, c: Convo, actions: list, notes: list[str], text: str, cfg: Any) -> None:
         """Safety net (live runs: the fast model sometimes asks "want me to pass this on?" instead of calling
@@ -719,6 +772,11 @@ class Engine:
         if policy == "no_booking" and guard.is_general(tenant.config):
             hours = "This business does not book appointments here: never offer times; take a message for the team."
         urgent = " The customer reported an urgent issue; the owner was alerted." if c.urgency == "urgent" else ""
+        if c.meta.get("emergency_911") and not guard.is_open(tenant.config, now):
+            # after the 911 line the model must not fall into the after-hours script ("we're closed right now ...")
+            urgent = (" An emergency was reported in this conversation and the customer was told to call 911; the owner "
+                      "was alerted. Stay on that: do not say the business is closed and do not read the opening hours. "
+                      "Make sure they are safe or are calling 911, then offer to take a message for the team.")
         prior = f" Before this, we sent the customer: \"{c.prior}\"" if c.prior else ""
         known = ("The visitor's phone number is not known." if channel == "chat"
                  else "The customer's phone number is already known.")
@@ -860,6 +918,8 @@ class Engine:
             details["meeting"] = kind
             if kind == "phone":
                 details["call_number"] = guard.find_phone(details["address"]) or details["phone"]
+            elif kind == "video" and (kept := guard.find_email(details["address"])):
+                details["email"] = kept   # the address the link goes to stays with the moved appointment
         res = self.calendar.reschedule(tenant.id, cfg, now, row["provider_event_id"], slot_id, details)
         if not res.get("ok"):
             return {"ok": False, "reason": res.get("reason", "reschedule_failed")}
@@ -872,7 +932,7 @@ class Engine:
         ref["row"] = new.get("id") or ref["row"]
         if c.booking and c.booking.get("event_id") == row.get("provider_event_id"):
             c.booking.update({"slot_id": slot_id, "start": res["start"], "end": res["end"], "label": res["label"],
-                              "event_id": res["event_id"]})
+                              "event_id": res["event_id"], "exact": bool(c.offered[slot_id].get("exact"))})
         self._note_change(ts, c, "rescheduled", row, res, actions, ref["other"], cfg)
         c.set_outcome("booked")
         return {"ok": True, "label": res["label"]}
@@ -899,17 +959,26 @@ class Engine:
                 date_from = date.fromisoformat(str(args["date_from"])) if args.get("date_from") else None
             except ValueError:
                 date_from = None
+            exact = exact_times(cfg)  # exact start times ("Wednesday at 10 AM"), not arrival windows
             try:
-                slots = self.calendar.availability(tenant.id, cfg, now, date_from=date_from, limit=3)
+                slots = self.calendar.availability(tenant.id, cfg, now, date_from=date_from,
+                                                   limit=EXACT_FETCH if exact else 3)
             except Exception as exc:  # noqa: BLE001 - a calendar problem (incl. its deadline) must never end the turn
                 log.warning("availability failed tenant=%s: %s", tenant.slug, type(exc).__name__)
                 return {"ok": False, "reason": "calendar_unavailable",
                         "note": "The calendar cannot be checked right now: take_message so the team calls back."}
             if c.meta.get("my_bookings"):  # moving a visit: never offer the time it already has
                 slots = appt.without_own(slots, ts, c.meta["my_bookings"])
+            if exact:  # every free time was read: offer a morning and an afternoon one, or the ones nearest the time asked for
+                slots = pick_exact(slots, _clock(args.get("time")))
             for s in slots:
                 c.offered[s["slot_id"]] = s
-            return {"ok": True, "slots": [{"slot_id": s["slot_id"], "label": s["label"]} for s in slots]}
+            out = {"ok": True, "slots": [{"slot_id": s["slot_id"], "label": s["label"]} for s in slots]}
+            if exact and slots:
+                out["note"] = ("Exact start times: say them as written, never as a range. Other times may be free: if the "
+                               "customer asks for another day or time of day, call get_availability again with date_from "
+                               "and time.")
+            return out
 
         if name == "book_slot":
             slot_id = str(args.get("slot_id") or "")
@@ -947,7 +1016,17 @@ class Engine:
                 alt_phone = other if other and other != phone else None
                 args = {**args, "address": f"Phone call: {guard.us_display(call_number)}"}
             elif kind == "video":
-                args = {**args, "address": "Video call"}
+                # the e-mail address the business sends the link to (owner decision 2026-11-29): asked and read back by
+                # the receptionist, kept only when it is a well-formed address; a caller may decline and still book
+                given = str(args.get("email") or "").strip()
+                email = guard.valid_email(given)
+                if given and not email:
+                    return {"ok": False, "reason": "invalid_email",
+                            "note": "That is not a complete e-mail address: ask the customer to spell it, read it back, "
+                                    "then book_slot again; if they prefer not to give one, book_slot with email null."}
+                if email:
+                    c.collect(email=email)
+                args = {**args, "address": f"Video call: {email}" if email else "Video call"}
             address = str(args.get("address") or "") if kind else address
             details = {"name": str(args.get("name") or "")[:80], "phone": phone, "address": address[:200],
                        "job_type": args.get("job_type") if args.get("job_type") in cfg.booking.job_types
@@ -955,7 +1034,8 @@ class Engine:
                        "urgency": "urgent" if c.urgency == "urgent" or args.get("urgency") == "urgent" else "normal",
                        "notes": guard.scrub_health(args.get("notes"))[:300],  # no health details saved (item 11)
                        **({"alt_phone": str(alt_phone)[:20]} if alt_phone else {}),
-                       **({"meeting": kind} if kind else {}), **({"call_number": call_number} if call_number else {})}
+                       **({"meeting": kind} if kind else {}), **({"call_number": call_number} if call_number else {}),
+                       **({"email": email} if kind == "video" and email else {})}
             res = self.calendar.book(tenant.id, cfg, now, slot_id, details)
             if not res.get("ok"):
                 if res.get("reason") == "duplicate" and not c.message:
@@ -967,7 +1047,8 @@ class Engine:
                     self._alert(c, actions, "lead", c.message["summary"])
                 return {"ok": False, "reason": res.get("reason", "booking_failed")}
             c.booking = {**details, "slot_id": slot_id, "start": res["start"], "end": res["end"],
-                         "label": res["label"], "event_id": res["event_id"]}
+                         "label": res["label"], "event_id": res["event_id"],
+                         **({"exact": True} if c.offered[slot_id].get("exact") else {})}
             ts.insert("bookings", {
                 "call_id": c.meta.get("call_row_id"), "customer_name": details["name"], "contact_e164": details["phone"],
                 "address": details["address"], "job_type": details["job_type"], "urgency": details["urgency"],
@@ -978,6 +1059,9 @@ class Engine:
             if kind == "phone":
                 return {"ok": True, "label": res["label"], "call_number": guard.us_display(call_number),
                         "note": "Say the business will call them at call_number at that time."}
+            if kind == "video" and details.get("email"):
+                return {"ok": True, "label": res["label"], "email": details["email"],
+                        "note": "Say the business will send the video call link to that e-mail address before the appointment."}
             if kind == "video":
                 return {"ok": True, "label": res["label"],
                         "note": "Say the business will send them the video call link before the appointment."}

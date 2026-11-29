@@ -394,6 +394,8 @@ _PD_WHO = (r"(?:he|she|they|someone|somebody|man|woman|person|customer|client|gu
            r"husband|wife|son|daughter|friend|co-?worker|boss|grand\w+|i|we)")
 PD_PERSON = re.compile(
     rf"\b({_PD_WHO} (?:has |have |just |is |are |'s )?(?:collapsed|passed out|fainted)|unconscious|unresponsive|"
+    r"chest (?:hurts|is hurting|pains?|is tight|feels tight)|pains? in (?:my|his|her|their) chest|"
+    rf"{_PD_WHO}(?: is|'s| are|'re) not (?:moving|responding|waking up)|{_PD_WHO} (?:isn'?t|aren'?t) (?:moving|responding|waking up)|"
     r"(?:not|isn'?t|stopped|can'?t|cannot) breath\w*|chok(?:ing|es)|(?:having|has) a (?:heart attack|stroke|seizure)|overdos\w+|"
     r"bleeding (?:badly|heavily|a lot|out|everywhere)|won'?t wake up|(?:has|have|with|pulled) a (?:gun|knife|weapon)|"
     r"active shooter|shots? fired|shooting at (?:us|me|people|him|her|them)|"
@@ -467,6 +469,82 @@ def life_safety_reply(text: str) -> str:
 def confirms_danger(text: str) -> bool:
     """Answer to "Is anyone in danger right now?"."""
     return bool(DANGER_YES.search(text or ""))
+
+
+# ---- the 911 instruction said by the model (2026-11-29, live test) -------------------------------------------------------
+# The patterns above cannot list every way a caller describes danger ("My chest hurts."). The model has its own hard rule
+# and tells such a caller to hang up and call 911; that used to leave the call saved as an ordinary message with no urgent
+# alert. `directs_to_911` reads the reply the caller is about to hear: an unconditional instruction to call 911 means the
+# model judged the danger to be present, so the conversation is recorded as an emergency and the owner is alerted exactly
+# as on the deterministic path (conversation.Engine._model_emergency). A hedged sentence does not count: "If anyone is in
+# danger, please call 911" (our own fixed sentences say that, and so does the model after "we had a fire last month"),
+# "call 911 if ...", "for emergencies, call 911", a question, "you don't need to call 911", "I can't call 911 for you".
+_NINE = r"(?:9[\s.-]?1[\s.-]?1|nine[\s-]one[\s-]one)"
+_CALL_911 = re.compile(rf"\b(?:call(?:ing)?|dial(?:ing)?|phon(?:e|ing)|llam(?:e|a|ar)(?: al)?|marque(?: al)?)\s+{_NINE}(?!\w)", re.I)
+_911_HEDGE = re.compile(
+    r"\b(if|in case|unless|whether|whenever|when (?:there|you|it|someone|anyone|somebody)|"
+    r"should (?:you|there|anyone|someone|it|that|this|things)|"
+    r"for (?:any |an? |all |real |true |medical |life[- ]threatening )*emergenc\w+|in (?:an?|any|case of) emergenc\w+|"
+    r"en caso|si)\b", re.I)
+# "if you haven't already" is about the call, not a condition on the danger: it is taken out before the hedge test
+_911_ALREADY = re.compile(r",?\s*\bif you (?:haven'?t|have not|didn'?t|did not)(?: \w+){0,3}?(?: already| yet)?(?=[\s,.!]|$)", re.I)
+_911_NEGATED = re.compile(
+    r"\b(?:(?:don'?t|do not|no need to|needn'?t|never|shouldn'?t|should not|not)(?: (?:have|need) to)?(?: hang up (?:and|or|to))?|"
+    r"can'?t|cannot|can not|unable to|not able to|couldn'?t|won'?t be able to|instead of|rather than|without)\s*$", re.I)
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
+_DANGER_QUESTION = re.compile(r"\bin (?:any )?danger\b[^.!?]*\?|\bpeligro\b[^.!?]*\?", re.I)
+
+
+def directs_to_911(reply: str) -> bool:
+    """Whether a reply tells the caller, without a condition, to call 911 now (see above)."""
+    for sentence in _SENTENCE_END.split(reply or ""):
+        if sentence.rstrip().endswith("?"):
+            continue
+        s = _911_ALREADY.sub(" ", sentence)
+        if _911_HEDGE.search(s):
+            continue
+        for m in _CALL_911.finditer(s):
+            if not _911_NEGATED.search(s[:m.start()]):
+                return True
+    return False
+
+
+def asks_about_danger(reply: str) -> bool:
+    """Whether a reply asks "is anyone in danger?" (then a plain "yes" is the confirmation, as after our own question)."""
+    return bool(_DANGER_QUESTION.search(reply or ""))
+
+
+# The caller's first answer after the 911 line, when it is only an acknowledgement ("Okay.", "I'm calling now") or a short
+# "we're fine": answered with a fixed sentence that stays on the emergency. Before this, "Okay." went to the model as an
+# ordinary turn and, outside the opening hours, got the after-hours script ("we're closed right now"). Anything longer goes
+# to the model as before, with the emergency named in its context.
+EMERGENCY_ACK_TEXT = ("Okay. If you haven't yet, please hang up and call 911 now. "
+                      "Once everyone is safe, I can take a message for our team.")
+EMERGENCY_SAFE_TEXT = ("I'm glad everyone is safe. If that changes, please call 911 right away. "
+                       "Would you like me to take a message for our team?")
+EMERGENCY_ACK_TEXT_ES = ("De acuerdo. Si aún no lo ha hecho, cuelgue y llame al 911 ahora. "
+                         "Cuando todos estén a salvo, puedo tomar un mensaje para el equipo.")
+EMERGENCY_SAFE_TEXT_ES = ("Me alegra que todos estén a salvo. Si eso cambia, llame al 911 de inmediato. "
+                          "¿Quiere que tome un mensaje para el equipo?")
+_WHO_OK = r"(?:we'?re|we are|i'?m|i am|everyone'?s|everyone is|everybody'?s|everybody is|she'?s|she is|he'?s|he is|they'?re|they are|it'?s|it is)"
+_EM_SAFE = re.compile(
+    rf"^(?:(?:no|nope|nah)(?: thanks?| thank you)?|(?:(?:no|nope|nah) )?{_WHO_OK} (?:all |both |totally )?(?:fine|ok|okay|safe|good|all right|alright)"
+    r"(?: now)?|not anymore|not any more|no one|nobody|no one is|nobody is|estamos bien|todos (?:estamos|est[aá]n) bien)$", re.I)
+_ACK_WORD = (r"(?:ok(?:ay)?|k|alright|all right|sure|yes|yeah|yep|got it|understood|i understand|will do|i will|"
+             r"i'?ll (?:do that|call)(?: (?:them|911))?(?: (?:right )?now)?|(?:i'?m |i am |we'?re |we are )?calling(?: them| 911)?(?: (?:right )?now)?|"
+             r"(?:i|we) (?:already |just )?(?:did|called)(?: them| 911)?|(?:already |just )?called(?: them| 911)?|"
+             r"thanks?(?: you)?|thank you(?: so much)?|right|fine|uh huh|m+ ?h+m+|de acuerdo|est[aá] bien|gracias|vale|ya llam[eé])")
+_EM_ACK = re.compile(rf"^{_ACK_WORD}(?: {_ACK_WORD}){{0,2}}$", re.I)
+
+
+def emergency_answer(text: str) -> str | None:
+    """'safe' | 'ack' | None for the caller's first answer after the 911 line (short answers only)."""
+    t = re.sub(r"\s+", " ", re.sub(r"[^\w' ]+", " ", (text or "").lower())).strip()
+    if not t or len(t.split()) > 7:
+        return None
+    if _EM_SAFE.match(t):
+        return "safe"
+    return "ack" if _EM_ACK.match(t) else None
 
 
 # ---- 10: honesty about being an AI ------------------------------------------------------
@@ -727,7 +805,13 @@ def as_data(text: str) -> str:
     """Customer text as Claude sees it: links and phone numbers are labelled as data the
     customer sent, and characters that look like markup are replaced. Nothing is removed."""
     out = (text or "").translate(_ANGLE)
-    out = _URL.sub(lambda m: f"[link the customer sent: {m.group(0)}]", out)
+    # an e-mail address stays in one piece ("ana@example.com", not "ana@[link the customer sent: example.com]"): the
+    # receptionist reads it back and stores it for a video appointment (2026-11-29)
+    parts, at = [], 0
+    for m in _EMAIL.finditer(out):
+        parts += [_URL.sub(lambda u: f"[link the customer sent: {u.group(0)}]", out[at:m.start()]), m.group(0)]
+        at = m.end()
+    out = "".join(parts) + _URL.sub(lambda u: f"[link the customer sent: {u.group(0)}]", out[at:])
 
     def phone(m: re.Match[str]) -> str:
         raw = m.group(0).strip()
@@ -1069,6 +1153,18 @@ def find_phone(text: str) -> str | None:
 def find_email(text: str) -> str | None:
     m = _EMAIL.search(text or "")
     return m.group(0).lower() if m else None
+
+
+_EMAIL_STRICT = re.compile(r"[A-Za-z0-9_%+-]+(?:\.[A-Za-z0-9_%+-]+)*@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?"
+                           r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*\.[A-Za-z]{2,24}")
+
+
+def valid_email(text: str) -> str | None:
+    """The e-mail address when `text` is exactly one well-formed address (lower case), else None. Stricter than
+    `find_email`: used for the address a video-call link is sent to, where "maya at gmail" or a half-heard address must
+    be asked again, never stored."""
+    t = (text or "").strip().strip("<>\"' ").rstrip(".,;")
+    return t.lower() if len(t) <= 254 and _EMAIL_STRICT.fullmatch(t) else None
 
 
 # ---- ZIP / service area -----------------------------------------------------------------------

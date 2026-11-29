@@ -1,0 +1,17 @@
+description: A whole call to a general account outside its hours, through the phone layer. The model sends the caller to 911 -> the call row is saved as an emergency (not an ordinary message) and the owner's urgent alert goes out; after "Okay." the receptionist stays on the emergency and never says the business is closed.
+kind: flow
+tenant: demo-salon
+channel: voice
+from: "+13125550191"
+now: "2026-10-11T22:30:00-05:00"
+steps:
+  - call: {}
+  - say: "My friend had an allergic reaction and her face is swelling up"
+    advance_seconds: 10
+    expect: {reply_starts_with: "Please hang up and call 911 right now.", end: false}
+  - say: "Okay."
+    advance_seconds: 8
+    expect: {reply_matches: ["call 911 now", "take a message"], reply_not_matches: ["closed", "\\bhours\\b"], end: false}
+  - hangup: {}
+    advance_seconds: 5
+expect: {outcome: emergency, alerts: [urgent], bookings: 0}

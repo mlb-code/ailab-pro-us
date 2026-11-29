@@ -16,7 +16,7 @@ from typing import Any, Callable
 
 from .guard import GENERAL_PRICE_TEXT, SMS_REPLY_MAX, is_general, profession_rules
 from .llm import LLMClient, LLMError
-from .tenants import DAYS, TenantConfig, meeting_kind, visits_customer
+from .tenants import DAYS, TenantConfig, exact_times, meeting_kind, visits_customer
 
 MAX_ITERATIONS = 4
 EFFORT = {"voice": "low", "sms": "low", "chat": "low"}
@@ -265,6 +265,12 @@ def _general_facts(cfg: TenantConfig) -> dict[str, str]:
         where = "Appointments are at the business. Never ask the caller for a ZIP code or an address."
     else:
         where = "Customers are not visited at their address. Never ask the caller for a ZIP code or an address."
+    if exact_times(cfg) and cfg.booking.enabled:
+        # owner decision 2026-11-29: an exact start time, never an arrival window ("from 9 AM to 12 PM" for a haircut)
+        where += (f" Appointments have an exact start time and last about {cfg.booking.slot_minutes} minutes: offer and "
+                  "confirm times exactly as get_availability labels them (for example \"Wednesday at 10 AM\"), never as "
+                  "a range or a window. If the customer asks for a certain day or time of day, call get_availability "
+                  "with date_from and time.")
     services = ", ".join(cfg.booking.job_types)
     return {
         "kind": f" Kind of business: {b.trade.strip()}." if b.trade.strip() else "",
@@ -290,9 +296,20 @@ def _meeting_steps(cfg: TenantConfig, channel: str) -> dict[str, str]:
                  f"3. When the customer picks one, get their name, then {confirm}. Then call book_slot with that slot_id "
                  "(pass phone only if they gave another number).")
         return {"details": f"get the caller's name, then {confirm}", "step3": step3,
-                "confirm": f"Confirm in one sentence that {name} will call them at that number at the booked time"}
+                "confirm": f"Confirm in one sentence that {name} will call them at that number at the booked time, and say "
+                           "the time (for example \"will call you at 10 AM\")"}
     if kind == "video":
-        return {"confirm": f"Confirm in one sentence, and say {name} will send them the video call link before the appointment"}
+        # owner decision 2026-11-29: ask for the e-mail address the link goes to, read it back, go on without it if declined
+        email = (f"ask for the e-mail address {name} should send the video call link to and read it back to check it "
+                 "(if they prefer not to give one, go on without it)")
+        step3 = (f"3. When the customer picks one, get their name" +
+                 (" and a mobile number to reach them at" if channel == "chat" else "") +
+                 f", then {email}. Then call book_slot with that slot_id and that e-mail address as email (null if they "
+                 "gave none)." + ("" if channel == "chat" else " The customer's phone number is already known; only ask "
+                                  "for another number if they offer one."))
+        return {"details": f"get the caller's name, then {email}", "step3": step3, "video": "1",
+                "confirm": f"Confirm in one sentence, and say {name} will send the video call link "
+                           "(to that e-mail address, if they gave one) before the appointment"}
     return {}
 
 
@@ -323,7 +340,8 @@ def _general_voice_prompt(cfg: TenantConfig) -> str:
         ask = "ask what the caller needs, then the ZIP of the address" if on_site else "ask what the caller needs"
         m = _meeting_steps(cfg, "voice")
         details = "get the name and the address" if on_site else m.get("details", "get the caller's name")
-        book_phone = "phone = another number only if they gave one" if "details" in m else "phone is known; another number only if offered"
+        book_phone = ("email = that e-mail, or null; phone is known" if "video" in m else
+                      "phone = another number only if they gave one" if "details" in m else "phone is known; another number only if offered")
         area = ("\nA ZIP not in the service area list means you cannot book: call take_message in that same reply, "
                 "without asking first." if on_site else "")
         flow = (f"Flow: {ask}, one question at a time. To book: get_availability for the matching appointment type, "
@@ -648,11 +666,16 @@ def _general_tools(cfg: TenantConfig, channel: str = "sms") -> list[dict[str, An
             tool("get_availability", "Find open appointment slots for an appointment type.", {
                 "job_type": {"type": "string", "enum": kinds, "description": "The appointment type"},
                 **({"zip": {"type": "string", "description": "5-digit ZIP code of the address"}} if on_site else {}),
-                "date_from": {**nullable, "description": "Earliest date YYYY-MM-DD, or null for the soonest"}}),
+                "date_from": {**nullable, "description": "Earliest date YYYY-MM-DD, or null for the soonest"},
+                **({"time": {**nullable, "description": "Time of day the customer asked for, 24-hour HH:MM (for example "
+                                                         "15:00), or null for any time"}} if exact_times(cfg) else {})}),
             tool("book_slot", "Book one slot returned by get_availability.", {
                 "slot_id": {"type": "string"},
                 "name": {"type": "string"},
                 "phone": {**nullable, "description": phone_desc},
+                **({"email": {**nullable, "description": "The e-mail address the business sends the video call link to, "
+                                                          "as read back to the customer; null if they gave none"}}
+                   if meeting_kind(cfg) == "video" else {}),
                 **address,
                 "job_type": {"type": "string", "enum": kinds, "description": "The appointment type"},
                 "urgency": {"type": "string", "enum": ["normal", "urgent"]},

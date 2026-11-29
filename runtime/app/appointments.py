@@ -21,7 +21,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from . import guard
-from .calendar.base import label as slot_label
+from .calendar.base import label_for
 from .store import StoreError, TenantStore
 from .tenants import TenantConfig
 
@@ -61,7 +61,7 @@ def row_label(row: dict[str, Any], cfg: TenantConfig) -> str:
     s, e = _dt(row.get("start_at")), _dt(row.get("end_at"))
     if not s:
         return f"your {guard.wording(cfg).noun}"
-    return slot_label(s.astimezone(tz), (e or s).astimezone(tz))
+    return label_for(cfg, s.astimezone(tz), (e or s).astimezone(tz))
 
 
 def upcoming(ts: TenantStore, contact: str, now: datetime, limit: int = MAX_FOUND) -> list[dict[str, Any]]:

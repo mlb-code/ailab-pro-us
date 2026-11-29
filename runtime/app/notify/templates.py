@@ -155,7 +155,8 @@ def lead_alert(business: str, kind: str, lead: dict[str, Any], lb: Labels = TRAD
     if meeting == "phone":
         pairs.insert(4, ("Appointment", f"Phone call: you call {us_display(lead.get('call_number') or lead.get('phone')) or '-'}"))
     elif meeting == "video":
-        pairs.insert(4, ("Appointment", "Video call: send the customer the link"))
+        pairs.insert(4, ("Appointment", f"Video call: send the link to {lead['link_email']}" if lead.get("link_email")
+                         else "Video call: send the customer the link"))
     for key, title in QUALIFICATION_TITLES:  # real-estate screening answers
         if q.get(key):
             pairs.append((title, q[key]))
@@ -166,7 +167,9 @@ def lead_alert(business: str, kind: str, lead: dict[str, Any], lb: Labels = TRAD
                         f"{us_display(lead.get('call_number') or lead.get('phone'))} at the booked time.")
     elif meeting == "video":
         booked_intro = ("The AI receptionist booked a video call on your calendar. Send the customer the video call link "
-                        "before the booked time.")
+                        + (f"at {lead['link_email']} " if lead.get("link_email") else "") + "before the booked time.")
+        if not lead.get("link_email"):
+            booked_intro += " The caller did not give an e-mail address."
     intro = {"urgent": "An urgent request just came in. Please call the customer back now.",
              "human_needed": "The customer asked for a person. Please call back.",
              "booking": booked_intro,

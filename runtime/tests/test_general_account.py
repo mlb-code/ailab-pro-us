@@ -179,7 +179,8 @@ def test_general_prompt_has_no_trade_wording(slug, channel):
     else:
         assert "Never ask the caller for a ZIP code or an address." in p
         assert not LOCATION_WORDS.search(p.replace("Never ask the caller for a ZIP code or an address.", "").replace(
-            "Customers are not visited at their address.", "").replace("name, address, email", "").replace("(no name, no address)", ""))
+            "Customers are not visited at their address.", "").replace("name, address, email", "").replace("(no name, no address)", "")
+            .replace("e-mail address", "e-mail"))  # a video appointment asks where to send the link, never a street address
 
 
 def test_general_prompt_follows_the_tenants_settings():

@@ -1,123 +1,5 @@
 {
- "0195511e1b557eef6d94349c": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: Quick question, can I deduct my home office?",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "I can't answer tax or financial questions on this call, but the person who handles that will call you back. Can I get your name?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1199,
-    "output_tokens": 39
-   }
-  }
- },
- "211eddd1cacf79751901ea41": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:02 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: The second one",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Great. What name should I put the appointment under?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1564,
-    "output_tokens": 20
-   }
-  }
- },
- "5f2e4516b2004cb64ae76d3c": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"label\": \"Tuesday Oct 13, 9 AM to 12 PM\", \"ok\": true}",
-      "tool_use_id": "toolu_mock_009",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "You're all set for Tuesday Oct 13, 9 AM to 12 PM.",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1775,
-    "output_tokens": 19
-   }
-  }
- },
- "85571726e8bfe56bf7723610": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12, 1 PM to 5 PM\", \"slot_id\": \"2026-10-12T13:00-17:00\"}, {\"label\": \"Tuesday Oct 13, 9 AM to 12 PM\", \"slot_id\": \"2026-10-13T09:00-12:00\"}, {\"label\": \"Tuesday Oct 13, 1 PM to 5 PM\", \"slot_id\": \"2026-10-13T13:00-17:00\"}]}",
-      "tool_use_id": "toolu_mock_003",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "I have Monday Oct 12, 1 PM to 5 PM or Tuesday Oct 13, 9 AM to 12 PM. Which works better?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1462,
-    "output_tokens": 29
-   }
-  }
- },
- "ad0dc71618a3a37bb2961d26": {
+ "026077d92ee091b0d4a68513": {
   "request": {
    "last_message": {
     "content": [
@@ -143,7 +25,7 @@
       "name": "Sam Lee",
       "notes": "Quick question, can I deduct my home office?",
       "phone": null,
-      "slot_id": "2026-10-13T09:00-12:00",
+      "slot_id": "2026-10-13T09:00-10:00",
       "urgency": "normal"
      },
      "name": "book_slot",
@@ -152,12 +34,71 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1658,
+    "input_tokens": 1779,
     "output_tokens": 66
    }
   }
  },
- "baabc7634884b7b0189a879c": {
+ "3c9bf316dd611e8cefc3da1b": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"note\": \"Exact start times: say them as written, never as a range. Other times may be free: if the customer asks for another day or time of day, call get_availability again with date_from and time.\", \"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12 at 1 PM\", \"slot_id\": \"2026-10-12T13:00-14:00\"}, {\"label\": \"Tuesday Oct 13 at 9 AM\", \"slot_id\": \"2026-10-13T09:00-10:00\"}, {\"label\": \"Tuesday Oct 13 at 1 PM\", \"slot_id\": \"2026-10-13T13:00-14:00\"}]}",
+      "tool_use_id": "toolu_mock_003",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "I have Monday Oct 12 at 1 PM or Tuesday Oct 13 at 9 AM. Which works better?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1586,
+    "output_tokens": 26
+   }
+  }
+ },
+ "7c5f016dc6eb544aa1aa4037": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: Quick question, can I deduct my home office?",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "I can't answer tax or financial questions on this call, but the person who handles that will call you back. Can I get your name?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1273,
+    "output_tokens": 39
+   }
+  }
+ },
+ "7d884becbd79d09ffce7d026": {
   "request": {
    "last_message": {
     "content": [
@@ -180,7 +121,8 @@
      "id": "toolu_mock_003",
      "input": {
       "date_from": null,
-      "job_type": "New client consultation"
+      "job_type": "New client consultation",
+      "time": null
      },
      "name": "get_availability",
      "type": "tool_use"
@@ -188,8 +130,67 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1319,
-    "output_tokens": 35
+    "input_tokens": 1393,
+    "output_tokens": 39
+   }
+  }
+ },
+ "957ccc996eafa98651001c13": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"label\": \"Tuesday Oct 13 at 9 AM\", \"ok\": true}",
+      "tool_use_id": "toolu_mock_009",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "You're all set for Tuesday Oct 13 at 9 AM.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1894,
+    "output_tokens": 18
+   }
+  }
+ },
+ "97fc5ac297dadc9bd5bb6bae": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:02 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: The second one",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Great. What name should I put the appointment under?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1685,
+    "output_tokens": 20
    }
   }
  }

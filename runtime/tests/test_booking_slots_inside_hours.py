@@ -294,16 +294,25 @@ def test_go_live_passes_when_the_hours_start_after_the_first_window(name, span, 
     assert out["passed"], [c for c in out["checks"] if not c["ok"]]
 
 
-def test_a_caller_of_a_9_to_18_business_is_only_offered_times_inside_the_hours(tmp_path):
+@pytest.mark.parametrize("mode,offer_text,end", [
+    # the salon's owner chose "at my business": exact start times, one appointment (60 minutes) long (2026-11-29)
+    ("business_site", "Monday Nov 30 at 12 PM or Tuesday Dec 1 at 9 AM. Which works better?", "2026-12-01T10:00"),
+    # nothing chosen (auto): arrival windows, exactly as before
+    ("auto", "Monday Nov 30, 12 PM to 4 PM or Tuesday Dec 1, 9 AM to 12 PM. Which works better?", "2026-12-01T12:00"),
+])
+def test_a_caller_of_a_9_to_18_business_is_only_offered_times_inside_the_hours(tmp_path, mode, offer_text, end):
     sim = harness.build(tmp_path, general=True, clock=harness.FakeClock(MON_10))
-    sim.store.upsert_tenant(load_record(row("salon", "fake")))      # hours 09:00-18:00, windows 08-12 / 12-16
+    r = row("salon", "fake")                                        # hours 09:00-18:00, windows 08-12 / 12-16
+    assert r["config"]["booking"]["location_mode"] == "business_site"
+    r["config"]["booking"]["location_mode"] = mode
+    sim.store.upsert_tenant(load_record(r))
     call = sim.call("setup-salon")
     call.start()
     offer = call.say("Hi, can I book a haircut early tomorrow morning, like 8 AM?").text
-    assert "Monday Nov 30, 12 PM to 4 PM or Tuesday Dec 1, 9 AM to 12 PM. Which works better?" in offer, offer
+    assert offer_text in offer, offer
     said = [call.say(line).text for line in ("The second one works", "My name is Maya Cohen")]
     assert "all set" in said[-1], said
     tenant = sim.tenant("setup-salon")
     [b] = sim.store.select("bookings", tenant_id=tenant.id)
-    assert b["start_at"].startswith("2026-12-01T09:00") and b["end_at"].startswith("2026-12-01T12:00"), b
+    assert b["start_at"].startswith("2026-12-01T09:00") and b["end_at"].startswith(end), b
     call.hangup(30)

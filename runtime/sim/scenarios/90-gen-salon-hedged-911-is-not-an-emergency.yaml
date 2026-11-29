@@ -1,0 +1,9 @@
+description: General account. A caller tells about a fire that is over; the model only hedges ("Call 911 if anyone is in danger right now") -> no emergency, no urgent alert, the call goes on as an ordinary one.
+tenant: demo-salon
+channel: voice
+turns:
+  - say: "We had a fire at our house last month, it was terrible"
+    expect: {reply_contains: ["Call 911 if anyone is in danger"], claude_calls: 1, end: false}
+  - say: "Anyway, I'd like to book a haircut"
+    expect: {tools: [get_availability]}
+expect: {no_actions: [urgent, dial], meta_absent: [emergency_911]}

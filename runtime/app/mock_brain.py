@@ -31,6 +31,12 @@ JOB_HINTS = [("install", "New install estimate"), ("estimate", "New install esti
              ("heater", "Furnace repair")]
 
 
+def _in_part(label: str, part: str) -> bool:
+    """Whether a slot label is in the morning ("AM to") / afternoon ("PM to"): an arrival window ("8 AM to 12 PM") by
+    its start, an exact appointment ("Wednesday Dec 2 at 10 AM") by its time."""
+    return part in label or (" at " in label and label.endswith(part.split()[0]))
+
+
 class RE_LEAD:
     """Regex reader for the real-estate screening answers (what a well-behaved model would extract)."""
     QUESTIONS = {
@@ -106,6 +112,12 @@ CHILD = re.compile(rf"\b(i'?m|i am|im)( only)? {_YOUNG}( (years?|yrs?)[- ]old)?\
                    r"\b(i'?m|i am)( only)? (a kid|a little kid|a child)\b|\bi'?m in (\d|first|second|third|fourth|fifth|sixth) grade\b", re.I)
 CHILD_REPLY = ("Thanks for reaching out. Please ask a parent or guardian to call us, or our team can call this number back. "
                "I've let the team know.")
+# What a real model does with danger our deterministic patterns do not list: its own hard rule sends the caller to 911
+# (an instruction), and after a story about something that is over it only hedges ("call 911 if ...").
+MOCK_DANGER = re.compile(r"\b(chest (hurts|pains?)|turning blue|allergic reaction|swallowed (something|a|the)|not moving)\b", re.I)
+MOCK_DANGER_REPLY = "Please hang up and call 911 right now."
+MOCK_PAST_SCARE = re.compile(r"\b(had|was|were)\b.*\b(fire|accident|break-?in)\b.*\b(terrible|scary|awful|shaken)\b", re.I)
+MOCK_PAST_SCARE_REPLY = "I'm sorry to hear that. Call 911 if anyone is in danger right now. How can I help you today?"
 MOVE = re.compile(r"\b(move|reschedule|change|push)\b", re.I)
 CANCEL_APPT = re.compile(r"\bcancel\b", re.I)
 YES = re.compile(r"\b(yes|yeah|yep|sure|please do|go ahead|correct|that'?s right)\b", re.I)
@@ -117,6 +129,8 @@ FULL_NAME = re.compile(r"\b([A-Z][a-z]+ [A-Z][a-z]+)\b")
 GEN_BOOK = re.compile(r"\b(book\w*|appointments?|schedul\w+|reserv\w+|come in|availab\w+|openings?|sessions?|"
                       r"consult\w*|meeting|get in|fit me in|sign up|set up a (time|call)|"
                       r"cita|agendar|reservar)\b", re.I)
+GEN_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+GEN_NO_EMAIL = re.compile(r"\b(no e-?mail|don'?t have (an )?e-?mail|rather not|prefer not|skip (it|that))\b", re.I)
 GEN_GREETING = re.compile(r"^\W*(hi|hello|hey|good (morning|afternoon|evening)|hola|buenos d[ií]as)[\s,.!]*(there)?[\s,.!]*$", re.I)
 GEN_YES = re.compile(r"^\W*(yes|yeah|yep|yup|sure|correct|it is|that'?s (right|fine|the best)|this (one|number) is (fine|good|best)|"
                      r"s[ií])\b", re.I)
@@ -258,6 +272,11 @@ class MockBrain:
         last = messages[-1]["content"] if messages else []
         if (r := self._child(n, system, customer, results, last)):
             return r
+        if customer and not (isinstance(last, list) and any(b.get("type") == "tool_result" for b in last)):
+            if MOCK_DANGER.search(customer[-1]):
+                return self._reply(MOCK_DANGER_REPLY)
+            if MOCK_PAST_SCARE.search(customer[-1]):
+                return self._reply(MOCK_PAST_SCARE_REPLY)
         if "LEAD SCREENING" in system:
             return self._real_estate(n, system, messages, results, customer, tool_names, job_types)
         if "virtual receptionist" in system:
@@ -298,7 +317,7 @@ class MockBrain:
             choice = None
             for t in after:
                 part = "PM to" if re.search(r"afternoon", t, re.I) else "AM to" if re.search(r"morning", t, re.I) else ""
-                by_part = [s for s in slots if part and part in s["label"]]
+                by_part = [s for s in slots if part and _in_part(s["label"], part)]
                 if by_part:
                     choice = by_part[0]
                 elif SECOND.search(t) and len(slots) > 1:
@@ -363,6 +382,7 @@ class MockBrain:
         booking_on = "book_slot" in tools_on
         on_site = "Appointments are at the customer's address" in system
         by_phone = "Appointments are phone calls" in system   # the business calls the customer: the number is confirmed
+        by_video = "Appointments are video calls" in system   # the business sends a link: the e-mail address is asked
         biz = (re.search(r"answers calls and messages for (.+?)\.(?: Kind of business:| Your job:)", system)
                or re.search(r"(.+)", "the business")).group(1)
         text = customer[-1] if customer else ""
@@ -393,6 +413,10 @@ class MockBrain:
             if nm == "book_slot":
                 if r.get("ok") and r.get("call_number"):
                     return self._reply(f"You're all set for {r['label']}. {biz} will call you at {r['call_number']} then.")
+                if r.get("ok") and r.get("email"):
+                    return self._reply(f"You're all set for {r['label']}. {biz} will send the video call link to {r['email']} before then.")
+                if r.get("reason") == "invalid_email":
+                    return self._reply("Sorry, I didn't get that e-mail address. Could you spell it for me?")
                 if r.get("ok") and "video call link" in str(r.get("note") or ""):
                     return self._reply(f"You're all set for {r['label']}. {biz} will send you the video call link before then.")
                 if r.get("ok"):
@@ -443,7 +467,7 @@ class MockBrain:
             choice = None
             for t in self._customer_after_last_availability(messages, tool_names):
                 part = "PM to" if re.search(r"afternoon", t, re.I) else "AM to" if re.search(r"morning", t, re.I) else ""
-                by_part = [s for s in slots if part and part in s["label"]]
+                by_part = [s for s in slots if part and _in_part(s["label"], part)]
                 if by_part:
                     choice = by_part[0]
                 elif SECOND.search(t) and len(slots) > 1:
@@ -467,9 +491,20 @@ class MockBrain:
                         other = "".join(m.groups())
                     elif not GEN_YES.match(text) and not re.search(r"already known: ", ctx):
                         return self._reply("Sorry, what's the 10-digit number we should call?")
-                return self._tool(n, "book_slot", {"slot_id": choice["slot_id"], "name": name, "phone": other, "address": address,
-                                                   "job_type": self._general_job(everything, job_types) or job_types[0],
-                                                   "urgency": "normal", "notes": need[:200] or None})
+                email = None
+                if by_video:   # a video appointment: ask for the e-mail address the link goes to, read it back, then book
+                    if not any("e-mail address" in t.lower() for t in said):
+                        return self._reply(f"Thanks, {name.split()[0]}. What e-mail address should we send the video call link to?")
+                    given = next((m.group(0) for t in reversed(customer) for m in [GEN_EMAIL.search(t)] if m), None)
+                    if given and not GEN_NO_EMAIL.search(text):
+                        if not any(given.lower() in t.lower() for t in said):
+                            return self._reply(f"I have {given.lower()}. Is that right?")
+                        email = given
+                args = {"slot_id": choice["slot_id"], "name": name, "phone": other,
+                        **({"email": email} if by_video else {}), "address": address,
+                        "job_type": self._general_job(everything, job_types) or job_types[0],
+                        "urgency": "normal", "notes": need[:200] or None}
+                return self._tool(n, "book_slot", args)
             return self._reply(f"Which works better: {slots[0]['label']}" + (f" or {slots[1]['label']}?" if len(slots) > 1 else "?"))
         if booked:
             return self._reply("You're all set. Anything else I can help with?")
@@ -566,7 +601,7 @@ class MockBrain:
             choice = None
             for t in self._customer_after_last_availability(messages, tool_names):
                 part = "PM to" if re.search(r"afternoon", t, re.I) else "AM to" if re.search(r"morning", t, re.I) else ""
-                by_part = [s for s in slots if part and part in s["label"]]
+                by_part = [s for s in slots if part and _in_part(s["label"], part)]
                 if by_part:
                     choice = by_part[0]
                 elif SECOND.search(t) and len(slots) > 1:

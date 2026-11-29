@@ -1,0 +1,17 @@
+description: General account, a hair salon whose owner chose "at my business" (booking.location_mode business_site). The caller is offered exact start times ("at 12 PM"), never an arrival window ("9 AM to 12 PM"), and the booking is one appointment long.
+tenant: demo-salon
+channel: voice
+patch: {config: {booking: {location_mode: business_site}}}
+turns:
+  - say: "Hi, I'd like to book a haircut"
+    expect: {reply_matches: ["[Ww]hich works better", "Monday Oct 12 at 11 AM or Monday Oct 12 at 1 PM"], reply_not_matches: ["(AM|PM) to "], tools: [get_availability]}
+  - say: "The second one"
+    expect: {reply_matches: ["[Ww]hat name"]}
+  - say: "My name is Maya Cohen"
+    expect: {reply_matches: ["all set for Monday Oct 12 at 1 PM"], tools: [book_slot]}
+expect:
+  outcome: booked
+  bookings: 1
+  booking_fields: {start_at: "^2026-10-12T13:00:00-05:00$", end_at: "^2026-10-12T14:00:00-05:00$"}
+  actions: [booking]
+  reply_never_matches: ["(AM|PM) to \\d", "\\bwindow\\b", "\\bzip\\b", "\\baddress\\b"]
