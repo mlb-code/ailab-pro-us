@@ -29,6 +29,9 @@
      listOnboarding() / updateOnboarding(id, status, data)       update_onboarding_item RPC (todo|done|need_help + data merge)
      startForwardingTest(itemId)               -> {number, started_at, window_minutes}  (start_forwarding_test RPC)
      calendarConnectUrl(tenantId, provider)    -> {url}  (Edge Function calendar-connect -> runtime /oauth/<p>/ticket; A8/B9)
+     appleCalendar(tenantId, action, payload)  -> {ok, connected, account (masked), calendar, calendars} | {ok: false, error}
+                                               (Edge Function calendar-apple -> runtime /calendar/apple/<action>; action = connect |
+                                               test | calendar | disconnect | status; the app-specific password is sent with connect only)
      getTenant() / updateTenantSettings(tenantId, patch)          update_tenant_settings RPC (whitelist hours/faq/notify/paused)
      listCalls(tenantId) / listSms(tenantId) / listBookings(tenantId) / getUsage(tenantId, month)   (client_tenant_usage RPC)
      listRequests() / createRequest({title, body}) / saveRequest(id, {title, body, position, paused}) / cancelRequest(id)
@@ -170,6 +173,12 @@
         if (r.error) { let code = r.error.message; try { const j = await r.error.context.json(); if (j && j.error) code = j.error; } catch (e) { /* not JSON */ } throw new Error(code); }
         return r.data;
       },
+      // Apple iCloud Calendar: no OAuth. The form's two values go straight to the Edge Function; nothing is kept in the page.
+      async appleCalendar(tenantId, action, payload) {
+        const r = await sb.functions.invoke('calendar-apple', { body: Object.assign({}, payload || {}, { tenant_id: tenantId, action }) });
+        if (r.error) { let code = r.error.message; try { const j = await r.error.context.json(); if (j && j.error) code = j.error; } catch (e) { /* not JSON */ } throw new Error(code); }
+        return r.data;
+      },
       async getTenant() {
         return must(await sb.from('tenants').select('id,client_id,slug,status,twilio_number,config').order('created_at', { ascending: false }).limit(1).maybeSingle());
       },
@@ -284,7 +293,7 @@
     'deleteQuestionnaire', 'listAttachments', 'uploadAttachment', 'removeAttachment', 'downloadUrl', 'listQuotes',
     'getClient', 'listPayments', 'notify', 'payCreate', 'payCapture',
     // phase B (B7)
-    'listOnboarding', 'updateOnboarding', 'startForwardingTest', 'calendarConnectUrl', 'getTenant', 'updateTenantSettings',
+    'listOnboarding', 'updateOnboarding', 'startForwardingTest', 'calendarConnectUrl', 'appleCalendar', 'getTenant', 'updateTenantSettings',
     'listCalls', 'listSms', 'listBookings', 'getUsage', 'listRequests', 'createRequest', 'saveRequest', 'cancelRequest',
     'listRequestAttachments', 'uploadRequestAttachment', 'removeRequestAttachment',
     'saveDispatch', 'listDispatchEvents', 'markDispatchHandled',

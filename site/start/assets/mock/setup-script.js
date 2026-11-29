@@ -103,7 +103,7 @@
       }
     }
     const minute = Date.now() - 60000;
-    if (!user && T !== 'event' && all.filter(m => m.role === 'user' && Date.parse(m.created_at) > minute).length >= 30) throw E('rate_limited', 429, 60);   // the server: 12 (a test types faster)
+    if (!user && T !== 'event' && all.filter(m => m.role === 'user' && Date.parse(m.created_at) > minute).length >= 40) throw E('rate_limited', 429, 60);   // the server: 12 (a test types faster; 40 since the journey also walks the Apple Calendar form)
     if (!user && T !== 'event') user = addMsg(env, c, 'user', userText(env, c, inp), [], { client_turn_id: req.client_turn_id || null, input: inp });
     if (user) out.added.push(user);
     if (T === 'event') out.added.push(addMsg(env, c, 'note', EVENT_TEXT[inp.event] || ''));
@@ -253,9 +253,7 @@
         return { text: 'Which words should count as an emergency? People often say ' + sg.slice(0, 3).map(w => '“' + w + '”').join(', ') + '. Tell me yours, or say “use those”.', composer: { quick_replies: [qr('Use those', 'use those')] } };
       }
       case 'calendar':
-        if (S.calendly && !S.calendlyLink) return { text: 'What’s your Calendly booking link? It looks like https://calendly.com/your-name/service-call', composer: { hint: 'https://calendly.com/…' } };
-        if (S.calendlyLink) return { text: 'Last part for Calendly: connect your account so the receptionist can book.', blocks: [{ type: 'action', action: 'connect_calendar', provider: 'calendly', tenant_id: env.tenant ? env.tenant.id : null }] };
-        return { text: 'Now your calendar, so the receptionist can book visits. Which do you use?', blocks: [{ type: 'choices', id: 'calendar', options: [{ id: 'calendar:google', label: 'Google Calendar' }, { id: 'calendar:calendly', label: 'Calendly (paid plan)' }, { id: 'calendar:messages_only', label: 'No calendar: take messages only' }] }] };
+        return { text: 'Now your calendar, so the receptionist can book visits. Which do you use?', blocks: [{ type: 'choices', id: 'calendar', options: [{ id: 'calendar:google', label: 'Google Calendar' }, { id: 'calendar:apple', label: 'Apple Calendar (iCloud)' }, { id: 'calendar:messages_only', label: 'No calendar: take messages only' }] }] };
       case 'tools': return { text: 'Do you use other tools, like a CRM or Zapier? We can send each new lead to them.', blocks: [{ type: 'choices', id: 'tools', options: [{ id: 'tools:skip', label: 'No, skip this' }, { id: 'tools:zapier', label: 'Yes, I have a Zapier webhook' }] }] };
       case 'business_phone':
         if (!biz.main_phone || S.bizAsk) return { text: 'What’s the number your customers call? That’s the line you’ll forward.', composer: { hint: 'A US phone number' } };
@@ -384,7 +382,6 @@
       return;
     }
     p.status = 'confirmed'; out.updates.push({ proposal_id: p.id, status: 'confirmed' });
-    if (p.topic === 'calendar') { S.calendlyLink = true; return ask(env, c, out, 'Link saved. '); }
     ask(env, c, out, 'Saved. ');
   }
   function errText(code) {
@@ -393,7 +390,7 @@
       const p = m[1], n = /\[(\d+)\]/.exec(p), num = n ? ' #' + (+n[1] + 1) : '';
       const what = /^faq/.test(p) ? 'FAQ' + num + (/\.a$/.test(p) ? ' answer (max 600 characters)' : /\.q$/.test(p) ? ' question (max 300 characters)' : ' (up to 25 questions)')
         : /^hours/.test(p) ? 'Hours (opening must be before closing)' : /^notify/.test(p) ? 'Alerts' : /job_types/.test(p) ? 'Services (1 to 30, each up to 80 characters)'
-          : /emergency/.test(p) ? 'Emergency words' : /main_phone/.test(p) ? 'Your business number' : /booking_link/.test(p) ? 'That Calendly link' : p;
+          : /emergency/.test(p) ? 'Emergency words' : /main_phone/.test(p) ? 'Your business number' : /booking_link/.test(p) ? 'That booking link' : p;
       return what + ' wasn’t accepted. Please check it.';
     }
     if (/calendar_not_connected/.test(code)) return 'Connect your calendar account first, or choose “No calendar: take messages only”.';
@@ -425,7 +422,7 @@
     if (g === 'calendar') {
       c.topic = 'calendar';
       if (v === 'google') return say(env, c, out, 'Great. Press the button to connect it; you’ll come right back here.', [{ type: 'action', action: 'connect_calendar', provider: 'google', tenant_id: env.tenant ? env.tenant.id : null }]);
-      if (v === 'calendly') { S.calendly = true; S.calendlyLink = false; return ask(env, c, out, 'Calendly needs a paid Calendly plan for booking. '); }
+      if (v === 'apple') return say(env, c, out, 'Apple Calendar connects with a short form, not in this chat. It needs your Apple Account email and an app-specific password, which you create at account.apple.com. Please don’t type that password here.', [{ type: 'action', action: 'connect_calendar', provider: 'apple', tenant_id: env.tenant ? env.tenant.id : null }]);
       if (v === 'messages_only') {
         const err = save(env, c, 'calendar', { booking_mode: 'messages_only', provider: null }, 'done');
         if (err) return say(env, c, out, errText(err), [{ type: 'open_form', item_key: 'calendar', label: 'Fix it in the form' }]);
@@ -454,9 +451,8 @@
     if (ev === 'calendar_returned') {
       const it = item(env, 'calendar');
       if (it && it.status === 'done') {
-        const g = (it.data || {}).provider === 'google';
-        S.calendly = false; S.calendlyLink = false; S.confirmed.calendar = true;
-        return ask(env, c, out, (g ? 'Google Calendar connected. ' : 'Your Calendly account is connected. In Calendly, add an invitee question named “Job details” to your event type, so the receptionist can write the caller’s details into each booking. '));
+        S.confirmed.calendar = true;
+        return ask(env, c, out, (it.data || {}).provider === 'apple' ? 'Apple Calendar connected. ' : 'Google Calendar connected. ');
       }
       c.topic = 'calendar';
       return say(env, c, out, 'The calendar didn’t connect. You can try again, or take messages only for now.', (question(env, c, 'calendar') || {}).blocks);
@@ -494,7 +490,7 @@
   }
   const testBlock = env => { const it = item(env, 'forward_calls'); return { type: 'action', action: 'test_call', item_id: it ? it.id : null, number: (env.tenant && env.tenant.twilio_number) || null, state: testState(env) }; };
   const REVISIT = [['hours', /\bhours?\b|open|close/], ['services', /services?|jobs?/], ['area', /area|zip|cities|where (we|i) work/], ['prices', /price/], ['faq', /faq|questions?/],
-    ['alerts', /alert|email|mobile|on-?call|emergenc/], ['calendar', /calendar|calendly|booking/], ['tools', /zapier|tools?|crm/], ['carrier', /provider|carrier|forwarding/]];
+    ['alerts', /alert|email|mobile|on-?call|emergenc/], ['calendar', /calendar|icloud|booking/], ['tools', /zapier|tools?|crm/], ['carrier', /provider|carrier|forwarding/]];
   function onText(env, c, text, out) {
     const S = c.state, low = String(text || '').trim().toLowerCase();
     const latest = latestCard(env, c);
@@ -504,7 +500,6 @@
     if (rv && (c.status === 'complete' || rv[0] !== c.topic)) {   // revisit an earlier step
       const t = rv[0];
       (t === 'alerts' ? ['alerts', 'on_call', 'emergency'] : [t]).forEach(x => { delete S.confirmed[x]; delete S.skipped[x]; });
-      if (t === 'calendar') { S.calendly = false; S.calendlyLink = false; }
       S.revisit = t === 'alerts' ? ['alerts', 'on_call', 'emergency'] : [t]; c.topic = t;
       const q = question(env, c, t);
       return say(env, c, out, 'Sure, let’s update that. ' + q.text, q.blocks, q.composer);
@@ -560,7 +555,6 @@
       { key: 'on_call_number', label: 'On-call number', kind: 'phone', value: data.on_call_number || null, text: data.on_call_number ? fmtPhone(data.on_call_number) : 'None' },
       { key: 'emergency.keywords', label: 'Emergency words', kind: 'list', value: kw, text: kw.join(', ') }] };
   };
-  const linkFields = (env, data) => ({ title: 'Calendly link', fields: [{ key: 'booking_link', label: 'Booking link', kind: 'url', value: data.booking_link, text: data.booking_link }] });
   const zapFields = (env, data) => ({ title: 'Zapier webhook', fields: [{ key: 'zapier_webhook_url', label: 'New leads go to', kind: 'url', value: data.zapier_webhook_url, text: data.zapier_webhook_url }] });
   const bizFields = (env, data) => ({ title: 'Your business number', fields: [{ key: 'business_phone', label: 'The number your customers call', kind: 'phone', value: data.business_phone, text: fmtPhone(data.business_phone) }] });
 
@@ -730,12 +724,9 @@
       showCard(env, c, out, 'alerts_card', { notify: n.notify || cfg.notify, on_call_number: oc, emergency: { keywords: words, dial: oc } }, alertsFields, 'Here’s your alerts setup. Is this right?');
     },
     calendar(env, c, out, text, low) {
-      const S = c.state, link = /https:\/\/calendly\.com\/[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)?\/?/.exec(text);
-      if (link) { S.calendly = true; return showCard(env, c, out, 'calendar', { provider: 'calendly', booking_link: link[0], booking_mode: null }, linkFields); }
       if (/google/.test(low)) return choose(env, c, 'calendar:google', out);
-      if (/calendly/.test(low)) return choose(env, c, 'calendar:calendly', out);
+      if (/apple|icloud|iphone/.test(low)) return choose(env, c, 'calendar:apple', out);
       if (/message|no calendar|don.?t have|none|^no\b/.test(low)) return choose(env, c, 'calendar:messages_only', out);
-      if (S.calendly) return clarify(env, c, out, 'calendar', 'That doesn’t look like a Calendly booking link (https://calendly.com/your-name/event).');
       const q = question(env, c, 'calendar'); say(env, c, out, 'Which calendar do you use?', q.blocks);
     },
     tools(env, c, out, text, low) {

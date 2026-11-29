@@ -51,7 +51,7 @@ const BLOCKS = {
     ['pending', 'confirmed', 'superseded', 'failed'].includes(b.status) && Array.isArray(b.fields) && b.fields.every(f => typeof f.key === 'string' && typeof f.label === 'string' && 'value' in f && typeof f.text === 'string') &&
     Array.isArray(b.actions) && b.actions.every(a => ['confirm', 'change'].includes(a.id) && typeof a.label === 'string'),
   choices: b => typeof b.id === 'string' && Array.isArray(b.options) && b.options.length > 0 && b.options.every(o => typeof o.id === 'string' && typeof o.label === 'string'),
-  action: b => (b.action === 'connect_calendar' && ['google', 'calendly'].includes(b.provider)) ||
+  action: b => (b.action === 'connect_calendar' && ['google', 'apple'].includes(b.provider)) ||
     (b.action === 'forwarding_instructions' && typeof b.carrier === 'string' && /^\+1\d{10}$/.test(b.forward_to || '')) ||
     (b.action === 'test_call' && ['ready', 'waiting', 'unverified', 'direct', 'mismatch', 'passed', 'no_number'].includes(b.state)),
   open_form: b => typeof b.item_key === 'string' && typeof b.label === 'string',
@@ -295,6 +295,41 @@ async function journey() {
     const ev = (await calls(page)).slice(n1);
     ok(ev.some(c => c.input.type === 'event' && c.input.event === 'forms_saved'), 'back to chat sends event forms_saved');
     ok(/I see you updated your business hours in the form/.test(await page.$$eval('#saLog .bubble--in', b => b.map(x => x.textContent).join(' | '))), 'the chat says it saw the manual change');
+
+    // calendar: Apple Calendar (iCloud) is a form inside the card, never a chat answer
+    ok((await page.$$eval('#saLog .sa-chips.sa-live .chip', c => c.map(x => x.textContent.trim()))).join('|') === 'Google Calendar|Apple Calendar (iCloud)|No calendar: take messages only', 'calendar choices: Google, Apple, messages only (no Calendly)');
+    // a pasted app-specific password never leaves the browser: not sent, not shown, not stored
+    const PASTED = 'wxyz-abcd-efgh-ijkl', nPw = await count(page);
+    await page.fill('#saText', 'my apple password is ' + PASTED); await page.press('#saText', 'Enter'); await page.waitForTimeout(300);
+    ok(await count(page) === nPw, 'a message shaped like an app-specific password is not sent to the server');
+    ok(/That looked like an app-specific password, so your message was not sent and nothing was saved/.test(await page.$$eval('#saLog .sa-note', n => n.map(x => x.textContent).join('|'))), 'the chat says why, and points to the form');
+    const afterPaste = await page.evaluate(() => document.documentElement.outerHTML + JSON.stringify(Object.assign({}, sessionStorage)) + JSON.stringify(Object.assign({}, localStorage)) + JSON.stringify(window.__sa || []));
+    ok(!afterPaste.includes(PASTED) && await page.$eval('#saText', t => t.value === ''), 'the pasted password is nowhere: page, storage, requests');
+    await press(page, '#saLog .sa-chips.sa-live .chip:nth-child(2)');   // Apple Calendar (iCloud)
+    ok(/connects with a short form, not in this chat/.test(await lastText(page)) && /don’t type that password here/.test(await lastText(page)), 'Apple: the assistant points to the form and asks not to type the password');
+    ok(await page.$('#saLog [data-appleform]') !== null && await page.$('#saLog [data-calconnect]') === null, 'Apple: an "Open the Apple Calendar form" card');
+    await shot(page, 'apple-card', '#saLog .acard--connect_calendar');
+    await page.click('#saLog .sa-live [data-appleform]');
+    await page.waitForSelector('#saLog .sa-applecal [data-applecal="pw"]');
+    ok(await page.$eval('#saLog [data-appleform]', b => b.getAttribute('aria-expanded')) === 'true' && /app-specific password/.test(await page.textContent('#saLog .sa-applecal')) && /We use it only for your calendar/.test(await page.textContent('#saLog .sa-applecal')), 'Apple: the form opens inside the card with the how-to and the honest note');
+    const nA = await count(page);
+    await page.fill('#saLog .sa-applecal [data-applecal="id"]', 'owner@icloud.com');
+    await page.fill('#saLog .sa-applecal [data-applecal="pw"]', 'NotAnAppPassword1');
+    await page.click('#saLog .sa-applecal [data-applecal="connect"]'); await page.waitForTimeout(200);
+    ok(/That isn’t an app-specific password/.test(await page.textContent('#saLog .sa-applecal')) && await count(page) === nA, 'Apple: a wrong-shaped password is refused in the form; the chat is not involved');
+    await shot(page, 'apple-form', '#saLog .acard--connect_calendar');
+    await page.fill('#saLog .sa-applecal [data-applecal="pw"]', 'qwer-tyui-opas-dfgh');
+    await page.click('#saLog .sa-applecal [data-applecal="connect"]');
+    await page.waitForFunction(() => { const l = document.querySelector('#saLog'); return !!l && /Apple Calendar connected\./.test(l.textContent) && !document.querySelector('#saTyping') && !l.dataset.sync; });
+    it = await item(page, 'calendar'); t = await tenant(page);
+    ok(it.status === 'done' && it.data.provider === 'apple' && it.data.apple_account === 'o…@icloud.com' && t.config.booking.provider === 'apple' && t.config.booking.enabled === true, 'Apple: step done, the config books into Apple Calendar');
+    const sentA = (await calls(page)).slice(nA);
+    ok(sentA.length === 1 && sentA[0].input.type === 'event' && sentA[0].input.event === 'calendar_returned', 'Apple: the chat only heard "the calendar step changed"');
+    const allA = await page.evaluate(() => JSON.stringify(window.__sa || []) + document.querySelector('#saLog').outerHTML + JSON.stringify(Object.assign({}, sessionStorage)) + JSON.stringify(window.StartMock.admin.db()));
+    ok(!allA.includes('qwer-tyui') && !allA.includes('qwertyuiopasdfgh') && !allA.includes('owner@icloud.com'), 'Apple: the sign-in is in no chat request, no chat bubble, no storage');
+    ok(/other tools/i.test(await lastText(page)), 'next after Apple Calendar: tools');
+    await say(page, 'I want to change my calendar');
+    ok(/Which do you use\?/.test(await lastText(page)), 'the calendar question again');
 
     // calendar: Google OAuth round trip lands back in the chat
     await press(page, '#saLog .sa-chips.sa-live .chip:nth-child(1)');   // Google Calendar
