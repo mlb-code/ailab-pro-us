@@ -15,6 +15,8 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import cost_caps as _cost_caps
+
 RUNTIME_DIR = Path(__file__).resolve().parent.parent
 REPO_DIR = RUNTIME_DIR.parent
 
@@ -86,6 +88,9 @@ class Settings:
     secrets_file: Path = field(default_factory=lambda: REPO_DIR / ".secrets.env")
     twilio_protected_prefixes: tuple[str, ...] = ("/voice/", "/sms/")
     global_daily_budget_usd: float = 25.0
+    # Twilio $ per day per tenant / for everyone, and message-mode calls per tenant per day (app.cost_caps, 2026-11-29):
+    # TWILIO_DAILY_CAP_USD_TENANT (15), TWILIO_DAILY_CAP_USD_GLOBAL (75), MESSAGE_MODE_CALLS_PER_DAY (40); 0 = off
+    cost_caps: _cost_caps.Caps = field(default_factory=_cost_caps.Caps)
     brand_name: str = "Receptionist"
     # Voice: "stream" = Twilio ConversationRelay over a WebSocket (production default, < 1 s target);
     # "gather" = turn-based <Gather>/<Say> (simulator fallback, and automatic fallback when a relay
@@ -198,6 +203,7 @@ def load(env: dict[str, str] | None = None) -> Settings:
                        ).strip().lower() not in ("0", "false", "no", "off"),
         brand_name=str(brand().get("name") or "Receptionist"),
         global_daily_budget_usd=float(env.get("GLOBAL_DAILY_BUDGET_USD", "25")),
+        cost_caps=_cost_caps.from_env(env),
         voice_mode=env.get("VOICE_MODE", "stream").strip().lower(),
         voice_silence_s=float(env.get("VOICE_SILENCE_SECONDS", "7")),
         voice_tts_wps=float(env.get("VOICE_TTS_WPS", "2.5")),

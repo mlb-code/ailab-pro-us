@@ -69,9 +69,15 @@ def local_day(tenant: TenantRecord, when: datetime | None = None) -> str:
     return (when or datetime.now(timezone.utc)).astimezone(ZoneInfo(tenant.config.business.timezone)).date().isoformat()
 
 
+def twilio_global_key(day: str) -> str:
+    """Every tenant's Twilio estimate for one UTC day (the runtime-wide daily cap, app.cost_caps; 2026-11-29)."""
+    return f"cost:twilio:global:{day}"
+
+
 def _add_cost(state: StateStore | None, tenant: TenantRecord, usd: float, when: datetime | None = None) -> None:
     if state is not None and usd:
         state.incr(twilio_cost_key(tenant.id, local_day(tenant, when)), usd, tenant.id)
+        state.incr(twilio_global_key((when or datetime.now(timezone.utc)).astimezone(timezone.utc).date().isoformat()), usd)
 
 
 def record_call(store: Store, tenant: TenantRecord, *, call_sid: str, from_e164: str, started_at: datetime,
