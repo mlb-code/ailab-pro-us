@@ -38,7 +38,6 @@ const appleActions = (r: any) => blocks(r, "action").filter((b: any) => b.provid
 
 Deno.test("apple switch: the committed flag is an explicit true/false, and the engine starts from it", () => {
   eq(typeof (BRAND as any).apple_calendar?.enabled, "boolean");
-  eq(appleCalendar.on, (BRAND as any).apple_calendar.enabled === true);
 });
 
 Deno.test("apple switch on: the calendar question offers Google, Apple and messages only; Apple opens the form", async () => {

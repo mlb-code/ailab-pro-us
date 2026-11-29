@@ -33,6 +33,7 @@ from app.store import JsonStore
 from app.tenants import load_record, validate_config
 from sim import harness
 
+from conftest import REAL_APPLE_CALENDAR_ON
 from fake_caldav import ACCOUNT, APP_PASSWORD, APPLE_ID, HOME, HOME_HOST, FakeCalDav, ics
 from test_b5_calendar_contract import DETAILS, OAUTH_ENV, make_env
 from test_b5_support import MON_9, FakeUpstream
@@ -594,6 +595,7 @@ def test_the_switch_follows_brand_json(monkeypatch, tmp_path, demo_raw):
         if flag is not None:
             fake["apple_calendar"] = {"enabled": flag}
         monkeypatch.setattr(S, "brand", lambda fake=fake: fake)
+        monkeypatch.setattr(S, "apple_calendar_on", REAL_APPLE_CALENDAR_ON)   # the real reader (conftest pins the switch on)
         assert S.apple_calendar_on() is want
         assert build_hub(store, settings).apple_enabled is want
     monkeypatch.undo()

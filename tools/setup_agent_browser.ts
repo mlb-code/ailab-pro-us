@@ -7,3 +7,7 @@ export { MemorySetupStore, MemoryUserDb, MemoryWorld } from "../supabase/functio
 export { scriptedSetupModel } from "../supabase/functions/_shared/setup_model.ts";
 export { DEFAULT_WIRE } from "../supabase/functions/_shared/setup_wire.ts";
 export { DbError } from "../supabase/functions/_shared/store.ts";
+// The browser suite tests the Apple Calendar path of the engine: the kill switch is on in this bundle whatever the shipped
+// brand.json says (its off state: supabase/functions/_shared/setup_apple_switch_test.ts).
+import { appleCalendar } from "../supabase/functions/_shared/setup_rules.ts";
+appleCalendar.on = true;

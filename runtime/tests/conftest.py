@@ -19,6 +19,18 @@ os.environ.pop("ANTHROPIC_API_KEY", None)
 from sim import harness  # noqa: E402
 
 
+from app import settings as _settings  # noqa: E402
+
+REAL_APPLE_CALENDAR_ON = _settings.apple_calendar_on
+
+
+@pytest.fixture(autouse=True)
+def apple_calendar_switch_on(monkeypatch):
+    """The tests run with the Apple Calendar kill switch ON whatever the shipped brand.json says (it may be switched off);
+    the off state has its own tests (test_apple_calendar.py: the kill switch), which set it themselves."""
+    monkeypatch.setattr(_settings, "apple_calendar_on", lambda: True)
+
+
 @pytest.fixture
 def sim(tmp_path):
     return harness.build(tmp_path)

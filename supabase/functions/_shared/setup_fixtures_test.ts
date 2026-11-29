@@ -5,6 +5,11 @@
 import { MemorySetupStore, MemoryUserDb, MemoryWorld } from "./setup_store.ts";
 import { validate } from "./setup_schema.ts";
 import CONTRACT from "./setup_contract.json" with { type: "json" };
+import { appleCalendar } from "./setup_rules.ts";
+
+// The setup tests run with the Apple Calendar kill switch ON whatever the shipped brand.json says (it may be switched off);
+// setup_apple_switch_test.ts tests both states and sets the switch itself.
+appleCalendar.on = true;
 
 let OC: any = null;
 export function onboardingConfig(): any {

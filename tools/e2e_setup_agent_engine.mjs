@@ -51,7 +51,7 @@ const server = http.createServer((req, rsp) => {
   if (p.endsWith('/')) p += 'index.html';
   if (p === '/assets/brand.json') {
     rsp.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-    rsp.end(JSON.stringify({ ...BRAND, setup_agent: { enabled: brandOn } })); return;   // off = off, whatever the shipped brand.json says
+    rsp.end(JSON.stringify({ ...BRAND, setup_agent: { enabled: brandOn }, apple_calendar: { enabled: true } })); return;   // off = off, whatever the shipped brand.json says
   }
   const full = path.normalize(path.join(SITE, p));
   if (!full.startsWith(SITE) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) { rsp.writeHead(404); rsp.end('not found'); return; }

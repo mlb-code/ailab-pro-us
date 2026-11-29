@@ -40,7 +40,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const errors = [];
 // brand.json as shipped, or with a patch (texting.enabled on) for the "texting step comes back" check. This suite tests the setup
 // CHECKLIST, so the setup assistant switch is served off whatever the shipped brand.json says (the chat: tools/e2e_setup_agent.mjs).
-const BRAND = { ...JSON.parse(fs.readFileSync(path.join(SITE, 'assets/brand.json'), 'utf8')), setup_agent: { enabled: false } };
+const BRAND = { ...JSON.parse(fs.readFileSync(path.join(SITE, 'assets/brand.json'), 'utf8')), setup_agent: { enabled: false },
+  apple_calendar: { enabled: true } };   // (the Apple Calendar kill switch is served on: its off state is tested in e2e_setup_agent.mjs)
 let brandPatch = null;
 async function newPage(browser) {
   const page = await browser.newPage();

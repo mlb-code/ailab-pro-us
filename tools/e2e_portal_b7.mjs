@@ -21,6 +21,10 @@ function serve() {
     server = http.createServer((req, rsp) => {
       let p = decodeURIComponent(req.url.split('?')[0].split('#')[0]);
       if (p.endsWith('/')) p += 'index.html';
+      if (p === '/assets/brand.json') {   // this suite tests the Apple Calendar form: the kill switch is served ON whatever brand.json says
+        rsp.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+        rsp.end(JSON.stringify({ ...JSON.parse(fs.readFileSync(path.join(SITE, 'assets/brand.json'), 'utf8')), apple_calendar: { enabled: true } })); return;
+      }
       const full = path.normalize(path.join(SITE, p));
       if (!full.startsWith(SITE) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) { rsp.writeHead(404); rsp.end('not found'); return; }
       rsp.writeHead(200, { 'Content-Type': TYPES[path.extname(full)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
