@@ -23,6 +23,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from schema_lite import validate  # noqa: E402
+import apple_flag  # noqa: E402
 import asset_version  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -78,6 +79,7 @@ def validate_config():
         if not (isinstance(sg, dict) and sg.get('key') == 'general' and all(isinstance(sg.get(k), str) and sg.get(k).strip() and len(sg[k]) <= 60
                                                                             for k in ('label', 'trade_question', 'trade_placeholder'))):
             errs.append('brand: general_business.signup needs key "general" and label / trade_question / trade_placeholder (up to 60 characters)')
+    errs += ['brand: ' + e for e in apple_flag.errors(brand)]   # the Apple Calendar kill switch: an explicit true / false
     texting = brand.get('texting')   # public flag for the portal's texting step; a missing section = texting off
     if texting is not None and not (isinstance(texting, dict) and isinstance(texting.get('enabled'), bool)):
         errs.append('brand: texting.enabled must be true or false')
@@ -133,7 +135,15 @@ def site_pricebook(data):
     return data
 
 
+def apple_on():
+    return apple_flag.enabled(json.loads(read(os.path.join(ROOT, 'config', 'brand.json'))))
+
+
 def public_copy(name, target, src):
+    # Apple Calendar kill switch off (brand.json apple_calendar.enabled false): every published copy of the price book
+    # loses its Apple copy and tool (tools/apple_flag.py); config/pricebook.json itself is never changed
+    if name == 'pricebook.json' and not apple_on():
+        src = apple_flag.off_pricebook_bytes(src)
     if target != 'site/assets' or name not in SITE_PRIVATE_KEYS and name != 'pricebook.json':
         return src
     data = json.loads(src)

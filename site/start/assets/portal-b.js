@@ -87,6 +87,7 @@
       '<div class="field"><label for="ob_par">How many appointments can you take at the same time?</label><span class="hint" id="ob_parH">For example 2 if two people take appointments. The receptionist books up to this many at one time. An event already on your own calendar always blocks that time, whatever this number is.</span>' +
       '<select class="select" id="ob_par" aria-describedby="ob_parH" data-initial="' + par + '">' + pars + '</select></div></div>';
   }
+  const appleOn = () => !!(S.BRAND && S.BRAND.apple_calendar && S.BRAND.apple_calendar.enabled === true);
   const EIN_RX = /^[0-9]{2}-?[0-9]{7}$/;
   const EXT = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'heic', 'heif', 'pdf', 'txt', 'csv', 'xls', 'xlsx', 'doc', 'docx', 'zip'];
   // carrier instructions for "forward when busy / no answer". {n} = 10-digit forwarding number, {N} = 1 + number.
@@ -504,18 +505,21 @@
       case 'calendar': {
         // Google Calendar (OAuth) or Apple Calendar (iCloud: the form in apple-calendar.js). A provider saved before 2026-11-29
         // that is no longer offered reads as "nothing chosen yet".
-        const prov = ['google', 'apple'].indexOf(data.provider) !== -1 ? data.provider : '';
+        // Apple Calendar kill switch (brand.json apple_calendar.enabled; absent or anything but true = off): with it off the
+        // step offers Google Calendar or messages only, and a saved "apple" reads as nothing chosen.
+        const provs = appleOn() ? ['google', 'apple'] : ['google'];
+        const prov = provs.indexOf(data.provider) !== -1 ? data.provider : '';
         const g = data.provider === 'google' && data.connected_at;
-        return '<p>Your receptionist books into your calendar: <b>Google Calendar or Apple Calendar (iCloud)</b>.</p>' +
+        return '<p>Your receptionist books into your calendar: <b>' + (appleOn() ? 'Google Calendar or Apple Calendar (iCloud)' : 'Google Calendar') + '</b>.</p>' +
           '<fieldset class="field"><legend class="label">Your calendar</legend><div class="choices choices--compact" role="radiogroup" aria-label="Your calendar">' +
-          ['google', 'apple', 'none'].map(v => '<label class="choice"><input type="radio" name="ob_prov" value="' + v + '"' + ((v === 'none' ? data.booking_mode === 'messages_only' && !prov : prov === v) ? ' checked' : '') + '><span class="choice__t">' + (v === 'google' ? 'Google Calendar' : v === 'apple' ? 'Apple Calendar (iCloud)' : 'No calendar: take messages only') + '</span></label>').join('') + '</div></fieldset>' +
+          provs.concat(['none']).map(v => '<label class="choice"><input type="radio" name="ob_prov" value="' + v + '"' + ((v === 'none' ? data.booking_mode === 'messages_only' && !prov : prov === v) ? ' checked' : '') + '><span class="choice__t">' + (v === 'google' ? 'Google Calendar' : v === 'apple' ? 'Apple Calendar (iCloud)' : 'No calendar: take messages only') + '</span></label>').join('') + '</div></fieldset>' +
           '<div id="ob_cal_none"' + (data.booking_mode === 'messages_only' && !prov ? '' : ' hidden') + '><p>Your receptionist won’t offer times or ' + genWord(d, 'no_book', 'book visits') + '. It takes every caller’s name, number and what they need, and emails it to you. You can connect a calendar later.</p>' +
           (data.booking_mode === 'messages_only' && it.status === 'done' ? S.msgHtml('Messages only: nothing is booked.', 'ok') : '') +
           '<div id="msg_calnone" aria-live="polite"></div><div class="btn-row"><button type="button" class="btn btn--primary btn--sm" id="ob_calnone" data-item="' + esc(it.id) + '">Use messages only</button></div></div>' +
           '<div id="ob_cal_google"' + (prov === 'google' ? '' : ' hidden') + '>' + (g ? S.msgHtml('Connected — Google Calendar, ' + S.fmtDate(data.connected_at) + '.', 'ok') : '') +
           (d.tenant ? '<p>You’ll sign in with Google and allow access to calendar events only. We never see your password.</p><div class="btn-row"><button type="button" class="btn btn--primary btn--sm" id="ob_google">' + (g ? 'Reconnect Google Calendar' : 'Connect Google Calendar') + '</button></div><div id="msg_google" aria-live="polite"></div>'
             : '<p class="muted">This button turns on once we’ve set up your receptionist — we’ll email you.</p>') + '</div>' +
-          '<div id="ob_cal_apple"' + (prov === 'apple' ? '' : ' hidden') + '></div>';   // filled by window.AppleCalendar.mount (bindOnboarding)
+          (appleOn() ? '<div id="ob_cal_apple"' + (prov === 'apple' ? '' : ' hidden') + '></div>' : '');   // filled by window.AppleCalendar.mount (bindOnboarding)
       }
       case 'hours': {
         const tzv = data.timezone || (cfg.business || {}).timezone || prof.timezone || '';
@@ -730,7 +734,7 @@
     const inv2 = /invalid_setting:(business\.timezone|booking\.job_types|emergency\.keywords|booking\.booking_link|booking\.provider|zapier\.webhook_url|business\.main_phone)/.exec(m);
     if (inv2) return ({ 'business.timezone': 'Time zone wasn’t accepted. Pick one from the list.', 'booking.job_types': 'Services weren’t accepted (1 to 30 services, each up to 80 characters).',
       'emergency.keywords': 'Emergency words weren’t accepted (up to 40 words, each up to 60 characters).', 'booking.booking_link': 'That booking link wasn’t accepted.',
-      'booking.provider': 'Choose Google Calendar or Apple Calendar.', 'zapier.webhook_url': 'The Zapier webhook URL must start with https://',
+      'booking.provider': appleOn() ? 'Choose Google Calendar or Apple Calendar.' : 'Choose Google Calendar, or take messages only.', 'zapier.webhook_url': 'The Zapier webhook URL must start with https://',
       'business.main_phone': 'Your business number should be a US phone number, like (713) 555-0100.' })[inv2[1]];
     if (/go_live_not_ready/.test(m)) return 'Go-live opens once every step is done and your receptionist is ready to test.';
     if (/no_forwarding_number/.test(m)) return 'Your forwarding number isn’t ready yet. We’ll email you when it is.';
@@ -751,7 +755,7 @@
     if (S.$('#obn_sms')) bindNotify('obn');
     S.$$('input[name=ob_prov]').forEach(r => r.addEventListener('change', () => {
       const v = (S.$('input[name=ob_prov]:checked') || {}).value;
-      S.$('#ob_cal_apple').hidden = v !== 'apple';
+      if (S.$('#ob_cal_apple')) S.$('#ob_cal_apple').hidden = v !== 'apple';
       S.$('#ob_cal_google').hidden = v !== 'google';
       if (S.$('#ob_cal_none')) S.$('#ob_cal_none').hidden = v !== 'none';
     }));
@@ -1280,7 +1284,7 @@
   const carrierLabel = car => (CARRIERS.find(x => x[0] === car) || [])[1] || '';
   const takeCalendarReturn = () => { const r = state.calendarReturn; state.calendarReturn = null; return r; };
   const setOpen = key => { state.open = key || null; };
-  window.PortalB = { load, tabs, bind, usageHtml, handleCalendarReturn, toE164, finalPay, finalPayHtml, mountFinalPay, isPlan, planTerms, messageMode, numberRelease, obProgress,
+  window.PortalB = { appleOn, load, tabs, bind, usageHtml, handleCalendarReturn, toE164, finalPay, finalPayHtml, mountFinalPay, isPlan, planTerms, messageMode, numberRelease, obProgress,
     messageModeHtml, autoGoLiveHtml, onboardingHtml, stepsHtml, bindOnboarding, bindPlanActions, carrierHow, carrierOptions, carrierLabel, forwardStateHtml, helpBox, bindHelp, settingsErr,
     fmtPhone, when, textingOn, takeCalendarReturn, setOpen, genWord };
 })();

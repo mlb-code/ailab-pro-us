@@ -240,7 +240,8 @@ def test_temporary_outage_does_not_flag(env):
         env.up.down = True
     assert env.hub.availability(env.tid, env.cfg, MON_9) == []
     assert env.hub.book(env.tid, env.cfg, MON_9, "2026-10-13T08:00-12:00", dict(DETAILS))["reason"] == "calendar_unavailable"
-    assert not env.hub.needs_reconnect(env.tid, env.cfg) and env.alerts == []
+    # no reconnect flag and no alert to the owner (Apple: the admin alone hears of the failed step, app.calendar.apple._report)
+    assert not env.hub.needs_reconnect(env.tid, env.cfg) and [a for a in env.alerts if a[1].get("kind") != "calendar_error"] == []
     env.up.down = False
     if env.provider == "fake":
         env.hub.providers["fake"].fail = None

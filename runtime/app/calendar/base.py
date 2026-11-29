@@ -69,7 +69,14 @@ AlertFn = Callable[[str, dict[str, Any]], None]
 
 
 class CalendarError(RuntimeError):
-    """Upstream problem that is probably temporary (network, 5xx, rate limit)."""
+    """Upstream problem that is probably temporary (network, 5xx, rate limit). `status` = the HTTP status when there was
+    one (for the admin's alert; never any content of the answer)."""
+
+    status: int | None = None
+
+    def __init__(self, *args: Any, status: int | None = None):
+        super().__init__(*args)
+        self.status = status
 
 
 class CalendarAuthError(CalendarError):

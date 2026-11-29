@@ -12,7 +12,10 @@ All are admin / portal-backend only (Authorization: Bearer RUNTIME_ADMIN_TOKEN).
 `{"ok": true, "connected", "account": "a…@icloud.com", "calendar": {"id", "name"}, "calendars": [{"id", "name"}]}` or
 `{"ok": false, "error": <code>}` with a code the portal turns into a sentence:
     bad_apple_id | bad_password_format | auth_failed | no_calendars | unknown_calendar | apple_unreachable |
-    too_many_attempts | not_connected
+    too_many_attempts | not_connected | calendar_read_only (the write check at connect failed)
+
+Anything unexpected from Apple while connecting (a status or a document we do not know, a parse error) ends in one of
+these codes and NOTHING is stored: `AppleCalendarProvider.connect` saves only after every step, the write check included.
 
 The password is never logged, never echoed and never returned: answers carry a masked account only. Log lines hold the
 tenant id prefix and the error code, nothing the owner typed.
@@ -56,6 +59,8 @@ async def apple_calendar(action: str, request: Request):
         return denied
     if action not in ACTIONS:
         return JSONResponse({"error": "unknown action"}, status_code=404)
+    if not services(request.app).calendar.apple_enabled:   # kill switch (brand.json apple_calendar.enabled): nothing is read or sent
+        return JSONResponse({"error": "not_available"}, status_code=404)
     try:
         body = await request.json()
     except ValueError:
@@ -115,7 +120,11 @@ def _run(svc: Any, action: str, tenant_id: str, body: dict[str, Any]) -> Any:
     except crypto.CryptoError:
         return JSONResponse({"error": "credential storage not configured"}, status_code=503)
     except LookupError as exc:
-        code = str(exc.args[0]) if exc.args and exc.args[0] in ("no_calendars", "unknown_calendar") else "no_calendars"
+        if not (exc.args and exc.args[0] in ("no_calendars", "unknown_calendar", "calendar_read_only")):
+            # (KeyError / IndexError are LookupErrors too: a field missing from Apple's answer is not "no calendars")
+            log.error("apple calendar %s (tenant %s): unexpected %s", action, tenant_id[:8], type(exc).__name__)
+            return _fail("apple_unreachable")
+        code = str(exc.args[0])
         log.info("apple calendar %s (tenant %s): %s", action, tenant_id[:8], code)
         return _fail(code)
     except CalendarAuthError as exc:
@@ -124,4 +133,7 @@ def _run(svc: Any, action: str, tenant_id: str, body: dict[str, Any]) -> Any:
         return _fail(code)
     except CalendarError as exc:
         log.warning("apple calendar %s (tenant %s): unreachable (%s)", action, tenant_id[:8], str(exc)[:80])
+        return _fail("apple_unreachable")
+    except Exception as exc:  # noqa: BLE001 - an answer from Apple we did not foresee: a clear error, nothing stored, no detail
+        log.error("apple calendar %s (tenant %s): unexpected %s", action, tenant_id[:8], type(exc).__name__)
         return _fail("apple_unreachable")

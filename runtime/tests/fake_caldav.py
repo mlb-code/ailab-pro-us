@@ -62,6 +62,10 @@ class FakeCalDav:
         }
         self.reject_partial = False      # True: 400 for a partial calendar-data request (the client must fall back)
         self.lose_next_put_reply = False  # True: the next PUT is stored, then the connection "times out"
+        self.put_status = None           # an HTTP status every PUT answers with (e.g. 403, 507, 418), nothing stored
+        self.delete_status = None        # ... every DELETE
+        self.report_status = None        # ... every REPORT
+        self.garbage_report = False      # True: REPORT answers 207 with a body that is not a multistatus document
         self.puts = 0
         self.seq = 0
 
@@ -118,7 +122,15 @@ class FakeCalDav:
             return httpx.Response(404)
         cal, name = self.calendars[cal_path], path[len(cal_path):]
         if method == "REPORT" and not name:
+            if self.report_status:
+                return httpx.Response(self.report_status)
+            if self.garbage_report:
+                return httpx.Response(207, content=b"<html><body>Service notice</body></html>", headers={"Content-Type": "text/html"})
             return self._report(cal_path, cal, request)
+        if method == "PUT" and name and self.put_status:
+            return httpx.Response(self.put_status)
+        if method == "DELETE" and name and self.delete_status:
+            return httpx.Response(self.delete_status)
         if method == "PUT" and name:
             if not cal["writable"]:
                 return httpx.Response(403)

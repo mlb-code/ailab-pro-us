@@ -43,7 +43,7 @@ from .channels import Email, EmailSender, SmsSender
 log = logging.getLogger("rt.notify")
 
 LEAD_KINDS = ("lead", "booking", "urgent", "human_needed", "booking_change")
-URGENT_ADMIN = ("calendar_reconnect", "admin_budget", "notify_failed")
+URGENT_ADMIN = ("calendar_reconnect", "calendar_error", "admin_budget", "notify_failed")
 
 
 @dataclass
@@ -179,6 +179,12 @@ class Notifier:
         if tenant is None:
             return []
         provider = alert.get("provider", "calendar")
+        if alert.get("kind") == "calendar_error":
+            # a calendar step failed on a connected account (app.calendar.apple): the admin only, never the customer; the
+            # provider already limits it to once per tenant per day, the key keeps a second worker from repeating it
+            self._event(tenant, "notify.recorded", {"kind": "calendar_error", "provider": provider, "step": alert.get("step"),
+                                                    "status": alert.get("status")})
+            return self._admin("calendar_error", tenant, alert.get("summary", ""), now, key=f"calendar_error:{provider}:{now.date()}")
         subject, text, html, sms = T.calendar_owner(sms_business_name(tenant), provider,  # the name is only in the SMS
                                                     T.labels(tenant.config))
         key = f"calendar:{provider}:{now.date()}"

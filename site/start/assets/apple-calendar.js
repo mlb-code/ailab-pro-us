@@ -28,6 +28,7 @@
     auth_failed: 'Apple didn’t accept that email and app-specific password. Check the email, then create a new app-specific password and paste it exactly. App-specific passwords only work when two-factor authentication is on for your Apple Account.',
     no_calendars: 'We signed in, but found no calendar we can add events to. In your Calendar app, make sure iCloud calendars are on and that you have at least one calendar of your own (not only subscribed or read-only ones).',
     unknown_calendar: 'That calendar is no longer in your Apple Account. Pick another one.',
+    calendar_read_only: 'We signed in, but Apple didn’t let us add an event to that calendar, so nothing was saved. Pick a calendar of your own (not a shared or read-only one), or try again.',
     apple_unreachable: 'We couldn’t reach Apple’s calendar service just now. Nothing was saved. Please try again in a few minutes.',
     too_many_attempts: 'Apple refused several tries in a row. To protect your Apple Account, wait 15 minutes, then try again with a new app-specific password.',
     not_connected: 'Apple Calendar isn’t connected yet.',

@@ -11,6 +11,7 @@ from __future__ import annotations
 import copy
 import json
 import logging
+import re
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -23,6 +24,8 @@ from app.calendar import CalendarAuthError, CalendarError, build_hub
 from app.calendar import ical
 from app.calendar.apple import AppleCredentials, booking_uid, mask_account, normalize_app_password
 from app.calendar.caldav import CalDavClient
+from app.conversation import Engine
+from app.llm import LLMClient
 from app.main import create_app
 from app.notify import templates
 from app.notify.routes import SIM_ADMIN_TOKEN, build_services, router
@@ -293,8 +296,8 @@ def test_a_retry_after_a_lost_reply_leaves_exactly_one_event(tmp_path, demo_raw)
     e = make_env("apple", tmp_path, demo_raw)
     e.up.dav.lose_next_put_reply = True          # Apple stored the event, the answer timed out on the way back
     res = e.hub.book(e.tid, e.cfg, MON_9, "2026-10-13T08:00-12:00", dict(DETAILS))
-    assert res["ok"] and len(e.created()) == 1 and e.up.dav.puts == 1
-    assert [r.method for r in e.up.dav.requests].count("PUT") == 2            # the second try got 412 "already there"
+    assert res["ok"] and len(e.created()) == 1 and e.up.dav.puts == 2   # the connect-time write check + this one booking
+    assert [r.method for r in e.up.dav.requests].count("PUT") == 3            # (the check) + the lost one + the second try: 412 "already there"
     assert len([r for r in e.hub.apple.ledger(e.tid) if r["status"] == "booked"]) == 1
 
 
@@ -554,3 +557,176 @@ def test_disconnect_never_reports_success_when_the_database_cannot_delete(web, m
     r = post(client, "disconnect", tenant_id=tenant.id)
     assert r.status_code == 503 and r.json() == {"error": "storage_unavailable"}
     assert post(client, "status", tenant_id=tenant.id).json()["connected"] is True
+
+
+# --- shipped without a test against real iCloud (2026-11-29): the kill switch, the write check, safe failure paths -------------
+
+def connect_ok(client, tenant):
+    r = post(client, "connect", tenant_id=tenant.id, apple_id=APPLE_ID, app_password=APP_PASSWORD).json()
+    assert r["ok"] and r["connected"], r
+    return r
+
+
+def test_kill_switch_off_refuses_every_route_and_a_connected_tenant_takes_messages(web, demo_raw):
+    client, svc, tenant, up = web
+    connect_ok(client, tenant)
+    cfg = load_record(dict(demo_raw, config=dict(demo_raw["config"], booking=dict(demo_raw["config"]["booking"], provider="apple")))).config
+    assert svc.calendar.availability(tenant.id, cfg, MON_9, limit=3), "on: the connected calendar is read"
+    svc.calendar.apple_enabled = False            # brand.json apple_calendar.enabled false (settings.apple_calendar_on)
+    n = len(up.dav.requests)
+    for action in ("connect", "test", "calendar", "disconnect", "status"):
+        r = post(client, action, tenant_id=tenant.id, apple_id=APPLE_ID, app_password=APP_PASSWORD, calendar_id="x")
+        assert r.status_code == 404 and r.json() == {"error": "not_available"}, action
+    assert svc.calendar.availability(tenant.id, cfg, MON_9, limit=3) == []
+    assert svc.calendar.book(tenant.id, cfg, MON_9, "2026-10-12T12:00-16:00", {"phone": "+17135550123"}) == {"ok": False, "reason": "calendar_unavailable"}
+    assert len(up.dav.requests) == n, "nothing is sent to Apple while the switch is off"
+    assert svc.store.get_credential(tenant.id, "apple"), "the stored sign-in is kept for when the switch is on again"
+    # Google and the simulator's calendar are untouched
+    assert svc.calendar.provider(load_record(demo_raw).config) is not None
+
+
+def test_the_switch_follows_brand_json(monkeypatch, tmp_path, demo_raw):
+    from app import settings as S
+    from app.calendar import build_hub
+    store, settings, real = JsonStore(tmp_path), harness.sim_settings(tmp_path), S.brand()
+    for flag, want in ((True, True), (False, False), (None, False), ("yes", False)):
+        fake = {k: v for k, v in real.items() if k != "apple_calendar"}
+        if flag is not None:
+            fake["apple_calendar"] = {"enabled": flag}
+        monkeypatch.setattr(S, "brand", lambda fake=fake: fake)
+        assert S.apple_calendar_on() is want
+        assert build_hub(store, settings).apple_enabled is want
+    monkeypatch.undo()
+    assert isinstance(S.brand()["apple_calendar"]["enabled"], bool), "the committed flag is an explicit true / false"
+
+
+def test_connect_writes_and_removes_one_named_test_event(web):
+    client, svc, tenant, up = web
+    connect_ok(client, tenant)
+    puts = [r for r in up.dav.requests if r.method == "PUT"]
+    deletes = [r for r in up.dav.requests if r.method == "DELETE"]
+    assert len(puts) == 1 and len(deletes) == 1 and puts[0].url == deletes[0].url
+    body = puts[0].content.decode()
+    assert "SUMMARY:Calendar connection test (safe to delete)" in body and "frbooking-check-" in str(puts[0].url)
+    start = re.search(r"DTSTART:(\d{8}T\d{6}Z)", body).group(1)
+    assert datetime.strptime(start, "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc) < datetime.now(timezone.utc), "in the past: blocks nothing"
+    assert up.dav.created() == [], "nothing is left in the owner's calendar"
+    assert APP_PASSWORD not in body and APPLE_ID not in body
+
+
+@pytest.mark.parametrize("knob,value,code", [
+    ("put_status", 403, "calendar_read_only"),      # Apple says the calendar is writable, then refuses the write
+    ("put_status", 507, "apple_unreachable"),       # a status we do not know
+    ("put_status", 418, "apple_unreachable"),
+    ("delete_status", 500, "apple_unreachable"),    # written but not removable: cancellations would fail later
+    ("report_status", 400, "apple_unreachable"),
+    ("report_status", 302, "apple_unreachable"),
+    ("garbage_report", True, "apple_unreachable"),  # 207 with a page that is not a calendar answer
+])
+def test_an_unexpected_answer_while_connecting_is_a_clear_error_and_nothing_is_saved(web, knob, value, code):
+    client, svc, tenant, up = web
+    setattr(up.dav, knob, value)
+    r = post(client, "connect", tenant_id=tenant.id, apple_id=APPLE_ID, app_password=APP_PASSWORD)
+    assert r.status_code == 200 and r.json() == {"ok": False, "error": code}
+    assert svc.store.get_credential(tenant.id, "apple") is None, "nothing stored"
+    assert post(client, "status", tenant_id=tenant.id).json() == {"ok": True, "connected": False}
+    assert not [e for e in svc.store.for_tenant(tenant.id).select("events") if e["type"] == "calendar.connected"]
+
+
+def test_an_exception_nobody_foresaw_while_connecting_is_still_a_clear_error(web, monkeypatch):
+    client, svc, tenant, up = web
+    monkeypatch.setattr(svc.calendar.apple.dav, "discover", lambda *a, **k: (_ for _ in ()).throw(KeyError("displayname")))
+    r = post(client, "connect", tenant_id=tenant.id, apple_id=APPLE_ID, app_password=APP_PASSWORD)
+    assert r.status_code == 200 and r.json() == {"ok": False, "error": "apple_unreachable"}
+    assert svc.store.get_credential(tenant.id, "apple") is None
+
+
+def apple_engine(tmp_path, demo_raw):
+    """A connected Apple tenant behind the real conversation engine (mock model), with the alerts the hub raised."""
+    settings = harness.sim_settings(tmp_path)
+    store = JsonStore(tmp_path)
+    raw = json.loads(json.dumps(demo_raw))
+    raw["config"]["booking"]["provider"] = "apple"
+    tenant = store.upsert_tenant(load_record(raw))
+    up = FakeUpstream()
+    alerts: list = []
+    hub = build_hub(store, settings, alert=lambda tid, a: alerts.append((tid, a)), http=up.client(), env=dict(OAUTH_ENV))
+    assert hub.apple.connect(tenant.id, APPLE_ID, APP_PASSWORD, now=MON_9)["connected"]
+    eng = Engine(store, LLMClient(settings, mode="mock"), hub, settings)
+    return eng, tenant, up, alerts, store
+
+
+@pytest.mark.parametrize("knob,value,status,kind", [("report_status", 500, 500, "upstream"), ("report_status", 418, 418, "upstream"),
+                                                    ("garbage_report", True, 207, "upstream"), ("down", True, 503, "upstream")])
+def test_a_failed_availability_lookup_takes_a_message_and_tells_the_admin_once_a_day(tmp_path, demo_raw, knob, value, status, kind):
+    eng, tenant, up, alerts, store = apple_engine(tmp_path, demo_raw)
+    setattr(up.dav, knob, value)
+    said = [eng.handle(tenant, "voice", "+17135550123", line, "c1", MON_9).reply for line in
+            ("My AC is blowing warm air, zip 77002", "My name is Dana Miller, 2100 Rice Blvd Houston 77002")]
+    c = eng.find_convo(tenant, "voice", "c1")
+    assert c.booking is None and c.message is not None and c.outcome == "message", said
+    assert not re.search(r"all set|booked for|you're booked", " ".join(said), re.I), said
+    events = [e for e in store.for_tenant(tenant.id).select("events") if e["type"] == "calendar.error"]
+    assert events and events[0]["payload"] == {"provider": "apple", "step": "availability", "status": status, "error": kind}
+    assert len(alerts) == 1 and alerts[0][0] == tenant.id
+    a = alerts[0][1]
+    assert a["kind"] == "calendar_error" and a["step"] == "availability" and a["status"] == status
+    # a second caller the same day: another event, no second alert
+    eng.handle(tenant, "voice", "+17135550124", "My AC is blowing warm air, zip 77002", "c2", MON_9)
+    assert len([e for e in store.for_tenant(tenant.id).select("events") if e["type"] == "calendar.error"]) >= 2 and len(alerts) == 1
+    # nothing secret or personal in what is logged or sent
+    blob = json.dumps([e["payload"] for e in events]) + json.dumps([x[1] for x in alerts])
+    assert APP_PASSWORD not in blob and APPLE_ID not in blob and "icloud" not in blob.lower() and "Dana" not in blob
+
+
+@pytest.mark.parametrize("put_status,status", [(500, 500), (507, 507), (403, 403), (404, 404)])
+def test_a_failed_booking_write_never_says_booked(tmp_path, demo_raw, put_status, status):
+    eng, tenant, up, alerts, store = apple_engine(tmp_path, demo_raw)
+    first = eng.handle(tenant, "voice", "+17135550123", "My AC is blowing warm air, zip 77002", "c1", MON_9)
+    assert "get_availability" in [t["name"] for t in first.tool_calls]
+    up.dav.put_status = put_status
+    said = [eng.handle(tenant, "voice", "+17135550123", line, "c1", MON_9).reply for line in
+            ("The first one works", "My name is Dana Miller", "2100 Rice Blvd Houston 77002")]
+    c = eng.find_convo(tenant, "voice", "c1")
+    assert c.booking is None and store.select("bookings", tenant_id=tenant.id) == [], said
+    assert not re.search(r"all set|you're booked|is booked", " ".join(said), re.I), said
+    ev = [e["payload"] for e in store.for_tenant(tenant.id).select("events") if e["type"] == "calendar.error"]
+    assert ev and ev[-1]["step"] == "booking" and ev[-1]["status"] == status
+    # an unknown status: the admin-only alert. A refused write (403 / 404): the reconnect alert the owner and the admin already get
+    assert [a[1]["kind"] for a in alerts] == (["calendar_reconnect"] if put_status in (403, 404) else ["calendar_error"])
+    assert up.dav.created() == []
+
+
+def test_a_parsing_error_nobody_foresaw_is_reported_as_unexpected(tmp_path, demo_raw, monkeypatch):
+    eng, tenant, up, alerts, store = apple_engine(tmp_path, demo_raw)
+    from app.calendar import ical as ical_mod
+    monkeypatch.setattr(ical_mod, "busy_intervals", lambda *a, **k: (_ for _ in ()).throw(ValueError("bad RRULE")))
+    assert eng.calendar.availability(tenant.id, tenant.config, MON_9) == []
+    ev = [e["payload"] for e in store.for_tenant(tenant.id).select("events") if e["type"] == "calendar.error"]
+    assert ev == [{"provider": "apple", "step": "availability", "status": None, "error": "unexpected"}]
+    assert "bad RRULE" not in json.dumps(alerts) and "no HTTP status" in alerts[0][1]["summary"]
+
+
+def test_a_tenant_that_never_connected_is_not_reported_as_a_failure(tmp_path, demo_raw):
+    settings = harness.sim_settings(tmp_path)
+    store = JsonStore(tmp_path)
+    raw = json.loads(json.dumps(demo_raw)); raw["config"]["booking"]["provider"] = "apple"
+    tenant = store.upsert_tenant(load_record(raw))
+    alerts: list = []
+    hub = build_hub(store, settings, alert=lambda tid, a: alerts.append(a), http=FakeUpstream().client(), env=dict(OAUTH_ENV))
+    assert hub.availability(tenant.id, tenant.config, MON_9) == []
+    assert [a["kind"] for a in alerts] == ["calendar_reconnect"]
+    assert not [e for e in store.for_tenant(tenant.id).select("events") if e["type"] == "calendar.error"]
+
+
+def test_the_admin_alert_goes_to_the_admin_only_once_a_day_with_step_and_status(web):
+    client, svc, tenant, up = web
+    alert = {"type": "alert", "kind": "calendar_error", "provider": "apple", "step": "booking", "status": 507,
+             "summary": "Apple Calendar booking failed (HTTP 507, upstream). Callers are asked for a message instead of being booked."}
+    out = svc.notifier.calendar_alert(tenant, alert, MON_9)
+    assert [r["channel"] for r in out] == ["admin_email"], out
+    assert [r["channel"] for r in svc.notifier.calendar_alert(tenant, alert, MON_9)] == ["admin_email"]
+    assert svc.notifier.calendar_alert(tenant, alert, MON_9)[0]["status"] == "duplicate"
+    from app.notify import templates as T
+    subject, text, html = T.admin_alert("calendar_error", "Cool Breeze", "demo-hvac", alert["summary"])
+    assert subject == "Calendar error, callers leave messages: Cool Breeze" and "HTTP 507" in text and "booking" in text

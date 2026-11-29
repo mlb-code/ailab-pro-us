@@ -8,6 +8,12 @@
 //   misc            toE164, price lines, area text, redaction, settingsErr wording (ports of portal-b.js / onboarding-config.js)
 // deno-lint-ignore-file no-explicit-any
 import { canonical } from "./quote_engine.ts";
+import { BRAND } from "./config.ts";
+
+/** Apple Calendar kill switch (brand.json apple_calendar.enabled; absent or anything but true = off). Off: the assistant
+ *  offers Google Calendar or messages only, never shows the Apple form, and its prompt does not name Apple. `on` is a
+ *  field so the offline tests can run both states. */
+export const appleCalendar = { on: (BRAND as any).apple_calendar?.enabled === true };
 
 export type Json = any;
 /** business.niche: the two older account types and the general one (any other business; same checklist as home services). */
@@ -595,7 +601,7 @@ export function settingsErr(code: string, niche?: string): string {
   if (inv2) {
     return ({ "business.timezone": "Time zone wasn’t accepted. Pick one from the list.", "booking.job_types": "Services weren’t accepted (1 to 30 services, each up to 80 characters).",
       "emergency.keywords": `${general ? "Urgent" : "Emergency"} words weren’t accepted (up to 40 words, each up to 60 characters).`, "booking.booking_link": "That booking link wasn’t accepted.",
-      "booking.provider": "Choose Google Calendar or Apple Calendar.", "zapier.webhook_url": "The Zapier webhook URL must start with https://",
+      "booking.provider": appleCalendar.on ? "Choose Google Calendar or Apple Calendar." : "Choose Google Calendar, or take messages only.", "zapier.webhook_url": "The Zapier webhook URL must start with https://",
       "business.main_phone": "Your business number should be a US phone number, like (713) 555-0100." } as Record<string, string>)[inv2[1]];
   }
   const inv = /invalid_setting:([\w.[\]]+)/.exec(m);

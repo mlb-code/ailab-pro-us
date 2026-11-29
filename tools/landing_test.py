@@ -261,6 +261,48 @@ _ld = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>'
 _faq = next(x for x in _ld['@graph'] if x['@type'] == 'FAQPage')
 check(f'/business/ FAQPage JSON-LD matches the visible FAQ ({len(_faq["mainEntity"])})', all(bl.esc(q['name']) in gen for q in _faq['mainEntity']))
 
+# Apple Calendar kill switch (brand.json apple_calendar.enabled; tools/apple_flag.py). On (shipped): Google Calendar and Apple
+# Calendar (iCloud). Off: no generated page, legal page or published price book names Apple; nothing else changes.
+import apple_flag  # noqa: E402
+check('brand.json apple_calendar.enabled is an explicit true/false', isinstance((ctx.brand.get('apple_calendar') or {}).get('enabled'), bool))
+def _legal_with(flag):
+    orig = bl.load
+    def patched(p):
+        data = orig(p)
+        if os.path.abspath(p) == os.path.join(bl.ROOT, 'config', 'brand.json'):
+            data = copy.deepcopy(data); data['apple_calendar']['enabled'] = flag
+        return data
+    bl.load = patched
+    try:
+        return bl.stamp_legal(bl.Ctx())
+    finally:
+        bl.load = orig
+a_off = pages_with_brand(lambda b: b['apple_calendar'].update(enabled=False))
+a_on = pages_with_brand(lambda b: b['apple_calendar'].update(enabled=True))
+l_off, l_on = _legal_with(False), _legal_with(True)
+_html = lambda d: {k: v for k, v in d.items() if k.endswith('.html')}
+check('apple off: no landing page names Apple or iCloud', not any(apple_flag.leftovers(v) for v in _html(a_off).values()))
+check('apple off: no legal page names Apple or iCloud', not any(apple_flag.leftovers(v) for v in l_off.values()))
+check('apple on: the landing pages offer Apple Calendar (iCloud)', sum('Apple Calendar (iCloud)' in v for v in _html(a_on).values()) >= 4)
+check('apple off: the plan card says Google Calendar only', 'Appointments booked into your Google Calendar</' in a_off['firstring/index.html']
+      and 'Appointments booked into your Google Calendar or Apple Calendar (iCloud)' in a_on['firstring/index.html'])
+check('apple off: the included list says "Booking into 1 calendar: Google Calendar"', 'Booking into 1 calendar: Google Calendar<' in a_off['home-services/index.html'])
+check('apple off: the tool table has no Apple row and counts one tool less',
+      'Google Calendar, Zapier included · 9 tools listed' in a_off['home-services/index.html'] and 'Google Calendar, Apple Calendar (iCloud), Zapier included · 10 tools listed' in a_on['home-services/index.html'])
+check('apple off: Calendly is not brought back', not any('Calendly' in v for v in list(_html(a_off).values()) + list(l_off.values())))
+check('apple: every OFF_COPY sentence part is really used by the on state',
+      all(any(a in v for v in list(a_on.values()) + [json.dumps(ctx.pb, ensure_ascii=False)]) for a, _ in apple_flag.OFF_COPY))
+check('apple on: Privacy Policy has section 4.2 and the Apple provider row; off: neither, and the rest is the same text',
+      '4.2 Apple Calendar (iCloud)' in l_on['legal/privacy/index.html'] and 'Apple Calendar on iCloud (only when you connect it)' in l_on['legal/privacy/index.html']
+      and '4.2' not in l_off['legal/privacy/index.html'] and apple_flag.FRAG_RX.sub('', l_on['legal/privacy/index.html']) == apple_flag.FRAG_RX.sub('', l_off['legal/privacy/index.html']))
+check('apple off: Terms and Service Agreement list the third parties without Apple',
+      'Twilio, Google, Zapier and your CRM' in l_off['legal/terms/index.html'] and 'Twilio, Google, Zapier, Anthropic and your CRM' in l_off['legal/service-agreement/index.html']
+      and 'Twilio, Google, Apple, Zapier and your CRM' in l_on['legal/terms/index.html'])
+_pb_off = json.loads(apple_flag.off_pricebook_bytes(json.dumps(ctx.pb).encode()))
+check('apple off: the published price book has no Apple copy and hides the tool',
+      'Apple' not in json.dumps({k: v for k, v in _pb_off.items() if k != 'integration_meta'}) and _pb_off['integration_meta']['icloud_calendar']['niches'] == []
+      and _pb_off['integrations']['icloud_calendar'] == 'custom')
+
 # Setup by chat (setup assistant): only with brand.json setup_agent.enabled true. Shipped (off): no page promises the chat.
 CHAT_RX = re.compile(r'(?i)setup assistant|setup chat|set up by chat|by chat')
 # owner decision 2026-11-29 (Meir): the switch may be on; the checks below test each state on its own build

@@ -126,9 +126,9 @@ class CalDavClient:
                 url = urljoin(url, resp.headers["location"])
                 continue
             if resp.status_code == 401:
-                raise CalendarAuthError("caldav: sign-in refused (app-specific password wrong or revoked)")
+                raise CalendarAuthError("caldav: sign-in refused (app-specific password wrong or revoked)", status=401)
             if resp.status_code >= 500 or resp.status_code == 429:
-                raise CalendarError(f"caldav {method} -> {resp.status_code}")
+                raise CalendarError(f"caldav {method} -> {resp.status_code}", status=resp.status_code)
             if len(resp.content) > MAX_BODY:
                 raise CalendarError("caldav: response too large")
             return resp
@@ -140,16 +140,19 @@ class CalDavClient:
         if b"<!DOCTYPE" in raw[:4096].upper() or b"<!ENTITY" in raw.upper():
             raise CalendarError("caldav: unexpected document type in the response")
         try:
-            return ET.fromstring(raw)
+            root = ET.fromstring(raw)
         except ET.ParseError:
-            raise CalendarError("caldav: unreadable response") from None
+            raise CalendarError("caldav: unreadable response", status=resp.status_code) from None
+        if root.tag != "{DAV:}multistatus":   # a 207 that is not a WebDAV answer (an error page, a notice): never read as "no events"
+            raise CalendarError("caldav: unexpected document in the response", status=resp.status_code)
+        return root
 
     def _propfind(self, url: str, user: str, password: str, body: str, depth: str) -> tuple[str, ET.Element]:
         resp = self._send("PROPFIND", url, user, password, body=body, headers={"Depth": depth})
         if resp.status_code == 403:
-            raise CalendarAuthError("caldav: access denied")
+            raise CalendarAuthError("caldav: access denied", status=403)
         if resp.status_code != 207:
-            raise CalendarError(f"caldav PROPFIND -> {resp.status_code}")
+            raise CalendarError(f"caldav PROPFIND -> {resp.status_code}", status=resp.status_code)
         return str(resp.url), self._xml(resp)
 
     @staticmethod
@@ -213,10 +216,11 @@ class CalDavClient:
             if resp.status_code == 207:
                 break
             if resp.status_code in (403, 404):
-                raise CalendarAuthError("caldav: the chosen calendar is gone or no longer shared with this account")
+                raise CalendarAuthError("caldav: the chosen calendar is gone or no longer shared with this account", status=resp.status_code)
             # a server that does not accept the partial calendar-data request: ask once more for whole objects
         if resp is None or resp.status_code != 207:
-            raise CalendarError(f"caldav REPORT -> {resp.status_code if resp is not None else 'no response'}")
+            raise CalendarError(f"caldav REPORT -> {resp.status_code if resp is not None else 'no response'}",
+                                status=resp.status_code if resp is not None else None)
         root = self._xml(resp)
         out: list[str] = []
         for r in root.findall(f"{D}response"):
@@ -247,10 +251,10 @@ class CalDavClient:
             if resp.status_code in (200, 201, 204, 412):
                 return
             if resp.status_code == 403:
-                raise CalendarAuthError("caldav: the calendar is read-only for this account")
+                raise CalendarAuthError("caldav: the calendar is read-only for this account", status=403)
             if resp.status_code == 404:
-                raise CalendarAuthError("caldav: the chosen calendar no longer exists")
-            raise CalendarError(f"caldav PUT -> {resp.status_code}")
+                raise CalendarAuthError("caldav: the chosen calendar no longer exists", status=404)
+            raise CalendarError(f"caldav PUT -> {resp.status_code}", status=resp.status_code)
         raise last or CalendarError("caldav PUT failed")
 
     def delete(self, calendar_url: str, user: str, password: str, uid: str) -> None:
@@ -258,5 +262,5 @@ class CalDavClient:
         if resp.status_code in (200, 204, 404, 410):
             return
         if resp.status_code == 403:
-            raise CalendarAuthError("caldav: the calendar is read-only for this account")
-        raise CalendarError(f"caldav DELETE -> {resp.status_code}")
+            raise CalendarAuthError("caldav: the calendar is read-only for this account", status=403)
+        raise CalendarError(f"caldav DELETE -> {resp.status_code}", status=resp.status_code)

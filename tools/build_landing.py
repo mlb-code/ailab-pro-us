@@ -27,6 +27,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import apple_flag  # noqa: E402  (brand.json apple_calendar.enabled: the Apple Calendar kill switch)
 import asset_version  # noqa: E402  (?v=<content hash> on every local script / stylesheet)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -44,10 +45,16 @@ def load(path):
 
 # ---------------------------------------------------------------- config + tokens
 class Ctx:
+    def load(self, path):
+        """A content file; with the Apple Calendar switch off (tools/apple_flag.py), without its copy and its tool."""
+        data = load(path)
+        return data if self.apple_on else apple_flag.off_content(data)
+
     def __init__(self):
         self.brand = load(os.path.join(ROOT, 'config', 'brand.json'))
-        self.pb = load(os.path.join(ROOT, 'config', 'pricebook.json'))
-        self.shared = load(os.path.join(CONTENT, '_shared.json'))
+        self.apple_on = apple_flag.enabled(self.brand)   # brand.json apple_calendar.enabled (kill switch)
+        self.pb = self.load(os.path.join(ROOT, 'config', 'pricebook.json'))
+        self.shared = self.load(os.path.join(CONTENT, '_shared.json'))
         self.items = {i['code']: i for i in self.pb['items']}
         self.site_url = self.brand['site_url'].rstrip('/')
         rules = self.pb['rules']
@@ -1577,6 +1584,8 @@ def stamp_legal(c):
             continue
         cur = open(p, encoding='utf-8').read()
         cur = CFG_RX.sub(lambda m: m.group(1) + esc(cfg_value(c, m.group(2), m.group(3))) + m.group(5), cur)
+        # the Apple Calendar passages: on or off text by brand.json apple_calendar.enabled (config/legal_apple_calendar.json)
+        cur = apple_flag.stamp_legal(cur, apple_flag.legal_fragments(ROOT), c.apple_on)
         # DRAFT banner: hidden in the static HTML exactly when brand.json "legal_final" is true (legal.js does the same).
         if c.brand.get('legal_final') is True:
             # final: drop the banner from the static HTML entirely (a hidden "DRAFT" string still shows up to text scrapers,
@@ -1590,14 +1599,14 @@ def stamp_legal(c):
 
 # ---------------------------------------------------------------- main
 def build(c):
-    contents = {k: load(os.path.join(CONTENT, f)) for k, f in NICHE_FILES.items()}
+    contents = {k: c.load(os.path.join(CONTENT, f)) for k, f in NICHE_FILES.items()}
     c.brand_niche_label = lambda k: next((x['label'] for x in c.brand['niches'] if x['key'] == k), k)
     for k, n in contents.items():
         validate_demo(k, n['demo'])
-    website = load(os.path.join(CONTENT, 'website.json'))
-    home = load(os.path.join(CONTENT, 'home.json'))
-    firstring = load(os.path.join(CONTENT, 'firstring.json'))
-    general = load(os.path.join(CONTENT, 'general.json'))
+    website = c.load(os.path.join(CONTENT, 'website.json'))
+    home = c.load(os.path.join(CONTENT, 'home.json'))
+    firstring = c.load(os.path.join(CONTENT, 'firstring.json'))
+    general = c.load(os.path.join(CONTENT, 'general.json'))
     c.general_path = general['path']   # left out of the footer, the home tile and the sitemap while the page is dark
     c.reviews = load(os.path.join(CONTENT, 'reviews.json'))
     year = c.pb.get('updated', '2026')[:4]
@@ -1633,6 +1642,12 @@ def main(argv):
                 print(base.rstrip('/') + '/' + rel.replace('index.html', ''))
         return 0
     legal = stamp_legal(c)
+    if not c.apple_on:   # the switch is off: no generated page or legal page may still name Apple
+        left = {rel: apple_flag.leftovers(text) for rel, text in {**pages, **legal}.items() if rel.endswith('.html')}
+        left = {rel: v for rel, v in left.items() if v}
+        if left:
+            raise SystemExit('build_landing: apple_calendar.enabled is false but Apple is still named (add the sentence to '
+                             'tools/apple_flag.py OFF_COPY): ' + json.dumps(left, ensure_ascii=False)[:800])
     # cache busting: every local <script src> / <link rel=stylesheet> carries ?v=<content hash> (tools/asset_version.py)
     pages, legal = asset_version.stamp_pages(pages), asset_version.stamp_pages(legal)
     if '--check' in argv:

@@ -17,18 +17,22 @@
 import { bearer, errorReply, json, readJson } from "../_shared/http.ts";
 import { QuoteError } from "../_shared/quote_engine.ts";
 import { publicKey, supabaseUrl } from "../_shared/keys.ts";
+import { BRAND } from "../_shared/config.ts";
 
-export type Env = { supabaseUrl: string; anonKey: string; runtimeUrl: string; runtimeToken: string };
+// Kill switch: brand.json apple_calendar.enabled (absent or anything but true = off). Off: every request is refused with
+// 404 not_available before anything is read or forwarded, so the feature cannot be reached by a hand-made request.
+export type Env = { supabaseUrl: string; anonKey: string; runtimeUrl: string; runtimeToken: string; appleOn?: boolean };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ACTIONS = ["connect", "test", "calendar", "disconnect", "status"];
 /** What the runtime may answer with on a refused request; anything else becomes "runtime_error". */
 const CODES = ["bad_apple_id", "bad_password_format", "auth_failed", "no_calendars", "unknown_calendar", "apple_unreachable",
-  "too_many_attempts", "not_connected"];
+  "too_many_attempts", "not_connected", "calendar_read_only"];
 const str = (v: unknown, max: number) => (typeof v === "string" ? v : "").slice(0, max);
 
 export function envFromDeno(): Env {
   const g = (k: string) => Deno.env.get(k) ?? "";
-  return { supabaseUrl: supabaseUrl(), anonKey: publicKey(), runtimeUrl: g("RUNTIME_URL"), runtimeToken: g("RUNTIME_ADMIN_TOKEN") };
+  return { supabaseUrl: supabaseUrl(), anonKey: publicKey(), runtimeUrl: g("RUNTIME_URL"), runtimeToken: g("RUNTIME_ADMIN_TOKEN"),
+    appleOn: (BRAND as any).apple_calendar?.enabled === true };
 }
 
 type Cal = { id: string; name: string };
@@ -56,6 +60,7 @@ export function makeHandler(deps: { env: () => Env; fetch?: typeof fetch }) {
     try {
       if (req.method !== "POST") throw new QuoteError("method_not_allowed", 405);
       const env = deps.env();
+      if (env.appleOn !== true) throw new QuoteError("not_available", 404);
       const jwt = bearer(req);
       if (!jwt) throw new QuoteError("not_signed_in", 401);
       const b = await readJson(req, 2048);

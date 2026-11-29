@@ -447,6 +447,7 @@
     s.setAttribute('aria-labelledby', hid);
     const head = t => { const h = el('h4', 'acard__t', t); h.id = hid; s.appendChild(h); };
     const d = st.d || {};
+    if (b.action === 'connect_calendar' && b.provider === 'apple' && !P().appleOn()) { s.hidden = true; return s; }   // the kill switch is off: no Apple card
     if (b.action === 'connect_calendar' && b.provider === 'apple') {
       // Apple Calendar: a form, not a chat answer. The button opens apple-calendar.js right here; what is typed in it goes to
       // Backend.appleCalendar only and never into a chat message (chat text is sent to the AI provider).
@@ -640,7 +641,7 @@
     try { const r = await B.calendarConnectUrl(t.dataset.tenant || (st.d.tenant && st.d.tenant.id), t.dataset.calconnect); S.ss.del(VIEW_KEY); location.assign(r.url); }
     catch (e) {
       t.disabled = false;
-      if (msg) msg.innerHTML = S.msgHtml(/not configured|503/.test(String(e && e.message)) ? 'Google Calendar connection isn’t available yet. You can choose Apple Calendar or take messages only.' : P().settingsErr(e));
+      if (msg) msg.innerHTML = S.msgHtml(/not configured|503/.test(String(e && e.message)) ? 'Google Calendar connection isn’t available yet. You can choose ' + (P().appleOn() ? 'Apple Calendar or ' : '') + 'take messages only.' : P().settingsErr(e));
     }
   }
   // "Open the Apple Calendar form": the shared form (apple-calendar.js) opens inside the card. On success the form has

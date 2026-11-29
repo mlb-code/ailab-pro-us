@@ -39,6 +39,9 @@ from .caldav import ICLOUD_ROOT, ICLOUD_SUFFIX, CalDavClient, CalendarInfo
 log = logging.getLogger("rt.calendar.apple")
 
 PROVIDER = "apple"
+WRITE_CHECK_TITLE = "Calendar connection test (safe to delete)"
+WRITE_CHECK_NOTE = "Created and removed automatically while connecting your AI receptionist. If you still see it, you can delete it."
+ERROR_ALERT_KIND = "calendar_error"   # admin-only alert: step + HTTP status, once per tenant per day
 EMAIL_RX = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$")
 # Apple's app-specific passwords: 16 lower-case letters shown in four groups (abcd-efgh-ijkl-mnop).
 APP_PASSWORD_RX = re.compile(r"^[a-z]{4}-[a-z]{4}-[a-z]{4}-[a-z]{4}$")
@@ -136,12 +139,30 @@ class AppleCalendarProvider(CalendarProvider):
         if chosen is None:
             raise LookupError("unknown_calendar")
         self.dav.events(chosen.url, apple_id, app_password, now, now + timedelta(days=1))  # the calendar answers
+        self._write_check(chosen.url, apple_id, app_password, tenant_id, now)              # ... and takes our events
         self.creds.save(tenant_id, {
             "apple_id": apple_id, "app_password": app_password, "calendar_url": chosen.url, "calendar_id": chosen.id,
             "calendar_name": chosen.name, "calendars": [{"id": c.id, "name": c.name, "url": c.url} for c in usable],
             "connected_at": now.isoformat()})
         self.clear_reconnect(tenant_id)
         return self.creds.public_status(tenant_id)
+
+    def _write_check(self, calendar_url: str, apple_id: str, app_password: str, tenant_id: str, now: datetime) -> None:
+        """Create and delete one clearly named test event, so a calendar we cannot write to is found when the owner
+        connects, not at a caller's first booking. The event lies in the past (yesterday, 5 minutes, no alarm), so it
+        blocks nothing and reminds nobody even if the delete were to fail. LookupError("calendar_read_only") when Apple
+        refuses the write; any other failure is the usual CalendarError / CalendarAuthError. Nothing is stored before
+        this passes."""
+        uid = f"{ical.OUR_UID_PREFIX}check-{hashlib.sha256(f'{tenant_id}|{now.isoformat()}'.encode()).hexdigest()[:24]}"
+        start = (now - timedelta(days=1)).replace(microsecond=0)
+        body = ical.event_ics(uid, WRITE_CHECK_TITLE, WRITE_CHECK_NOTE, "", start, start + timedelta(minutes=5), now)
+        try:
+            self.dav.put(calendar_url, apple_id, app_password, uid, body)
+        except CalendarAuthError as exc:
+            if exc.status == 401:
+                raise
+            raise LookupError("calendar_read_only") from None
+        self.dav.delete(calendar_url, apple_id, app_password, uid)
 
     def test(self, tenant_id: str, now: datetime | None = None) -> dict[str, Any]:
         """Re-check the stored connection: sign-in, the chosen calendar still there, and readable."""
@@ -169,12 +190,54 @@ class AppleCalendarProvider(CalendarProvider):
             raise CalendarAuthError("apple calendar is not connected")
         return rec
 
+    def _report(self, tenant_id: str, step: str, exc: CalendarError) -> None:
+        """A failure on a connected account: one admin event every time, and the admin's alert e-mail the first time per
+        tenant per day (never the customer's). Only the step, the HTTP status and the kind of error: no credentials, no
+        calendar content, no text from Apple's answer."""
+        status = getattr(exc, "status", None)
+        info = {"provider": PROVIDER, "step": step, "status": status,
+                "error": "auth" if isinstance(exc, CalendarAuthError) else "unexpected" if getattr(exc, "unexpected", False) else "upstream"}
+        try:
+            self.store.for_tenant(tenant_id).log_event("calendar.error", info)
+            day = datetime.now(timezone.utc).date().isoformat()
+            key = f"cal:{tenant_id}:apple_error_alert"
+            # a refused sign-in or a calendar that is gone already has its own alert (flag_reconnect: the owner's e-mail with
+            # the steps, and the admin's "Calendar disconnected"); everything else gets this admin-only one
+            if not isinstance(exc, CalendarAuthError) and self.state.get(key) != day:
+                self.state.put(key, day, tenant_id)
+                if self.alert:
+                    self.alert(tenant_id, {"type": "alert", "kind": ERROR_ALERT_KIND, "provider": PROVIDER, "step": step, "status": status,
+                                           "summary": f"Apple Calendar {step} failed ({'HTTP ' + str(status) if status else 'no HTTP status'}, "
+                                                      f"{info['error']}). Callers are asked for a message instead of being booked."})
+        except Exception:  # noqa: BLE001 - reporting must never break the fallback to taking a message
+            log.exception("apple calendar error report failed")
+
+    def _safely(self, tenant_id: str, step: str, fn: Any) -> Any:
+        """Run one step against Apple. Whatever goes wrong becomes a CalendarError (so the engine takes a message and
+        never says "you're booked") and is reported to the admin."""
+        try:
+            return fn()
+        except CalendarError as exc:
+            if not (isinstance(exc, CalendarAuthError) and exc.status is None and "not connected" in str(exc)):
+                self._report(tenant_id, step, exc)   # (a tenant that never connected is not a failure of a connection)
+            raise
+        except Exception as exc:  # noqa: BLE001 - an answer we did not foresee (parsing, a missing field)
+            err = CalendarError(f"apple {step}: unexpected {type(exc).__name__}")
+            err.unexpected = True  # type: ignore[attr-defined]
+            self._report(tenant_id, step, err)
+            raise err from None
+
     def _free_info(self, tenant_id, cfg: TenantConfig, start, end, now):
-        rec = self._record(tenant_id)
-        objects = self.dav.events(rec["calendar_url"], rec["apple_id"], rec["app_password"], start, end)
-        return FreeInfo(busy=ical.busy_intervals(objects, start, end, ZoneInfo(cfg.business.timezone)))
+        def run():
+            rec = self._record(tenant_id)
+            objects = self.dav.events(rec["calendar_url"], rec["apple_id"], rec["app_password"], start, end)
+            return FreeInfo(busy=ical.busy_intervals(objects, start, end, ZoneInfo(cfg.business.timezone)))
+        return self._safely(tenant_id, "availability", run)
 
     def _create_event(self, tenant_id, cfg: TenantConfig, slot, details):
+        return self._safely(tenant_id, "booking", lambda: self._create(tenant_id, cfg, slot, details))
+
+    def _create(self, tenant_id, cfg: TenantConfig, slot, details):
         rec = self._record(tenant_id)
         summary, description = event_text(details, cfg)
         uid = booking_uid(tenant_id, slot["slot_id"], details)
@@ -187,5 +250,8 @@ class AppleCalendarProvider(CalendarProvider):
     def _delete_event(self, tenant_id, cfg: TenantConfig, event_id, reason):
         if not event_id.startswith(ical.OUR_UID_PREFIX):
             raise CalendarError("not an event the receptionist created")
-        rec = self._record(tenant_id)
-        self.dav.delete(rec["calendar_url"], rec["apple_id"], rec["app_password"], event_id)
+
+        def run():
+            rec = self._record(tenant_id)
+            self.dav.delete(rec["calendar_url"], rec["apple_id"], rec["app_password"], event_id)
+        self._safely(tenant_id, "cancel", run)

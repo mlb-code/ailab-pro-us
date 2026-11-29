@@ -307,6 +307,7 @@ def main():
     check(brand['claude'].get('setup_model') == 'claude-opus-5-5', 'claude.setup_model is claude-opus-5-5 (setup assistant, design 2026-11-27)')
     # owner decision 2026-11-28 (Meir): the switch may be on; the gate now only checks that it is an explicit true/false
     check(isinstance(brand.get('setup_agent', {}).get('enabled'), bool), 'setup_agent.enabled is an explicit true/false')
+    check(isinstance((brand.get('apple_calendar') or {}).get('enabled'), bool), 'apple_calendar.enabled is an explicit true/false (the Apple Calendar kill switch)')
     check('Not affiliated with Anthropic' in brand['disclaimers']['footer'], 'footer disclaimer present')
     check('Claude' not in brand['name'] + brand['domain'], 'no "Claude" in brand name or domain')
 

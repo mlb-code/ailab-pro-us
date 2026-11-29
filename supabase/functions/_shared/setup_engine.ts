@@ -9,7 +9,7 @@ import { BRAND, PRICEBOOK } from "./config.ts";
 import { buildModelMessages, parseTurn, type HistoryRow } from "./setup_prompt.ts";
 import { type SetupModel, SetupModelError, type Usage } from "./setup_model.ts";
 import {
-  addProv, afterHoursFor, baseHash, CARRIER_KEYS, CARRIERS, cardFor, MEETING_TYPES, type ConvState, currentTopic, DATA_TOPICS, emptyProv, fmtPhone,
+  addProv, afterHoursFor, appleCalendar, baseHash, CARRIER_KEYS, CARRIERS, cardFor, MEETING_TYPES, type ConvState, currentTopic, DATA_TOPICS, emptyProv, fmtPhone,
   fromConfig, fullItemData, isTopic, type Item, itemStatusAfter, type Niche, OPTIONAL_ITEMS, provenance, redact, settingsErr, SKIPPABLE, type Snapshot,
   testState, titleFor, type Topic, TOPIC_ITEM, topicDataFromItemData, topicDone, topicFromConfig, topicsFor, topicToData, tzLabel,
 } from "./setup_rules.ts";
@@ -359,7 +359,7 @@ async function askNext(c: Ctx, lead = ""): Promise<void> {
       break;
     case "calendar":
       say(ask);
-      choices(c, "calendar", choiceOptions(c, "calendar", [["google", "Google Calendar"], ["apple", "Apple Calendar (iCloud)"], ["messages_only", "No calendar: take messages only"]]));
+      choices(c, "calendar", choiceOptions(c, "calendar", [["google", "Google Calendar"], ...(appleCalendar.on ? [["apple", "Apple Calendar (iCloud)"] as [string, string]] : []), ["messages_only", "No calendar: take messages only"]]));
       break;
     case "tools":
       say(ask);
@@ -563,7 +563,7 @@ async function choose(c: Ctx, choiceId: string) {
   }
   if (group === "calendar") {
     if (value === "google") { c.text.push("You'll sign in with Google and allow calendar events only. We never see your password."); return connectCalendar(c, "google"); }
-    if (value === "apple") { c.text.push(APPLE_FORM_TEXT); return connectCalendar(c, "apple"); }
+    if (value === "apple" && appleCalendar.on) { c.text.push(APPLE_FORM_TEXT); return connectCalendar(c, "apple"); }
     if (value === "messages_only" && await direct("calendar", { booking_mode: "messages_only", provider: null }, "done")) {
       return askNext(c, "Saved: no calendar, the receptionist takes messages. You can connect one later.");
     }
@@ -864,7 +864,7 @@ async function message(c: Ctx, text: string, raw: string): Promise<"ok" | SetupM
         await setCarrier(c, op.carrier); handled = true;
         break;
       case "show_action":
-        if (op.action === "connect_calendar" && topic === "calendar" && (op.provider === "google" || op.provider === "apple")) {
+        if (op.action === "connect_calendar" && topic === "calendar" && (op.provider === "google" || (op.provider === "apple" && appleCalendar.on))) {
           if (op.provider === "apple") c.text.push(APPLE_FORM_TEXT);
           connectCalendar(c, op.provider);
         }
@@ -945,6 +945,7 @@ const DISCLOSURE = "Your answers are processed by our AI provider (Anthropic) to
 const APPLE_FORM_TEXT = "Apple Calendar connects with a short form, not in this chat. It needs your Apple Account email and an app-specific password, which you create at account.apple.com. Please don't type that password here.";
 const APP_PASSWORD_MARK = "[password removed]";   // what redact() leaves in place of an app-specific password
 /** Said when a message held something shaped like an app-specific password. Server text; the model is not called. */
+const APP_PASSWORD_TEXT_OFF = "That looks like a password. I removed it from this chat: it was not saved and not sent to our AI provider. Please never type passwords here.";
 const APP_PASSWORD_TEXT = "That looks like an app-specific password. I removed it from this chat: it was not saved and not sent to our AI provider. Because it was typed here, please delete it: at account.apple.com go to Sign-In and Security, then App-Specific Passwords, and remove it. Then create a new one and enter it only in the Apple Calendar form.";
 /** The input this request stores (text shown in the transcript) and whether it may call the model. */
 function inputOf(inp: Input, open: OpenResult): { role: "user" | "note" | "none"; text: string; redacted: boolean; appPassword?: boolean } {
@@ -1061,8 +1062,8 @@ export async function runTurn(deps: EngineDeps, req: TurnRequest): Promise<Engin
     } else if (inp.type === "choose") await choose(c, inp.choice_id);
     else if (inp.type === "event") await event(c, inp.event);
     else if (appPassword || (b.retry && text.includes(APP_PASSWORD_MARK))) {
-      c.text.push(APP_PASSWORD_TEXT);
-      if (c.snap.tenant && !c.state.excluded) connectCalendar(c, "apple");
+      c.text.push(appleCalendar.on ? APP_PASSWORD_TEXT : APP_PASSWORD_TEXT_OFF);
+      if (c.snap.tenant && !c.state.excluded && appleCalendar.on) connectCalendar(c, "apple");
       log(c, "setup_app_password_removed", {});
     } else {
       const r = await message(c, text, b.retry ? text : inp.text);

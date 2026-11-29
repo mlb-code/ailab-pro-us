@@ -26,13 +26,14 @@ const SHOTS = process.env.SHOTS_DIR || '';
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png' };
 const BRAND = JSON.parse(fs.readFileSync(path.join(SITE, 'assets/brand.json'), 'utf8'));
 let brandOn = true;
+let appleOn = true;   // brand.json apple_calendar.enabled as served (the Apple Calendar kill switch)
 const server = http.createServer((req, rsp) => {
   let p = decodeURIComponent(req.url.split('?')[0].split('#')[0]);
   if (p.endsWith('/')) p += 'index.html';
   if (p === '/assets/brand.json') {
     rsp.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     // on = the chat; off = the switch off, whatever the shipped brand.json says (it may be switched on)
-    rsp.end(JSON.stringify({ ...BRAND, setup_agent: { enabled: brandOn } })); return;
+    rsp.end(JSON.stringify({ ...BRAND, setup_agent: { enabled: brandOn }, apple_calendar: { enabled: appleOn } })); return;
   }
   const full = path.normalize(path.join(SITE, p));
   if (!full.startsWith(SITE) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) { rsp.writeHead(404); rsp.end('not found'); return; }
@@ -580,6 +581,18 @@ async function failures() {
     ok(await page.$('.vslot[data-video="onb-welcome"]') !== null, 'flag off: unchanged markup (video slots stay)');
     await portal(page);
     ok(/Setup checklist: \d of 5 steps done/.test(await page.textContent('#panel')), 'flag off: home copy unchanged');
+    // Apple Calendar kill switch (brand.json apple_calendar.enabled): on = Google, Apple, messages only; off = no Apple anywhere in the step
+    const calStep = async () => { await portal(page, 'onboarding'); await page.waitForSelector('.obsteps');
+      await page.evaluate(() => { const d = document.querySelector('#ob-calendar'); if (d && !d.open) d.querySelector('summary').click(); });
+      await page.waitForSelector('input[name=ob_prov]');
+      return { provs: await page.$$eval('input[name=ob_prov]', i => i.map(x => x.value).join()), text: await page.$eval('#ob-calendar', e => e.innerText), form: await page.$('#ob_cal_apple') !== null }; };
+    let cs = await calStep();
+    ok(cs.provs === 'google,apple,none' && /Google Calendar or Apple Calendar \(iCloud\)/.test(cs.text) && cs.form, 'apple switch on: the calendar step offers Google Calendar and Apple Calendar [' + cs.provs + ']');
+    appleOn = false;
+    cs = await calStep();
+    ok(cs.provs === 'google,none' && !/Apple|iCloud/.test(cs.text) && !cs.form && /books into your calendar: Google Calendar\./.test(cs.text),
+      'apple switch off: Google Calendar or messages only, no Apple wording, no Apple form [' + cs.provs + ']');
+    appleOn = true;
     brandOn = true;
     // quote client (deposit paid): the checklist even with the flag on
     await signUp(page, 'q@quote.test', 'Quinn Q', 'Quote Co', '(713) 555-0111');

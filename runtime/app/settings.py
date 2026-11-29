@@ -27,6 +27,13 @@ VOICE_MODES = ("stream", "gather")
 STORE_BACKENDS = ("json", "supabase")
 
 
+def apple_calendar_on() -> bool:
+    """The Apple Calendar kill switch: brand.json apple_calendar.enabled (absent or anything but true = off). Off: the
+    /calendar/apple routes answer "not available" and a tenant whose config says provider apple has no calendar (the
+    receptionist takes messages), until the flag is true again and the runtime is redeployed."""
+    return (brand().get("apple_calendar") or {}).get("enabled") is True
+
+
 class SettingsError(ValueError):
     pass
 

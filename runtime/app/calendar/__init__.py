@@ -37,11 +37,16 @@ __all__ = ["AppleCalendarProvider", "AppleCredentials", "BOOKED_BY", "CalendarAu
 
 
 class CalendarHub:
-    def __init__(self, providers: dict[str, CalendarProvider], tokens: TokenManager | None = None):
+    def __init__(self, providers: dict[str, CalendarProvider], tokens: TokenManager | None = None, apple_enabled: bool = True):
         self.providers = providers
         self.tokens = tokens
+        # Apple Calendar kill switch (settings.apple_calendar_on, brand.json apple_calendar.enabled). Off: a tenant whose
+        # config says "apple" has no calendar, so the receptionist takes messages, and the /calendar/apple routes refuse.
+        self.apple_enabled = apple_enabled
 
     def provider(self, cfg: TenantConfig) -> CalendarProvider | None:
+        if cfg.booking.provider == "apple" and not self.apple_enabled:
+            return None
         return self.providers.get(cfg.booking.provider)
 
     def availability(self, tenant_id: str, cfg: TenantConfig, now: datetime, date_from: date | None = None,
@@ -93,4 +98,5 @@ def build_hub(store: Store, settings: Any, state: StateStore | None = None, aler
     }
     if tokens.configured("calendly"):  # dormant: no Calendly client id is configured in production
         providers["calendly"] = CalendlyProvider(store, tokens, state, alert, http)
-    return CalendarHub(providers, tokens)
+    from ..settings import apple_calendar_on
+    return CalendarHub(providers, tokens, apple_enabled=apple_calendar_on())

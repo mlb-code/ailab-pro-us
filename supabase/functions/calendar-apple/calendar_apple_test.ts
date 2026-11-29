@@ -4,7 +4,7 @@ import { assert, eq } from "../_shared/test_util.ts";
 
 const T = "11111111-2222-4333-8444-555555555555";
 const PW = "abcd-efgh-ijkl-mnop", ID = "dana.owner@icloud.com";
-const env: Env = { supabaseUrl: "https://proj.supabase.co", anonKey: "anon", runtimeUrl: "https://rt.example", runtimeToken: "rt-secret" };
+const env: Env = { supabaseUrl: "https://proj.supabase.co", anonKey: "anon", runtimeUrl: "https://rt.example", runtimeToken: "rt-secret", appleOn: true };
 type Call = { url: string; init?: RequestInit };
 const CONNECTED = { ok: true, connected: true, account: "d…@icloud.com", calendar: { id: "c1", name: "Home" },
   calendars: [{ id: "c1", name: "Home" }, { id: "c2", name: "Work" }], connected_at: "2026-11-29T10:00:00+00:00" };
@@ -115,4 +115,16 @@ Deno.test("calendar-apple: runtime not configured / down / bad answer", async ()
 Deno.test("calendar-apple: GET refused", async () => {
   const res = await makeHandler({ env: () => env, fetch: fakeFetch().fn })(new Request("https://fn/x", { method: "GET" }));
   eq(res.status, 405);
+});
+
+Deno.test("calendar-apple: kill switch off (brand.json apple_calendar.enabled false) -> 404 not_available, nothing read or forwarded", async () => {
+  for (const appleOn of [false, undefined]) {
+    for (const action of ["connect", "test", "calendar", "disconnect", "status"]) {
+      const ff = fakeFetch();
+      const res = await makeHandler({ env: () => ({ ...env, appleOn }), fetch: ff.fn })(req({ tenant_id: T, action, apple_id: ID, app_password: PW }));
+      eq(res.status, 404);
+      eq(await res.json(), { error: "not_available" });
+      eq(ff.calls.length, 0, "no call to Auth, PostgREST or the runtime");
+    }
+  }
 });

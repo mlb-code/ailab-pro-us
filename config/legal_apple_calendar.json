@@ -1,0 +1,23 @@
+{
+  "$comment": "Apple Calendar passages of the legal pages (site/legal/*). tools/build_landing.py fills every <!--apple_calendar:name--> marker with the on or off text, by config/brand.json apple_calendar.enabled. This file is not published. LEGAL TEXT: any change needs the owner's approval.",
+  "privacy_connection_data": {
+    "on": "(for example Google Calendar) and, if you connect Apple Calendar, your Apple Account email and the app-specific password you created for us (section 4.2)",
+    "off": "(for example Google Calendar)"
+  },
+  "privacy_section_4_2": {
+    "on": "<h3 id=\"apple-calendar-data\">4.2 Apple Calendar (iCloud)</h3>\n<p>Apple does not offer a limited sign-in for calendars. If you connect Apple Calendar in the client portal, you give us your Apple Account email and an app-specific password that you create in your Apple Account. Apple does not limit an app-specific password to the calendar, so the limit is ours: we use it only for the AI receptionist you asked us to run, and only with Apple's calendar service.</p>\n<ul>\n<li><strong>What we read:</strong> the names of your calendars and, from the calendar you chose, only what is needed to know when you are busy: start and end times, repeat rules, and whether an event is canceled or marked free. We ask Apple only for these fields. If Apple's service returns more of an event than we asked for, we discard the rest at once: it is not stored, not logged and not sent to the AI.</li>\n<li><strong>What we write:</strong> one event for each appointment the receptionist books for you, with the details your caller gave. We change or delete only events our system created.</li>\n<li><strong>What we store:</strong> your Apple Account email and the app-specific password, encrypted, and our own booking records (section 7). The password is not shown again after you save it, and it is never typed into the setup assistant chat or sent to the AI. We do not store copies of your other events. We never ask for your regular Apple Account password.</li>\n<li><strong>What we never do:</strong> we do not use the app-specific password for mail, contacts, files, photos or anything else in your Apple Account, and we do not sell this information or use it for advertising or to train AI models.</li>\n<li><strong>How to disconnect:</strong> press Disconnect in the calendar step of your client portal. We delete the stored email and password right away, and the receptionist takes messages instead of booking. You can also remove the app-specific password at any time at <a href=\"https://account.apple.com/\" rel=\"noopener\">account.apple.com</a>; from that moment it no longer works. In any case we delete it when your account data is deleted (section 7).</li>\n</ul>\n",
+    "off": ""
+  },
+  "privacy_provider_row": {
+    "on": "<tr><td>Apple</td><td>Apple Calendar on iCloud (only when you connect it): reading your busy times and adding the bookings</td><td>United States / global</td></tr>\n",
+    "off": ""
+  },
+  "terms_third_parties": {
+    "on": "Twilio, Google, Apple, Zapier and your CRM",
+    "off": "Twilio, Google, Zapier and your CRM"
+  },
+  "sa_third_parties": {
+    "on": "Twilio, Google, Apple, Zapier, Anthropic and your CRM",
+    "off": "Twilio, Google, Zapier, Anthropic and your CRM"
+  }
+}

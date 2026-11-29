@@ -8,7 +8,7 @@
 //   parseTurn           the model's JSON -> {reply, ops} or the reasons it is unusable (still untrusted: the engine checks each op)
 // deno-lint-ignore-file no-explicit-any
 import { BRAND, PRICEBOOK } from "./config.ts";
-import { AFTER_HOURS, CARRIER_KEYS, DATA_TOPICS, DAYS, FAIR_HOUSING, MEETING_TYPES, RE_LEAD_TYPES, RE_QUALIFY, SKIPPABLE, ALL_TOPICS } from "./setup_rules.ts";
+import { AFTER_HOURS, appleCalendar, CARRIER_KEYS, DATA_TOPICS, DAYS, FAIR_HOUSING, MEETING_TYPES, RE_LEAD_TYPES, RE_QUALIFY, SKIPPABLE, ALL_TOPICS } from "./setup_rules.ts";
 import { type Schema, validate } from "./setup_schema.ts";
 import { DEFAULT_WIRE, FORMAT_TEXT, fromWire, OP_NAMES, toWire, type Wire } from "./setup_wire.ts";
 export { OP_NAMES };
@@ -92,9 +92,20 @@ The product is English. If the customer writes in Spanish or another language, u
 
 PRODUCT FACTS
 ${productFacts()}`;
+/** The prompt with the Apple Calendar switch off (setup_rules.ts appleCalendar): Google Calendar or messages only; Apple is
+ *  one of the calendars that cannot be connected. The password rule stays. */
+const APPLE_OFF: Array<[string, string]> = [
+  [`Apple Calendar (iCloud) is connected with show_action connect_calendar provider apple: that shows a form for the customer's Apple Account email and an app-specific password, outside this chat. Never ask for that password or the Apple Account password, never tell the customer to type or paste one here, and never repeat one; if they offer one, tell them to use the form. Other calendars (Outlook, Calendly, a booking app) cannot be connected`,
+    `Never ask for a password and never repeat one. Other calendars (Outlook, iCloud, Calendly, a booking app) cannot be connected`],
+  ["text = google or apple for connect_calendar", "text = google for connect_calendar"],
+  ["(Google Calendar and Apple Calendar are never proposed: use show_action connect_calendar with text = google or apple)", "(Google Calendar is never proposed: use show_action connect_calendar with text = google)"],
+  ["(Google Calendar and Apple Calendar are never proposed: use show_action connect_calendar with provider google or apple)", "(Google Calendar is never proposed: use show_action connect_calendar with provider google)"],
+];
+const appleOff = (t: string) => APPLE_OFF.reduce((x, [a, b]) => x.split(a).join(b), t);
 const SYSTEMS = { compact: systemText(FORMAT_TEXT.compact), json: systemText(FORMAT_TEXT.json) };
+const SYSTEMS_OFF = { compact: appleOff(SYSTEMS.compact), json: appleOff(SYSTEMS.json) };
 /** The system prompt for a wire format ("internal" turns are written like json: same topic data shapes). */
-export const systemFor = (wire: Wire): string => SYSTEMS[wire === "compact" ? "compact" : "json"];
+export const systemFor = (wire: Wire): string => (appleCalendar.on ? SYSTEMS : SYSTEMS_OFF)[wire === "compact" ? "compact" : "json"];
 export const SETUP_SYSTEM = systemFor(DEFAULT_WIRE);
 
 // ------------------------------------------------------------------ messages

@@ -418,7 +418,7 @@ def calendar_owner(business: str, provider: str, lb: Labels = TRADE_LABELS) -> t
 
 
 # --- admin (Meir, English) -----------------------------------------------------------------------
-ADMIN_KIND = {"calendar_reconnect": "Calendar disconnected", "admin_budget": "Daily budget used up",
+ADMIN_KIND = {"calendar_reconnect": "Calendar disconnected", "calendar_error": "Calendar error, callers leave messages", "admin_budget": "Daily budget used up",
               "tenant_config_invalid": "Client config invalid, line in safe mode",
               "zapier_dead_letter": "Zapier failed", "notify_failed": "Alert failed to send",
               "provisioning_failed": "Automatic setup failed", "number_dry_run": "Number purchase in test mode",
