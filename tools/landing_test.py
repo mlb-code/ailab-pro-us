@@ -263,8 +263,10 @@ check(f'/business/ FAQPage JSON-LD matches the visible FAQ ({len(_faq["mainEntit
 
 # Setup by chat (setup assistant): only with brand.json setup_agent.enabled true. Shipped (off): no page promises the chat.
 CHAT_RX = re.compile(r'(?i)setup assistant|setup chat|set up by chat|by chat')
-check('brand.json setup_agent.enabled is off (shipped state)', ctx.brand['setup_agent']['enabled'] is False)
-for rel, h in pages.items():
+# owner decision 2026-11-29 (Meir): the switch may be on; the checks below test each state on its own build
+check('brand.json setup_agent.enabled is an explicit true/false', isinstance(ctx.brand['setup_agent']['enabled'], bool))
+off = pages_with_brand(lambda b: b['setup_agent'].update(enabled=False))   # the off state, whatever brand.json says
+for rel, h in off.items():
     if rel.endswith('.html'):
         check(f'{rel}: no setup-by-chat promise with the flag off', not CHAT_RX.search(vis(h)))
 
@@ -289,7 +291,7 @@ on = pages_with_brand(lambda b: b['setup_agent'].update(enabled=True))
 ov = vis(on['business/index.html'])
 check('flag on: /business/ hero says set up by chat', 'Set up by chat in about 10 minutes.' in ov)
 check('flag on: /business/ How it works has the chat step', '>Set up by chat</h3>' in on['business/index.html'] and 'Setup checklist</h3>' not in on['business/index.html'])
-check('flag off: /business/ How it works = the shared steps (checklist)', 'Setup checklist</h3>' in gen and '>Set up by chat</h3>' not in gen)
+check('flag off: /business/ How it works = the shared steps (checklist)', 'Setup checklist</h3>' in off['business/index.html'] and '>Set up by chat</h3>' not in off['business/index.html'])
 for rel in on:
     if rel.endswith('.html') and rel != 'business/index.html':
         check(f'flag on: {rel} unchanged by the flag (its switch-on copy is another branch)', on[rel] == pages[rel])
