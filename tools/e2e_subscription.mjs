@@ -173,13 +173,13 @@ async function main() {
        'invalid FAQ answer refused with the field path');
     ok((await tenantOf(page)).config.faq[0].a === 'Yes, all major brands.', 'config unchanged after a refused save');
 
-    // calendar: a link alone is not "connected"; explicit messages-only choice
+    // calendar: choosing a calendar is not "connected"; explicit messages-only choice
     console.log('calendar');
     await openStep(page, 'calendar');
-    await page.$eval('input[name=ob_prov][value=calendly]', x => x.click()); await sleep(50);
-    await setVal(page, '#ob_cly', 'https://calendly.com/coolbreeze/service-call');
-    await click(page, '[data-save="calendar"]');
-    ok((await item(page, 'calendar')).status === 'todo' && /Link saved\. Last step: press “Connect Calendly account”/.test(await body(page)), 'Calendly link alone: step stays open');
+    await page.$eval('input[name=ob_prov][value=apple]', x => x.click()); await sleep(50);
+    ok((await item(page, 'calendar')).status === 'todo' && /Test and connect/.test(await page.$eval('#ob_cal_apple', e => e.innerText)), 'Apple Calendar chosen: the form shows, the step stays open until it connects');
+    ok(await page.evaluate(() => window.Backend.listOnboarding().then(ob => window.Backend.updateOnboarding(ob.find(o => o.key === 'calendar').id, 'done', { provider: 'apple' })).then(() => 'ok', e => e.message)) === 'calendar_not_connected',
+       'calendar gate: Apple done refused without a stored sign-in');
     ok(await page.evaluate(() => window.Backend.listOnboarding().then(ob => window.Backend.updateOnboarding(ob.find(o => o.key === 'calendar').id, 'done', { provider: 'google' })).then(() => 'ok', e => e.message)) === 'calendar_not_connected',
        'calendar gate: done refused without a connected calendar');
     await openStep(page, 'calendar');
@@ -298,7 +298,7 @@ async function main() {
     ok(await page.$eval('#ob_areaBox', e => e.hidden), 'no service area configured (auto): no area field');
     ok((await page.$eval('label[for=oboc]', e => e.textContent)) === 'Number to ring (optional)' && (await page.$eval('label[for=ob_kw]', e => e.textContent)) === 'Urgent words (optional)', 'alerts: neutral labels');
     ok((await page.$$eval('input[name=obah]', i => i.map(x => x.closest('label').textContent))).includes('Take a message, and call my number for urgent calls'), 'after hours: neutral wording');
-    ok(/won’t offer times or book appointments/.test(ptxt) && /Looks like https:\/\/calendly\.com\/your-name\/appointment/.test(ptxt), 'calendar: appointments, not visits');
+    ok(/won’t offer times or book appointments/.test(ptxt) && !/calendly/i.test(ptxt), 'calendar: appointments, not visits; no Calendly');
     await openStep(page, 'faq');
     await setVal(page, '#ob_services', 'Haircut, Color');
     await setVal(page, '#obf_q0', 'Do you take walk-ins?'); await setVal(page, '#obf_a0', 'Yes, when a chair is free.');

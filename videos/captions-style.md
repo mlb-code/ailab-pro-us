@@ -17,7 +17,7 @@
 | Line breaks | break after punctuation, never between a number and its unit ("20 seconds"), never inside a code (`**61*1XXXXXXXXXX**20#`) |
 | Numbers | as digits in captions even when the voice says words ("911", "80%", "1–2 weeks") |
 | Codes | carrier codes, URLs and button names in `--mono`, never broken across lines; if a code is longer than one line, it goes in an on-screen card instead of the caption |
-| Button / tab names | exactly as on screen, Title Case as the UI shows it ("Need help", "Connect Calendly", "My receptionist") |
+| Button / tab names | exactly as on screen, Title Case as the UI shows it ("Need help", "Connect Google Calendar", "My receptionist") |
 | Speaker labels | none (one narrator). In motion-graphics conversations, caller/receptionist lines are on-screen bubbles, not captions |
 | Sound cues | none except `[phone rings]` in 02 S2 and 10 S1 |
 

@@ -651,7 +651,7 @@
                 "real_estate"
               ]
             },
-            "minItems": 1
+            "minItems": 0
           },
           "note": {
             "type": "string"

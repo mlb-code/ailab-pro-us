@@ -57,7 +57,6 @@ export const FAIR_HOUSING = "We never ask about race or color, religion, nationa
 export const DEFAULT_DAILY_SUMMARY = "19:00";
 const DEFAULT_TIMES = ["08:00", "17:00", DEFAULT_DAILY_SUMMARY];   // default_tenant_config hours + the daily summary
 const HHMM = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
-const CALENDLY_RX = /^https:\/\/calendly\.com\/[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)?\/?$/;
 const EMAIL_RX = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 // ------------------------------------------------------------------ topics
@@ -402,12 +401,8 @@ export function topicToData(topic: Topic, td: Json, s: Snapshot): Converted {
     }
     case "calendar": {
       if (td.choice === "messages_only") return { ok: true, patch: { booking_mode: "messages_only", provider: null } };
-      if (td.choice === "calendly") {
-        const link = String(td.calendly_link ?? "").trim();
-        if (!CALENDLY_RX.test(link)) return fail("invalid_setting:booking.booking_link (https://calendly.com/your-name/event)");
-        return { ok: true, patch: { provider: "calendly", booking_link: link, booking_mode: null } };
-      }
-      return fail("Google Calendar is connected with the Connect button (show_action connect_calendar), not saved from a card.");
+      // Google: the OAuth button. Apple: the form (Apple Account e-mail + app-specific password), never the chat.
+      return fail("Google Calendar and Apple Calendar are connected with show_action connect_calendar (google or apple), not saved from a card.");
     }
     case "tools": {
       const u = String(td.zapier_webhook_url ?? "").trim();
@@ -540,7 +535,6 @@ export function provenance(topic: Topic, td: Json, said: Prov, s: Snapshot): str
     case "on_call": { const e = toE164(td.number); if (e && e !== "invalid") phone(e, "on-call number"); break; }
     case "business_phone": { const e = toE164(td.number); if (e && e !== "invalid") phone(e, "business number"); break; }
     case "emergency": (td.keywords ?? []).forEach((k: string) => free(k, "number in an emergency word")); break;
-    case "calendar": if (td.choice === "calendly" && !said.u.includes(normUrl(String(td.calendly_link ?? "")))) errs.push("the Calendly link was not given by the customer"); break;
     case "tools": if (!said.u.includes(normUrl(String(td.zapier_webhook_url ?? "")))) errs.push("the webhook URL was not given by the customer"); break;
   }
   return errs;
@@ -556,9 +550,14 @@ function luhn(d: string): boolean {
   }
   return sum % 10 === 0;
 }
-/** Card numbers (13-19 digits passing Luhn), SSNs and "password: ..." are removed before storing or sending to the model. */
-export function redact(text: string): { text: string; redacted: boolean } {
-  let out = String(text ?? ""), hit = false;
+/** An Apple app-specific password as Apple shows it: 16 letters in four groups (abcd-efgh-ijkl-mnop). */
+export const APP_PASSWORD_RX = /(?<![A-Za-z0-9-])[A-Za-z]{4}-[A-Za-z]{4}-[A-Za-z]{4}-[A-Za-z]{4}(?![A-Za-z0-9-])/g;
+/** Card numbers (13-19 digits passing Luhn), SSNs, "password: ..." and anything shaped like an Apple app-specific password
+ *  are removed before storing or sending to the model. `app_password` says the last kind was found: that turn is answered
+ *  by the server alone (no model call) and tells the customer to use the form and to revoke the password. */
+export function redact(text: string): { text: string; redacted: boolean; app_password: boolean } {
+  let out = String(text ?? ""), hit = false, app = false;
+  out = out.replace(APP_PASSWORD_RX, () => { hit = true; app = true; return "[password removed]"; });
   out = out.replace(/\b\d(?:[ -]?\d){12,18}\b/g, (m) => {
     const d = m.replace(/\D/g, "");
     if (d.length >= 13 && d.length <= 19 && luhn(d)) { hit = true; return "[card number removed]"; }
@@ -566,7 +565,7 @@ export function redact(text: string): { text: string; redacted: boolean } {
   });
   out = out.replace(/\b\d{3}-\d{2}-\d{4}\b/g, () => { hit = true; return "[removed]"; });
   out = out.replace(/\b(pass(?:word|code)?|pwd|pin)\s*(?:is|[:=])\s*\S+/gi, () => { hit = true; return "[removed]"; });
-  return { text: out, redacted: hit };
+  return { text: out, redacted: hit, app_password: app };
 }
 
 // ------------------------------------------------------------------ the forms' error wording (portal-b.js settingsErr)
@@ -576,8 +575,8 @@ export function settingsErr(code: string): string {
   const inv2 = /invalid_setting:(business\.timezone|booking\.job_types|emergency\.keywords|booking\.booking_link|booking\.provider|zapier\.webhook_url|business\.main_phone)/.exec(m);
   if (inv2) {
     return ({ "business.timezone": "Time zone wasn’t accepted. Pick one from the list.", "booking.job_types": "Services weren’t accepted (1 to 30 services, each up to 80 characters).",
-      "emergency.keywords": "Emergency words weren’t accepted (up to 40 words, each up to 60 characters).", "booking.booking_link": "That Calendly link wasn’t accepted (https://calendly.com/your-name/event).",
-      "booking.provider": "Choose Calendly or Google Calendar.", "zapier.webhook_url": "The Zapier webhook URL must start with https://",
+      "emergency.keywords": "Emergency words weren’t accepted (up to 40 words, each up to 60 characters).", "booking.booking_link": "That booking link wasn’t accepted.",
+      "booking.provider": "Choose Google Calendar or Apple Calendar.", "zapier.webhook_url": "The Zapier webhook URL must start with https://",
       "business.main_phone": "Your business number should be a US phone number, like (713) 555-0100." } as Record<string, string>)[inv2[1]];
   }
   const inv = /invalid_setting:([\w.[\]]+)/.exec(m);
@@ -671,7 +670,7 @@ export function cardFor(topic: Topic, patch: Record<string, Json>, s: Snapshot, 
       break;
     case "calendar": fields = [patch.booking_mode === "messages_only"
       ? f("booking_mode", "Calendar", "choice", "messages_only", "No calendar: take messages only")
-      : f("booking_link", "Calendly link", "url", patch.booking_link, patch.booking_link)]; break;
+      : f("provider", "Calendar", "choice", patch.provider, patch.provider === "apple" ? "Apple Calendar (iCloud)" : "Google Calendar")]; break;
     case "tools": fields = [f("zapier_webhook_url", "Zapier webhook", "url", patch.zapier_webhook_url, patch.zapier_webhook_url)]; break;
     case "business_phone": fields = [f("business_phone", "Business number", "phone", patch.business_phone, fmtPhone(patch.business_phone))]; break;
   }

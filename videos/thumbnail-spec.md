@@ -38,4 +38,4 @@ Step numbers follow the B7 checklist order: 1 forwarding · 2 calendar · 3 hour
 
 ## Production
 - Build each thumbnail as a small HTML page that loads `site/assets/base.css` (tokens) and `config/brand.json` (name), then capture: `node tools/cdp-shots.mjs file:///…/thumb-03.html out/thumb-03 1920 1080 0`.
-- Rules: no faces or people, no third-party logos (Google, Calendly, carriers are written as plain text), no "#1", no results or percentages, cream-on-navy contrast only.
+- Rules: no faces or people, no third-party logos (Google, Apple, carriers are written as plain text), no "#1", no results or percentages, cream-on-navy contrast only.

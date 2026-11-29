@@ -1,4 +1,5 @@
-// POST {tenant_id, provider: "google"|"calendly"} — signed-in client (or admin) -> {url} to start the calendar OAuth.
+// POST {tenant_id, provider: "google"} — signed-in client (or admin) -> {url} to start the Google Calendar OAuth.
+// (Calendly was retired on 2026-11-29 and is refused here; Apple iCloud Calendar has no OAuth: see ../calendar-apple.)
 // 1. who is calling: Supabase Auth /auth/v1/user with the caller's JWT;
 // 2. ownership: read the tenant through PostgREST AS THE CALLER, so RLS (tenants_select: own client or admin) decides —
 //    no service key is used and nothing else about the tenant is returned;
@@ -12,7 +13,7 @@ import { publicKey, supabaseUrl } from "../_shared/keys.ts";
 
 export type Env = { supabaseUrl: string; anonKey: string; runtimeUrl: string; runtimeToken: string };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const PROVIDERS = ["google", "calendly"];
+const PROVIDERS = ["google"];
 
 export function envFromDeno(): Env {
   const g = (k: string) => Deno.env.get(k) ?? "";
@@ -56,7 +57,7 @@ export function makeHandler(deps: { env: () => Env; fetch?: typeof fetch }) {
       if (!r.ok) throw new QuoteError("runtime_error", 502);
       const out = await r.json().catch(() => ({}));
       const url = String((out as { url?: string }).url ?? "");
-      if (!/^https?:\/\/[^\s]+\/oauth\/(google|calendly)\/start\?ticket=/.test(url)) throw new QuoteError("runtime_error", 502);
+      if (!/^https?:\/\/[^\s]+\/oauth\/google\/start\?ticket=/.test(url)) throw new QuoteError("runtime_error", 502);
       return json(req, { url });
     } catch (e) {
       return errorReply(req, e);

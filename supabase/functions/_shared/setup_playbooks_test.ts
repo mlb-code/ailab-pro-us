@@ -148,7 +148,7 @@ Deno.test("playbooks: every suggestion is valid topic data, converts with the re
       if (!cfg.recommend) continue;
       const [group, value] = cfg.recommend.split(":");
       eq(group, t, `${p.id}.${t}.recommend names its own topic`);
-      const options = t === "after_hours" ? AFTER_HOURS.map((a) => a[0]) : ["google", "calendly", "messages_only"];   // the engine's choice ids
+      const options = t === "after_hours" ? AFTER_HOURS.map((a) => a[0]) : ["google", "apple", "messages_only"];   // the engine's choice ids
       assert(options.includes(value), `${p.id}.${t}.recommend: ${value} is not an option the engine offers`);
     }
   }

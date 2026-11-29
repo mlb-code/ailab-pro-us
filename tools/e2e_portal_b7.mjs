@@ -132,19 +132,19 @@ async function main() {
     // keyboard: summary toggles with Enter
     await page.focus('#ob-calendar > summary'); await page.keyboard.press('Enter'); await sleep(80);
     ok(await page.$eval('#ob-calendar', x => x.open), 'keyboard: Enter on a step summary opens it');
-    // calendar: Calendly link validation
-    await page.$eval('input[name=ob_prov][value=calendly]', r => r.click()); await sleep(50);
-    ok(!(await page.$eval('#ob_cal_calendly', e => e.hidden)) && await page.$eval('#ob_cal_google', e => e.hidden), 'calendar: Calendly panel toggles');
-    ok(/Calendly \(paid plan\) or Google Calendar \(free\)/.test(await body(page)), 'calendar text: Calendly (paid plan) or Google Calendar (free)');
-    await setVal(page, '#ob_cly', 'https://evil.example/calendly.com/x'); await save(page, 'calendar');
-    ok(/doesn’t look like a Calendly booking link/.test(await page.$eval('#msg_calendar', e => e.innerText)), 'calendar: bad Calendly link rejected');
-    await setVal(page, '#ob_cly', 'https://calendly.com/coolbreeze/service-call'); await save(page, 'calendar');
+    // calendar: Google Calendar or Apple Calendar (iCloud); Calendly is no longer offered anywhere in the step
+    ok((await page.$$eval('input[name=ob_prov]', r => r.map(x => x.value))).join() === 'google,apple,none', 'calendar: the choices are Google, Apple, messages only');
+    ok((await page.$$eval('input[name=ob_prov]', r => r.map(x => x.closest('label').textContent.trim()))).join('|') === 'Google Calendar|Apple Calendar (iCloud)|No calendar: take messages only', 'calendar: choice labels');
+    ok(/Google Calendar or Apple Calendar \(iCloud\)/.test(await body(page)) && !/calendly/i.test(await page.$eval('#ob-calendar', e => e.textContent)), 'calendar text: Google Calendar or Apple Calendar (iCloud), no Calendly');
+    await page.$eval('input[name=ob_prov][value=apple]', r => r.click()); await sleep(50);
+    ok(!(await page.$eval('#ob_cal_apple', e => e.hidden)) && await page.$eval('#ob_cal_google', e => e.hidden), 'calendar: Apple panel toggles');
+    await page.$eval('input[name=ob_prov][value=google]', r => r.click()); await sleep(50);
+    ok((await page.$eval('#ob_cal_apple', e => e.hidden)) && !(await page.$eval('#ob_cal_google', e => e.hidden)), 'calendar: Google panel toggles');
     let it = (await db(page)).onboarding_items.find(o => o.key === 'calendar');
-    // 2026-11-25: the link alone is not a connection -> the step stays open until the Calendly account is connected (OAuth)
-    ok(it.status === 'todo' && it.data.booking_link === 'https://calendly.com/coolbreeze/service-call' && it.data.provider === 'calendly', 'calendar: Calendly link saved, step stays open (no OAuth yet)');
-    ok(/Link saved\. Last step: press “Connect Calendly account”/.test(await page.$eval('#msg_calendar', e => e.innerText)), 'calendar: tells the client to connect the account');
-    ok(await page.evaluate(() => window.Backend.listOnboarding().then(ob => window.Backend.updateOnboarding(ob.find(o => o.key === 'calendar').id, 'done', { provider: 'calendly' })).then(() => 'ok', e => e.message)) === 'calendar_not_connected',
-       'calendar: done refused by the backend without a connected calendar');
+    for (const prov of ['apple', 'google']) {
+      ok(await page.evaluate(p => window.Backend.listOnboarding().then(ob => window.Backend.updateOnboarding(ob.find(o => o.key === 'calendar').id, 'done', { provider: p })).then(() => 'ok', e => e.message), prov) === 'calendar_not_connected',
+         'calendar: done refused by the backend without a connected calendar (' + prov + ')');
+    }
     // hours: order check + timezone + after hours
     await openStep(page, 'hours');
     await setVal(page, '#obh_mon_o', '18:00'); await setVal(page, '#obh_mon_c', '08:00'); await save(page, 'hours');
@@ -262,22 +262,62 @@ async function main() {
     await page.click('#ob_testsim');
     ok(await page.waitForFunction(() => /Forwarding works/.test(document.body.innerText), { timeout: 4000 }).then(() => true).catch(() => false), 'simulated forwarded call marks the step done (poll)');
     ok((await db(page)).events.some(e => e.type === 'forwarding_test_passed'), 'forwarding_test_passed event');
-    // calendly: the saved link is not enough; the OAuth button + the "Job details" question note (mock runtime)
+    // Apple Calendar (iCloud): the form, its errors, connect, test, choose a calendar, disconnect (mock runtime)
     await openStep(page, 'calendar');
-    await page.$eval('input[name=ob_prov][value=calendly]', r => r.click()); await sleep(50);
-    const clyPanel = await page.$eval('#ob_cal_calendly', e => e.innerText);
-    ok(/Connect Calendly account/.test(clyPanel) && /Job details/.test(clyPanel) && /Invitee questions/.test(clyPanel), 'calendar: Calendly OAuth button + "Job details" question note');
-    await page.$eval('#ob_calendly', b => b.click());
-    await page.waitForSelector('#calReturn .notice', { timeout: 5000 });
-    ok(/Calendly account connected/.test(await page.$eval('#calReturn', e => e.innerText)), 'Calendly OAuth return: connected');
+    await page.$eval('input[name=ob_prov][value=apple]', r => r.click()); await sleep(50);
+    const ap = sel => '#ob_cal_apple [data-applecal="' + sel + '"]';
+    const apMsg = () => page.$eval('#ob_cal_apple', e => [...e.querySelectorAll('[data-applecal="msg"]')].map(x => x.innerText).join(' '));
+    const applePanel = await page.$eval('#ob_cal_apple', e => e.innerText);
+    ok(/app-specific password/.test(applePanel) && /account\.apple\.com/.test(applePanel) && /Sign-In and Security/.test(applePanel) && /two-factor authentication/.test(applePanel), 'Apple: the how-to (app-specific password, account.apple.com, two-factor)');
+    ok(/Apple doesn’t let an app-specific password be limited to the calendar\. We use it only for your calendar/.test(applePanel) && /never enter that one here/.test(applePanel), 'Apple: the honest note (not limited by Apple; we use it for the calendar only)');
+    ok(await page.$eval(ap('pw'), e => e.type === 'password' && e.autocomplete === 'off') && await page.$eval(ap('id'), e => e.type === 'email'), 'Apple: two fields, the password box is masked and not auto-filled');
+    await page.$eval(ap('show'), e => e.click());
+    ok(await page.$eval(ap('pw'), e => e.type === 'text'), 'Apple: "Show the password while I type"');
+    await page.$eval(ap('connect'), b => b.click()); await sleep(150);
+    ok(/Enter the email address of your Apple Account/.test(await apMsg()), 'Apple: empty email refused');
+    const REAL_PW = 'MyRealApplePassw0rd!', APP_PW = 'qwer-tyui-opas-dfgh';
+    await setVal(page, ap('id'), 'owner@icloud.com'); await setVal(page, ap('pw'), REAL_PW);
+    await page.$eval(ap('connect'), b => b.click()); await sleep(200);
+    ok(/That isn’t an app-specific password/.test(await apMsg()) && /don’t enter your regular Apple Account password/.test(await apMsg()), 'Apple: a regular password is refused in the browser');
+    ok(await page.$eval(ap('pw'), e => e.value === ''), 'Apple: the password box is emptied after a refused try');
+    await setVal(page, ap('pw'), 'zzzz-zzzz-zzzz-zzzz'); await page.$eval(ap('connect'), b => b.click());
+    ok(await page.waitForFunction(() => /Apple didn’t accept that email and app-specific password/.test(document.querySelector('#ob_cal_apple').innerText), { timeout: 4000 }).then(() => true).catch(() => false), 'Apple: wrong password -> clear message (two-factor hint)');
+    await setVal(page, ap('id'), 'nocal@icloud.com'); await setVal(page, ap('pw'), APP_PW); await page.$eval(ap('connect'), b => b.click());
+    ok(await page.waitForFunction(() => /found no calendar we can add events to/.test(document.querySelector('#ob_cal_apple').innerText), { timeout: 4000 }).then(() => true).catch(() => false), 'Apple: no calendars -> clear message');
+    await setVal(page, ap('id'), 'down@icloud.com'); await setVal(page, ap('pw'), APP_PW); await page.$eval(ap('connect'), b => b.click());
+    ok(await page.waitForFunction(() => /couldn’t reach Apple’s calendar service/.test(document.querySelector('#ob_cal_apple').innerText), { timeout: 4000 }).then(() => true).catch(() => false), 'Apple: unreachable -> nothing saved, try again');
+    ok(!(await db(page)).tenant_credentials.some(k => k.provider === 'apple'), 'Apple: nothing stored after the refused tries');
+    await setVal(page, ap('id'), 'owner@icloud.com'); await setVal(page, ap('pw'), 'QWER tyui-opas dfgh'); await page.$eval(ap('connect'), b => b.click());
+    const aReturn = await page.waitForFunction(() => /Apple Calendar connected/.test((document.querySelector('#calReturn') || {}).innerText || ''), { timeout: 5000 }).then(() => true).catch(() => false);
+    ok(aReturn, 'Apple: connected (capitals and spaces in the pasted password are accepted)');
     it = (await db(page)).onboarding_items.find(o => o.key === 'calendar');
-    ok(it.data.provider === 'calendly' && it.data.oauth_at && it.data.booking_link === 'https://calendly.com/coolbreeze/service-call', 'calendar: Calendly OAuth recorded, saved link kept');
-    ok(/Reconnect Calendly account/.test(await page.$eval('#ob_cal_calendly', e => e.innerText)) && /Connected — Calendly account/.test(await page.$eval('#ob_cal_calendly', e => e.innerText)), 'calendar: Calendly shows connected');
+    ok(it.status === 'done' && it.data.provider === 'apple' && it.data.connected_at && it.data.apple_account === 'o…@icloud.com' && it.data.apple_calendar === 'Home' && it.data.booking_mode === null, 'Apple: the step is done; only a masked account and the calendar name are kept');
+    await page.waitForSelector(ap('status'), { timeout: 4000 });
+    ok(/Connected as o…@icloud\.com\. Your receptionist books into “Home”\./.test(await page.$eval(ap('status'), e => e.innerText)), 'Apple: "Connected as o…@icloud.com"');
+    ok(await page.$(ap('pw')) === null && await page.$(ap('id')) === null, 'Apple: the form is gone after saving (the password is never shown again)');
+    const everywhere = await page.evaluate(() => document.documentElement.outerHTML + JSON.stringify(window.StartMock.admin.db()) + JSON.stringify(Object.assign({}, localStorage)) + JSON.stringify(Object.assign({}, sessionStorage)) + location.href);
+    ok(![APP_PW, 'qwertyuiopasdfgh', 'QWER tyui', REAL_PW, 'owner@icloud.com'].some(x => everywhere.includes(x)), 'Apple: neither the password nor the full email is in the page, the URL, the stored data or browser storage');
+    await page.$eval(ap('test'), b => b.click());
+    ok(await page.waitForFunction(() => /It works\. We can read your calendar: 3 events in the next 7 days\./.test(document.querySelector('#ob_cal_apple').innerText), { timeout: 4000 }).then(() => true).catch(() => false), 'Apple: Test connection result');
+    await page.waitForSelector(ap('calendar'), { timeout: 4000 });
+    await page.select(ap('calendar'), 'mock-work');
+    ok(await page.waitForFunction(() => /New bookings go into “Work”/.test(document.querySelector('#ob_cal_apple').innerText), { timeout: 4000 }).then(() => true).catch(() => false), 'Apple: another calendar of the account can be chosen');
+    ok((await db(page)).onboarding_items.find(o => o.key === 'calendar').data.apple_calendar === 'Work' && (await db(page)).tenant_credentials.find(k => k.provider === 'apple').calendar_id === 'mock-work', 'Apple: calendar choice saved');
+    await page.$eval(ap('disconnect'), b => b.click()); await sleep(80);
+    ok(/We delete the saved email and app-specific password\. Your receptionist stops booking and takes messages/.test(await page.$eval('#ob_cal_apple', e => e.innerText)), 'Apple: Disconnect asks first and says what happens');
+    await page.$eval(ap('disconnect-yes'), b => b.click());
+    ok(await page.waitForFunction(() => /Apple Calendar disconnected\. We deleted your saved Apple sign-in/.test((document.querySelector('#calReturn') || {}).innerText || ''), { timeout: 5000 }).then(() => true).catch(() => false), 'Apple: disconnected');
+    D = await db(page); it = D.onboarding_items.find(o => o.key === 'calendar');
+    ok(!D.tenant_credentials.some(k => k.provider === 'apple') && it.data.booking_mode === 'messages_only' && it.data.provider === null && it.data.apple_account === null && it.status === 'done',
+       'Apple: the saved sign-in is deleted and the receptionist is on messages only');
+    ok(D.events.filter(e => e.type === 'calendar.connected' && e.payload.provider === 'apple').length === 2 && D.events.some(e => e.type === 'calendar.disconnected')
+       && !JSON.stringify(D.events).includes('icloud.com'), 'Apple: connect / disconnect events carry the provider only');
+    ok((await overflow(page)).length === 0, 'calendar step with the Apple form: no overflow 375/390/414/1280');
     // google calendar connect (mock runtime)
     await openStep(page, 'calendar');
     await page.$eval('input[name=ob_prov][value=google]', r => r.click());
     await page.$eval('#ob_google', b => b.click());
-    // (the Calendly return notice is still on the page: wait for the Google one, not for any notice)
+    // (the Apple notice is still on the page: wait for the Google one, not for any notice)
     const gReturn = await page.waitForFunction(() => /Google Calendar connected/.test((document.querySelector('#calReturn') || {}).innerText || ''), { timeout: 5000 }).then(() => true).catch(() => false);
     ok(gReturn && await page.evaluate(() => location.search === ''), 'Google OAuth return: connected, URL cleaned');
     it = (await db(page)).onboarding_items.find(o => o.key === 'calendar');

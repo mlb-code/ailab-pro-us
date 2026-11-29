@@ -1,4 +1,6 @@
-"""Calendly provider: the default calendar integration (no Google verification needed).
+"""Calendly provider. RETIRED 2026-11-29 (owner decision: Google Calendar and Apple iCloud Calendar only). The code is kept
+dormant: `build_hub` registers it only when CALENDLY_CLIENT_ID / CALENDLY_CLIENT_SECRET are set, and they are not set
+anywhere. Nothing on the site, in the portal or in the setup assistant offers it.
 
 API v2 (api.calendly.com):
 - availability: `GET /event_type_available_times` (Calendly already applies the owner's

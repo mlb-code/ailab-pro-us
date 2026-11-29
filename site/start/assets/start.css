@@ -408,3 +408,16 @@ html:has(#saComposer) .toast{bottom:calc(var(--sa-composer-h,130px) + var(--sa-k
 .sa-steps__t{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere}
 @media (max-width:420px){.seg{width:100%}.seg__b{flex:1;padding-inline:8px}.sa-m .bubble{max-width:92%}.scard,.acard{padding:12px 14px}}
 @media (prefers-reduced-motion:reduce){.sa-skel span{animation:none}}
+/* Apple Calendar (iCloud) connection form (apple-calendar.js): checklist calendar step + setup chat */
+.applecal{min-width:0}
+.applecal__how p{margin:0 0 10px}
+.applecal__steps{margin:0 0 10px;padding-left:1.4em;display:grid;gap:6px;color:var(--fg-2)}
+.applecal__steps li{padding-left:2px;overflow-wrap:anywhere}
+.applecal .mono{overflow-wrap:anywhere}
+.applecal__form{margin-top:14px}
+.applecal__show{margin:2px 0 14px}
+.applecal__on .field{margin-top:12px}
+.applecal__confirm{display:block}
+.applecal__confirm p{margin:0 0 10px}
+.acard .applecal{margin-top:10px}
+.acard .applecal .applecal__confirm{padding:8px 0 4px 12px}

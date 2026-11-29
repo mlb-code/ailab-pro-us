@@ -157,6 +157,8 @@ qa-sql:
 	$(DENO_RUN) supabase/tests/offline/general_account_run.ts
 	$(DENO_RUN) supabase/tests/offline/setup_agent_playbooks_run.ts
 	$(DENO_RUN) supabase/tests/offline/meeting_type_run.ts
+	$(DENO_RUN) supabase/tests/offline/apple_calendar_run.ts
+	$(DENO_RUN) supabase/tests/offline/release_compose_run.ts
 
 # Measurement (2026-10-25): no tag loads with empty IDs; with IDs served (mock) GA4 + Meta Pixel load, events fire,
 # GPC/DNT blocks everything, no session replay anywhere (Clarity removed 2026-11-27, even a served clarity_id loads nothing),

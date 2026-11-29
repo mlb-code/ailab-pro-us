@@ -36,6 +36,7 @@ class FakePostgrest:
         self.tables: dict[str, list[dict]] = {}
         self.creds: dict[tuple[str, str], str] = {}
         self.auth_headers: list[str] = []
+        self.has_delete_credential = True  # False = a database from before migration 20261202100100
 
     @staticmethod
     def _match(row: dict, params: dict[str, str]) -> bool:
@@ -66,6 +67,8 @@ class FakePostgrest:
                 return httpx.Response(200, content=b"null")
             if name == "runtime_get_credential":
                 return httpx.Response(200, json=self.creds.get((body["p_tenant_id"], body["p_provider"])))
+            if name == "runtime_delete_credential" and self.has_delete_credential:
+                return httpx.Response(200, json=self.creds.pop((body["p_tenant_id"], body["p_provider"]), None) is not None)
             return httpx.Response(404, json={"code": "PGRST202"})
         rows = self.tables.setdefault(path, [])
         if request.method == "GET":

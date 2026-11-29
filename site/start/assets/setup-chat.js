@@ -13,6 +13,11 @@
   const esc = s => S.esc(s);
   const VIEW_KEY = 'start_setup_view', SNAP_KEY = 'start_setup_snap', PEND_KEY = 'start_setup_pending';
   const STALE_MS = 60000, SOFT_MS = 30000, HARD_MS = 95000, MAX = 1000;
+  // An Apple app-specific password as Apple shows it (abcd-efgh-ijkl-mnop). A chat message that holds one is stopped in the
+  // browser: chat text goes to our server and on to the AI provider, and a password must never travel that way. (The server
+  // removes one too if it ever arrives: supabase/functions/_shared/setup_rules.ts redact.)
+  const APP_PASSWORD_RX = /(^|[^A-Za-z0-9-])[A-Za-z]{4}-[A-Za-z]{4}-[A-Za-z]{4}-[A-Za-z]{4}(?![A-Za-z0-9-])/;
+  const APP_PASSWORD_NOTE = 'That looked like an app-specific password, so your message was not sent and nothing was saved. Passwords don’t belong in this chat. To connect Apple Calendar, use the Apple Calendar form (choose Apple Calendar when I ask about your calendar, or press “Edit manually”). If you want to be safe, delete that password at account.apple.com and create a new one for the form.';
   // conversation topic -> checklist item (progress.topic, design section 2.5)
   const TOPIC_ITEM = { services: 'faq', meeting: 'faq', area: 'faq', prices: 'faq', re_leads: 'faq', re_screening: 'faq', faq: 'faq', hours: 'hours', after_hours: 'hours',
     alerts: 'alerts', on_call: 'alerts', emergency: 'alerts', calendar: 'calendar', tools: 'tools', business_phone: 'forward_calls', carrier: 'forward_calls',
@@ -168,6 +173,7 @@
     if (st.limitedUntil > Date.now() && input.type !== 'resume' && input.type !== 'event') { renderComposer(); return; }
     const turn = opts.retry || { id: uuid(), input, label: opts.label || (input.type === 'message' ? input.text : null) };
     st.turn = turn; st.busy = true; st.banner = null;
+    if (input.type !== 'resume' && input.type !== 'event') st.local = st.local.filter(m => !m.once);   // a one-time note leaves with the customer's next step
     if (!opts.retry && turn.label && input.type !== 'resume' && input.type !== 'event') st.local.push({ id: 'opt-' + turn.id, role: 'user', text: turn.label, local: true, turnId: turn.id });
     if (st.failed && st.failed.id === turn.id) st.failed = null;
     if (input.type !== 'resume' && input.type !== 'event') { try { sessionStorage.setItem(PEND_KEY, JSON.stringify({ id: turn.id, input })); } catch (e) { /* storage blocked */ } }
@@ -441,13 +447,21 @@
     s.setAttribute('aria-labelledby', hid);
     const head = t => { const h = el('h4', 'acard__t', t); h.id = hid; s.appendChild(h); };
     const d = st.d || {};
+    if (b.action === 'connect_calendar' && b.provider === 'apple') {
+      // Apple Calendar: a form, not a chat answer. The button opens apple-calendar.js right here; what is typed in it goes to
+      // Backend.appleCalendar only and never into a chat message (chat text is sent to the AI provider).
+      head('Connect Apple Calendar');
+      s.appendChild(el('p', null, 'Apple Calendar connects with a short form: your Apple Account email and an app-specific password. What you type in the form is not part of this chat.'));
+      const row = el('div', 'btn-row sa-live'); const x = el('button', 'btn btn--primary btn--sm', 'Open the Apple Calendar form');
+      x.type = 'button'; x.dataset.appleform = '1'; x.dataset.tenant = b.tenant_id || (d.tenant && d.tenant.id) || ''; x.setAttribute('aria-expanded', 'false'); row.appendChild(x); s.appendChild(row);
+      const host = el('div', 'sa-applecal sa-live'); host.hidden = true; s.appendChild(host);
+      return s;
+    }
     if (b.action === 'connect_calendar') {
-      const g = b.provider === 'google';
-      head(g ? 'Connect Google Calendar' : 'Connect your Calendly account');
-      s.appendChild(el('p', null, g ? 'You’ll sign in with Google and allow access to calendar events only. We never see your password.'
-        : 'To book visits, your receptionist needs permission from your Calendly account. You’ll sign in with Calendly and allow it. We never see your password.'));
-      const row = el('div', 'btn-row sa-live'); const x = el('button', 'btn btn--primary btn--sm', g ? 'Connect Google Calendar' : 'Connect Calendly account');
-      x.type = 'button'; x.dataset.calconnect = g ? 'google' : 'calendly'; x.dataset.tenant = b.tenant_id || (d.tenant && d.tenant.id) || ''; row.appendChild(x); s.appendChild(row);
+      head('Connect Google Calendar');
+      s.appendChild(el('p', null, 'You’ll sign in with Google and allow access to calendar events only. We never see your password.'));
+      const row = el('div', 'btn-row sa-live'); const x = el('button', 'btn btn--primary btn--sm', 'Connect Google Calendar');
+      x.type = 'button'; x.dataset.calconnect = 'google'; x.dataset.tenant = b.tenant_id || (d.tenant && d.tenant.id) || ''; row.appendChild(x); s.appendChild(row);
       s.appendChild(el('div', 'sa-amsg sa-live'));
       return s;
     }
@@ -585,6 +599,7 @@
       } else if (t.dataset.saretry) retry(t.dataset.saretry);
       else if (t.id === 'saResume') send({ type: 'resume' }, { silent: true });
       else if (t.dataset.openform != null) openForm(t.dataset.openform || null);
+      else if (t.dataset.appleform) appleForm(t);
       else if (t.dataset.calconnect) calConnect(t);
       else if (t.dataset.test) testAction(t);
     };
@@ -625,9 +640,22 @@
     try { const r = await B.calendarConnectUrl(t.dataset.tenant || (st.d.tenant && st.d.tenant.id), t.dataset.calconnect); S.ss.del(VIEW_KEY); location.assign(r.url); }
     catch (e) {
       t.disabled = false;
-      const g = t.dataset.calconnect === 'google';
-      if (msg) msg.innerHTML = S.msgHtml(/not configured|503/.test(String(e && e.message)) ? (g ? 'Google Calendar connection isn’t available yet. You can choose Calendly or take messages only.' : 'Calendly connection isn’t available yet. Use Edit manually and “Need help” and we’ll connect it with you.') : P().settingsErr(e));
+      if (msg) msg.innerHTML = S.msgHtml(/not configured|503/.test(String(e && e.message)) ? 'Google Calendar connection isn’t available yet. You can choose Apple Calendar or take messages only.' : P().settingsErr(e));
     }
+  }
+  // "Open the Apple Calendar form": the shared form (apple-calendar.js) opens inside the card. On success the form has
+  // already saved the step; the chat only hears "the calendar step changed" (the same event as the Google return).
+  function appleForm(t) {
+    const host = t.closest('.acard').querySelector('.sa-applecal'); if (!host || !window.AppleCalendar) return;
+    if (!host.hidden) { host.hidden = true; t.setAttribute('aria-expanded', 'false'); return; }
+    host.hidden = false; t.setAttribute('aria-expanded', 'true');
+    if (!host.dataset.mounted) {
+      host.dataset.mounted = '1';
+      const item = ((st.d && st.d.ob) || []).find(o => o.key === 'calendar') || {};
+      window.AppleCalendar.mount(host, { backend: B, tenantId: t.dataset.tenant || (st.d.tenant && st.d.tenant.id) || '', item, book: P().genWord(st.d, 'book', 'book visits'),
+        onChange: kind => { if (kind === 'connected') send({ type: 'event', event: 'calendar_returned' }, { silent: true, focus: true }); else send({ type: 'event', event: 'forms_saved' }, { silent: true, focus: true }); } });
+    }
+    const first = host.querySelector('input'); if (first) first.focus();
   }
   async function testAction(t) {
     const msg = t.closest('.acard').querySelector('.sa-amsg'), id = t.dataset.item || (fwdItem() || {}).id;
@@ -730,6 +758,10 @@
       const text = ta.value.trim(); if (!text || st.busy) return;
       if (navigator.onLine === false) { renderComposer(); return; }
       ta.value = ''; grow();
+      if (APP_PASSWORD_RX.test(text)) {   // shaped like an Apple app-specific password: not sent, not kept, not shown
+        st.local = st.local.filter(m => !m.once); st.local.push({ id: 'pw-' + uuid(), role: 'note', kind: 'err', once: true, local: true, text: APP_PASSWORD_NOTE });
+        renderAll(); renderComposer(); return;
+      }
       send({ type: 'message', text: text.slice(0, 1000) });
     });
     if (man) man.addEventListener('click', () => openForm(null));

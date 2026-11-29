@@ -10,7 +10,7 @@
 
 Client IDs/secrets come from the environment only (Railway):
   GOOGLE_CALENDAR_CLIENT_ID / GOOGLE_CALENDAR_CLIENT_SECRET (fallback GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET)
-  CALENDLY_CLIENT_ID / CALENDLY_CLIENT_SECRET
+  CALENDLY_CLIENT_ID / CALENDLY_CLIENT_SECRET   (retired 2026-11-29: leave unset; unset = Calendly is not built at all)
 Redirect URI = PUBLIC_BASE_URL + /oauth/<provider>/callback.
 """
 from __future__ import annotations
@@ -34,7 +34,9 @@ from .base import CalendarAuthError, CalendarError
 # Every provider request (token endpoint and API) is bounded, even on an injected client without its own timeout.
 REQUEST_TIMEOUT = httpx.Timeout(10.0, connect=5.0)
 
-PROVIDERS = ("calendly", "google")  # Calendly first: it is the default (TASKS Addendum 2)
+# OAuth providers. Calendly is retired (2026-11-29): its routes answer 503 "not configured" because no Calendly client
+# id is set. Apple iCloud Calendar is not OAuth at all (see app/calendar/apple.py and apple_routes.py).
+PROVIDERS = ("google", "calendly")
 
 
 @dataclass(frozen=True)

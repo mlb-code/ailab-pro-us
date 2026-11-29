@@ -37,6 +37,10 @@ const CASES: Array<[string, unknown, unknown?]> = [
   ["alerts", { notify: { email: ["nope"] } }],
   ["calendar", { booking_mode: "messages_only" }], ["calendar", { provider: "google" }], ["calendar", { provider: "outlook" }],
   ["calendar", { provider: "calendly", booking_link: "https://calendly.com/coolbreeze/visit" }], ["calendar", { booking_link: "http://calendly.com/x" }],
+  // Apple iCloud Calendar (20261202100100_us_apple_calendar.sql)
+  ["calendar", { provider: "apple" }], ["calendar", { provider: "apple", connected_at: "2026-11-29T10:00:00Z", booking_mode: null }],
+  ["calendar", { provider: "apple", booking_mode: "messages_only" }], ["calendar", { provider: "apple" }, gen], ["calendar", { provider: "Apple" }],
+  ["calendar", { provider: "apple", booking_link: "http://calendly.com/x" }], ["calendar", { provider: "icloud" }],
   ["tools", { zapier_webhook_url: "https://hooks.zapier.com/hooks/catch/1/abc/" }], ["tools", { zapier_webhook_url: null }],
   ["tools", { zapier_webhook_url: "http://x" }], ["forward_calls", { business_phone: "+17135550199" }], ["forward_calls", { business_phone: "713" }],
   ["sms", { legal_name: "X", ein: "12-3456789" }],

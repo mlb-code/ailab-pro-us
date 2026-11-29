@@ -11,7 +11,7 @@
 |---|---|---|---|---|---|
 | 01 | `01-welcome/` | ברוך הבא, מה קורה עכשיו (אחרי מקדמה) | מייל `deposit_received` · כרטיס הסטטוס ב-Home בשלב Setup checklist · ראש לשונית Onboarding | ~1:50 | חלקית (S1, S2, S5–S7) |
 | 02 | `02-call-forwarding/` | העברת שיחות שלא נענו: AT&T, Verizon, T-Mobile, Google Voice, RingCentral, קו נייח | סעיף 1 בצ'ק-ליסט (הגרסה לפי הספק שהלקוח בוחר) · מיילים `final_payment_due`, `went_live` | 1:35 (כללי) · 1:58–2:04 (לכל ספק) | חלקית (גרפיקה וקודים, אחרי אימות מול הספקים) |
-| 03 | `03-connect-calendar/` | חיבור יומן: Calendly (ברירת מחדל, מנוי בתשלום) או Google (חינם) | סעיף 2 בצ'ק-ליסט | ~1:00 · 1:24 (`calendly`) · 1:16 (`google`) | לא. Google רק אחרי verification |
+| 03 | `03-connect-calendar/` | חיבור יומן: Google Calendar (OAuth) או Apple Calendar ב-iCloud (סיסמה ייעודית לאפליקציה) | סעיף 2 בצ'ק-ליסט | ~1:00 · 1:16 (`google`) · 1:36 (`apple`) | לא. Google רק אחרי verification |
 | 04 | `04-hours-faq-alerts/` | שעות, FAQ, אנשי התראה ומספר חירום | סעיפים 3–5 (סרטון מלא בסעיף 3, קטעים בסעיפים 4–5) · My receptionist → Settings | ~1:56 | לא |
 | 05 | `05-sms-registration/` | פרטים לרישום SMS (A2P 10DLC) | סעיף 7 (יחד עם go-live) | ~1:08 | לא |
 | 06 | `06-connect-other-tools/` | Zapier webhook (רשות) | סעיף 6 | ~1:00 | חלקית (צד Zapier) |
@@ -68,6 +68,6 @@ python3 videos/vo_length.py --export videos/02-call-forwarding --variant att   #
 | קריינות | ~2,100 מילים (~12,500 תווים) בכל הגרסאות. עם 2–3 טייקים: ~35 אלף תווים. ElevenLabs: חודש אחד בתוכנית Starter או Creator, בערך $5–22 (לבדוק מחיר עדכני) |
 | תוכנה | $0 (Chrome/CDP, ffmpeg, Python, Resolve החינמי) |
 | אחסון | $0 (Supabase Free או YouTube Unlisted) |
-| חשבונות בדיקה | Calendly בתשלום לחודש בדיקה (~$10–16), Zapier בתשלום לחודש בדיקה (~$20–30). אפשר לדלג אם מקליטים גרפיקה במקום חשבון אמיתי |
+| חשבונות בדיקה | חשבון Apple לבדיקה עם אימות דו-שלבי (חינם), Zapier בתשלום לחודש בדיקה (~$20–30). אפשר לדלג אם מקליטים גרפיקה במקום חשבון אמיתי |
 | זמן סוכן | 2–3 שעות לסרטון, כ-3 ימי עבודה לכולם אחרי B7. אפשר כבר עכשיו: 10, 08, 09, ורוב 01 |
 | זמן מאיר | ~1 שעה אישור תסריטים, ~20 דקות לבחירת קול, ~1 שעה צפייה ואישור |

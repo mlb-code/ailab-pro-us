@@ -17,6 +17,9 @@ dependencies = [
   "tzdata>=2024.1",
   "google-api-python-client>=2.140",
   "google-auth-oauthlib>=1.2",
+  # Apple iCloud Calendar (CalDAV): iCalendar parsing and recurrence expansion. Both are small, pure Python.
+  "icalendar>=6.1,<7",
+  "python-dateutil>=2.9",
 ]
 
 [project.optional-dependencies]

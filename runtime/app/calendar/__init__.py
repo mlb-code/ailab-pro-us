@@ -1,4 +1,8 @@
-"""Calendar providers (task B5). Calendly is the default integration, Google Calendar second.
+"""Calendar providers (task B5): Google Calendar (OAuth) and Apple iCloud Calendar (CalDAV, app-specific password).
+
+Calendly is no longer offered (owner decision 2026-11-29). Its adapter stays in the tree, dormant: it is registered
+only when a Calendly OAuth client is configured in the environment (it is not), so a stored config that still names
+`calendly` simply has no calendar: nothing is offered or booked and the assistant takes a message.
 
 `CalendarHub` has the same interface as each provider (and as the simulator's FakeCalendar),
 and routes every call by the tenant's `booking.provider`, so the engine takes one object:
@@ -15,16 +19,18 @@ import httpx
 
 from ..store import StateStore, Store
 from ..tenants import TenantConfig
+from .apple import AppleCalendarProvider, AppleCredentials
 from .base import (BOOKED_BY, AlertFn, CalendarAuthError, CalendarError, CalendarProvider, FreeInfo,
                    candidate_windows, event_text)
+from .caldav import ICLOUD_ROOT, ICLOUD_SUFFIX
 from .calendly import CalendlyProvider
 from .fake import FakeProvider
 from .google import GoogleCalendarProvider
 from .oauth import PROVIDERS, OAuthClient, TokenManager, clients_from_env
 
-DEFAULT_PROVIDER = "calendly"
+DEFAULT_PROVIDER = "google"
 
-__all__ = ["BOOKED_BY", "CalendarAuthError", "CalendarError", "CalendarHub", "CalendarProvider",
+__all__ = ["AppleCalendarProvider", "AppleCredentials", "BOOKED_BY", "CalendarAuthError", "CalendarError", "CalendarHub", "CalendarProvider",
            "CalendlyProvider", "DEFAULT_PROVIDER", "FakeProvider", "FreeInfo", "GoogleCalendarProvider",
            "OAuthClient", "PROVIDERS", "TokenManager", "build_hub", "candidate_windows", "clients_from_env",
            "event_text"]
@@ -68,15 +74,23 @@ class CalendarHub:
         if provider in self.providers:
             self.providers[provider].clear_reconnect(tenant_id)
 
+    @property
+    def apple(self) -> AppleCalendarProvider:
+        return self.providers["apple"]  # type: ignore[return-value]
+
 
 def build_hub(store: Store, settings: Any, state: StateStore | None = None, alert: AlertFn | None = None,
-              http: httpx.Client | None = None, env: dict[str, str] | None = None) -> CalendarHub:
+              http: httpx.Client | None = None, env: dict[str, str] | None = None,
+              apple_root: str = ICLOUD_ROOT, apple_suffix: str = ICLOUD_SUFFIX) -> CalendarHub:
     state = state or StateStore(store, memory_fallback=getattr(settings, "is_sim", False))
     tokens = TokenManager(store, settings.cred_key, clients_from_env(settings.oauth_base_url or settings.public_base_url, env), http=http,
                           state=state)
     providers: dict[str, CalendarProvider] = {
-        "calendly": CalendlyProvider(store, tokens, state, alert, http),
         "google": GoogleCalendarProvider(store, tokens, state, alert, http),
+        "apple": AppleCalendarProvider(store, AppleCredentials(store, settings.cred_key), state, alert, http,
+                                       apple_root, apple_suffix),
         "fake": FakeProvider(store, state, alert),
     }
+    if tokens.configured("calendly"):  # dormant: no Calendly client id is configured in production
+        providers["calendly"] = CalendlyProvider(store, tokens, state, alert, http)
     return CalendarHub(providers, tokens)

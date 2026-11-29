@@ -1,4 +1,4 @@
-# runtime/ — שירות Python (FastAPI) רב-לקוחות ב-Railway: Twilio קול+SMS ↔ Claude ↔ Google Calendar/Calendly/Zapier, כולל סימולטור מקומי.
+# runtime/ — שירות Python (FastAPI) רב-לקוחות ב-Railway: Twilio קול+SMS ↔ Claude ↔ Google Calendar/Apple iCloud Calendar/Zapier, כולל סימולטור מקומי.
 
 Setup (once): `uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -e '.[dev]'`
 
@@ -15,6 +15,16 @@ Setup (once): `uv venv --python 3.12 .venv && uv pip install --python .venv/bin/
 | `.venv/bin/python -m sim validate FILE.json` | validate a tenant config |
 | `.venv/bin/python -m sim record --all --source mock` | refresh `sim/replays/` (`--source live --yes` spends API credit) |
 | `.venv/bin/python -m app.tenants --write-schema` | regenerate `app/tenant_schema.json` from the model |
+
+Calendars (`app/calendar/`): `booking.provider` is `google` (OAuth, `oauth.py` + `google.py`) or `apple` (Apple iCloud Calendar over
+CalDAV, `apple.py` + `caldav.py` + `ical.py`). Apple has no OAuth for calendars: the owner enters their Apple Account e-mail and an
+**app-specific password** in the portal form (never in the setup chat); the Edge Function `calendar-apple` checks ownership and calls
+`POST /calendar/apple/{connect|test|calendar|disconnect|status}` (Bearer `RUNTIME_ADMIN_TOKEN`, `apple_routes.py`). The sign-in is stored
+encrypted with `CRED_KEY` like the OAuth tokens, is sent only to `*.icloud.com`, and is never logged or returned (the portal sees a
+masked account). Busy time = `calendar-query` REPORT + local expansion of recurring events; a booking = one PUT with a stable UID
+(retry-safe). No new environment variable. Tests: `tests/test_apple_calendar.py` on the fake server `tests/fake_caldav.py`; nothing has
+run against the real iCloud service yet. Calendly was retired on 2026-11-29: `calendly.py` stays dormant (built only if
+`CALENDLY_CLIENT_ID` is set, and it is not); a stored config that still says `calendly` has no calendar and the assistant takes a message.
 
 Env: `RUNTIME_MODE` (prod|sim), `STORE_BACKEND` (json|supabase), `DATA_DIR`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (a Supabase
 **secret key**, `sb_secret_…`, made by `tools/us_setup.py --only supabase-keys`; the variable name is historical, the legacy service_role JWT is no longer used),

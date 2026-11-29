@@ -330,6 +330,10 @@ def test_store_contract(store, demo_raw):
     store.put_credential(t.id, "google", "v1.cipher")
     store.put_credential(t.id, "google", "v1.cipher2")
     assert store.get_credential(t.id, "google") == "v1.cipher2"
+    store.put_credential(t.id, "apple", "v1.apple")
+    store.delete_credential(t.id, "apple")
+    store.delete_credential(t.id, "apple")  # nothing left to delete: not an error
+    assert store.get_credential(t.id, "apple") is None and store.get_credential(t.id, "google") == "v1.cipher2"
 
     with pytest.raises(StoreError):
         store.select("profiles")
@@ -521,8 +525,10 @@ def test_sim_call_and_sms_cli(capsys):
     assert "AI assistant" in out and "customer: hello" in out
 
 
-def test_booking_provider_defaults_to_calendly(demo_raw):
+def test_booking_provider_defaults_to_google(demo_raw):
+    """Calendly was the default until it was retired (2026-11-29); a stored config that names it still validates."""
     cfg = copy.deepcopy(demo_raw["config"])
     del cfg["booking"]["provider"]
-    assert validate_config(cfg).booking.provider == "calendly"
-    assert json_schema()["$defs"]["Booking"]["properties"]["provider"]["default"] == "calendly"
+    assert validate_config(cfg).booking.provider == "google"
+    prop = json_schema()["$defs"]["Booking"]["properties"]["provider"]
+    assert prop["default"] == "google" and prop["enum"] == ["google", "apple", "calendly", "fake"]

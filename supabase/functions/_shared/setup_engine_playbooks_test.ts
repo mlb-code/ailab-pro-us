@@ -133,7 +133,7 @@ Deno.test(`[${WIRE}] playbook hair salon: one opening question, no model call; t
   eq(t.cfg().emergency.keywords, [], "saved as an empty list");
   // calendar: the normal choices (Google first, the playbook's recommendation), and the Google button
   assert(/so the receptionist can book/.test(lastText(r)), lastText(r));
-  eq(blocks(r, "choices")[0].options.map((o: any) => o.id), ["calendar:google", "calendar:calendly", "calendar:messages_only"]);
+  eq(blocks(r, "choices")[0].options.map((o: any) => o.id), ["calendar:google", "calendar:apple", "calendar:messages_only"]);
   r = await send(t, model, { type: "choose", choice_id: "calendar:google" });
   assert(blocks(r, "action").some((b: any) => b.action === "connect_calendar" && b.provider === "google"), "booking returns: the Google button");
   eq(r.body.progress.steps.find((x: any) => x.key === "alerts").title, "Alerts & urgent calls", "a general account's step title");

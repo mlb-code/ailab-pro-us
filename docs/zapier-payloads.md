@@ -30,7 +30,7 @@ The admin "send test" button sends `test.ping`.
 "data": {"channel": "voice", "convo_id": "CA91d...", "contact": "+17135550123", "name": "Dana Miller",
          "address": "2100 Rice Blvd, Houston, TX 77005", "job_type": "AC repair", "urgency": "normal",
          "start": "2026-10-13T08:00:00-05:00", "end": "2026-10-13T12:00:00-05:00",
-         "event_id": "https://api.calendly.com/scheduled_events/ABC123"}
+         "event_id": "frbooking-5f2c9a1e7b3d4c8fa0e1d2c3b4a59687"}
 ```
 `start`/`end` = the arrival window the customer was told.
 
@@ -42,10 +42,11 @@ The customer moved or cancelled a visit we booked (by phone or text). Key: `<boo
          "previous": {"start": "2026-10-13T08:00:00-05:00", "end": "2026-10-13T12:00:00-05:00",
                       "label": "Tuesday Oct 13, 8 AM to 12 PM"},
          "new": {"start": "2026-10-16T12:00:00-05:00", "end": "2026-10-16T16:00:00-05:00",
-                 "label": "Friday Oct 16, 12 PM to 4 PM", "event_id": "https://api.calendly.com/scheduled_events/DEF456"}}
+                 "label": "Friday Oct 16, 12 PM to 4 PM", "event_id": "frbooking-0a1b2c3d4e5f60718293a4b5c6d7e8f9"}}
 ```
-`new` is `null` for `booking.cancelled`. Calendly: a move is a new invitee + cancellation of the old event, so
-`event_id` changes and Calendly sends its own notices to the invitee e-mail (the owner's).
+`new` is `null` for `booking.cancelled`. A move is a new calendar event and the removal of the old one, so `event_id`
+changes. `event_id` is the calendar's own id: a Google Calendar event id, or for Apple Calendar (iCloud) the event UID
+the receptionist wrote (`frbooking-…`).
 
 ## `call.completed` (once per call SID)
 ```json

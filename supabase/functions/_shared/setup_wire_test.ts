@@ -22,12 +22,13 @@ const CORPUS: any[] = [
   { reply: "g", ops: [P("after_hours", { mode: "emergency_dial" }), P("on_call", { number: null }), P("on_call", { number: "713 555 0177" })] },
   { reply: "h", ops: [P("alerts", { emails: ["maria@lopezplumbing.com"], mobiles: ["713 555 0111"], daily_summary: "19:00" }),
     P("alerts", { emails: [], mobiles: ["7135550111"], daily_summary: null }), P("emergency", { keywords: ["flooding", "no hot water"] })] },
-  { reply: "i", ops: [P("calendar", { choice: "calendly", calendly_link: "https://calendly.com/lopez/visit" }), P("calendar", { choice: "messages_only", calendly_link: null })] },
+  { reply: "i", ops: [P("calendar", { choice: "messages_only" }), P("calendar", { choice: "apple" })] },
   { reply: "j", ops: [P("tools", { zapier_webhook_url: "https://hooks.zapier.com/hooks/catch/1/abc/" }), P("business_phone", { number: "(713) 555-0100" })] },
   { reply: "k", ops: [{ op: "confirm", proposal_id: "8d4e2f9c-1111-4222-8333-944455556666" }, { op: "switch_topic", topic: "hours" }, { op: "skip", topic: "area" }] },
   { reply: "l", ops: [{ op: "set_carrier", carrier: "verizon" }, { op: "show_action", action: "connect_calendar", provider: "google" },
     { op: "show_action", action: "open_form", provider: null }, { op: "request_help", message: "Can a person call me?" }] },
   { reply: "m", ops: [] },
+  { reply: "n", ops: [{ op: "show_action", action: "connect_calendar", provider: "apple" }] },
 ];
 
 for (const wire of ["compact", "json"] as const) {

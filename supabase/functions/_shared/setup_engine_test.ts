@@ -5,6 +5,7 @@
 import { isDegenerateTurn, isPlaceholderReply, runTurn, type Input } from "./setup_engine.ts";
 import { costUsd, scriptedSetupModel as baseScripted, SETUP_MODEL, type SetupModel } from "./setup_model.ts";
 import { pathValues } from "./setup_rules.ts";
+import { systemFor } from "./setup_prompt.ts";
 import { assert, eq } from "./test_util.ts";
 import {
   addClient, blocks, cards, confirmLatest, contractErrors, days, defaultConfig, lastText, latestCard, onboardingConfig, propose, settingWrites, stateMsg, turn, world,
@@ -119,7 +120,7 @@ Deno.test(`[${WIRE}] journey (home services): chat to testing, settings equal th
   r = await send(t, model, msg("use those plus no hot water"));
   r = await send(t, model, msg("👍"));
   eq(statusOf(t, "alerts"), "done");
-  eq(blocks(r, "choices")[0].options.map((o: any) => o.id), ["calendar:google", "calendar:calendly", "calendar:messages_only"]);
+  eq(blocks(r, "choices")[0].options.map((o: any) => o.id), ["calendar:google", "calendar:apple", "calendar:messages_only"]);
 
   r = await send(t, model, { type: "choose", choice_id: "calendar:google" });
   eq(blocks(r, "action")[0], { type: "action", action: "connect_calendar", provider: "google", tenant_id: t.tenantId });
@@ -332,23 +333,74 @@ Deno.test(`[${WIRE}] confirm after the form changed the step re-proposes from th
   r = await send(t, model, { type: "confirm", proposal_id: card(r).proposal_id });
   eq(blocks(r, "notice")[0].text, "Hours for mon (opening must be before closing, HH:MM) wasn’t accepted. Please check it and save again.");
 });
-Deno.test(`[${WIRE}] calendar: Calendly link saved as todo + connect; never done without the OAuth return`, async () => {
+Deno.test(`[${WIRE}] calendar: Apple Calendar is connected with the form, never in the chat; never done without a stored sign-in`, async () => {
   const t = world();
-  const model = scriptedSetupModel([turn("Calendly.", [propose("calendar", { choice: "calendly", calendly_link: "https://calendly.com/lopez/visit" })]), confirmLatest()]);
+  const model = scriptedSetupModel([]);
   await send(t, model, { type: "resume" });
   for (const k of ["faq", "hours", "alerts"]) t.item(k).status = "done";
   let r = await send(t, model, { type: "event", event: "forms_saved" });
   eq(blocks(r, "choices")[0].id, "calendar");
-  r = await send(t, model, { type: "choose", choice_id: "calendar:calendly" });
-  assert(/Calendly booking link/.test(lastText(r)));
-  r = await send(t, model, msg("https://calendly.com/lopez/visit"));
-  r = await send(t, model, msg("yes"));
-  eq([statusOf(t, "calendar"), t.item("calendar").data.booking_link], ["todo", "https://calendly.com/lopez/visit"]);
-  eq(blocks(r, "action")[0].provider, "calendly");
+  eq(blocks(r, "choices")[0].options.map((o: any) => [o.id, o.label.replace(" (most common)", "")]),
+    [["calendar:google", "Google Calendar"], ["calendar:apple", "Apple Calendar (iCloud)"], ["calendar:messages_only", "No calendar: take messages only"]]);
+  r = await send(t, model, { type: "choose", choice_id: "calendar:apple" });
+  eq(blocks(r, "action")[0], { type: "action", action: "connect_calendar", provider: "apple", tenant_id: t.tenantId });
+  assert(/connects with a short form, not in this chat/.test(lastText(r)) && /Please don't type that password here/.test(lastText(r)), lastText(r));
+  eq(statusOf(t, "calendar"), "todo", "nothing is saved from the chat");
+  eq(model.requests.length, 0, "the choice and the form need no model");
   // a client can never mark it done without a connection (the DB guard, mirrored by the stub)
   let refused = "";
-  try { await t.db.update(t.items.calendar, "done", { provider: "calendly" }); } catch (e) { refused = (e as any).code; }
+  try { await t.db.update(t.items.calendar, "done", { provider: "apple" }); } catch (e) { refused = (e as any).code; }
   eq(refused, "calendar_not_connected");
+  // the form: calendar-apple stored the encrypted sign-in in the runtime, then the portal marks the step done
+  t.w.credentials.add(`${t.tenantId}:apple`);
+  await t.db.update(t.items.calendar, "done", { provider: "apple", connected_at: new Date().toISOString(), booking_mode: null });
+  r = await send(t, model, { type: "event", event: "calendar_returned" });
+  assert(/^Apple Calendar connected\./.test(lastText(r)), lastText(r));
+  eq([t.cfg().booking.provider, t.cfg().booking.enabled], ["apple", true]);
+});
+Deno.test(`[${WIRE}] calendar: an app-specific password pasted into the chat is removed, never stored, never sent to the model, never echoed`, async () => {
+  const PW = "abcd-efgh-ijkl-mnop";
+  const t = world();
+  const model = scriptedSetupModel([turn("What jobs do you book?", []), turn("ok", [])]);
+  await send(t, model, { type: "resume" });
+  const logs: any[] = [];
+  let r = await send(t, model, msg(`my apple id is maria@icloud.com and the password ${PW}`), tid(), { log: (e: string, d: any) => logs.push([e, d]) });
+  eq(model.requests.length, 0, "the turn is answered by the server: the model is not called");
+  const everything = () => JSON.stringify([t.store.messages, [...t.store.convs.values()], [...t.store.proposals.values()], t.store.events, t.store.alerts, [...t.w.items.values()], t.w.writes, logs, r.body]);
+  assert(!everything().includes(PW) && !everything().toLowerCase().includes("abcd"), "the password is nowhere: store, state, items, logs, response");
+  eq(t.store.messages.find((m: any) => m.role === "user")!.text, "my apple id is maria@icloud.com and the password [password removed]");
+  assert(/That looks like an app-specific password\. I removed it from this chat: it was not saved and not sent to our AI provider\./.test(lastText(r)), lastText(r));
+  assert(/please delete it: at account\.apple\.com/.test(lastText(r)) && /enter it only in the Apple Calendar form/.test(lastText(r)), lastText(r));
+  eq(blocks(r, "action")[0], { type: "action", action: "connect_calendar", provider: "apple", tenant_id: t.tenantId }, "the form, right there");
+  eq(t.w.writes.filter((w: any) => JSON.stringify(w).includes("apple")).length, 0, "nothing was saved from it");
+  eq(logs.filter(([e]) => e === "setup_app_password_removed").length, 1);
+  // every shape Apple shows, in any letter case, inside a sentence, more than once
+  for (const text of ["ABCD-EFGH-IJKL-MNOP", "it's Abcd-Efgh-Ijkl-Mnop.", `(${PW})`, `${PW} and qrst-uvwx-yzab-cdef`]) {
+    r = await send(t, model, msg(text));
+    assert(!JSON.stringify([t.store.messages, r.body]).toLowerCase().includes("efgh") && !JSON.stringify(r.body).includes("uvwx"), text);
+  }
+  eq(model.requests.length, 0);
+  // the same text again as a retry of a failed request: still answered by the server, still no model
+  const id = tid();
+  await send(t, model, msg(PW), id);
+  eq(model.requests.length, 0);
+  // ordinary words with hyphens are left alone and go to the model as usual
+  r = await send(t, model, msg("we do drop-off and pick-up, mon-fri"));
+  eq(model.requests.length, 1);
+  assert(JSON.stringify(model.requests[0].messages).includes("drop-off and pick-up") && !JSON.stringify(model.requests[0].messages).includes("efgh"));
+  // and the model itself can never save or ask for one: Apple is only ever the connect button
+  const m2 = scriptedSetupModel([turn("Use the form.", [{ op: "show_action", action: "connect_calendar", provider: "apple" }])]);
+  const t2 = world();
+  await send(t2, m2, { type: "resume" });
+  for (const k of ["faq", "hours", "alerts"]) t2.item(k).status = "done";
+  await send(t2, m2, { type: "event", event: "forms_saved" });
+  r = await send(t2, m2, msg("I use the iPhone calendar"));
+  eq(blocks(r, "action")[0].provider, "apple");
+  eq(statusOf(t2, "calendar"), "todo");
+  for (const w of ["compact", "json"] as const) {
+    assert(/Never ask for that password or the Apple Account password, never tell the customer to type or paste one here/.test(systemFor(w)), "the prompt forbids asking for it");
+    assert(!/calendly/i.test(systemFor(w).replace("Other calendars (Outlook, Calendly, a booking app) cannot be connected", "")), "Calendly is not offered by the prompt");
+  }
 });
 Deno.test(`[${WIRE}] choices: only the options the server offered, only while offered`, async () => {
   const t = world();

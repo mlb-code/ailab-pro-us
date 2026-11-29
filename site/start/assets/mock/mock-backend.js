@@ -886,7 +886,7 @@
   }
 
   // the scripted setup assistant is loaded on first use (demo mode only; a real portal never fetches it)
-  const AVM = /*asset-v*/{"/start/assets/mock/setup-script.js":"968f5e1e3e"}/*/asset-v*/;
+  const AVM = /*asset-v*/{"/start/assets/mock/setup-script.js":"243da708b8"}/*/asset-v*/;
   function loadSetupScript() {
     if (window.StartMockSetup) return Promise.resolve();
     return new Promise((res, rej) => {
@@ -1043,16 +1043,55 @@
           return { number: t.twilio_number, started_at: it.data.test_started_at, window_minutes: 30 };
         });
       },
-      // Google/Calendly OAuth: the real adapter asks the calendar-connect Edge Function for a runtime /oauth/<p>/start link.
+      // Google OAuth: the real adapter asks the calendar-connect Edge Function for a runtime /oauth/<p>/start link.
       // The mock "connects" at once and returns the URL the runtime callback would redirect to.
       calendarConnectUrl(tenantId, provider) {
         return run(x => {
           if (!ownsTenant(x, tenantId)) throw err('not_your_tenant');
-          if (['google', 'calendly'].indexOf(provider) === -1) throw err('unknown_provider');
+          if (provider !== 'google') throw err('unknown_provider');
           x.db.events.push({ id: uuid(), actor: 'runtime', entity: 'tenant', entity_id: tenantId, user_id: x.u.id, type: 'calendar.connected', payload: { provider }, client_visible: false, created_at: now() });
           x.db.tenant_credentials = x.db.tenant_credentials.filter(k => !(k.tenant_id === tenantId && k.provider === provider));
           x.db.tenant_credentials.push({ tenant_id: tenantId, provider, ciphertext: 'mock', updated_at: now() });   // what the runtime callback stores
           return { url: '/start/?' + new URLSearchParams({ calendar: provider, result: 'connected' }) + '#onboarding' };
+        });
+      },
+      // Apple iCloud Calendar: the real adapter calls the calendar-apple Edge Function, which forwards to the runtime. The
+      // mock answers like the runtime would and keeps ONLY what the runtime would give back (a masked account and calendar
+      // names): the password is checked for its shape and then dropped, it is never stored in the mock database.
+      // Demo answers: a password of all z = refused by Apple; an email starting "nocal" = no calendar; "down" = Apple unreachable.
+      appleCalendar(tenantId, action, payload) {
+        return run(x => {
+          if (!ownsTenant(x, tenantId)) throw err('not_your_tenant');
+          const p = payload || {}, rows = x.db.tenant_credentials;
+          const cur = rows.find(k => k.tenant_id === tenantId && k.provider === 'apple');
+          const view = k => ({ ok: true, connected: true, account: k.account, calendar: k.calendars.find(c => c.id === k.calendar_id), calendars: k.calendars.slice(), connected_at: k.updated_at });
+          const ev = (type, extra) => x.db.events.push({ id: uuid(), actor: 'runtime', entity: 'tenant', entity_id: tenantId, user_id: x.u.id, type, payload: Object.assign({ provider: 'apple' }, extra || {}), client_visible: false, created_at: now() });
+          if (action === 'status') return cur ? view(cur) : { ok: true, connected: false };
+          if (action === 'disconnect') { x.db.tenant_credentials = rows.filter(k => k !== cur); ev('calendar.disconnected'); return { ok: true, connected: false }; }
+          if (action === 'connect') {
+            const id = String(p.apple_id || '').trim().toLowerCase(), pw = String(p.app_password || '').replace(/[\s-]+/g, '').toLowerCase();
+            if (!/^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$/.test(id)) return { ok: false, error: 'bad_apple_id' };
+            if (!/^[a-z]{16}$/.test(pw)) return { ok: false, error: 'bad_password_format' };
+            const fails = (x.db.apple_failed = x.db.apple_failed || {});
+            if ((fails[tenantId] || 0) >= 5) return { ok: false, error: 'too_many_attempts' };
+            if (/^z+$/.test(pw)) { fails[tenantId] = (fails[tenantId] || 0) + 1; return { ok: false, error: 'auth_failed' }; }
+            if (/^down/.test(id)) return { ok: false, error: 'apple_unreachable' };
+            if (/^nocal/.test(id)) return { ok: false, error: 'no_calendars' };
+            fails[tenantId] = 0;
+            const k = { tenant_id: tenantId, provider: 'apple', ciphertext: 'mock', account: id.charAt(0) + '…@' + id.split('@')[1],
+              calendars: [{ id: 'mock-home', name: 'Home' }, { id: 'mock-work', name: 'Work' }], calendar_id: 'mock-home', updated_at: now() };
+            x.db.tenant_credentials = rows.filter(r => r !== cur).concat([k]);
+            ev('calendar.connected');
+            return view(k);
+          }
+          if (!cur) return { ok: false, error: 'not_connected' };
+          if (action === 'calendar') {
+            if (!cur.calendars.some(c => c.id === p.calendar_id)) return { ok: false, error: 'unknown_calendar' };
+            cur.calendar_id = p.calendar_id; ev('calendar.connected', { calendar_changed: true });
+            return view(cur);
+          }
+          if (action === 'test') return Object.assign(view(cur), { events_next_7_days: 3 });
+          throw err('unknown_action');
         });
       },
       // ---------------------------------------------------------- tenant (receptionist)

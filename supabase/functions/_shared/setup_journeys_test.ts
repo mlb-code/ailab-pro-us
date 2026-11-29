@@ -63,7 +63,6 @@ async function salon() {
       { q: "Do you take walk-ins?", a: "We work by appointment, and I can book one for you." }] })]),
     turn("Alerts.", [propose("alerts", { emails: ["owner@lunahair.test"], mobiles: [], daily_summary: "19:00" })]),
     turn("No number.", [propose("on_call", { number: null })]),
-    turn("Your Calendly link.", [propose("calendar", { choice: "calendly", calendly_link: "https://calendly.com/luna-hair/appointment" })]),
   ]);
   let r = await send(t, model, { type: "resume" });
   eq([conv(t).playbook, conv(t).playbook_source], ["salon_barber", "business_name"], "chosen from the sign-up answer, no opening question");
@@ -90,12 +89,13 @@ async function salon() {
   r = await confirm(t, model, r);
   r = await send(t, model, msg("no urgent words")); eq([card(r).topic, card(r).title], ["emergency", "Urgent words"]);
   r = await confirm(t, model, r);
-  r = await send(t, model, { type: "choose", choice_id: "calendar:calendly" });
-  r = await send(t, model, msg("https://calendly.com/luna-hair/appointment")); eq(card(r).topic, "calendar");
-  r = await confirm(t, model, r);
-  assert(blocks(r, "action").some((b: any) => b.action === "connect_calendar" && b.provider === "calendly"), "the Calendly connect button");
-  t.item("calendar").status = "done";   // the OAuth return (portal-b.js handleCalendarReturn marks the step done)
+  r = await send(t, model, { type: "choose", choice_id: "calendar:apple" });
+  assert(blocks(r, "action").some((b: any) => b.action === "connect_calendar" && b.provider === "apple"), "the Apple Calendar form button");
+  // the form (apple-calendar.js): the runtime stores the encrypted sign-in, then the portal marks the step done
+  t.w.credentials.add(`${t.tenantId}:apple`);
+  await t.db.update(t.items.calendar, "done", { provider: "apple", connected_at: "2026-11-29T10:00:00.000Z", booking_mode: null });
   r = await send(t, model, { type: "event", event: "calendar_returned" });
+  assert(/^Apple Calendar connected\./.test(lastText(r)), lastText(r));
   r = await send(t, model, { type: "choose", choice_id: "tools:skip" });
   assert(/Is that the number your customers call\?/.test(lastText(r)), lastText(r));
   r = await send(t, model, msg("yes"));
@@ -153,7 +153,7 @@ Deno.test("journeys: salon (general sign-up), insurance (rules locked), plumber 
   const s = await salon(), i = await insurance(), p = await plumber();
   const sc = s.cfg(), ic = i.cfg(), pc = p.cfg();
   eq([sc.business.niche, sc.business.trade, sc.booking.location_mode, sc.booking.enabled, sc.booking.provider, sc.emergency.keywords, sc.emergency.life_safety, sc.guard],
-    ["general", "hair salon", "business_site", true, "calendly", [], "present_danger", undefined], "salon: what the receptionist will run on");
+    ["general", "hair salon", "business_site", true, "apple", [], "present_danger", undefined], "salon: what the receptionist will run on");
   eq([sc.business.service_area_zips, sc.business.service_area_places ?? []], [[], []], "salon: no area, so no ZIP is ever asked");
   eq([ic.business.niche, ic.business.trade, ic.booking.location_mode, ic.booking.enabled, ic.guard.rules, ic.emergency.life_safety, ic.pricing.mode],
     ["general", "insurance agency", "phone", false, ["insurance"], "present_danger", "none"], "insurance: moved to general, rule locked in, by phone");

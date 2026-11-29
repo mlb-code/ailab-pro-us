@@ -43,7 +43,7 @@ class NullCalendar:
 
 
 def get_provider(tenant_id: str, cfg: Any, settings: Any) -> Any:
-    """B5 replaces this with `app.calendar.get_provider(...)` (Calendly default, Google second)."""
+    """B5 replaces this with `app.calendar.get_provider(...)` (Google, Apple iCloud)."""
     if settings.is_sim or cfg.booking.provider == "fake":
         return _fake_calendar()
     return NullCalendar()

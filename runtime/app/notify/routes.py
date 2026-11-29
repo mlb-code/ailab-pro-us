@@ -12,6 +12,8 @@ secret; 503 when neither is configured):
     POST /zapier/{slug}/test              sends a signed `test.ping` to the tenant's webhook
     GET  /zapier/{slug}/secret            the tenant's signing secret (to verify on the receiving side)
     POST /oauth/{provider}/ticket         (see app/calendar/routes.py)
+    POST /calendar/apple/{action}         Apple iCloud Calendar: connect | test | calendar | disconnect | status
+                                          (see app/calendar/apple_routes.py)
 
 Services are built lazily from `app.state.settings` / `app.state.store` and cached on
 `app.state.b56`; tests may set `app.state.b56` themselves.
@@ -29,6 +31,7 @@ from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from ..calendar import CalendarHub, build_hub
+from ..calendar.apple_routes import router as apple_calendar_router
 from ..calendar.routes import router as calendar_router
 from ..reports import Reporter, avg_job_value_key, daily_for_date, monthly_roi_data
 from ..settings import Settings
@@ -42,6 +45,7 @@ log = logging.getLogger("rt.routes")
 
 router = APIRouter()
 router.include_router(calendar_router)
+router.include_router(apple_calendar_router)
 
 
 @dataclass
@@ -139,7 +143,7 @@ def health_deep(request: Request) -> JSONResponse:
         "admin_token": bool(svc.admin_token),
         "admin_email": bool(svc.notifier.policy.admin_email) or s.is_sim,
     }
-    optional = {p: svc.calendar.tokens.configured(p) for p in ("calendly", "google")}
+    optional = {"google": svc.calendar.tokens.configured("google")}
     invalid = invalid_tenants(svc.store)
     checks["tenant_configs"] = not invalid
     ok = all(checks.values())

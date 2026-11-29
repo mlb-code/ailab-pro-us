@@ -41,7 +41,6 @@
     area_label: 'Where you go to customers', area_hint: 'ZIP codes, cities, counties or neighborhoods, separated by commas. Callers from outside get a polite “we don’t cover that area”.',
     services_hint: 'Separated by commas, e.g. Haircut, Consultation, Lesson.', prices_hint: 'One per line, e.g. “Consultation: your price”. Anything not listed is handed to you.',
     prices_example: '“Consultation: $89”', no_book: 'book appointments', book: 'book appointments', job: 'Appointment', emergency: 'Urgent',
-    cly_hint: 'Looks like https://calendly.com/your-name/appointment', cly_q: 'Your receptionist writes the caller’s phone and what they need into it, so they show on every booking.',
     req_placeholder: 'Add a question about parking', settings_oncall: ' and the number to ring', after_summary: 'After hours & number to ring',
     titles: { alerts: 'Alerts & urgent calls' }
   };
@@ -70,7 +69,6 @@
       '<span class="hint" id="ob_meetH">The receptionist asks for an address only when you go to the customer. By phone, it confirms the number you’ll call. By video call, it tells the caller you’ll send the link.</span>' +
       choices('ob_meet', opts, cur) + '</fieldset>';
   }
-  const CALENDLY_RX = /^https:\/\/calendly\.com\/[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)?\/?$/;
   const EIN_RX = /^[0-9]{2}-?[0-9]{7}$/;
   const EXT = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'heic', 'heif', 'pdf', 'txt', 'csv', 'xls', 'xlsx', 'doc', 'docx', 'zip'];
   // carrier instructions for "forward when busy / no answer". {n} = 10-digit forwarding number, {N} = 1 + number.
@@ -486,24 +484,20 @@
             (data.test_call_at ? S.msgHtml('Call received ' + when(data.test_call_at, d) + ' through your business line. Forwarding works.', 'ok') : forwardStateHtml(it, data, d)) + '</div>' : '');
       }
       case 'calendar': {
-        const prov = data.provider || '';
+        // Google Calendar (OAuth) or Apple Calendar (iCloud: the form in apple-calendar.js). A provider saved before 2026-11-29
+        // that is no longer offered reads as "nothing chosen yet".
+        const prov = ['google', 'apple'].indexOf(data.provider) !== -1 ? data.provider : '';
         const g = data.provider === 'google' && data.connected_at;
-        const cly = data.provider === 'calendly' && data.connected_at && data.oauth_at;  // OAuth done (not just the link)
-        return '<p>Your receptionist books into your calendar: <b>Calendly (paid plan) or Google Calendar (free)</b>. Calendly’s booking connection needs a paid Calendly plan on your account.</p>' +
+        return '<p>Your receptionist books into your calendar: <b>Google Calendar or Apple Calendar (iCloud)</b>.</p>' +
           '<fieldset class="field"><legend class="label">Your calendar</legend><div class="choices choices--compact" role="radiogroup" aria-label="Your calendar">' +
-          ['calendly', 'google', 'none'].map(v => '<label class="choice"><input type="radio" name="ob_prov" value="' + v + '"' + ((v === 'none' ? data.booking_mode === 'messages_only' && !prov : prov === v) ? ' checked' : '') + '><span class="choice__t">' + (v === 'calendly' ? 'Calendly (paid plan)' : v === 'google' ? 'Google Calendar (free)' : 'No calendar: take messages only') + '</span></label>').join('') + '</div></fieldset>' +
+          ['google', 'apple', 'none'].map(v => '<label class="choice"><input type="radio" name="ob_prov" value="' + v + '"' + ((v === 'none' ? data.booking_mode === 'messages_only' && !prov : prov === v) ? ' checked' : '') + '><span class="choice__t">' + (v === 'google' ? 'Google Calendar' : v === 'apple' ? 'Apple Calendar (iCloud)' : 'No calendar: take messages only') + '</span></label>').join('') + '</div></fieldset>' +
           '<div id="ob_cal_none"' + (data.booking_mode === 'messages_only' && !prov ? '' : ' hidden') + '><p>Your receptionist won’t offer times or ' + genWord(d, 'no_book', 'book visits') + '. It takes every caller’s name, number and what they need, and emails it to you. You can connect a calendar later.</p>' +
           (data.booking_mode === 'messages_only' && it.status === 'done' ? S.msgHtml('Messages only: nothing is booked.', 'ok') : '') +
           '<div id="msg_calnone" aria-live="polite"></div><div class="btn-row"><button type="button" class="btn btn--primary btn--sm" id="ob_calnone" data-item="' + esc(it.id) + '">Use messages only</button></div></div>' +
-          '<div id="ob_cal_calendly"' + (prov === 'calendly' ? '' : ' hidden') + '><div class="field"><label for="ob_cly">Your Calendly booking link</label><span class="hint" id="ob_clyH">' + esc(genWord(d, 'cly_hint', 'Looks like https://calendly.com/your-name/service-call')) + '</span>' +
-          '<input class="input" id="ob_cly" inputmode="url" aria-describedby="ob_clyH" value="' + esc(data.booking_link || '') + '"></div>' + saveBtn(it, 'Save Calendly link') +
-          '<h3 class="h-sub">Allow booking</h3>' + (cly ? S.msgHtml('Connected — Calendly account, ' + S.fmtDate(data.oauth_at) + '.', 'ok') : '') +
-          (d.tenant ? '<p>The link alone isn’t enough: to ' + genWord(d, 'book', 'book visits') + ', your receptionist needs permission from your Calendly account. You’ll sign in with Calendly and allow it. We never see your password.</p><div class="btn-row"><button type="button" class="btn btn--primary btn--sm" id="ob_calendly">' + (cly ? 'Reconnect Calendly account' : 'Connect Calendly account') + '</button></div><div id="msg_calendly" aria-live="polite"></div>'
-            : '<p class="muted">The “Connect Calendly account” button turns on once we’ve set up your receptionist — we’ll email you. Save your link now.</p>') +
-          '<p class="notice" role="note" id="ob_clyq">One more thing in Calendly: open your event type → <b>Invitee questions</b> and add a question named exactly <b class="mono">Job details</b> (optional, one line). ' + esc(genWord(d, 'cly_q', 'Your receptionist writes the caller’s phone, job and address into it, so they show on every booking.')) + '</p></div>' +
           '<div id="ob_cal_google"' + (prov === 'google' ? '' : ' hidden') + '>' + (g ? S.msgHtml('Connected — Google Calendar, ' + S.fmtDate(data.connected_at) + '.', 'ok') : '') +
           (d.tenant ? '<p>You’ll sign in with Google and allow access to calendar events only. We never see your password.</p><div class="btn-row"><button type="button" class="btn btn--primary btn--sm" id="ob_google">' + (g ? 'Reconnect Google Calendar' : 'Connect Google Calendar') + '</button></div><div id="msg_google" aria-live="polite"></div>'
-            : '<p class="muted">This button turns on once we’ve set up your receptionist — we’ll email you. You can pick Calendly now instead.</p>') + '</div>';
+            : '<p class="muted">This button turns on once we’ve set up your receptionist — we’ll email you.</p>') + '</div>' +
+          '<div id="ob_cal_apple"' + (prov === 'apple' ? '' : ' hidden') + '></div>';   // filled by window.AppleCalendar.mount (bindOnboarding)
       }
       case 'hours': {
         const tzv = data.timezone || (cfg.business || {}).timezone || prof.timezone || '';
@@ -645,16 +639,6 @@
         const errs = schemaErrs(zap, '#/$defs/Zapier/properties/webhook_url/anyOf/0', 'Zapier webhook URL');
         return errs.length ? { errs } : { data: { zapier_webhook_url: zap, skipped: false } };
       }
-      case 'calendar': {
-        // the link alone is not a connection: the step stays open until the Calendly account is connected (OAuth)
-        const link = S.$('#ob_cly').value.trim();
-        if (!CALENDLY_RX.test(link)) return { errs: ['That doesn’t look like a Calendly booking link (https://calendly.com/your-name/event).'] };
-        const e = schemaErrs(link, '#/$defs/Booking/properties/booking_link');
-        const it = d.ob.find(o => o.key === 'calendar') || {};
-        const connected = (it.data || {}).provider === 'calendly' && (it.data || {}).oauth_at;
-        return e.length ? { errs: e } : { status: connected ? 'done' : 'todo', data: { provider: 'calendly', booking_link: link, booking_mode: null },
-          saved: connected ? null : 'Link saved. Last step: press “Connect Calendly account” below so your receptionist can book.' };
-      }
       case 'sms': {
         const legal = S.$('#ob_legal').value.trim(), ein = S.$('#ob_ein').value.trim(), addr = S.$('#ob_addr').value.trim(), web = S.$('#ob_web').value.trim();
         const errs = [];
@@ -722,8 +706,8 @@
     if (/no_test_call/.test(m)) return 'We haven’t seen a test call yet. Press “Test call” and call your business number.';
     const inv2 = /invalid_setting:(business\.timezone|booking\.job_types|emergency\.keywords|booking\.booking_link|booking\.provider|zapier\.webhook_url|business\.main_phone)/.exec(m);
     if (inv2) return ({ 'business.timezone': 'Time zone wasn’t accepted. Pick one from the list.', 'booking.job_types': 'Services weren’t accepted (1 to 30 services, each up to 80 characters).',
-      'emergency.keywords': 'Emergency words weren’t accepted (up to 40 words, each up to 60 characters).', 'booking.booking_link': 'That Calendly link wasn’t accepted (https://calendly.com/your-name/event).',
-      'booking.provider': 'Choose Calendly or Google Calendar.', 'zapier.webhook_url': 'The Zapier webhook URL must start with https://',
+      'emergency.keywords': 'Emergency words weren’t accepted (up to 40 words, each up to 60 characters).', 'booking.booking_link': 'That booking link wasn’t accepted.',
+      'booking.provider': 'Choose Google Calendar or Apple Calendar.', 'zapier.webhook_url': 'The Zapier webhook URL must start with https://',
       'business.main_phone': 'Your business number should be a US phone number, like (713) 555-0100.' })[inv2[1]];
     if (/go_live_not_ready/.test(m)) return 'Go-live opens once every step is done and your receptionist is ready to test.';
     if (/no_forwarding_number/.test(m)) return 'Your forwarding number isn’t ready yet. We’ll email you when it is.';
@@ -743,7 +727,7 @@
     if (S.$('#obn_sms')) bindNotify('obn');
     S.$$('input[name=ob_prov]').forEach(r => r.addEventListener('change', () => {
       const v = (S.$('input[name=ob_prov]:checked') || {}).value;
-      S.$('#ob_cal_calendly').hidden = v !== 'calendly';
+      S.$('#ob_cal_apple').hidden = v !== 'apple';
       S.$('#ob_cal_google').hidden = v !== 'google';
       if (S.$('#ob_cal_none')) S.$('#ob_cal_none').hidden = v !== 'none';
     }));
@@ -773,14 +757,19 @@
     if (gb) gb.addEventListener('click', async () => {
       gb.disabled = true;
       try { const r = await B.calendarConnectUrl(d.tenant.id, 'google'); location.assign(r.url); }
-      catch (e) { gb.disabled = false; errBox('msg_google', [/not configured|503/.test(String(e && e.message)) ? 'Google Calendar connection isn’t available yet. Choose Calendly or use “Need help”.' : settingsErr(e)]); }
+      catch (e) { gb.disabled = false; errBox('msg_google', [/not configured|503/.test(String(e && e.message)) ? 'Google Calendar connection isn’t available yet. You can choose “No calendar: take messages only” for now, or use “Need help”.' : settingsErr(e)]); }
     });
-    const cb = S.$('#ob_calendly');
-    if (cb) cb.addEventListener('click', async () => {
-      cb.disabled = true;
-      try { const r = await B.calendarConnectUrl(d.tenant.id, 'calendly'); location.assign(r.url); }
-      catch (e) { cb.disabled = false; errBox('msg_calendly', [/not configured|503/.test(String(e && e.message)) ? 'Calendly connection isn’t available yet. Save your link and use “Need help” and we’ll connect it with you.' : settingsErr(e)]); }
-    });
+    // Apple Calendar (iCloud): the form posts its two fields to Backend.appleCalendar and marks the step done itself
+    const ac = S.$('#ob_cal_apple'), calItem = d.ob.find(o => o.key === 'calendar');
+    if (ac && calItem && window.AppleCalendar) {
+      window.AppleCalendar.mount(ac, { backend: B, tenantId: d.tenant ? d.tenant.id : '', item: calItem, book: genWord(d, 'book', 'book visits'),
+        onChange: async kind => {
+          state.calendarReturn = kind === 'connected' ? { text: 'Apple Calendar connected. Thank you!', kind: 'ok' }
+            : { text: 'Apple Calendar disconnected. We deleted your saved Apple sign-in. Your receptionist takes messages until you connect a calendar again.', kind: 'info' };
+          S.toast(kind === 'connected' ? 'Apple Calendar connected' : 'Apple Calendar disconnected'); state.open = 'calendar';
+          await api.refresh('onboarding', ['#ob-calendar > summary']);
+        } });
+    }
     const car = S.$('#ob_car');
     if (car) car.addEventListener('change', async () => {
       S.$('#ob_carhow').innerHTML = carrierHow(car.value, d.tenant && d.tenant.twilio_number);
@@ -848,10 +837,10 @@
     if (!prov || !res) return false;
     history.replaceState(null, '', '/start/#onboarding');
     const it = d.ob.find(o => o.key === 'calendar');
-    if (res === 'connected' && it && ['google', 'calendly'].indexOf(prov) !== -1) {
-      const at = new Date().toISOString();  // data is merged server-side: the saved Calendly link stays
-      try { await B.updateOnboarding(it.id, 'done', Object.assign({ provider: prov, connected_at: at, booking_mode: null }, prov === 'calendly' ? { oauth_at: at } : {})); } catch (e) { /* shown below */ }
-      state.calendarReturn = { text: (prov === 'google' ? 'Google Calendar' : 'Calendly account') + ' connected. Thank you!' + (prov === 'calendly' ? ' Remember the “Job details” question in Calendly.' : ''), kind: 'ok' };
+    if (res === 'connected' && it && prov === 'google') {
+      const at = new Date().toISOString();
+      try { await B.updateOnboarding(it.id, 'done', { provider: prov, connected_at: at, booking_mode: null }); } catch (e) { /* shown below */ }
+      state.calendarReturn = { text: 'Google Calendar connected. Thank you!', kind: 'ok' };
     } else state.calendarReturn = { text: res === 'cancelled' ? 'Calendar connection was cancelled. You can try again any time.' : 'The calendar didn’t connect. Please try again or use “Need help”.', kind: res === 'cancelled' ? 'info' : 'err' };
     state.open = 'calendar';
     return true;
@@ -1269,5 +1258,5 @@
   const setOpen = key => { state.open = key || null; };
   window.PortalB = { load, tabs, bind, usageHtml, handleCalendarReturn, toE164, finalPay, finalPayHtml, mountFinalPay, isPlan, planTerms, messageMode, numberRelease, obProgress,
     messageModeHtml, autoGoLiveHtml, onboardingHtml, stepsHtml, bindOnboarding, bindPlanActions, carrierHow, carrierOptions, carrierLabel, forwardStateHtml, helpBox, bindHelp, settingsErr,
-    fmtPhone, when, textingOn, takeCalendarReturn, setOpen };
+    fmtPhone, when, textingOn, takeCalendarReturn, setOpen, genWord };
 })();

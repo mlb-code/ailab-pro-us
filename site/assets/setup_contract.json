@@ -110,7 +110,7 @@
           "options": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["id", "label"],
             "properties": { "id": { "type": "string", "maxLength": 80 }, "label": { "type": "string" } } } } } },
       { "type": "object", "additionalProperties": false, "required": ["type", "action", "provider", "tenant_id"],
-        "properties": { "type": { "const": "action" }, "action": { "const": "connect_calendar" }, "provider": { "enum": ["google", "calendly"] },
+        "properties": { "type": { "const": "action" }, "action": { "const": "connect_calendar" }, "provider": { "enum": ["google", "apple"] },
           "tenant_id": { "type": "string" } } },
       { "type": "object", "additionalProperties": false, "required": ["type", "action", "carrier", "forward_to", "business_phone"],
         "properties": { "type": { "const": "action" }, "action": { "const": "forwarding_instructions" }, "carrier": { "type": "string" },

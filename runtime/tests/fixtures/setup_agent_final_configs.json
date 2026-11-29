@@ -40,7 +40,7 @@
       "sun": null
     },
     "booking": {
-      "provider": "calendly",
+      "provider": "apple",
       "enabled": true,
       "windows": [
         [
@@ -57,8 +57,7 @@
         "Color",
         "Blowout"
       ],
-      "location_mode": "business_site",
-      "booking_link": "https://calendly.com/luna-hair/appointment"
+      "location_mode": "business_site"
     },
     "notify": {
       "sms": [],
