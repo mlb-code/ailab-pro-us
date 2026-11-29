@@ -975,7 +975,7 @@ export async function runTurn(deps: EngineDeps, req: TurnRequest): Promise<Engin
   }
   const retryAccount = () => c.pb && c.pbMode === "chosen" && !c.state.excluded && c.state.account_for !== c.pb.id && "playbook" in open.conversation
     ? writeAccount(c) : Promise.resolve(true);
-  c.state.redacted_now = redacted && !c.state.nudged;
+  c.state.redacted_now = redacted && !appPassword && !c.state.nudged;   // the app-password turn has its own fixed answer and does not use up the one nudge
   if (inp.type === "message") c.state.prov = addProv(c.state.prov ?? emptyProv(), text);
   const finish = () => {
     const nudged = c.state.redacted_now ? true : c.state.nudged;

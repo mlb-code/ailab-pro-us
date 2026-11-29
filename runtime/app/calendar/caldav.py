@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import logging
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -34,6 +35,21 @@ from .oauth import REQUEST_TIMEOUT
 
 ICLOUD_ROOT = "https://caldav.icloud.com"
 ICLOUD_SUFFIX = ".icloud.com"
+
+
+class _NoCalDavUrls(logging.Filter):
+    """httpx logs every request line at INFO ("HTTP Request: PUT https://pNN-caldav.icloud.com/<account number>/...").
+    The path holds Apple's account number and the calendar's name, so these lines are kept out of the server log.
+    (Credentials are never in a URL; this is about the identifier in the path.)"""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        try:
+            return ICLOUD_SUFFIX not in record.getMessage()
+        except Exception:  # noqa: BLE001 - a log filter must never raise
+            return True
+
+
+logging.getLogger("httpx").addFilter(_NoCalDavUrls())
 MAX_BODY = 8 * 1024 * 1024
 MAX_REDIRECTS = 3
 

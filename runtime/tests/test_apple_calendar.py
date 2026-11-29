@@ -443,8 +443,23 @@ def test_connect_test_choose_and_disconnect_over_http(web, caplog):
     assert post(client, "status", tenant_id=tenant.id).json() == {"ok": True, "connected": False}
     # nothing the owner typed is in a response, a log line, an event or the store
     everything = caplog.text + json.dumps(svc.store.for_tenant(tenant.id).select("events")) + r.text
-    for secret in (APP_PASSWORD, "abcdefghijklmnop", "ABCD efgh", APPLE_ID, "Dana.Owner"):
+    for secret in (APP_PASSWORD, "abcdefghijklmnop", "ABCD efgh", APPLE_ID, "Dana.Owner", ACCOUNT, "icloud.com/"):
         assert secret not in everything
+
+
+def test_httpx_request_lines_for_icloud_are_not_logged(caplog):
+    """The request line would show Apple's account number (it is in the calendar path); other hosts log as before."""
+    import logging as _logging
+    caplog.set_level(_logging.INFO, logger="httpx")
+    dav = FakeCalDav()
+    dav.owner_busy(at(2026, 10, 13, 9), at(2026, 10, 13, 10))
+    c = CalDavClient(dav.client())
+    _home, cals = c.discover(APPLE_ID, APP_PASSWORD)
+    c.events(cals[0].url, APPLE_ID, APP_PASSWORD, at(2026, 10, 13), at(2026, 10, 14))
+    c.put(cals[0].url, APPLE_ID, APP_PASSWORD, "frbooking-x", ical.event_ics("frbooking-x", "s", "d", "", at(2026, 10, 13, 9), at(2026, 10, 13, 10), at(2026, 10, 1)))
+    assert len(dav.requests) == 5 and "icloud" not in caplog.text and ACCOUNT not in caplog.text
+    httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200))).get("https://example.test/ping")
+    assert "https://example.test/ping" in caplog.text
 
 
 def test_wrong_input_is_refused_before_anything_reaches_apple(web):
