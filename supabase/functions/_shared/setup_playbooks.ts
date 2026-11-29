@@ -150,13 +150,25 @@ export interface TopicPlan {
   chips: Array<{ label: string; text: string }>;
   suggest: any | null; recommend: string | null;
 }
-/** The playbook's plan for one topic, every customer-facing string filtered (null = this topic has no playbook entry). */
-export function topicPlan(p: any, topic: Topic): TopicPlan | null {
+/** A general account (a salon, a bookkeeper) is never spoken to in trade words, whatever playbook it runs on: the playbooks
+ *  the home-services accounts share with it say "on-call number" (live test 2026-11-29: the owner pressed "No, just take
+ *  messages", saw their own bubble say "no on-call number" and was answered "Got it, no on-call number."). */
+const GENERAL_WORDS: Array<[RegExp, string]> = [
+  [/\ban on-call number\b/g, "a number to ring"], [/\bAn on-call number\b/g, "A number to ring"],
+  [/\bon-call number\b/g, "number to ring"], [/\bOn-call number\b/g, "Number to ring"],
+  [/\ban on-call (person|manager|technician)\b/g, "a person"], [/\b(?:the|your) on-call (?:person|manager|technician)\b/g, "the person you chose"],
+  [/\bon-call\b/gi, "on duty"],
+];
+export const generalWords = (t: string): string => GENERAL_WORDS.reduce((x, [rx, to]) => x.replace(rx, to), t);
+/** The playbook's plan for one topic, every customer-facing string filtered (null = this topic has no playbook entry).
+ *  `niche` "general": its strings in the general account's words (generalWords). */
+export function topicPlan(p: any, topic: Topic, niche?: string): TopicPlan | null {
   const t = p?.topics?.[topic];
   if (!t) return null;
+  const w = (x: string | null) => (x && niche === "general" ? generalWords(x) : x);
   const chips = (Array.isArray(t.chips) ? t.chips : []).filter((x: any) => customerText(x?.label) && customerText(x?.text))
-    .map((x: any) => ({ label: x.label.trim(), text: x.text.trim() }));
-  return { mode: t.mode ?? "ask", ask: customerText(t.ask), hint: customerText(t.hint), why: customerText(t.why), chips,
+    .map((x: any) => ({ label: w(x.label.trim())!, text: w(x.text.trim())! }));
+  return { mode: t.mode ?? "ask", ask: w(customerText(t.ask)), hint: w(customerText(t.hint)), why: w(customerText(t.why)), chips,
     suggest: t.suggest ?? null, recommend: typeof t.recommend === "string" ? t.recommend : null };
 }
 /** Heads-up notices for the owner (guardrail owner_flag), shown once when the questions-and-answers topic opens. */

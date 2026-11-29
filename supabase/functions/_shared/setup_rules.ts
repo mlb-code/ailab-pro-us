@@ -48,9 +48,9 @@ export const MEETING_TYPES: Array<[string, string]> = [["customer_site", "At the
 /** What each meeting type means for the caller (the card note). */
 export const MEETING_NOTES: Record<string, string> = {
   customer_site: "Callers are asked for their address and ZIP code.",
-  business_site: "Callers are never asked for an address.",
+  business_site: "Callers are never asked for an address. They’re offered an exact time, like Wednesday at 10 AM.",
   phone: "Callers are never asked for an address. The receptionist confirms the number you’ll call and tells them you’ll call at the booked time.",
-  video: "Callers are never asked for an address. The receptionist tells them you’ll send the video call link.",
+  video: "Callers are never asked for a street address. The receptionist asks for their email address so you can send the video call link.",
 };
 /** Same sentence as portal-b.js FAIR_HOUSING (the receptionist tab). */
 export const FAIR_HOUSING = "We never ask about race or color, religion, national origin, sex, family status, disability or source of income, or why someone is moving, and the assistant never steers callers toward or away from an area (fair housing).";
@@ -569,13 +569,13 @@ export function redact(text: string): { text: string; redacted: boolean; app_pas
 }
 
 // ------------------------------------------------------------------ the forms' error wording (portal-b.js settingsErr)
-export function settingsErr(code: string): string {
-  const m = String(code ?? "");
+export function settingsErr(code: string, niche?: string): string {
+  const m = String(code ?? ""), general = niche === "general";   // a general account's words: "urgent words", "number to ring"
   if (/not_your/.test(m)) return "You can only change your own settings.";
   const inv2 = /invalid_setting:(business\.timezone|booking\.job_types|emergency\.keywords|booking\.booking_link|booking\.provider|zapier\.webhook_url|business\.main_phone)/.exec(m);
   if (inv2) {
     return ({ "business.timezone": "Time zone wasn’t accepted. Pick one from the list.", "booking.job_types": "Services weren’t accepted (1 to 30 services, each up to 80 characters).",
-      "emergency.keywords": "Emergency words weren’t accepted (up to 40 words, each up to 60 characters).", "booking.booking_link": "That booking link wasn’t accepted.",
+      "emergency.keywords": `${general ? "Urgent" : "Emergency"} words weren’t accepted (up to 40 words, each up to 60 characters).`, "booking.booking_link": "That booking link wasn’t accepted.",
       "booking.provider": "Choose Google Calendar or Apple Calendar.", "zapier.webhook_url": "The Zapier webhook URL must start with https://",
       "business.main_phone": "Your business number should be a US phone number, like (713) 555-0100." } as Record<string, string>)[inv2[1]];
   }
@@ -587,7 +587,7 @@ export function settingsErr(code: string): string {
       : /^notify\.sms/.test(p) ? "Text-alert number" + num + " (a US mobile number, up to 5)"
       : /^notify\.email/.test(p) ? "Alert email" + num + " (up to 5)"
       : /^notify\.daily/.test(p) ? "Daily summary time" : /^notify/.test(p) ? "Alerts (add at least one mobile number or email)"
-      : /^after_hours/.test(p) ? "After-hours choice" : /^on_call/.test(p) ? "On-call number (a US phone number)" : p;
+      : /^after_hours/.test(p) ? "After-hours choice" : /^on_call/.test(p) ? `${general ? "Number to ring" : "On-call number"} (a US phone number)` : p;
     return what + " wasn’t accepted. Please check it and save again.";
   }
   if (/data_too_large/.test(m)) return "This is too long to save. Please shorten some answers.";

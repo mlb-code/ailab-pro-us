@@ -73,7 +73,7 @@
         "chips": [
           {
             "label": "No, just take messages",
-            "text": "no on-call number"
+            "text": "no number to ring"
           }
         ],
         "why": "If your business line already rings your mobile, a second number isn't needed."
@@ -406,8 +406,8 @@
           "ask": "On an event day, what number should we call if a customer or venue has a problem? While you're open it's also who we ring if a caller asks for a person.",
           "chips": [
             {
-              "label": "No on-call number",
-              "text": "No on-call number"
+              "label": "No number to ring",
+              "text": "No number to ring"
             }
           ],
           "why": "Event-day problems can't wait for an email."

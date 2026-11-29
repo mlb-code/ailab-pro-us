@@ -100,7 +100,7 @@
           "chips": [
             {
               "label": "No second number",
-              "text": "no on-call number"
+              "text": "no number to ring"
             }
           ],
           "why": "Without one, urgent calls still reach you right away as an alert."

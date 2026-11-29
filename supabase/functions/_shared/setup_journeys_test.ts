@@ -14,7 +14,7 @@
 import { runTurn, type Input } from "./setup_engine.ts";
 import { scriptedSetupModel, type SetupModel } from "./setup_model.ts";
 import { assert, eq } from "./test_util.ts";
-import { blocks, cards, confirmLatest, contractErrors, days, defaultConfig, isAccountWrite, lastText, propose, turn, world } from "./setup_fixtures_test.ts";
+import { blocks, cards, confirmLatest, contractErrors, days, defaultConfig, isAccountWrite, lastText, propose, stateMsg, turn, world } from "./setup_fixtures_test.ts";
 
 const realFetch = globalThis.fetch;
 globalThis.fetch = (() => Promise.reject(new Error("network disabled in tests"))) as typeof fetch;
@@ -85,7 +85,11 @@ async function salon() {
   r = await send(t, model, msg("just email")); eq(card(r).topic, "alerts");
   r = await confirm(t, model, r);
   assert(!/on-call|emergenc|technician/i.test(lastText(r)), "a general account's question for the number to ring: " + lastText(r));
+  // live test 2026-11-29: the button "No, just take messages" put "no on-call number" in the owner's own bubble
+  eq(r.body.composer.quick_replies.map((q: any) => [q.label, q.input.text]), [["No, just take messages", "no number to ring"]]);
   r = await send(t, model, msg("no number to ring")); eq(card(r).topic, "on_call");
+  eq([card(r).title, card(r).fields[0].label, card(r).fields[0].text], ["Number to ring", "Number to ring", "None: urgent calls become messages"]);
+  assert(/words: this is not a trade business\. Say "number to ring" \(never "on-call"\)/.test(stateMsg(model.requests[model.requests.length - 1])), "the model is told the account's words");
   r = await confirm(t, model, r);
   r = await send(t, model, msg("no urgent words")); eq([card(r).topic, card(r).title], ["emergency", "Urgent words"]);
   r = await confirm(t, model, r);

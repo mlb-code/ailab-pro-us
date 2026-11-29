@@ -241,7 +241,9 @@ Deno.test("meeting type: the four choices of the portal, converted to booking.lo
   const card = cardFor("meeting", { location_mode: "phone" }, s);
   eq([card.title, card.fields[0].label, card.fields[0].text, card.note],
     ["Where appointments happen", "Appointments", "By phone: I call the customer", MEETING_NOTES.phone]);
-  eq(cardFor("meeting", { location_mode: "video" }, s).note, "Callers are never asked for an address. The receptionist tells them you’ll send the video call link.");
+  eq(cardFor("meeting", { location_mode: "video" }, s).note, "Callers are never asked for a street address. The receptionist asks for their email address so you can send the video call link.");
+  eq(cardFor("meeting", { location_mode: "business_site" }, s).note, "Callers are never asked for an address. They’re offered an exact time, like Wednesday at 10 AM.");
+  eq(cardFor("meeting", { location_mode: "customer_site" }, s).note, "Callers are asked for their address and ZIP code.");
   eq([TOPIC_ITEM.meeting, TOPIC_KEYS.meeting], ["faq", ["location_mode"]], "saved with the services step, as location_mode");
   // the current value, for "change where my appointments happen": only a value the owner can pick is shown as the saved one
   const cfg = (m: string) => ({ ...s, cfg: { booking: { location_mode: m } } });

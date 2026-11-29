@@ -66,7 +66,7 @@
   function meetingField(d, data) {
     const cur = meetingOf(d, data), opts = MEETING_TYPES.concat(MEETING_LEGACY.filter(o => o[0] === cur));
     return '<fieldset class="field" id="ob_meetBox" data-initial="' + esc(cur) + '"><legend class="label">Where do your appointments happen?</legend>' +
-      '<span class="hint" id="ob_meetH">The receptionist asks for an address only when you go to the customer. By phone, it confirms the number you’ll call. By video call, it tells the caller you’ll send the link.</span>' +
+      '<span class="hint" id="ob_meetH">The receptionist asks for an address only when you go to the customer, and offers an arrival window. At your business, by phone or by video call it offers an exact time. By phone, it confirms the number you’ll call. By video call, it asks for the caller’s email so you can send the link.</span>' +
       choices('ob_meet', opts, cur) + '</fieldset>';
   }
   const EIN_RX = /^[0-9]{2}-?[0-9]{7}$/;

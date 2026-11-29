@@ -16,7 +16,7 @@ import {
 import type { BeginResult, OpenResult, PendingProposal, PlaybookSource, SetupStore, StoredMessage, TurnOut, UserDb } from "./setup_store.ts";
 import { DbError } from "./store.ts";
 import {
-  chooseFromProfile, confirmLine, correctionOf, detectAnswer, EXCLUDED_SAY, excludedById, fromNameLine, fromSignupLine, INDEX, OPENING, ownerFlags,
+  chooseFromProfile, confirmLine, correctionOf, detectAnswer, EXCLUDED_SAY, excludedById, fromNameLine, fromSignupLine, generalWords, INDEX, OPENING, ownerFlags,
   playbookBlockOf, playbookById, switchedLine, topicPlan, WRONG_KIND_TEXT,
 } from "./setup_playbooks.ts";
 import { type AccountFacts, type AccountPlan, accountPlan, type AccountSupport, SUPPORT_TODAY } from "./setup_account.ts";
@@ -94,12 +94,15 @@ function progress(open: OpenResult, s: Snapshot, st: ConvState) {
 const HINTS: Partial<Record<Topic, string>> = { services: "List the jobs you book", area: "Cities or ZIP codes", hours: "Like: Mon–Fri 8 to 5",
   prices: "Like: service call 89", faq: "A question and your answer", alerts: "Email or mobile number", on_call: "A phone number, or 'none'",
   emergency: "Words that mean it's urgent", calendar: "Pick one above", business_phone: "Yes, or the right number", carrier: "Like: Verizon" };
+// a general account's words where today's hint speaks of jobs or a service call
+const GENERAL_HINTS: Partial<Record<Topic, string>> = { services: "List what callers book", prices: "Like: consultation 50", on_call: "A phone number, or 'no'" };
 const EXCLUDED_HINT = "Our team will contact you";
-function composer(topic: Topic | null, enabled: boolean, quick: Ctx["quick"], hint: string | null = null, stopped = false) {
+function composer(topic: Topic | null, enabled: boolean, quick: Ctx["quick"], hint: string | null = null, stopped = false, niche?: string) {
   if (stopped) return { enabled: false, hint: hint ?? EXCLUDED_HINT, quick_replies: [] };
   const q = [...quick];
   if (topic && SKIPPABLE.includes(topic) && !q.length) q.push({ label: "Skip for now", input: { type: "message", text: "skip" } });
-  return { enabled, hint: hint ?? (topic ? HINTS[topic] || "Type your answer" : "Tell me what to change"), quick_replies: q.slice(0, 4) };
+  const own = topic ? (niche === "general" && GENERAL_HINTS[topic]) || HINTS[topic] : null;
+  return { enabled, hint: hint ?? (topic ? own || "Type your answer" : "Tell me what to change"), quick_replies: q.slice(0, 4) };
 }
 /** The playbook a stored conversation runs on (absent column or "legacy" = none: today's wording). */
 const pbOf = (open: OpenResult) => {
@@ -107,11 +110,11 @@ const pbOf = (open: OpenResult) => {
   return id && id !== "legacy" ? playbookById(id) : null;
 };
 /** The composer hint: the opening question's, the playbook's for the topic, else today's (null). */
-function hintOf(open: OpenResult, st: Record<string, any>, topic: Topic | null): string | null {
+function hintOf(open: OpenResult, st: Record<string, any>, topic: Topic | null, niche?: string): string | null {
   if (st.excluded || open.conversation.excluded_audience) return EXCLUDED_HINT;
   if (st.asking_kind) return OPENING.hint;
   const pb = pbOf(open);
-  return pb && topic ? topicPlan(pb, topic)?.hint ?? null : null;
+  return pb && topic ? topicPlan(pb, topic, niche)?.hint ?? null : null;
 }
 /** Stored messages for the client: live card statuses; a user input without an answer carries "Try again". */
 function present(msgs: StoredMessage[], statuses: Map<string, string>): any[] {
@@ -132,7 +135,7 @@ function respond(open: OpenResult, s: Snapshot, st: ConvState, messages: any[], 
   const blocked = !!opts.fallback && ["disabled", "budget", "limit"].includes(opts.fallback.reason);
   const excluded = !!(st.excluded || open.conversation.excluded_audience);   // stopped for an audience we don't serve: nothing to type
   return { status: 200, body: { v: 1, conversation_id: open.conversation.id, status, messages, progress: progress(open, s, st),
-    composer: composer(topic, !blocked, opts.quick ?? [], opts.hint ?? hintOf(open, st, topic), excluded), fallback: opts.fallback ?? null, limits: opts.limits ?? open.limits } };
+    composer: composer(topic, !blocked, opts.quick ?? [], opts.hint ?? hintOf(open, st, topic, s.niche), excluded, s.niche), fallback: opts.fallback ?? null, limits: opts.limits ?? open.limits } };
 }
 const fallback = (reason: string, s: Snapshot, st: ConvState, retry: number | null = null) =>
   ({ reason, item_key: (() => { const t = currentTopic(s, st); return t ? TOPIC_ITEM[t] : null; })(), retry_after_s: retry });
@@ -159,6 +162,8 @@ function stateText(c: Ctx, topic: Topic | null, extra = ""): string {
       `receptionist number ${s.tenant?.twilio_number ? fmtPhone(s.tenant.twilio_number) : "not ready yet"}; alert email on file ${(s.cfg?.notify?.email ?? []).join(", ") || "none"}`,
     `checklist: ${s.items.map((i) => `${i.key} ${i.status}`).join(", ")}; go_live ${goLive(c.open, s)}`,
     `done topics: ${done.join(", ") || "none"}`,
+    // a general account is never spoken to in trade words (live test 2026-11-29: "Got it, no on-call number." to a hair salon)
+    s.niche === "general" ? `words: this is not a trade business. Say "number to ring" (never "on-call"), "appointments" (never "jobs" or "visits"), "urgent" (never "emergency"), "your team" (never "technician")` : "",
     c.pb ? `playbook: ${c.pb.id}${c.plan.emptyUrgency ? "; urgent words are optional" : ""}${c.plan.callRules.length ? `; profession call rules ${c.plan.callRules.join(", ")} (locked)` : ""}` : "",
     cur ? `current value of ${topic}: ${JSON.stringify(cur).slice(0, 1500)}` : "",
     topic && st.notes?.[topic] ? `notes for ${topic}: ${st.notes[topic]}` : "",
@@ -312,7 +317,7 @@ async function askNext(c: Ctx, lead = ""): Promise<void> {
     const r = await proposeFlow(c, topic, draft, topic === "after_hours" ? onCallLater(c, draft) : undefined);
     if (r.ok) { say("From what you told me earlier:"); return; }
   }
-  const tp = c.pb ? topicPlan(c.pb, topic) : null;
+  const tp = c.pb ? topicPlan(c.pb, topic, s.niche) : null;
   const ask = tp?.ask ?? defaultAsk(c, topic);
   const first = (t: string) => (c.state.asked_first ? t : `First: ${lowerFirst(t)}`);
   if (tp?.hint) c.hint = tp.hint;
@@ -320,7 +325,7 @@ async function askNext(c: Ctx, lead = ""): Promise<void> {
   // the owner's heads-ups for this kind of business (guardrail owner_flag), once, when the questions-and-answers topic opens
   if (topic === "faq" && c.pb && !c.state.flags_shown) {
     c.state.flags_shown = true;
-    for (const f of ownerFlags(c.pb).slice(0, Math.max(0, 5 - c.blocks.length))) c.blocks.push({ type: "notice", kind: "info", text: f });
+    for (const f of ownerFlags(c.pb).slice(0, Math.max(0, 5 - c.blocks.length))) c.blocks.push({ type: "notice", kind: "info", text: gen(c) ? generalWords(f) : f });
   }
   // a preset: the playbook's suggestion as a card the owner confirms (real estate keeps the meeting types sign-up gave it)
   if (tp?.mode === "preset" && tp.suggest && DATA_TOPICS.includes(topic)) {
@@ -500,7 +505,7 @@ async function confirmFlow(c: Ctx, proposalId: string, typed: boolean): Promise<
     await c.deps.store.decide(c.open.conversation.id, c.lock, p.id, "failed", code.slice(0, 120), c.seq);
     c.state.last_card = null;
     log(c, "setup_confirm_failed", { code: code.slice(0, 60), topic });
-    c.blocks.push({ type: "notice", kind: "err", text: settingsErr(code) });
+    c.blocks.push({ type: "notice", kind: "err", text: settingsErr(code, c.snap.niche) });
     c.blocks.push({ type: "open_form", item_key: item.key, label: "Edit this in the form" });
     c.text.push("That didn't save. What should I change?");
     c.state.changing = topic;
@@ -537,7 +542,7 @@ async function choose(c: Ctx, choiceId: string) {
     try { await c.deps.db.preview(item.id, data, st); await write(c, item, st, data); }
     catch (e) {
       const code = e instanceof DbError ? e.code : "write_failed";
-      c.blocks.push({ type: "notice", kind: "err", text: settingsErr(code) }, { type: "open_form", item_key: item.key, label: "Edit this in the form" });
+      c.blocks.push({ type: "notice", kind: "err", text: settingsErr(code, c.snap.niche) }, { type: "open_form", item_key: item.key, label: "Edit this in the form" });
       return false;
     }
     await reload(c);
@@ -1081,7 +1086,7 @@ export async function runTurn(deps: EngineDeps, req: TurnRequest): Promise<Engin
     // a resume always answers with the whole thread (the client replaces its copy): the stored one plus the catch-up
     const messages = catchUp ? [...present(open.messages, statuses), ...fresh].slice(-200) : fresh;
     const hint = c.state.excluded ? EXCLUDED_HINT : c.state.asking_kind ? OPENING.hint
-      : c.hint ?? (c.pb ? topicPlan(c.pb, currentTopic(c.snap, c.state) as Topic)?.hint ?? null : null);
+      : c.hint ?? (c.pb ? topicPlan(c.pb, currentTopic(c.snap, c.state) as Topic, c.snap.niche)?.hint ?? null : null);
     return respond(open, c.snap, c.state, messages, { limits: c.limits, quick: c.quick, hint });
   } catch (e) {
     await deps.store.finish(open.conversation.id, c.lock, { messages: [], proposals: [] }).catch(() => {});   // never leave the lock held

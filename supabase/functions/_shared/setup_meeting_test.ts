@@ -64,7 +64,7 @@ for (const WIRE of ["compact", "json"] as const) {
     assert(/Where do your appointments happen/.test(lastText(r0)));
     let r = await send(t, model, msg("we meet clients over zoom"));
     eq([card(r).topic, card(r).title, card(r).fields[0].text], ["meeting", "Where appointments happen", "By video call: I send the link"]);
-    eq(card(r).note, "Callers are never asked for an address. The receptionist tells them you’ll send the video call link.");
+    eq(card(r).note, "Callers are never asked for a street address. The receptionist asks for their email address so you can send the video call link.");
     eq(t.cfg().booking.location_mode, "phone", "nothing saved before the confirm");
     r = await send(t, model, { type: "confirm", proposal_id: card(r).proposal_id });
     eq(t.cfg().booking.location_mode, "video");

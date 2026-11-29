@@ -49,7 +49,7 @@
           "Promise a call back from a team by a time the owner did not state"
         ]
       },
-      "brief": "A larger business with teams: callers ask for a department or a person. Today the receptionist is one front desk with one schedule, one calendar and one on-call number, so it cannot transfer by department. It works as a triage desk: it finds out which team the call is for (the list of services is the list of teams), takes a clear message with name, number and one line of detail, and alerts the shared inboxes. It never gives out staff details or confirms who works there.",
+      "brief": "A larger business with teams: callers ask for a department or a person. Today the receptionist is one front desk with one schedule, one calendar and one number to ring, so it cannot transfer by department. It works as a triage desk: it finds out which team the call is for (the list of services is the list of teams), takes a clear message with name, number and one line of detail, and alerts the shared inboxes. It never gives out staff details or confirms who works there.",
       "topics": {
         "services": {
           "mode": "ask",
@@ -93,7 +93,7 @@
         },
         "after_hours": {
           "mode": "ask",
-          "ask": "After hours, what should happen when someone calls? Most larger offices take a message, and ring an on-call manager for emergencies.",
+          "ask": "After hours, what should happen when someone calls? Most larger offices take a message, and ring a manager for urgent calls.",
           "recommend": "after_hours:emergency_dial"
         },
         "prices": {
@@ -135,7 +135,7 @@
           "chips": [
             {
               "label": "No number, just take messages",
-              "text": "no on-call number"
+              "text": "no number to ring"
             }
           ],
           "why": "There is one live number for the whole line today, not one per team."
@@ -158,7 +158,7 @@
               "text": "use these: it's an emergency, safety issue, system is down, someone is hurt, need a manager now"
             }
           ],
-          "why": "If a caller says one of these the on-call person is alerted right away."
+          "why": "If a caller says one of these, you're alerted right away."
         },
         "calendar": {
           "mode": "ask",
@@ -323,7 +323,7 @@
           "layer": "setup",
           "status": "setup_assistant",
           "rule": "Tell the owner plainly that calls are not transferred by department today: messages are tagged by team and sent to the shared inboxes.",
-          "owner_flag": "Today the receptionist can't transfer a caller to a department or an extension, and it has one schedule and one on-call number. It sorts messages by team and alerts your inboxes. Department routing is on our list."
+          "owner_flag": "Today the receptionist can't transfer a caller to a department or an extension, and it has one schedule and one number to ring. It sorts messages by team and alerts your inboxes. Department routing is on our list."
         }
       ],
       "niche": "general",

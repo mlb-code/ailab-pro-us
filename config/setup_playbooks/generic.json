@@ -112,7 +112,7 @@
           "chips": [
             {
               "label": "No, just take messages",
-              "text": "no on-call number"
+              "text": "no number to ring"
             }
           ],
           "why": "Without one, the receptionist takes a message and you get an alert."
