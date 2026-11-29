@@ -110,3 +110,22 @@ Deno.test("meeting type: never asked of a trade (it always visits; real estate l
   assert(/^Saved\. Where do you work\?/.test(lastText(r)) && !options(r).length, "the plumber's next question is the area: " + lastText(r));
   eq(t.cfg().booking.location_mode, undefined, "nothing written");
 });
+
+// Owner decision 2026-11-29 (c): a business that already finished its services step is not made to choose a meeting type.
+// The question belongs to the services step; once that step is done the chat moves on, the form field stays optional
+// (portal-b.js sends location_mode only when the owner changed it), and go-live never waits for it.
+Deno.test("meeting type: optional for an existing account (services step already done: not asked, nothing forced)", async () => {
+  const t = world({ niche: "general" });
+  Object.assign(t.cfg().business, { name: "Luna Hair Studio", trade: "hair salon" });
+  t.cfg().booking.job_types = ["Haircut"];
+  const faq = t.item("faq");
+  faq.status = "done";
+  faq.data = { ...faq.data, services: ["Haircut"] };
+  const model = baseScripted([]);
+  const r = await send(t, model, { type: "resume" });
+  assert(r.body.progress.topic !== "meeting" && r.body.progress.topic !== "services", "the chat is past the services step: " + r.body.progress.topic);
+  const said = r.body.messages.filter((m: any) => m.role === "assistant").map((m: any) => m.text).join(" ");
+  assert(!/Where do your appointments happen/.test(said), said);
+  eq(options(r).filter((o: string) => o.startsWith("meeting:")), [], "no meeting choices are shown");
+  eq(model.requests.length, 0, "no model call");
+});
