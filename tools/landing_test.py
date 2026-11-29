@@ -291,7 +291,7 @@ check('apple off: the tool table has no Apple row and counts one tool less',
       'Google Calendar, Zapier included · 9 tools listed' in a_off['home-services/index.html'] and 'Google Calendar, Apple Calendar (iCloud), Zapier included · 10 tools listed' in a_on['home-services/index.html'])
 check('apple off: Calendly is not brought back', not any('Calendly' in v for v in list(_html(a_off).values()) + list(l_off.values())))
 check('apple: every OFF_COPY sentence part is really used by the on state',
-      all(any(a in v for v in list(a_on.values()) + [json.dumps(ctx.pb, ensure_ascii=False)]) for a, _ in apple_flag.OFF_COPY))
+      all(any(a in v for v in list(a_on.values()) + [json.dumps(bl.load(os.path.join(bl.ROOT, 'config', 'pricebook.json')), ensure_ascii=False)]) for a, _ in apple_flag.OFF_COPY))
 check('apple on: Privacy Policy has section 4.2 and the Apple provider row; off: neither, and the rest is the same text',
       '4.2 Apple Calendar (iCloud)' in l_on['legal/privacy/index.html'] and 'Apple Calendar on iCloud (only when you connect it)' in l_on['legal/privacy/index.html']
       and '4.2' not in l_off['legal/privacy/index.html'] and apple_flag.FRAG_RX.sub('', l_on['legal/privacy/index.html']) == apple_flag.FRAG_RX.sub('', l_off['legal/privacy/index.html']))

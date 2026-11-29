@@ -3,7 +3,8 @@
 
 On: customers are offered Google Calendar and Apple Calendar (iCloud) everywhere. Off: Apple is hidden from everything a
 customer can read or reach, with this one config change plus the usual regenerate-and-publish
-(`python3 tools/sync_config.py`, `python3 tools/build_landing.py`, `make assets`, deploy the Edge Functions and the runtime):
+(`python3 tools/sync_config.py`, `python3 tools/build_landing.py`, `deno run -A --node-modules-dir=none tools/build_quote_fixtures.ts`,
+`make assets`, then publish the site and deploy the Edge Functions and the runtime):
 
   * landing pages and legal pages (tools/build_landing.py): the copy below, the tool table row, the legal fragments
     (config/legal_apple_calendar.json holds the on and off text of every Apple passage of the legal pages);

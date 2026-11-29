@@ -142,7 +142,7 @@
     "enabled": false
   },
   "apple_calendar": {
-    "$comment": "Apple Calendar (iCloud) kill switch. enabled=true (shipped since 2026-11-29): customers can connect Google Calendar or Apple Calendar. false hides Apple everywhere a customer can read or reach: the portal's calendar step, the setup assistant, the landing and legal copy, the published price book, and the servers refuse (calendar-apple Edge Function, the runtime's /calendar/apple routes; a tenant already connected falls back to taking messages). One change here, then: python3 tools/sync_config.py, python3 tools/build_landing.py, make assets, publish the site, deploy the Edge Functions and the runtime. Details: tools/apple_flag.py.",
+    "$comment": "Apple Calendar (iCloud) kill switch. enabled=true (shipped since 2026-11-29): customers can connect Google Calendar or Apple Calendar. false hides Apple everywhere a customer can read or reach: the portal's calendar step, the setup assistant, the landing and legal copy, the published price book, and the servers refuse (calendar-apple Edge Function, the runtime's /calendar/apple routes; a tenant already connected falls back to taking messages). One change here, then: python3 tools/sync_config.py, python3 tools/build_landing.py, deno run -A --node-modules-dir=none tools/build_quote_fixtures.ts, make assets, publish the site, deploy the Edge Functions and the runtime. Details: tools/apple_flag.py.",
     "enabled": true
   },
   "setup_agent": {
