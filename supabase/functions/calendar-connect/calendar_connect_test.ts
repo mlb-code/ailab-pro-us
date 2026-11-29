@@ -54,6 +54,12 @@ Deno.test("calendar-connect: no / bad session -> 401", async () => {
 Deno.test("calendar-connect: input validation", async () => {
   eq((await call({ tenant_id: "x", provider: "google" })).body.error, "bad_tenant_id");
   eq((await call({ tenant_id: T, provider: "outlook" })).body.error, "unknown_provider");
+  // retired 2026-11-29: no ticket is ever asked for Calendly; Apple is not an OAuth provider (calendar-apple)
+  for (const provider of ["calendly", "apple"]) {
+    const r = await call({ tenant_id: T, provider });
+    eq(r.body.error, "unknown_provider"); assert(!r.calls.some((c) => c.url.includes("/oauth/")));
+  }
+  eq((await call({ tenant_id: T, provider: "google" }, { url: "https://rt.example/oauth/calendly/start?ticket=abc" })).status, 502);
 });
 Deno.test("calendar-connect: runtime not configured / down / bad answer", async () => {
   const a = await call({ tenant_id: T, provider: "google" }, { runtime: 503 });
@@ -61,7 +67,7 @@ Deno.test("calendar-connect: runtime not configured / down / bad answer", async 
   eq((await call({ tenant_id: T, provider: "google" }, { runtime: "down" })).status, 503);
   eq((await call({ tenant_id: T, provider: "google" }, { url: "https://evil.example/x" })).status, 502);
   const ff = fakeFetch();
-  const res = await makeHandler({ env: () => ({ ...env, runtimeToken: "" }), fetch: ff.fn })(req({ tenant_id: T, provider: "calendly" }));
+  const res = await makeHandler({ env: () => ({ ...env, runtimeToken: "" }), fetch: ff.fn })(req({ tenant_id: T, provider: "google" }));
   eq(res.status, 503); assert(!ff.calls.some((c) => c.url.includes("/oauth/")));
 });
 Deno.test("calendar-connect: GET refused", async () => {
