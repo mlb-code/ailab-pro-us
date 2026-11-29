@@ -131,8 +131,12 @@ Deno.test("converters: the forms' completeness rules, with the reason", () => {
   eq(reason("hours", { days: days({}) }), "Hours: at least one open day.");
   eq(reason("alerts", { emails: [], mobiles: [], daily_summary: null }), "Alerts: at least one email or mobile number.");
   eq(reason("alerts", { emails: [], mobiles: ["+44 7700 900123"], daily_summary: null }).startsWith("invalid_setting:notify.sms[0]"), true);
-  eq(reason("calendar", { choice: "google", calendly_link: null }).startsWith("Google Calendar is connected with the Connect button"), true);
-  eq(reason("calendar", { choice: "calendly", calendly_link: "http://calendly.com/x" }).startsWith("invalid_setting:booking.booking_link"), true);
+  // a calendar is never saved from a card: Google = the OAuth button, Apple = the form; Calendly is retired
+  for (const choice of ["google", "apple", "calendly", "outlook"]) {
+    eq(reason("calendar", { choice }).startsWith("Google Calendar and Apple Calendar are connected with show_action connect_calendar"), true, choice);
+  }
+  eq(topicToData("calendar", { choice: "apple", app_password: "abcd-efgh-ijkl-mnop", apple_id: "a@icloud.com" }, s).ok, false, "no card can carry a sign-in");
+  eq((topicToData("calendar", { choice: "messages_only" }, s) as any).patch, { booking_mode: "messages_only", provider: null });
   eq(reason("tools", { zapier_webhook_url: "http://hooks.zapier.com" }).startsWith("invalid_setting:zapier.webhook_url"), true);
   eq(reason("prices", { mention: true, items: [{ name: "Fee: $5 extra", price_usd: 5, note: "" }] }).includes("cannot be saved as a price line"), true);
   eq(reason("area", { text: "!!!" }), "No city, county, neighborhood or 5-digit ZIP code found in the area.");
@@ -168,8 +172,6 @@ Deno.test("provenance: numbers, times, phones, emails and links must come from t
   eq(provenance("business_phone", { number: "+17135550100" }, said("yes"), s), [], "the sign-up number is known");
   eq(provenance("alerts", { emails: ["maria@lopezplumbing.com"], mobiles: [], daily_summary: "19:00" }, said("just email"), s), [], "sign-up email + default summary");
   eq(provenance("alerts", { emails: ["boss@other.com"], mobiles: [], daily_summary: null }, said("just email"), s), ["email boss@other.com was not given by the customer"]);
-  eq(provenance("calendar", { choice: "calendly", calendly_link: "https://calendly.com/lopez/visit" }, said("https://calendly.com/lopez/visit"), s), []);
-  eq(provenance("calendar", { choice: "calendly", calendly_link: "https://calendly.com/other/visit" }, said("calendly.com/lopez/visit"), s).length, 1);
   eq(provenance("tools", { zapier_webhook_url: "https://hooks.zapier.com/hooks/catch/1/abc/" }, said("here: https://hooks.zapier.com/hooks/catch/1/abc/"), s), []);
 });
 Deno.test("redaction: Luhn card numbers, SSNs, passwords; phone numbers and prices stay", () => {
@@ -179,10 +181,19 @@ Deno.test("redaction: Luhn card numbers, SSNs, passwords; phone numbers and pric
   eq(redact("1234 5678 9012 3456").redacted, false, "not a valid card number (Luhn)");
   eq(redact("ssn 123-45-6789").text, "ssn [removed]");
   eq(redact("my password is hunter2 and pin: 1234").text, "my [removed] and [removed]");
+  // an Apple app-specific password (abcd-efgh-ijkl-mnop), in any letter case, anywhere in the text
+  eq(redact("here: abcd-efgh-ijkl-mnop thanks"), { text: "here: [password removed] thanks", redacted: true, app_password: true });
+  eq(redact("ABCD-EFGH-IJKL-MNOP").text, "[password removed]");
+  eq(redact("password: abcd-efgh-ijkl-mnop").text.includes("abcd"), false);
+  eq(redact("x abcd-efgh-ijkl-mnop, and wxyz-abcd-efgh-ijkl.").text, "x [password removed], and [password removed].");
+  for (const plain of ["drop-off and pick-up", "abcd-efgh-ijkl", "abcd-efgh-ijkl-mnop-qrst", "ab12-efgh-ijkl-mnop", "mon-fri 8-5", "abcd efgh ijkl mnop", "state-of-the-art"]) {
+    eq(redact(plain), { text: plain, redacted: false, app_password: false }, plain);
+  }
 });
 Deno.test("settingsErr: the forms' wording", () => {
   eq(settingsErr("invalid_setting:faq[2].a"), "FAQ #3 answer (max 600 characters) wasn’t accepted. Please check it and save again.");
-  eq(settingsErr("invalid_setting:booking.booking_link"), "That Calendly link wasn’t accepted (https://calendly.com/your-name/event).");
+  eq(settingsErr("invalid_setting:booking.booking_link"), "That booking link wasn’t accepted.");
+  eq(settingsErr("invalid_setting:booking.provider"), "Choose Google Calendar or Apple Calendar.");
   eq(settingsErr("calendar_not_connected"), "Connect your calendar account first, or choose “No calendar: take messages only”.");
   eq(settingsErr("not_your_item"), "You can only change your own settings.");
 });

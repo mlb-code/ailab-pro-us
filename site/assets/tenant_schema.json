@@ -21,10 +21,11 @@
       "additionalProperties": false,
       "properties": {
         "provider": {
-          "default": "calendly",
-          "description": "Calendly is the default integration (TASKS Addendum 2); Google second",
+          "default": "google",
+          "description": "google = Google Calendar (OAuth); apple = Apple iCloud Calendar (CalDAV); calendly = retired, kept for stored configs",
           "enum": [
             "google",
+            "apple",
             "calendly",
             "fake"
           ],

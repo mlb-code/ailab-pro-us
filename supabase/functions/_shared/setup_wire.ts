@@ -44,7 +44,7 @@ export const JSON_WIRE_SCHEMA: Schema = closed({ reply: S, ops: { type: "array",
 const CARRIERS_LINE = `carrier keys: ${CARRIER_KEYS.join(", ")}.`;
 const OP_FIELDS = (dataField: string) => `Each op is one flat object with all of these fields: op, topic, proposal_id, text, value, ${dataField} (null when not used).
 - note: topic + text (the facts, in the customer's words). confirm: proposal_id. switch_topic and skip: topic.
-- set_carrier: value = the carrier key. show_action: value = connect_calendar | forwarding_instructions | test_call | open_form, and text = google or calendly for connect_calendar. request_help: text = the customer's message.
+- set_carrier: value = the carrier key. show_action: value = connect_calendar | forwarding_instructions | test_call | open_form, and text = google or apple for connect_calendar. request_help: text = the customer's message.
 ${CARRIERS_LINE}`;
 export const FORMAT_TEXT: Record<"compact" | "json", string> = {
   compact: `FORMAT
@@ -52,13 +52,13 @@ ${OP_FIELDS("data")}
 - propose: topic + data. data always has every field below; fill the ones for the topic and leave the others empty ("" or [] or false).
 
 DATA FIELDS BY TOPIC
-services: list = the jobs the receptionist books (real estate: the meeting types). area: text = cities, counties, neighborhoods or ZIP codes. prices: mention (false = no prices may be said) and prices = [{name, price_usd (a number), note}]. faq: faq = [{q, a}], numbered as given. hours: hours = exactly 7 strings, Monday to Sunday, like "mon 07:00-18:00" or "sun closed" (24-hour HH:MM). after_hours: choice = book_next_day | message_only | emergency_dial. alerts: emails, mobiles (as typed), time = the daily summary as HH:MM, or "" for none. on_call: number, or "" for none. emergency: list = the words. re_leads: list from buyers, sellers, renters, investors. re_screening: list from timeline, preapproval, budget, areas, property. calendar: choice = google | calendly | messages_only, link = the Calendly booking link. tools: link = the Zapier webhook URL. business_phone: number.`,
+services: list = the jobs the receptionist books (real estate: the meeting types). area: text = cities, counties, neighborhoods or ZIP codes. prices: mention (false = no prices may be said) and prices = [{name, price_usd (a number), note}]. faq: faq = [{q, a}], numbered as given. hours: hours = exactly 7 strings, Monday to Sunday, like "mon 07:00-18:00" or "sun closed" (24-hour HH:MM). after_hours: choice = book_next_day | message_only | emergency_dial. alerts: emails, mobiles (as typed), time = the daily summary as HH:MM, or "" for none. on_call: number, or "" for none. emergency: list = the words. re_leads: list from buyers, sellers, renters, investors. re_screening: list from timeline, preapproval, budget, areas, property. calendar: choice = messages_only (Google Calendar and Apple Calendar are never proposed: use show_action connect_calendar with text = google or apple). tools: link = the Zapier webhook URL. business_phone: number.`,
   json: `FORMAT
 ${OP_FIELDS("data_json")}
 - propose: topic + data_json = the topic data as one JSON object written as a string, for example "{\\"items\\": [\\"Drain cleaning\\"]}".
 
 TOPIC DATA (the JSON object inside data_json)
-services: {"items": ["..."]} (the jobs; real estate: the meeting types). area: {"text": "cities, counties, neighborhoods or ZIP codes"}. prices: {"mention": false, "items": []} if no prices may be said, else {"mention": true, "items": [{"name": "...", "price_usd": 89, "note": ""}]}. faq: {"items": [{"q": "...", "a": "..."}]}, numbered as given. hours: {"days": {"mon": {"closed": false, "open": "07:00", "close": "18:00"}, ...}} with all 7 days mon..sun; a closed day is {"closed": true, "open": "", "close": ""}; 24-hour HH:MM. after_hours: {"mode": "book_next_day" | "message_only" | "emergency_dial"}. alerts: {"emails": [], "mobiles": [] (as typed), "daily_summary": "19:00" or null}. on_call: {"number": "..." or null}. emergency: {"keywords": []}. re_leads: {"types": [] from buyers, sellers, renters, investors}. re_screening: {"ask": [] from timeline, preapproval, budget, areas, property}. calendar: {"choice": "google" | "calendly" | "messages_only", "calendly_link": "..." or null}. tools: {"zapier_webhook_url": "..."}. business_phone: {"number": "..."}.`,
+services: {"items": ["..."]} (the jobs; real estate: the meeting types). area: {"text": "cities, counties, neighborhoods or ZIP codes"}. prices: {"mention": false, "items": []} if no prices may be said, else {"mention": true, "items": [{"name": "...", "price_usd": 89, "note": ""}]}. faq: {"items": [{"q": "...", "a": "..."}]}, numbered as given. hours: {"days": {"mon": {"closed": false, "open": "07:00", "close": "18:00"}, ...}} with all 7 days mon..sun; a closed day is {"closed": true, "open": "", "close": ""}; 24-hour HH:MM. after_hours: {"mode": "book_next_day" | "message_only" | "emergency_dial"}. alerts: {"emails": [], "mobiles": [] (as typed), "daily_summary": "19:00" or null}. on_call: {"number": "..." or null}. emergency: {"keywords": []}. re_leads: {"types": [] from buyers, sellers, renters, investors}. re_screening: {"ask": [] from timeline, preapproval, budget, areas, property}. calendar: {"choice": "messages_only"} (Google Calendar and Apple Calendar are never proposed: use show_action connect_calendar with provider google or apple). tools: {"zapier_webhook_url": "..."}. business_phone: {"number": "..."}.`,
 };
 
 // ------------------------------------------------------------------ wire -> internal
@@ -96,7 +96,7 @@ function compactToTopic(topic: string, d: any): any {
       case "alerts": return { emails: d.emails, mobiles: d.mobiles, daily_summary: orNull(d.time) };
       case "on_call": return { number: orNull(d.number) };
       case "emergency": return { keywords: d.list };
-      case "calendar": return { choice: d.choice, calendly_link: orNull(d.link) };
+      case "calendar": return { choice: d.choice };
       case "tools": return { zapier_webhook_url: d.link };
       case "business_phone": return { number: d.number };
       default: return {};
@@ -145,7 +145,7 @@ function topicToCompact(topic: string, td: any): any {
   if (!isObj(td)) return td;
   const known: Record<string, string[]> = { services: ["items"], area: ["text"], prices: ["mention", "items"], re_leads: ["types"], re_screening: ["ask"],
     faq: ["items"], hours: ["days"], after_hours: ["mode"], alerts: ["emails", "mobiles", "daily_summary"], on_call: ["number"], emergency: ["keywords"],
-    calendar: ["choice", "calendly_link"], tools: ["zapier_webhook_url"], business_phone: ["number"] };
+    calendar: ["choice"], tools: ["zapier_webhook_url"], business_phone: ["number"] };
   switch (topic) {
     case "services": d.list = td.items; break;
     case "area": d.text = td.text; break;
@@ -158,7 +158,7 @@ function topicToCompact(topic: string, td: any): any {
     case "alerts": d.emails = td.emails; d.mobiles = td.mobiles; d.time = td.daily_summary ?? ""; break;
     case "on_call": d.number = td.number ?? ""; break;
     case "emergency": d.list = td.keywords; break;
-    case "calendar": d.choice = td.choice; d.link = td.calendly_link ?? ""; break;
+    case "calendar": d.choice = td.choice; break;
     case "tools": d.link = td.zapier_webhook_url; break;
     case "business_phone": d.number = td.number; break;
   }

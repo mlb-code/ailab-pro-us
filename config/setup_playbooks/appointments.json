@@ -78,7 +78,7 @@
         "mode": "ask",
         "ask": "Now your calendar, so the receptionist can book appointments. Which do you use?",
         "recommend": "calendar:google",
-        "why": "Today it books into Google Calendar or Calendly. If you use a booking app made for your trade, choose messages only for now and it will take the request for you to confirm."
+        "why": "Today it books into Google Calendar or Apple Calendar (iCloud). If you use a booking app made for your trade, choose messages only for now and it will take the request for you to confirm."
       }
     },
     "guardrails": [
@@ -141,7 +141,7 @@
         "layer": "setup",
         "status": "setup_assistant",
         "rule": "Tell the owner the receptionist books one shared calendar. It cannot pick a staff member, a chair or a bay, and it does not see a separate booking app.",
-        "owner_flag": "The receptionist books into one Google Calendar or Calendly link. If you run your schedule in another booking app, or per staff member, pick \"messages only\" so nothing is double-booked."
+        "owner_flag": "The receptionist books into one calendar: Google Calendar or Apple Calendar (iCloud). If you run your schedule in another booking app, or per staff member, pick \"messages only\" so nothing is double-booked."
       },
       {
         "id": "no_walk_in_promise",

@@ -13,7 +13,7 @@
         TenantSchema.messageEn(err) -> readable text (Hebrew wording for the admin lives in admin-tenants.js) */
 (function () {
   // content-hash versions, filled in by tools/asset_version.py (no stale copy after a deploy)
-  const AV = /*asset-v*/{"/assets/tenant_schema.json":"cd605174c3"}/*/asset-v*/;
+  const AV = /*asset-v*/{"/assets/tenant_schema.json":"9a931a30e3"}/*/asset-v*/;
   let SCHEMA = null, loading = null;
   function load() {
     if (SCHEMA) return Promise.resolve(SCHEMA);

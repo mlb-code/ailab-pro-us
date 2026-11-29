@@ -332,7 +332,7 @@ async function askNext(c: Ctx, lead = ""): Promise<void> {
       break;
     case "calendar":
       say(ask);
-      choices(c, "calendar", choiceOptions(c, "calendar", [["google", "Google Calendar"], ["calendly", "Calendly (paid plan)"], ["messages_only", "No calendar: take messages only"]]));
+      choices(c, "calendar", choiceOptions(c, "calendar", [["google", "Google Calendar"], ["apple", "Apple Calendar (iCloud)"], ["messages_only", "No calendar: take messages only"]]));
       break;
     case "tools":
       say(ask);
@@ -427,7 +427,10 @@ async function writeAccount(c: Ctx): Promise<boolean> {
   }
   return ok;
 }
-function connectCalendar(c: Ctx, provider: "google" | "calendly") {
+/** Google: the OAuth button. Apple: the button that opens the Apple Calendar form (Apple Account e-mail + app-specific
+ *  password). The form posts to the calendar-apple Edge Function; what is typed there never passes through this chat,
+ *  so it is never stored in the conversation and never sent to the model. */
+function connectCalendar(c: Ctx, provider: "google" | "apple") {
   if (!c.snap.tenant) { c.text.push("The connect button turns on once your receptionist is set up; we'll email you."); return; }
   c.blocks.push({ type: "action", action: "connect_calendar", provider, tenant_id: c.snap.tenant.id });
 }
@@ -488,11 +491,6 @@ async function confirmFlow(c: Ctx, proposalId: string, typed: boolean): Promise<
   if (c.state.revisit === topic) c.state.revisit = null;
   (c.state.attempts ??= {})[topic] = 0;
   await reload(c);
-  if (topic === "calendar" && p.data.provider === "calendly") {
-    c.text.push("Saved. Last calendar step: connect your Calendly account so the receptionist can book.");
-    connectCalendar(c, "calendly");
-    return true;
-  }
   if (topic === "on_call" && await afterOnCall(c, "Saved.")) return true;
   await askNext(c, "Saved.");
   return true;
@@ -527,7 +525,7 @@ async function choose(c: Ctx, choiceId: string) {
   }
   if (group === "calendar") {
     if (value === "google") { c.text.push("You'll sign in with Google and allow calendar events only. We never see your password."); return connectCalendar(c, "google"); }
-    if (value === "calendly") { c.state.calendar_choice = "calendly"; c.text.push("What's your Calendly booking link? It looks like https://calendly.com/your-name/visit"); return; }
+    if (value === "apple") { c.text.push(APPLE_FORM_TEXT); return connectCalendar(c, "apple"); }
     if (value === "messages_only" && await direct("calendar", { booking_mode: "messages_only", provider: null }, "done")) {
       return askNext(c, "Saved: no calendar, the receptionist takes messages. You can connect one later.");
     }
@@ -557,7 +555,7 @@ async function event(c: Ctx, ev: string) {
   await reload(c);
   if (ev === "calendar_returned") {
     const it = itemOf(c.snap, "calendar");
-    if (it?.status === "done") return askNext(c, `${it.data.provider === "calendly" ? "Calendly account" : "Google Calendar"} connected.`);
+    if (it?.status === "done") return askNext(c, `${it.data.provider === "apple" ? "Apple Calendar" : "Google Calendar"} connected.`);
     c.text.push("The calendar didn't connect. You can try again, or choose another option.");
     return askNext(c);
   }
@@ -823,7 +821,10 @@ async function message(c: Ctx, text: string, raw: string): Promise<"ok" | SetupM
         await setCarrier(c, op.carrier); handled = true;
         break;
       case "show_action":
-        if (op.action === "connect_calendar" && topic === "calendar" && (op.provider === "google" || op.provider === "calendly")) connectCalendar(c, op.provider);
+        if (op.action === "connect_calendar" && topic === "calendar" && (op.provider === "google" || op.provider === "apple")) {
+          if (op.provider === "apple") c.text.push(APPLE_FORM_TEXT);
+          connectCalendar(c, op.provider);
+        }
         else if (op.action === "forwarding_instructions" && ["carrier", "test_call"].includes(String(topic))) forwardingBlock(c);
         else if (op.action === "test_call" && topic === "test_call") testBlock(c);
         else if (op.action === "open_form" && topic) c.blocks.push({ type: "open_form", item_key: TOPIC_ITEM[topic], label: "Edit this in the form" });
@@ -897,10 +898,15 @@ function boundState(st: any) {
 
 // ------------------------------------------------------------------ entry
 const DISCLOSURE = "Your answers are processed by our AI provider (Anthropic) to set up your account. Please don't share passwords or card numbers.";
+/** Apple Calendar is connected with a form, never in the chat (chat text is sent to the AI provider). */
+const APPLE_FORM_TEXT = "Apple Calendar connects with a short form, not in this chat. It needs your Apple Account email and an app-specific password, which you create at account.apple.com. Please don't type that password here.";
+const APP_PASSWORD_MARK = "[password removed]";   // what redact() leaves in place of an app-specific password
+/** Said when a message held something shaped like an app-specific password. Server text; the model is not called. */
+const APP_PASSWORD_TEXT = "That looks like an app-specific password. I removed it from this chat: it was not saved and not sent to our AI provider. Because it was typed here, please delete it: at account.apple.com go to Sign-In and Security, then App-Specific Passwords, and remove it. Then create a new one and enter it only in the Apple Calendar form.";
 /** The input this request stores (text shown in the transcript) and whether it may call the model. */
-function inputOf(inp: Input, open: OpenResult): { role: "user" | "note" | "none"; text: string; redacted: boolean } {
+function inputOf(inp: Input, open: OpenResult): { role: "user" | "note" | "none"; text: string; redacted: boolean; appPassword?: boolean } {
   if (inp.type === "resume") return { role: "none", text: "", redacted: false };
-  if (inp.type === "message") { const r = redact(inp.text); return { role: "user", text: r.text, redacted: r.redacted }; }
+  if (inp.type === "message") { const r = redact(inp.text); return { role: "user", text: r.text, redacted: r.redacted, appPassword: r.app_password }; }
   if (inp.type === "confirm") return { role: "user", text: "Looks right", redacted: false };
   if (inp.type === "change") return { role: "user", text: "Change something", redacted: false };
   if (inp.type === "choose") {
@@ -933,8 +939,9 @@ export async function runTurn(deps: EngineDeps, req: TurnRequest): Promise<Engin
     catchUp = catchUpOf(open, s, state0);
     if (!catchUp) return respond(open, s, state0, present(open.messages, statuses));
   }
-  const { role, text: inText, redacted } = inputOf(inp, open);
-  const needsModel = inp.type === "message";
+  const { role, text: inText, redacted, appPassword } = inputOf(inp, open);
+  // a message that held an app-specific password is answered by the server alone: nothing of it goes to the model
+  const needsModel = inp.type === "message" && !appPassword;
   if (needsModel && !deps.model) return unavailable("disabled");   // no API key configured
 
   const b: BeginResult = await deps.store.begin({ conversation_id: open.conversation.id, user_id: req.userId,
@@ -1010,7 +1017,11 @@ export async function runTurn(deps: EngineDeps, req: TurnRequest): Promise<Engin
       else c.text.push("That card is no longer open. Tell me what you'd like to change.");
     } else if (inp.type === "choose") await choose(c, inp.choice_id);
     else if (inp.type === "event") await event(c, inp.event);
-    else {
+    else if (appPassword || (b.retry && text.includes(APP_PASSWORD_MARK))) {
+      c.text.push(APP_PASSWORD_TEXT);
+      if (c.snap.tenant && !c.state.excluded) connectCalendar(c, "apple");
+      log(c, "setup_app_password_removed", {});
+    } else {
       const r = await message(c, text, b.retry ? text : inp.text);
       if (r instanceof SetupModelError) {
         await finish();   // the customer's message stays, unanswered; usage is kept; the lock is released
