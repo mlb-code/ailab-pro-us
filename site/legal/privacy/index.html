@@ -40,7 +40,7 @@
 <li>Quote and contract data: accepted Quote, the name you typed to accept, date, IP address, browser type, and the document version you agreed to.</li>
 <li>Sign-up agreement (monthly plans): the exact wording you agreed to, its version, the time, your browser type, the plan and the business phone you gave. We do not record your IP address at sign-up.</li>
 <li>Billing data: invoices and payment status. Card or account details are handled by the payment provider (for monthly plans, Paddle.com, our reseller and the merchant of record; for quoted work, for example PayPal, Payoneer or Upwork); we do not see full card numbers.</li>
-<li>Connection data: access tokens for tools you connect (for example Google Calendar or Calendly). We store them encrypted.</li>
+<li>Connection data: access tokens for tools you connect (for example Google Calendar) and, if you connect Apple Calendar, your Apple Account email and the app-specific password you created for us (section 4.2). We store them encrypted.</li>
 <li>Support data: requests and messages you send us.</li>
 </ul>
 <h3>3.2 From callers (on behalf of the business)</h3>
@@ -83,6 +83,15 @@
 <li><strong>How to disconnect:</strong> remove our access at any time at <a href="https://myaccount.google.com/permissions" rel="noopener">myaccount.google.com/permissions</a>. From that moment the stored tokens no longer work and the receptionist stops booking into your calendar (it takes messages instead). We delete the tokens when you ask us, and in any case when your account data is deleted (section 7).</li>
 </ul>
 <p><span data-cfg="brand:name">AI Lab Pro</span>'s use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noopener">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+<h3 id="apple-calendar-data">4.2 Apple Calendar (iCloud)</h3>
+<p>Apple does not offer a limited sign-in for calendars. If you connect Apple Calendar in the client portal, you give us your Apple Account email and an app-specific password that you create in your Apple Account. Apple does not limit an app-specific password to the calendar, so the limit is ours: we use it only for the AI receptionist you asked us to run, and only with Apple's calendar service.</p>
+<ul>
+<li><strong>What we read:</strong> the names of your calendars and, from the calendar you chose, only what is needed to know when you are busy: start and end times, repeat rules, and whether an event is canceled or marked free. We ask Apple only for these fields. If Apple's service returns more of an event than we asked for, we discard the rest at once: it is not stored, not logged and not sent to the AI.</li>
+<li><strong>What we write:</strong> one event for each appointment the receptionist books for you, with the details your caller gave. We change or delete only events our system created.</li>
+<li><strong>What we store:</strong> your Apple Account email and the app-specific password, encrypted, and our own booking records (section 7). The password is not shown again after you save it, and it is never typed into the setup assistant chat or sent to the AI. We do not store copies of your other events. We never ask for your regular Apple Account password.</li>
+<li><strong>What we never do:</strong> we do not use the app-specific password for mail, contacts, files, photos or anything else in your Apple Account, and we do not sell this information or use it for advertising or to train AI models.</li>
+<li><strong>How to disconnect:</strong> press Disconnect in the calendar step of your client portal. We delete the stored email and password right away, and the receptionist takes messages instead of booking. You can also remove the app-specific password at any time at <a href="https://account.apple.com/" rel="noopener">account.apple.com</a>; from that moment it no longer works. In any case we delete it when your account data is deleted (section 7).</li>
+</ul>
 
 <p>We do <strong>not</strong> sell personal information. We do <strong>not</strong> share personal information for cross-context behavioral (targeted) advertising. We do not use callers' information for our own marketing.</p>
 <p class="box"><strong>Mobile numbers and SMS consent.</strong> No mobile information will be shared with third parties or affiliates for marketing or promotional purposes. Text messaging originator opt-in data and consent will not be shared with any third parties, except service providers that help us deliver the messages (such as our SMS carrier).</p>
@@ -101,7 +110,7 @@
 <tr><td>Railway</td><td>Runs the AI receptionist server</td><td>United States</td></tr>
 <tr><td>Resend</td><td>Transactional email (quotes, alerts, sign-in codes)</td><td>United States</td></tr>
 <tr><td>Google</td><td>Sign-in with Google, Google Calendar (when you connect it), business email, and the web fonts on our website (Google Fonts)</td><td>United States / global</td></tr>
-<tr><td>Calendly</td><td>Booking (only when you connect it)</td><td>United States</td></tr>
+<tr><td>Apple</td><td>Apple Calendar on iCloud (only when you connect it): reading your busy times and adding the bookings</td><td>United States / global</td></tr>
 <tr><td>Zapier</td><td>Connecting to your CRM or other tools (only when you ask for it)</td><td>United States</td></tr>
 <tr><td>HubSpot, Jobber, Follow Up Boss</td><td>Your CRM or job app: we send new leads and bookings to it directly (only when you ask us to connect it)</td><td>Per provider</td></tr>
 <tr><td>jsDelivr</td><td>Delivers a code library used by the sign-in and client portal pages</td><td>Global</td></tr>

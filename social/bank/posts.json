@@ -110,7 +110,7 @@
       "id": "fb-10-how-it-works",
       "slot": 10,
       "kind": "how-it-works",
-      "message": "How it works, part 2: booking.\n\nThe AI books only into real openings from your Google Calendar or Calendly, inside your service area and the time windows you set. First it asks for name, callback number, address or ZIP, job type and urgency, so the tech shows up prepared.\n\nIt offers two windows, the caller picks one, and you get a text and an email with the details.\n\nSee a booking end to end: https://ailabpro.co/demo/",
+      "message": "How it works, part 2: booking.\n\nThe AI books only into real openings from your Google Calendar or Apple Calendar (iCloud), inside your service area and the time windows you set. First it asks for name, callback number, address or ZIP, job type and urgency, so the tech shows up prepared.\n\nIt offers two windows, the caller picks one, and you get a text and an email with the details.\n\nSee a booking end to end: https://ailabpro.co/demo/",
       "image": "social/bank/img/slot-10.png",
       "card": {
         "kicker": "How it works · Booking",
@@ -268,7 +268,7 @@
       "id": "fb-22-faq",
       "slot": 22,
       "kind": "faq",
-      "message": "\"Why not the AI assistant built into Jobber or Housecall Pro?\"\n\nFair question. Built-in assistants are a good fit if you only need booking inside that app. Ours answers the phone itself, passes the caller to a person when needed, and a real person keeps it running. It works with Google Calendar, Calendly and most apps through Zapier. Some systems (for example Outlook or ServiceTitan) need a custom quote.\n\nGoogle Calendar or Calendly booking and 1 Zapier link are included. A direct link to Jobber or Housecall Pro is an extra with a fixed price: https://ailabpro.co",
+      "message": "\"Why not the AI assistant built into Jobber or Housecall Pro?\"\n\nFair question. Built-in assistants are a good fit if you only need booking inside that app. Ours answers the phone itself, passes the caller to a person when needed, and a real person keeps it running. It works with Google Calendar, Apple Calendar (iCloud) and most apps through Zapier. Some systems (for example Outlook or ServiceTitan) need a custom quote.\n\nGoogle Calendar or Apple Calendar booking and 1 Zapier link are included. A direct link to Jobber or Housecall Pro is an extra with a fixed price: https://ailabpro.co",
       "image": "social/bank/img/slot-22.png",
       "card": {
         "kicker": "FAQ",
@@ -542,7 +542,7 @@
       "id": "fb-42-product",
       "slot": 42,
       "kind": "product",
-      "message": "What's included in the FirstRing AI Receptionist, in plain words:\n\n• A US phone line we set up. You keep your number.\n• It answers missed calls and texts back callers who hang up.\n• It asks name, number, ZIP, job type and urgency.\n• It books into Google Calendar or Calendly.\n• A text and an email for every lead, plus a daily summary.\n• An online portal with every call and transcript.\n• We register your texting with the phone carriers, a step US business texting requires.\n\n$3,500 setup + $300/mo: https://ailabpro.co",
+      "message": "What's included in the FirstRing AI Receptionist, in plain words:\n\n• A US phone line we set up. You keep your number.\n• It answers missed calls and texts back callers who hang up.\n• It asks name, number, ZIP, job type and urgency.\n• It books into Google Calendar or Apple Calendar (iCloud).\n• A text and an email for every lead, plus a daily summary.\n• An online portal with every call and transcript.\n• We register your texting with the phone carriers, a step US business texting requires.\n\n$3,500 setup + $300/mo: https://ailabpro.co",
       "image": "social/bank/img/slot-42.png",
       "link": "https://ailabpro.co",
       "card": {

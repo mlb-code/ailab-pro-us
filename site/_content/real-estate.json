@@ -439,16 +439,7 @@
   "included": {
     "eyebrow": "What's included",
     "tools_title": "Works with your tools",
-    "tools_status": {
-      "calendly": "Included · needs your own paid Calendly plan"
-    },
-    "tools_extra": [
-      {
-        "label": "Apple iCloud Calendar",
-        "status": "Via Calendly · needs your own paid Calendly plan",
-        "after": "calendly"
-      }
-    ]
+    "tools_status": {}
   },
   "pricing": {
     "eyebrow": "Pricing",
@@ -469,7 +460,7 @@
     },
     {
       "q": "Does it work with Follow Up Boss?",
-      "a": "Yes. Every plan includes a Zapier link (Zapier is an app that connects apps): each new lead and booking can add a contact and a to-do in Follow Up Boss. On the Business plan, we can also set up a direct link to Follow Up Boss for you, on request. Booking into Google Calendar (free) or Calendly (with your own paid Calendly plan) is included too."
+      "a": "Yes. Every plan includes a Zapier link (Zapier is an app that connects apps): each new lead and booking can add a contact and a to-do in Follow Up Boss. On the Business plan, we can also set up a direct link to Follow Up Boss for you, on request. Booking into Google Calendar or Apple Calendar (iCloud) is included too."
     },
     {
       "q": "Can it answer questions about my listings?",
@@ -494,7 +485,7 @@
   },
   "tools": [
     "google_calendar",
-    "calendly",
+    "icloud_calendar",
     "follow_up_boss",
     "kvcore",
     "zapier"
@@ -503,7 +494,7 @@
     "1 new US phone number for your lead assistant, for you or your team. You keep your own number; calls you miss are sent to the new one.",
     "Answers the calls you miss, right away",
     "Lead screening: buying or selling, property or area, timeline, pre-approval, already working with an agent",
-    "Booking showings, listing consults and buyer calls into Google Calendar (free) or Calendly (needs your own paid Calendly plan)",
+    "Booking showings, listing consults and buyer calls into Google Calendar or Apple Calendar (iCloud)",
     "Answers to up to 25 common questions (listings, open houses, your process), your business hours, and a nights-and-weekends mode",
     "An email alert for every new lead, plus a daily summary email",
     "Leads sent to Follow Up Boss or kvCORE through 1 included Zapier link",

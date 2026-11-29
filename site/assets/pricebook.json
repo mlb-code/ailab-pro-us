@@ -193,7 +193,7 @@
         "1 location and 1 new US phone number for your AI receptionist. You keep your own number; calls you miss are sent to the new one.",
         "Answers the calls you miss (automatic text-back to callers who hang up is coming soon, after US carrier registration)",
         "Collects job details: name, callback number, service address/ZIP, job type, urgency, preferred time",
-        "Booking into 1 calendar: Google Calendar or Calendly",
+        "Booking into 1 calendar: Google Calendar or Apple Calendar (iCloud)",
         "Appointment manager: callers can check, move or cancel a visit it booked for them just by calling back, and it recognizes returning callers",
         "Answers to up to 25 common questions, your business hours, a nights-and-weekends mode, and emergency words that alert you right away",
         "An email alert for every lead, plus a daily summary email (text alerts too, once business texting is live)",
@@ -755,6 +755,7 @@
   ],
   "integrations": {
     "google_calendar": "native",
+    "icloud_calendar": "native",
     "outlook_calendar": "custom",
     "calendly": "native",
     "jobber": "addon:ADD-CRM",
@@ -777,20 +778,26 @@
         "*"
       ]
     },
+    "icloud_calendar": {
+      "label": "Apple Calendar (iCloud)",
+      "category": "calendar",
+      "niches": [
+        "*"
+      ]
+    },
     "outlook_calendar": {
       "label": "Outlook / Microsoft 365 Calendar",
       "category": "calendar",
       "niches": [
         "*"
       ],
-      "note": "Not a native booking calendar in v1 (Google Calendar or Calendly only); priced manually."
+      "note": "Not a native booking calendar in v1 (Google Calendar or Apple Calendar only); priced manually."
     },
     "calendly": {
       "label": "Calendly",
       "category": "calendar",
-      "niches": [
-        "*"
-      ]
+      "niches": [],
+      "note": "Retired 2026-11-29: no longer offered or listed anywhere (empty niches). The entry stays so questionnaires answered before that date still read."
     },
     "jobber": {
       "label": "Jobber",

@@ -22,7 +22,7 @@
 - Live in 1 business day after the client finishes the setup checklist (Business: 5 business days).
 - Refunds (final, approved by Meir 2026-11-27): 30-day money-back guarantee on the first paid month (`refund_rules.subscription`); no partial-month refunds after that. Public page: `/legal/refund/`.
 - Spanish (`ADD-ES`), chat (`ADD-CHAT`), dispatch (`ADD-DISPATCH`), a second location (`ADD-LOC`), the CRM link (`ADD-CRM`) and extra minutes (`ADD-USAGE`) are now inside the plans and are no longer sold separately for FirstRing. `BNDL` (receptionist + website) and the `FOUNDING` discount are retired for FirstRing. Feature keys per plan: `plans[].features`, labels in `plan_features`.
-- Payments for the plans go through Paddle.com, our reseller and the merchant of record; it is named on the site, in the legal pages and at sign-up (owner decision 2026-11-27). Calendly booking needs the client's own paid Calendly plan.
+- Payments for the plans go through Paddle.com, our reseller and the merchant of record; it is named on the site, in the legal pages and at sign-up (owner decision 2026-11-27). Calendars: Google Calendar or Apple Calendar (iCloud); Calendly was dropped on 2026-11-29 (owner decision).
 
 All prices USD, fixed-price, excluding any sales tax (none expected; service performed outside the US). Setup is paid 50% deposit / 50% before go-live. Monthly fees start on the go-live date, billed monthly in advance, cancel anytime with 30 days notice.
 
@@ -42,7 +42,7 @@ Status: `available` = can be quoted and bought now. `coming soon` = listed on th
 - 1 location, 1 AI line (a US number we provision; the client keeps their existing number and forwards unanswered calls to it).
 - Voice answering of missed/forwarded calls + automatic SMS text-back to callers who hang up.
 - Collects job details (name, callback number, service address/ZIP, job type, urgency, preferred time).
-- Booking into 1 calendar: Google Calendar or Calendly.
+- Booking into 1 calendar: Google Calendar or Apple Calendar (iCloud).
 - Up to 25 FAQ entries, business hours, after-hours mode, emergency keywords → owner alert.
 - Owner notifications by SMS + email for every lead; daily summary email.
 - Appointment manager (included, no extra fee): callers can check, move or cancel a visit we booked for them by calling back; returning callers are recognized (first name, next visit, last job type). Rescheduling by text (C/R/X replies) switches on only after texting registration.

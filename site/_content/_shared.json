@@ -97,7 +97,7 @@
     },
     "builtin_ai": {
       "q": "Why not the AI assistant built into Jobber or Housecall Pro?",
-      "a": "Built-in assistants are a good fit if you only need booking inside that app. Ours answers the phone itself, passes the caller to a person when needed, and a real person keeps it running. It works with Google Calendar, Calendly (with your own paid Calendly plan) and most apps through Zapier. On the Business plan we can also set up a direct link to HubSpot or Jobber for you, on request. Some systems (for example Outlook or ServiceTitan) need custom work, so ask us first."
+      "a": "Built-in assistants are a good fit if you only need booking inside that app. Ours answers the phone itself, passes the caller to a person when needed, and a real person keeps it running. It works with Google Calendar, Apple Calendar (iCloud) and most apps through Zapier. On the Business plan we can also set up a direct link to HubSpot or Jobber for you, on request. Some systems (for example Outlook or ServiceTitan) need custom work, so ask us first."
     },
     "hear_it": {
       "q": "Can I hear it before I buy?",

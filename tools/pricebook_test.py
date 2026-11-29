@@ -20,7 +20,7 @@ SCHEMA = os.path.join(ROOT, 'config', 'pricebook.schema.json')
 BRAND = os.path.join(ROOT, 'config', 'brand.json')
 
 # SPEC 2.3: the closed tool list (10) + Zapier + Other + niche-only tools. Law firms were removed (Addendum).
-SPEC_TOOLS = ['Google Calendar', 'Outlook / Microsoft 365 Calendar', 'Calendly', 'Jobber', 'Housecall Pro',
+SPEC_TOOLS = ['Google Calendar', 'Apple Calendar (iCloud)', 'Outlook / Microsoft 365 Calendar', 'Jobber', 'Housecall Pro',
               'ServiceTitan', 'GoHighLevel', 'HubSpot', 'QuickBooks', 'Google Business Profile', 'Zapier', 'Other',
               'Follow Up Boss']
 NICHES = {'home_services', 'real_estate'}  # offered niches (the DB enum keeps one retired value for old rows only)
@@ -283,6 +283,9 @@ def main():
     for t in SPEC_TOOLS:
         check(t in labels, f'tool list has {t!r}')
     check(ints.get('servicetitan') == 'custom', 'ServiceTitan maps to custom (needs_manual_price)')
+    # Calendly was retired on 2026-11-29: never listed (no niche), the entry only keeps earlier questionnaires readable
+    check(meta.get('calendly', {}).get('niches') == [] and ints.get('icloud_calendar') == 'native', 'Calendly is listed for no niche; Apple Calendar (iCloud) is a native calendar')
+    check(not re.search(r'calendly', json.dumps([i.get('includes', []) + i.get('excludes', []) for i in pb['items']]), re.I), 'no offer text mentions Calendly')
 
     # 5. law firms removed entirely (Addendum); health-care practices not offered (owner decision 2026-10-12)
     niches = {n['key'] for n in brand['niches']}
