@@ -54,6 +54,10 @@ const CASES: Array<[string, unknown, unknown?]> = [
   ["alerts", { life_safety: "words" }, gen], ["alerts", { life_safety: "present_danger" }], ["alerts", { life_safety: null }, gen],
   ["alerts", { life_safety: "off" }], ["alerts", { life_safety: false }], ["alerts", { life_safety: "" }],
   ["alerts", { handoff_number: "713" }], ["alerts", { urgent_number: "+447700900123" }], ["hours", { niche: "general", trade: "x" }],
+  // the owner's meeting type (20261201100500_us_meeting_type.sql)
+  ["faq", { location_mode: "phone" }, gen], ["faq", { location_mode: "video" }, gen], ["faq", { location_mode: "phone", trade: "coaching", services: ["Intro call"] }, gen],
+  ["faq", { location_mode: "zoom" }, gen], ["faq", { location_mode: null }, gen], ["faq", { location_mode: 3 }], ["faq", { location_mode: "phone", trade: 5 }, gen],
+  ["faq", { location_mode: "customer_site", niche: "general" }, bare], ["faq", { location_mode: "phone" }, re], ["hours", { location_mode: "zoom" }],
 ];
 const norm = (v: unknown): unknown => Array.isArray(v) ? v.map(norm) : v && typeof v === "object"
   ? Object.fromEntries(Object.keys(v as object).sort().map((k) => [k, norm((v as Record<string, unknown>)[k])])) : v;
@@ -68,5 +72,25 @@ for (const [key, data, cfg = base] of CASES) {
   if (sql === js) console.log(`✅ ${key} ${JSON.stringify(data).slice(0, 70)}`);
   else { bad++; console.log(`❌ ${key} ${JSON.stringify(data).slice(0, 70)}\n   sql: ${sql}\n   js:  ${js}`); }
 }
-console.log(bad ? `\n${bad} DIFFER` : `\nONBOARDING PARITY PASSED (${CASES.length} cases)`);
+// the step copies of the account keys an admin's tenant save writes (private.onboarding_account_keys == OnboardingConfig.accountKeys)
+const phoneCfg = { ...gen, booking: { ...gen.booking, location_mode: "phone" }, emergency: { ...gen.emergency, life_safety: "words" } };
+const KEYS: Array<[string, unknown, unknown]> = [
+  ["faq", { trade: "hair salon", niche: "general", location_mode: "business_site", call_rules: ["insurance"], services: ["Haircut"] }, phoneCfg],
+  ["faq", { services: ["Haircut"] }, phoneCfg], ["faq", { location_mode: "remote" }, gen], ["faq", { niche: "general", trade: "x" }, re],
+  ["faq", { trade: "x", call_rules: ["lending"] }, bare], ["faq", { location_mode: "phone" }, { booking: { location_mode: "zoom" } }],
+  ["faq", { trade: "old" }, { business: { trade: "  " + "y".repeat(70) } }], ["alerts", { life_safety: "present_danger", notify: { sms: [] } }, phoneCfg],
+  ["alerts", { life_safety: "words" }, gen], ["alerts", { notify: { sms: [] } }, phoneCfg], ["hours", { trade: "x", life_safety: "words" }, phoneCfg],
+  ["faq", null, phoneCfg],
+];
+for (const [key, data, cfg] of KEYS) {
+  let sql: string, js: string;
+  try {
+    const r = await db.query<{ c: unknown }>("select private.onboarding_account_keys($1, $2::jsonb, $3::jsonb) c", [key, data === null ? null : JSON.stringify(data), JSON.stringify(cfg)]);
+    sql = JSON.stringify(norm(r.rows[0].c));
+  } catch (e) { sql = "ERR " + (e instanceof Error ? e.message : String(e)); }
+  try { js = JSON.stringify(norm(JS.accountKeys(key, data, cfg))); } catch (e) { js = "ERR " + (e as Error).message; }
+  if (sql === js) console.log(`✅ account keys ${key} ${JSON.stringify(data).slice(0, 60)}`);
+  else { bad++; console.log(`❌ account keys ${key} ${JSON.stringify(data).slice(0, 60)}\n   sql: ${sql}\n   js:  ${js}`); }
+}
+console.log(bad ? `\n${bad} DIFFER` : `\nONBOARDING PARITY PASSED (${CASES.length} cases, ${KEYS.length} account-key cases)`);
 Deno.exit(bad ? 1 : 0);

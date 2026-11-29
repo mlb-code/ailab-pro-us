@@ -13,8 +13,10 @@ Fails (exit 1) when:
   * a `create table` / `create index` / `create policy` / `create trigger` is not idempotent
     (missing `if not exists`, or no preceding `drop ... if exists`)
   * a migration after the general account type (20261201100200) replaces `private.onboarding_patch` with a body that does
-    not call `private.onboarding_patch_base` (a full copy of the old body would drop the general-account keys: trade,
-    niche, location_mode, call_rules, life_safety, handoff_number, urgent_number)
+    not call the function the previous `private.onboarding_patch` was renamed to (`private.onboarding_patch_base` first;
+    a later wrapper renames the current one again, e.g. `private.onboarding_patch_before_meeting_type`). A full copy of
+    the old body would drop the general-account keys: trade, niche, location_mode, call_rules, life_safety,
+    handoff_number, urgent_number
 """
 import pathlib
 import re
@@ -33,19 +35,22 @@ def main(path: str) -> int:
     errors: list[str] = []
     all_sql = ""
     wrapped = False
+    inner: list[str] = []   # the names the previous private.onboarding_patch bodies were renamed to, in order
     for f in files:
         raw = f.read_text(encoding="utf-8")
         sql = strip_comments(raw).lower()
         all_sql += sql + "\n"
-        # private.onboarding_patch wraps private.onboarding_patch_base from the general account type on
+        inner += re.findall(r"alter\s+function\s+private\.onboarding_patch\s*\([^)]*\)\s+rename\s+to\s+(\w+)", sql)
+        # private.onboarding_patch wraps private.onboarding_patch_base from the general account type on, and each later
+        # wrapper calls the one before it (the latest rename)
         for m in re.finditer(r"create\s+or\s+replace\s+function\s+private\.onboarding_patch\s*\(", sql):
             body = sql[m.end():]
             end = re.search(r"\$\$\s*;", body[body.find("$$") + 2:]) if "$$" in body else None
             body = body[: body.find("$$") + 2 + end.end()] if end else body
-            if "private.onboarding_patch_base(" in body:
+            if inner and f"private.{inner[-1]}(" in body:
                 wrapped = True
             elif wrapped:
-                errors.append(f"{f.name}: replaces private.onboarding_patch without calling private.onboarding_patch_base "
+                errors.append(f"{f.name}: replaces private.onboarding_patch without calling private.{inner[-1]} "
                               "(the general-account keys would be lost)")
         if re.search(r"create\s+(or\s+replace\s+)?function", sql) and "set check_function_bodies = off" not in sql:
             errors.append(f"{f.name}: defines functions without `set check_function_bodies = off`")

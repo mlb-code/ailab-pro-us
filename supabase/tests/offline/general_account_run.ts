@@ -21,8 +21,13 @@ async function fresh(): Promise<PGlite> {
 async function run(db: PGlite): Promise<string> {
   try { await db.exec(test); return "did not raise"; } catch (e) { return e instanceof Error ? e.message : String(e); }
 }
+// "onboarding_patch" = the wrapper that holds the text (a later wrapper renames the previous one: since
+// 20261201100500_us_meeting_type.sql the general-account keys are in private.onboarding_patch_before_meeting_type)
+const where = (fn: string, from: string) => fn === "onboarding_patch"
+  ? `proname in ('onboarding_patch', 'onboarding_patch_before_meeting_type') and position($q$${from}$q$ in prosrc) > 0`
+  : `proname = '${fn}'`;
 const patch = (fn: string, from: string, to: string) =>
-  `update pg_catalog.pg_proc set prosrc = replace(prosrc, $q$${from}$q$, $q$${to}$q$) where proname = '${fn}' and pronamespace = 'private'::regnamespace;`;
+  `update pg_catalog.pg_proc set prosrc = replace(prosrc, $q$${from}$q$, $q$${to}$q$) where ${where(fn, from)} and pronamespace = 'private'::regnamespace;`;
 
 let failed = 0;
 const check = (ok: boolean, label: string) => { if (!ok) failed++; console.log((ok ? "✅ " : "❌ ") + label); };
@@ -34,11 +39,13 @@ check(left === 0, "test left no rows behind" + (left ? ": " + left : ""));
 
 // applying the two migrations again changes nothing and does not fail (the rename happens once)
 const src = async () => (await db.query<{ proname: string; prosrc: string }>(
-  "select proname, prosrc from pg_catalog.pg_proc where pronamespace = 'private'::regnamespace and proname in ('onboarding_patch', 'onboarding_patch_base', 'default_tenant_config') order by proname")).rows;
+  "select proname, prosrc from pg_catalog.pg_proc where pronamespace = 'private'::regnamespace and proname in ('onboarding_patch', 'onboarding_patch_base', 'onboarding_patch_before_meeting_type', 'default_tenant_config') order by proname")).rows;
 const before = JSON.stringify(await src());
 let again = "";
-try { for (const m of migrations.filter((n) => /_us_general_/.test(n))) await db.exec(offline(read("migrations/" + m))); } catch (e) { again = String(e); }
-check(!again && JSON.stringify(await src()) === before && (await src()).length === 3, "the general migrations are idempotent" + (again ? ": " + again : ""));
+// the migrations from the general account type on, in order, as a real second run would apply them (a later wrapper of
+// onboarding_patch is applied again after the general one)
+try { for (const m of migrations.filter((n) => n >= "20261201100100")) await db.exec(offline(read("migrations/" + m))); } catch (e) { again = String(e); }
+check(!again && JSON.stringify(await src()) === before && (await src()).length === 4, "the general migrations are idempotent" + (again ? ": " + again : ""));
 check((await run(db)).startsWith(PASS), "the test passes again after the second run");
 
 const MUTATIONS: Array<[string, string]> = [

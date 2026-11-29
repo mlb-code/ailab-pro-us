@@ -1281,7 +1281,7 @@
           if (!t) {
             if (!x.db.clients.some(c => c.id === row.client_id)) throw err('not_found');
             t = { id: uuid(), client_id: row.client_id, created_at: now() }; x.db.tenants.push(t);
-          }
+          } else stepCopiesFromAdmin(x.db, t.client_id, cfg);
           Object.assign(t, { slug, status: row.status || t.status || 'sandbox', twilio_number: num, config: clone(cfg), updated_at: now() });
           const c = x.db.clients.find(cc => cc.id === t.client_id) || {};
           x.db.events.push({ id: uuid(), actor: 'admin:' + x.u.id, entity: 'tenant', entity_id: t.id, user_id: c.user_id || null,
@@ -2001,6 +2001,16 @@
     };
   }
 
+  /** public.admin_save_tenant (20261201100500_us_meeting_type.sql): before the admin's config is written, the client's faq / alerts
+      steps get their copies of the kind of business and the 911 mode from it (OnboardingConfig.accountKeys), so the owner's
+      next save of a step does not bring an old value back. */
+  function stepCopiesFromAdmin(db, clientId, cfg) {
+    if (!window.OnboardingConfig || !window.OnboardingConfig.accountKeys) return;
+    db.onboarding_items.filter(o => o.client_id === clientId && (o.key === 'faq' || o.key === 'alerts')).forEach(o => {
+      o.data = window.OnboardingConfig.accountKeys(o.key, o.data || {}, cfg);
+    });
+  }
+
   // ------------------------------------------------------------------ admin (task A7): see mock-admin section below
   window.StartMock = {
     create: C => Object.assign(create(C), adminApi(C), portalBApi(C), billingApi(), p2Api()),
@@ -2028,6 +2038,11 @@
       paddleFirstCharge: (daysAgo) => { const db = load(), u = me(db), c = db.clients.find(x => x.user_id === (u || {}).id && x.billing_mode === 'subscription'), s = c && subOf(db, c.id);
         if (!s) throw new Error('no_subscription'); s.first_paid_at = iso(Date.now() - (daysAgo || 0) * 86400000); s.first_paid_transaction_id = 'txn_mock' + rnd(12); store(db); return clone(s); },
       setUsage: (tid, minutes) => setUsage(tid, minutes),     // FirstRing: this period's voice minutes
+      // the admin's tenant editor on one tenant (adminSaveTenant without signing in as the admin): {section: {key: value}} merged
+      // into the config, the client's step copies following it
+      adminEditTenant: (tid, patch) => { const db = load(), t = db.tenants.find(x => x.id === tid); if (!t) throw new Error('not_found');
+        const cfg = clone(t.config || {}); Object.keys(patch || {}).forEach(s => { cfg[s] = Object.assign({}, cfg[s] || {}, patch[s]); });
+        stepCopiesFromAdmin(db, t.client_id, cfg); t.config = cfg; t.updated_at = now(); store(db); return clone(t); },
       p2Tick: opts => p2Tick(opts),  // FirstRing phase 2: release tick (dry run) + go-live AI check result {ai: 'pass'|'fail'|'error'}
       // setup assistant: fail the next n turns of this tab like the server would (see mock_setup_fail above); '' = stop failing
       setupFail: (reason, n) => ss.set('start_mock_setup_fail', reason ? reason + (n ? ':' + n : '') : '')
