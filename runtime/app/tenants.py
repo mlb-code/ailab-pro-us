@@ -112,8 +112,11 @@ class AfterHours(_Strict):
 
 
 class Booking(_Strict):
-    provider: Literal["google", "calendly", "fake"] = Field(
-        default="calendly", description="Calendly is the default integration (TASKS Addendum 2); Google second")
+    # "calendly" is accepted only so configs stored before 2026-11-29 still validate; it is no longer offered and,
+    # with no Calendly client configured, behaves as "no calendar connected" (the assistant takes a message).
+    provider: Literal["google", "apple", "calendly", "fake"] = Field(
+        default="google", description="google = Google Calendar (OAuth); apple = Apple iCloud Calendar (CalDAV); "
+                                      "calendly = retired, kept for stored configs")
     calendar_id: str = "primary"
     windows: list[tuple[HHMM, HHMM]] = Field(min_length=1, max_length=8)
     lead_time_hours: float = Field(default=2, ge=0, le=168)

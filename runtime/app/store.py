@@ -85,6 +85,11 @@ class Store(ABC):
     @abstractmethod
     def get_credential(self, tenant_id: str, provider: str) -> str | None: ...
 
+    def delete_credential(self, tenant_id: str, provider: str) -> None:
+        """Remove a stored credential. Adapters delete the row; this fallback overwrites it with an empty value,
+        which every reader treats as "not connected"."""
+        self.put_credential(tenant_id, provider, "", None)
+
     # --- helpers shared by all adapters -----------------------------------------
     def _check_table(self, table: str) -> None:
         if table not in TABLES:
@@ -207,6 +212,10 @@ class JsonStore(Store):
         rows = self.select("tenant_credentials", tenant_id=tenant_id, provider=provider)
         return rows[0]["ciphertext"] if rows else None
 
+    def delete_credential(self, tenant_id, provider):
+        with self._lock:
+            self.delete("tenant_credentials", tenant_id=tenant_id, provider=provider)
+
 
 class SupabaseStore(Store):
     """PostgREST adapter. `transport` lets tests inject `httpx.MockTransport`."""
@@ -290,6 +299,15 @@ class SupabaseStore(Store):
         resp = self._ok(self._client.post("/rpc/runtime_get_credential",
                                           json={"p_tenant_id": tenant_id, "p_provider": provider}))
         return (resp.json() if resp.content else None) or None
+
+    def delete_credential(self, tenant_id, provider):
+        """`runtime_delete_credential` removes the row. If the database does not have that function yet (runtime
+        deployed before the migration), the secret is still destroyed: the row is overwritten with an empty value."""
+        try:
+            self._ok(self._client.post("/rpc/runtime_delete_credential",
+                                       json={"p_tenant_id": tenant_id, "p_provider": provider}))
+        except StoreError:
+            self.put_credential(tenant_id, provider, "", None)
 
 
 class TenantStore:

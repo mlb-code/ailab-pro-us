@@ -384,10 +384,13 @@ def usage_admin(business: str, slug: str, a: dict[str, Any]) -> tuple[str, str, 
 
 # --- calendar reconnect -----------------------------------------------------------------------
 def calendar_owner(business: str, provider: str, lb: Labels = TRADE_LABELS) -> tuple[str, str, str, str]:
-    name = "Google Calendar" if provider == "google" else provider.title()
+    name = {"google": "Google Calendar", "apple": "Apple Calendar"}.get(provider, provider.title())
     subject = f"Action needed: reconnect your {name}"
     lines = [f"Your AI receptionist lost access to your {name}, so {lb.cannot_book}.",
              "Callers are not turned away: it takes a message and you get a lead alert for each one.",
+             (f"To fix it, open your portal, go to Setup, open Connect your calendar and enter a new app-specific "
+              f"password from your Apple Account (the old one was removed or no longer works): {portal_url()}")
+             if provider == "apple" else
              f"To fix it, open your portal, go to Setup, and click Connect calendar: {portal_url()}"]
     text = "\n\n".join([subject, *lines])
     sms = f"{business}: your {name} got disconnected, so new calls become messages instead of bookings. Reconnect in your portal."

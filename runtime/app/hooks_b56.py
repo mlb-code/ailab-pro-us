@@ -2,7 +2,7 @@
 
 Same names and signatures as the stub; the stub imports these at its end, so they take precedence:
 
-    get_provider(tenant_id, cfg, settings)                       -> calendar provider (Calendly default, Google, fake)
+    get_provider(tenant_id, cfg, settings)                       -> calendar provider (Google, Apple iCloud, fake)
     TenantCalendars(settings, resolve=None)                      -> what the engine calls
     owner_alert(store, state, tenant, alert, idempotency_key)    -> owner SMS + e-mail, admin notices, usage alerts
     emit(store, state, tenant, event, payload, idempotency_key)  -> signed Zapier webhook, exactly once per key
@@ -42,7 +42,7 @@ from .zapier import ZapierClient, signing_secret
 log = logging.getLogger("rt.hooks")
 
 # Re-entrant: `hub_for` builds the delivery queue (`queue_for`) for its new hub while it holds this lock. With a plain
-# Lock that self-deadlocked on the first real (Google/Calendly) calendar call and then blocked every alert, emit and
+# Lock that self-deadlocked on the first real (Google) calendar call and then blocked every alert, emit and
 # /jobs/tick in the process for good (incident 2026-10-28).
 _lock = threading.RLock()
 _hubs: dict[Any, CalendarHub] = {}

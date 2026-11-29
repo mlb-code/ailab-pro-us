@@ -4,7 +4,7 @@ against the customer's REAL tenant config before the line is switched live.
 Everything runs in an isolated, throw-away environment: a temporary JSON store holding a copy of the tenant, the mock
 model (deterministic, no API credit), the fake calendar and no Twilio client. Nothing is sent, booked or written to the
 production store. Two checks read the production store (read-only): the tenant has a number, and the calendar
-credential exists when the client chose to book by Google Calendar or Calendly.
+credential exists when the client chose to book by Google Calendar or Apple iCloud Calendar.
 
 What is checked (each check passes, fails or is skipped when it does not apply):
   config_valid, number_assigned, greeting (business name + the full call notice, Spanish notice with ADD-ES),
@@ -142,10 +142,12 @@ def run_checks(row: dict[str, Any], *, store: Any = None, now: datetime | None =
     def _calendar():
         if not cfg.booking.enabled:
             return None, "messages only: no calendar needed"
-        if cfg.booking.provider not in ("google", "calendly"):
+        if cfg.booking.provider not in ("google", "apple", "calendly"):
             return None, f"provider {cfg.booking.provider}"
         if store is None:
             return None, "no store to check"
+        if cfg.booking.provider == "calendly":  # retired 2026-11-29; also the value a new account starts with
+            return False, "no calendar connected (Google Calendar or Apple Calendar), and messages only was not chosen"
         return bool(store.get_credential(rec.id, cfg.booking.provider)), cfg.booking.provider
     _check(checks, "calendar_connected", _calendar)
 

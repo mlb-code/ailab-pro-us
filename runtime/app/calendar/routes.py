@@ -1,8 +1,9 @@
-"""OAuth endpoints for connecting a tenant's calendar (portal step 4, SPEC 6.8).
+"""OAuth endpoints for connecting a tenant's Google Calendar (portal calendar step, SPEC 6.8). Apple iCloud Calendar has
+no OAuth: see apple_routes.py. The retired Calendly provider answers 503 here (no client configured).
 
     POST /oauth/{provider}/ticket    admin/portal-backend only (Bearer RUNTIME_ADMIN_TOKEN), body {"tenant_id"}
                                      -> {"url": "<runtime>/oauth/{provider}/start?ticket=..."} (15 min)
-    GET  /oauth/{provider}/start     ticket -> 302 to Calendly/Google consent (state = signed tenant id + PKCE)
+    GET  /oauth/{provider}/start     ticket -> 302 to Google consent (state = signed tenant id + PKCE)
     GET  /oauth/{provider}/callback  code + state -> tokens stored encrypted -> 302 back to the portal
 
 The portal never sees tokens. The Supabase Edge Function that serves the portal checks that

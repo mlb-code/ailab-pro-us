@@ -1,4 +1,5 @@
-"""Offline fakes for B5/B6 tests: Google Calendar, Calendly, their token endpoints, Resend, Zapier.
+"""Offline fakes for B5/B6 tests: Google Calendar, Apple iCloud Calendar (CalDAV, tests/fake_caldav.py), Calendly (retired,
+adapter kept dormant), their token endpoints, Resend, Zapier.
 
 Response bodies start from recorded-shape fixtures in tests/fixtures/b5/ and are filled in with the
 fake's state, so the adapters are exercised against realistic payloads. No real network, ever:
@@ -15,6 +16,8 @@ from urllib.parse import parse_qsl
 from zoneinfo import ZoneInfo
 
 import httpx
+
+from fake_caldav import FakeCalDav
 
 FIX = Path(__file__).resolve().parent / "fixtures" / "b5"
 CAL_API = "https://api.calendly.com"
@@ -49,6 +52,7 @@ class FakeUpstream:
         self.c_invitees: list[dict] = []
         self.down = False
         self.extra = None  # callable(request) -> Response | None
+        self.dav = FakeCalDav(tz)  # Apple iCloud Calendar
 
     @property
     def transport(self) -> httpx.MockTransport:
@@ -59,7 +63,9 @@ class FakeUpstream:
 
     # --- helpers for tests ---------------------------------------------------------------------
     def owner_busy(self, start: datetime, end: datetime, provider: str) -> None:
-        if provider == "google":
+        if provider == "apple":
+            self.dav.owner_busy(start, end)
+        elif provider == "google":
             ev = fixture("google_event_template")
             ev.update(id=f"owner{uuid.uuid4().hex[:8]}", summary="Owner block",
                       start={"dateTime": start.isoformat()}, end={"dateTime": end.isoformat()})
@@ -68,6 +74,8 @@ class FakeUpstream:
             self.c_busy.append((start, end))
 
     def created(self, provider: str) -> list[dict]:
+        if provider == "apple":
+            return self.dav.created()
         if provider == "google":
             return [e for e in self.g_events.values() if e.get("extendedProperties")]
         return [dict(i, status=self.c_events[i["event"]]["status"]) for i in self.c_invitees]
@@ -82,6 +90,8 @@ class FakeUpstream:
         if self.down:
             return httpx.Response(503)
         host, path = request.url.host, request.url.path
+        if host.endswith(".icloud.com"):
+            return self.dav.handle(request)
         if host == "oauth2.googleapis.com":
             return self._g_token(request)
         if host == "auth.calendly.com":

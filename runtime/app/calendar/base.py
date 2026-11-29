@@ -1,6 +1,6 @@
 """Shared calendar-provider logic (SPEC 6.4, task B5).
 
-Every provider (Calendly = default, Google Calendar, fake) exposes the interface the
+Every provider (Google Calendar, Apple iCloud Calendar, fake; Calendly is retired and dormant) exposes the interface the
 conversation engine already uses:
 
     availability(tenant_id, cfg, now, date_from=None, limit=6) -> [slot]
@@ -26,7 +26,7 @@ The booking rules live here, once, so every provider enforces them the same way:
 Our bookings are kept in a small per-tenant ledger in `runtime_state` (phone numbers hashed),
 so the rules hold across restarts and do not depend on who writes the `bookings` row.
 
-Auth failures (revoked/expired refresh token) flag the tenant `needs_reconnect`, emit one
+Auth failures (revoked/expired refresh token; Apple: the app-specific password was removed) flag the tenant `needs_reconnect`, emit one
 `calendar_reconnect` alert, and make availability empty / booking fail with
 `calendar_unavailable`, so the assistant falls back to `take_message`.
 """
@@ -86,7 +86,7 @@ class FreeInfo:
     """What the provider knows about free time in a range.
 
     `busy`: the owner's own blocking events (not ours) as (start, end).
-    `open_starts`: bookable start times (Calendly); None means "any time in the window works".
+    `open_starts`: bookable start times (the retired Calendly adapter); None means "any time in the window works".
     """
     busy: list[tuple[datetime, datetime]] = field(default_factory=list)
     open_starts: list[datetime] | None = None
@@ -314,8 +314,8 @@ class CalendarProvider(ABC):
 
         Book first, then remove the old event, so the customer never ends up with no visit: if the new slot fails,
         nothing changed; if removing the old event fails, the new event is removed again (rollback) and the old one
-        stands. Every provider gets it from the same two hooks (Google: new event + delete; Calendly: new invitee +
-        cancellation of the old scheduled event, so the event link changes and Calendly sends its own notices).
+        stands. Every provider gets it from the same two hooks (Google: new event + delete; Apple: PUT of the new
+        event + DELETE of the old one).
         Only events in our ledger can be moved; the owner's own events never."""
         with self._lock(tenant_id):
             rows = self.ledger(tenant_id)

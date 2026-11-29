@@ -1,4 +1,4 @@
-"""Google Calendar provider (second option after Calendly).
+"""Google Calendar provider.
 
 Busy time comes from `events.list` (single events, opaque, not cancelled) rather than the
 `freeBusy` endpoint, because freeBusy merges overlapping blocks and the per-window capacity

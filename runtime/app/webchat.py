@@ -2,7 +2,7 @@
 
 Anonymous visitors talk to the same `Engine` (guard -> brain -> tool executor -> reply check) that answers
 SMS, through demo tenants that exist only in this module. Nothing here can reach a real customer system:
-- the demo Engine has its own in-memory store, state and `FakeProvider` calendar (never Google/Calendly),
+- the demo Engine has its own in-memory store, state and `FakeProvider` calendar (never a real calendar),
 - engine `actions` (owner alerts, dial) are dropped: no SMS, e-mail, Zapier or call is ever started,
 - the Twilio client / Outbound of the runtime are never used.
 

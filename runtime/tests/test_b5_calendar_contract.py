@@ -1,4 +1,6 @@
-"""B5: the shared calendar-provider contract, run against fake, Google (fake HTTP) and Calendly (fake HTTP).
+"""B5: the shared calendar-provider contract, run against fake, Google (fake HTTP), Apple iCloud Calendar (fake CalDAV
+server, tests/fake_caldav.py) and Calendly (fake HTTP; retired 2026-11-29, the adapter is only built when a Calendly
+client is configured, as it is in these tests).
 
     cd runtime && .venv/bin/python -m pytest -q tests/test_b5_calendar_contract.py
 """
@@ -20,11 +22,12 @@ from app.store import JsonStore
 from app.tenants import TenantRecord, load_record
 from sim import harness
 
+from fake_caldav import APP_PASSWORD, APPLE_ID
 from test_b5_support import MON_9, FakeUpstream
 
 OAUTH_ENV = {"GOOGLE_CALENDAR_CLIENT_ID": "gcal-client.apps.example", "GOOGLE_CALENDAR_CLIENT_SECRET": "test-only-g",
              "CALENDLY_CLIENT_ID": "calendly-client", "CALENDLY_CLIENT_SECRET": "test-only-c"}
-PROVIDERS = ["fake", "google", "calendly"]
+PROVIDERS = ["fake", "google", "apple", "calendly"]
 
 
 @dataclass
@@ -60,7 +63,9 @@ class Env:
         if self.provider == "fake":
             self.hub.providers["fake"].fail = "auth"
             return
-        if self.provider == "google":
+        if self.provider == "apple":
+            self.up.dav.revoked = True  # the owner removed the app-specific password in their Apple Account
+        elif self.provider == "google":
             self.up.g_revoked = True
             self.up.g_valid.clear()
         else:
@@ -72,7 +77,10 @@ class Env:
 
 
 def connect(hub: CalendarHub, tenant_id: str, provider: str) -> None:
-    """Run the real OAuth flow against the fake token endpoint."""
+    """Run the real OAuth flow against the fake token endpoint (Apple: the real CalDAV sign-in against the fake server)."""
+    if provider == "apple":
+        assert hub.apple.connect(tenant_id, APPLE_ID, APP_PASSWORD, now=MON_9)["connected"]
+        return
     url = hub.tokens.authorize_url(tenant_id, provider)
     state = parse_qs(urlparse(url).query)["state"][0]
     assert hub.tokens.handle_callback(provider, "good-code", state) == tenant_id
