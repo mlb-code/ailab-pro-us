@@ -52,6 +52,7 @@ const MUTATIONS: Array<[string, string]> = [
   ["steps mail to any text", patch("forwarding_send_steps", "raise exception 'bad_email' using errcode = 'P0001';", "null;")],
   ["a second automatic reminder", patch("enqueue_forwarding_reminders", "and (o.data ->> 'reminder_queued_at') is null", "", "private") + " delete from private.email_outbox where false; " +
     patch("enqueue_forwarding_reminders", "'forwarding_reminder:' || r.id,", "'forwarding_reminder:' || r.id || ':' || p_now::text,", "private")],
+  ["reminder for a setup that has not begun", patch("enqueue_forwarding_reminders", "and (o.data ? 'carrier' or", "and (true or", "private")],
   ["reminder ignores the delay", patch("enqueue_forwarding_reminders", "< p_now - make_interval(hours => greatest(s.forwarding_reminder_delay_hours, 1))", "< p_now + interval '1 day'", "private")],
   ["reminder goes out to a connected account", patch("email_context", "if o.template = 'forwarding_reminder' and (st <> 'not_connected'", "if o.template = 'forwarding_reminder' and (false", "private")],
   ["quiet notice ignores the account's rhythm", patch("enqueue_forwarding_quiet", "ceil(4 * 30.0 / r.n30)::int", "0", "private")],

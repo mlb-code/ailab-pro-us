@@ -480,7 +480,9 @@ begin
 end $$;
 
 -- ONE automatic reminder per account (the outbox key is the item): a plan client whose setup was left with forwarding not
--- connected, nothing touched in the checklist for forwarding_reminder_delay_hours, and a number to forward to.
+-- connected, nothing touched in the checklist for forwarding_reminder_delay_hours, and a number to forward to. Only when
+-- forwarding is what is left (every other required step is done) or the owner already started it (chose the line, tried a
+-- check, or skipped): an account that has not begun its setup gets the general setup mails, not forwarding steps.
 create or replace function private.enqueue_forwarding_reminders(p_now timestamptz default now()) returns int
 language plpgsql security definer set search_path = '' as $$
 declare s private.settings; r record; n int := 0;
@@ -493,6 +495,9 @@ begin
               and c.status in ('onboarding', 'building', 'testing') and o.status = 'todo'
               and coalesce(o.data ->> 'mode', '') <> 'own_number' and (o.data ->> 'reminder_queued_at') is null
               and exists (select 1 from public.tenants t where t.client_id = c.id and t.twilio_number is not null)
+              and (o.data ? 'carrier' or (o.data ->> 'skipped_at') is not null or coalesce((o.data ->> 'check_attempts')::int, 0) > 0
+                   or not exists (select 1 from public.onboarding_items i where i.client_id = c.id
+                                   and i.key not in ('tools', 'sms', 'forward_calls') and i.status <> 'done'))
               and (select max(i.updated_at) from public.onboarding_items i where i.client_id = c.id)
                   < p_now - make_interval(hours => greatest(s.forwarding_reminder_delay_hours, 1)) loop
     if private.enqueue_email_safe('forwarding_reminder', 'forwarding_reminder:' || r.id, 'client', r.client_id, r.user_id, '{}'::jsonb) then

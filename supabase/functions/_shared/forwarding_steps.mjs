@@ -81,6 +81,7 @@ export function plan(data, key, mode, number, platform) {
     out.code = codeOut(m.code, number); out.retry = codeOut(m.retry, number);
     out.more = (m.more || []).map((x) => codeOut(x, number)); out.off = (m.off || []).map((x) => codeOut(x, number));
     out.hears = (m.hears && m.hears.text) || ""; out.certain = out.code.certain;
+    out.offText = (m.off_text && m.off_text.text) || "";   // a line that can be on either code family: one sentence, not a chain
   } else if (m.kind === "steps") {
     out.steps = m.steps.lines.map((s) => fill(s, number)); out.offText = (m.off_text && m.off_text.text) || "";
   }
@@ -89,8 +90,8 @@ export function plan(data, key, mode, number, platform) {
 /** "dial *73" / "dial ##61#, then ##67#, then ##62#" */
 export function offSentence(p) {
   if (!p) return "";
-  if (p.off && p.off.length) return "To turn it off later, dial " + p.off.map((o) => o.dial).join(", then ") + ".";
-  return p.offText ? "To turn it off later: " + p.offText : "";
+  if (p.offText) return "To turn it off later: " + p.offText;
+  return p.off && p.off.length ? "To turn it off later, dial " + p.off.map((o) => o.dial).join(", then ") + "." : "";
 }
 const WHERE = { this_phone: "On the phone your customers call, open the **Phone** app and tap **Keypad**.", desk_phone: "Pick up the office phone your customers call and wait for the dial tone." };
 

@@ -30,6 +30,7 @@ Deno.test("codes carry the customer's own number; a tel link keeps * and encodes
   eq(fmtPhone(NUM), "(713) 555-0142");
   eq(offSentence(plan(carriers, "verizon", "missed", NUM, "")), "To turn it off later, dial *73.");
   eq(offSentence(plan(carriers, "mint", "missed", NUM, "")), "To turn it off later, dial ##61#, then ##67#, then ##62#.");
+  eq(offSentence(plan(carriers, "other", "missed", NUM, "")), "To turn it off later: Dial *73. If nothing happens, dial ##004#.");
 });
 Deno.test("certainty follows the grade: official codes are stated, unpublished ones are 'try this'", () => {
   for (const [k, sure] of [["verizon", true], ["xfinity_mobile", true], ["spectrum_mobile", true], ["tmobile", true], ["mint", true],
@@ -99,7 +100,7 @@ Deno.test("the steps mail, per company: subject, two-line intro, 3-5 numbered st
       if (p.kind === "code") {
         assert(r.html.includes(`white-space:nowrap">${p.code.dial}</strong>`) && r.text.includes(": " + p.code.dial + "\n"), `${k}/${mode}: the exact code`);
         assert(p.code.dial.includes("7135550142"), `${k}/${mode}: the customer's number is inside the code`);
-        assert(r.text.includes("To turn it off later, dial " + p.off[0].dial), `${k}/${mode}: how to turn it off`);
+        assert(r.text.includes(p.offText ? "To turn it off later: " + p.offText : "To turn it off later, dial " + p.off[0].dial), `${k}/${mode}: how to turn it off`);
       }
       assert(r.text.includes("If it doesn’t work") && r.text.includes("Do it with me"), `${k}/${mode}: what to do if it does not work`);
       assert(r.html.includes(`href="${B.site_url.replace(/\/$/, "")}/start/?step=forward_calls#onboarding"`) && /Check it now/.test(r.html), `${k}/${mode}: the check link`);

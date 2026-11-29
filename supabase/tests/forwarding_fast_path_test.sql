@@ -220,6 +220,11 @@ begin
   -- ================================================================ ONE automatic reminder, after the delay, only while not connected
   delete from private.email_outbox where template = 'forwarding_reminder';
   if private.enqueue_forwarding_reminders(now() + interval '2 hours') <> 0 then raise exception 'FAIL reminder before the delay'; end if; c := c + 1;
+  -- an account that has not started the step (and still has other steps open) gets no forwarding steps yet
+  select data into r from public.onboarding_items where id = ia;
+  update public.onboarding_items set data = data - 'carrier' - 'skipped_at' - 'check_attempts' where id = ia;
+  if private.enqueue_forwarding_reminders(now() + interval '25 hours') <> 0 then raise exception 'FAIL reminder for a setup that has not begun'; end if; c := c + 1;
+  update public.onboarding_items set data = r where id = ia;
   n := private.enqueue_forwarding_reminders(now() + interval '25 hours');
   if n <> 1 then raise exception 'FAIL reminders queued: % (A is not connected; B is own number; C is connected)', n; end if; c := c + 1;
   if private.enqueue_forwarding_reminders(now() + interval '30 days') <> 0 then raise exception 'FAIL a second automatic reminder'; end if; c := c + 1;

@@ -136,7 +136,9 @@ def check(doc, schema, fwd):
         if re.search(r'\{(?!n\}|fmt\})', s):
             errs.append(f'unknown placeholder at {where}: {s!r}')
     # config/forwarding.json
-    p, lk, rm, mo = (fwd.get(k) or {} for k in ('probe', 'lookup', 'reminder_email', 'monitor'))
+    p, lk = (fwd.get(k) or {} for k in ('probe', 'lookup'))
+    if sorted(k for k in fwd if not k.startswith('$')) != ['lookup', 'probe']:
+        errs.append('forwarding.json holds probe and lookup only (the reminder and the monitor are database settings)')
     num = lambda v, lo, hi: isinstance(v, int) and not isinstance(v, bool) and lo <= v <= hi  # noqa: E731
     if not (num(p.get('ring_seconds_missed'), 20, 60) and num(p.get('ring_seconds_all'), 5, 30) and num(p.get('window_seconds'), 30, 180)):
         errs.append('forwarding.probe: ring_seconds_missed 20-60, ring_seconds_all 5-30, window_seconds 30-180')
@@ -148,10 +150,6 @@ def check(doc, schema, fwd):
         errs.append('forwarding.probe: answering_machine_detection true/false and an announcement with {product}')
     if not isinstance(lk.get('enabled'), bool) or not num(lk.get('cache_days'), 1, 365):
         errs.append('forwarding.lookup: enabled true/false, cache_days 1-365')
-    if not isinstance(rm.get('enabled'), bool) or not num(rm.get('delay_hours'), 1, 720):
-        errs.append('forwarding.reminder_email: enabled true/false, delay_hours 1-720')
-    if not isinstance(mo.get('enabled'), bool) or not all(num(mo.get(k), 1, 365) for k in ('quiet_business_days', 'min_calls_30d', 'repeat_days', 'silent_probe_days')):
-        errs.append('forwarding.monitor: enabled true/false and four whole numbers')
     return errs
 
 

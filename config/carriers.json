@@ -1128,6 +1128,10 @@
         "hears": {
           "text": "You’ll hear a few beeps, then the call ends by itself.",
           "verified": "unverified"
+        },
+        "off_text": {
+          "text": "Dial *73. If nothing happens, dial ##004#.",
+          "verified": "third_party"
         }
       },
       "all": {
@@ -2151,6 +2155,10 @@
         ],
         "hears": {
           "text": "Your phone beeps or shows a short message.",
+          "verified": "unverified"
+        },
+        "off_text": {
+          "text": "Dial *73. If nothing happens, dial ##004#.",
           "verified": "unverified"
         }
       },
