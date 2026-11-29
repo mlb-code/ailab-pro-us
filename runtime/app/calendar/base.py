@@ -13,8 +13,10 @@ The booking rules live here, once, so every provider enforces them the same way:
   timezone, at least `lead_time_hours` ahead and at most `days_ahead` days out;
 - exact times (`tenants.exact_times`: a general account with appointments at the business, by phone or
   by video): each window, clipped to the hours, is cut into appointments of `booking.slot_minutes`; a
-  slot is one start time ("Wednesday Dec 2 at 10 AM"), free while nothing of ours and no event of the
-  owner overlaps it (one appointment per time; `max_per_window` is the arrival-window rule);
+  slot is one start time ("Wednesday Dec 2 at 10 AM"), free while fewer than `booking.max_parallel`
+  (default 1) of our appointments overlap it and no event of the owner does (an owner's event blocks
+  the time whatever the number: we cannot know which chair or person it occupies; `max_per_window`
+  is the arrival-window rule);
 - a slot lies inside BOTH an arrival window and that day's opening hours (`hours`): a window
   that only partly overlaps the hours is clipped to them (dropped when less than
   `MIN_CLIPPED_SLOT` remains), a window outside the hours and a closed day offer nothing;
@@ -342,11 +344,13 @@ class CalendarProvider(ABC):
         for w in windows:
             foreign = [b for b in info.busy if _overlaps(w.start, w.end, b[0], b[1])]
             if w.exact:
-                # an exact appointment: free only while nothing overlaps it. An event of the owner blocks the time; so
-                # does an appointment we booked. Bookings made as arrival windows before the owner chose exact times
-                # keep their own rule (the window is full after `max_per_window`).
+                # an exact appointment: an event of the owner blocks the time completely; our own appointments
+                # that overlap it fill it up to `max_parallel` (the owner's "how many at the same time", default 1).
+                # Bookings made as arrival windows before the owner chose exact times keep their own rule (the window
+                # is full after `max_per_window`).
                 mine = [r for r in ours if _ledger_overlaps(r, w)]
-                if foreign or any(r.get("exact") for r in mine) or len(mine) >= cfg.booking.max_per_window:
+                if (foreign or sum(1 for r in mine if r.get("exact")) >= cfg.booking.max_parallel
+                        or sum(1 for r in mine if not r.get("exact")) >= cfg.booking.max_per_window):
                     continue
                 if info.open_starts is not None and w.start not in info.open_starts:
                     continue

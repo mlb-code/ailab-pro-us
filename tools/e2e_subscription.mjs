@@ -335,6 +335,26 @@ async function main() {
     await click(page, '[data-save="faq"]');
     gt = await gTenant();
     ok(gt.config.booking.location_mode === 'phone' && (await gItem('faq')).data.location_mode === 'phone', 'meeting type: by phone saved into the live config');
+    ok(gt.config.booking.slot_minutes === undefined && gt.config.booking.max_parallel === undefined, 'appointment length / at the same time: untouched fields are not sent');
+    // appointment length and parallel appointments (2026-11-29): shown only where exact times are offered, saved when changed
+    await portal(page, 'onboarding'); await openStep(page, 'faq');
+    ok(!(await page.$eval('#ob_apptBox', e => e.hidden)) && (await page.$eval('#ob_slot', e => e.value)) === '30' && (await page.$eval('#ob_par', e => e.value)) === '1',
+      'appointment fields: shown for a phone appointment, 30 minutes and 1 at a time by default');
+    ok((await page.$$eval('#ob_slot option', o => o.map(x => x.textContent).join('|'))) === '15 minutes|30 minutes|45 minutes|1 hour|1 hour 30 minutes|2 hours', 'appointment length: the six choices');
+    ok(/How long is one appointment\?/.test(await page.$eval('#ob_apptBox', e => e.innerText)) && /How many appointments can you take at the same time\?/.test(await page.$eval('#ob_apptBox', e => e.innerText))
+      && /An event already on your own calendar always blocks that time/.test(await page.$eval('#ob_parH', e => e.innerText)), 'appointment fields: the two questions and the calendar hint');
+    await click(page, 'input[name=ob_meet][value=customer_site]');
+    ok(await page.$eval('#ob_apptBox', e => e.hidden), 'appointment fields: hidden at the customer’s address (arrival windows)');
+    await click(page, 'input[name=ob_meet][value=business_site]');
+    ok(!(await page.$eval('#ob_apptBox', e => e.hidden)), 'appointment fields: back for appointments at the business');
+    await page.select('#ob_slot', '60'); await page.select('#ob_par', '2');
+    await click(page, '[data-save="faq"]');
+    gt = await gTenant();
+    ok(gt.config.booking.slot_minutes === 60 && gt.config.booking.max_parallel === 2 && gt.config.booking.location_mode === 'business_site',
+      'appointment length 1 hour and 2 at the same time saved into the live config [' + [gt.config.booking.slot_minutes, gt.config.booking.max_parallel].join() + ']');
+    await portal(page, 'onboarding'); await openStep(page, 'faq');
+    ok((await page.$eval('#ob_slot', e => e.value)) === '60' && (await page.$eval('#ob_par', e => e.value)) === '2', 'appointment fields: the saved values are shown');
+    await click(page, 'input[name=ob_meet][value=phone]'); await click(page, '[data-save="faq"]');
     // the revert (fixed 2026-11-29): an admin's edit of the meeting type, the kind of business and the 911 mode, made while the
     // owner's form is open, survives the owner's next saves of the two steps (the form sends neither its old meeting type nor
     // those keys, and the step copies follow the admin's config)

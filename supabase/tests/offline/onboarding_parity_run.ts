@@ -62,6 +62,12 @@ const CASES: Array<[string, unknown, unknown?]> = [
   ["faq", { location_mode: "phone" }, gen], ["faq", { location_mode: "video" }, gen], ["faq", { location_mode: "phone", trade: "coaching", services: ["Intro call"] }, gen],
   ["faq", { location_mode: "zoom" }, gen], ["faq", { location_mode: null }, gen], ["faq", { location_mode: 3 }], ["faq", { location_mode: "phone", trade: 5 }, gen],
   ["faq", { location_mode: "customer_site", niche: "general" }, bare], ["faq", { location_mode: "phone" }, re], ["hours", { location_mode: "zoom" }],
+  // appointment length and parallel appointments (20261203100000_us_appointment_settings.sql)
+  ["faq", { slot_minutes: 30 }, gen], ["faq", { slot_minutes: 15, max_parallel: 20 }, gen], ["faq", { max_parallel: 2, location_mode: "business_site", services: ["Haircut"] }, gen],
+  ["faq", { slot_minutes: 240, max_parallel: 1 }, bare], ["faq", { slot_minutes: 14 }, gen], ["faq", { slot_minutes: 241 }, gen], ["faq", { slot_minutes: 30.5 }, gen],
+  ["faq", { slot_minutes: "30" }, gen], ["faq", { slot_minutes: null }, gen], ["faq", { max_parallel: 0 }, gen], ["faq", { max_parallel: 21 }, gen],
+  ["faq", { max_parallel: 1.5 }, gen], ["faq", { max_parallel: [2] }, gen], ["faq", { slot_minutes: 60, location_mode: "zoom" }, gen],
+  ["faq", { slot_minutes: 60, trade: 5 }, gen], ["faq", { slot_minutes: 45, max_parallel: 3 }, re], ["hours", { slot_minutes: 5, max_parallel: 99 }],
 ];
 const norm = (v: unknown): unknown => Array.isArray(v) ? v.map(norm) : v && typeof v === "object"
   ? Object.fromEntries(Object.keys(v as object).sort().map((k) => [k, norm((v as Record<string, unknown>)[k])])) : v;
@@ -85,6 +91,9 @@ const KEYS: Array<[string, unknown, unknown]> = [
   ["faq", { trade: "old" }, { business: { trade: "  " + "y".repeat(70) } }], ["alerts", { life_safety: "present_danger", notify: { sms: [] } }, phoneCfg],
   ["alerts", { life_safety: "words" }, gen], ["alerts", { notify: { sms: [] } }, phoneCfg], ["hours", { trade: "x", life_safety: "words" }, phoneCfg],
   ["faq", null, phoneCfg],
+  ["faq", { slot_minutes: 30, max_parallel: 1, location_mode: "phone" }, { ...phoneCfg, booking: { ...phoneCfg.booking, slot_minutes: 60, max_parallel: 3 } }],
+  ["faq", { slot_minutes: 30, max_parallel: 2 }, phoneCfg], ["faq", { services: ["Haircut"] }, { booking: { slot_minutes: 60, max_parallel: 3 } }],
+  ["faq", { slot_minutes: 30, max_parallel: 2 }, { booking: { slot_minutes: 999, max_parallel: "many" } }], ["alerts", { slot_minutes: 30 }, { booking: { slot_minutes: 60 } }],
 ];
 for (const [key, data, cfg] of KEYS) {
   let sql: string, js: string;

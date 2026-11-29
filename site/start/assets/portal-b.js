@@ -67,7 +67,25 @@
     const cur = meetingOf(d, data), opts = MEETING_TYPES.concat(MEETING_LEGACY.filter(o => o[0] === cur));
     return '<fieldset class="field" id="ob_meetBox" data-initial="' + esc(cur) + '"><legend class="label">Where do your appointments happen?</legend>' +
       '<span class="hint" id="ob_meetH">The receptionist asks for an address only when you go to the customer, and offers an arrival window. At your business, by phone or by video call it offers an exact time. By phone, it confirms the number you’ll call. By video call, it asks for the caller’s email so you can send the link.</span>' +
-      choices('ob_meet', opts, cur) + '</fieldset>';
+      choices('ob_meet', opts, cur) + '</fieldset>' + apptFields(d, cur);
+  }
+  // Exact-time accounts (appointments at the business, by phone or by video; runtime tenants.exact_times): how long one
+  // appointment lasts (booking.slot_minutes, default 30) and how many can run at the same time (booking.max_parallel,
+  // default 1). Shown only for those meeting types; each is sent only when the owner changed it (2026-11-29).
+  const EXACT_MEETING = ['business_site', 'phone', 'video', 'remote'];
+  const SLOT_MINUTES = [15, 30, 45, 60, 90, 120];
+  const minutesText = m => (m === 60 ? '1 hour' : m === 90 ? '1 hour 30 minutes' : m === 120 ? '2 hours' : m + ' minutes');
+  function apptFields(d, mode) {
+    const b = ((d.tenant || {}).config || {}).booking || {};
+    const len = Number.isInteger(b.slot_minutes) ? b.slot_minutes : 30, par = Number.isInteger(b.max_parallel) ? b.max_parallel : 1;
+    const lens = SLOT_MINUTES.indexOf(len) === -1 ? SLOT_MINUTES.concat([len]).sort((x, y) => x - y) : SLOT_MINUTES;
+    const opt = (v, cur, text) => '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + esc(text) + '</option>';
+    let pars = ''; for (let i = 1; i <= 20; i++) pars += opt(i, par, String(i));
+    return '<div id="ob_apptBox"' + (EXACT_MEETING.indexOf(mode) === -1 ? ' hidden' : '') + '>' +
+      '<div class="field"><label for="ob_slot">How long is one appointment?</label><span class="hint" id="ob_slotH">Callers are offered start times this far apart, like 10:00 and 10:30.</span>' +
+      '<select class="select" id="ob_slot" aria-describedby="ob_slotH" data-initial="' + len + '">' + lens.map(v => opt(v, len, minutesText(v))).join('') + '</select></div>' +
+      '<div class="field"><label for="ob_par">How many appointments can you take at the same time?</label><span class="hint" id="ob_parH">For example 2 if two people take appointments. The receptionist books up to this many at one time. An event already on your own calendar always blocks that time, whatever this number is.</span>' +
+      '<select class="select" id="ob_par" aria-describedby="ob_parH" data-initial="' + par + '">' + pars + '</select></div></div>';
   }
   const EIN_RX = /^[0-9]{2}-?[0-9]{7}$/;
   const EXT = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'heic', 'heif', 'pdf', 'txt', 'csv', 'xls', 'xlsx', 'doc', 'docx', 'zip'];
@@ -609,6 +627,10 @@
         // loaded before an admin's edit (the kind of business and the 911 mode are not sent at all)
         const meet = S.$('#ob_meetBox'), chosen = picked('ob_meet')[0];
         if (meet && chosen && chosen !== meet.dataset.initial) data.location_mode = chosen;
+        // the appointment length and the number at the same time: only when shown and changed here
+        const appt = S.$('#ob_apptBox');
+        if (appt && !appt.hidden) [['#ob_slot', 'slot_minutes'], ['#ob_par', 'max_parallel']].forEach(([sel, k]) => {
+          const el = S.$(sel); if (el && el.value !== el.dataset.initial) data[k] = Number(el.value); });
         if (isRE(d)) { data.re_lead_types = picked('ob_relead'); data.re_qualify = picked('ob_requal'); }
         else {
           data.price_on_phone = picked('ob_price')[0] || null;
@@ -697,6 +719,7 @@
         : /^notify\.sms/.test(p) ? 'Text-alert number' + num + ' (a US mobile number, up to 5)'
         : /^notify\.email/.test(p) ? 'Alert email' + num + ' (up to 5)'
         : /^notify\.daily/.test(p) ? 'Daily summary time' : /^notify/.test(p) ? 'Alerts (add at least one mobile number or email)'
+        : /^booking\.slot_minutes/.test(p) ? 'Appointment length (15 to 240 minutes)' : /^booking\.max_parallel/.test(p) ? 'Appointments at the same time (1 to 20)'
         : /^after_hours/.test(p) ? 'After-hours choice' : /^on_call/.test(p) ? 'On-call number (a US phone number)' : p;
       return what + ' wasn’t accepted. Please check it and save again.';
     }
@@ -723,6 +746,7 @@
     // the area field follows the meeting type picked (only "At the customer's address" asks callers where they are)
     S.$$('input[name=ob_meet]').forEach(r => r.addEventListener('change', () => {
       const box = S.$('#ob_areaBox'); if (box) box.hidden = !needsArea(d, { service_area: S.$('#ob_area').value }, picked('ob_meet')[0]);
+      const appt = S.$('#ob_apptBox'); if (appt) appt.hidden = EXACT_MEETING.indexOf(picked('ob_meet')[0]) === -1;
     }));
     if (S.$('#obn_sms')) bindNotify('obn');
     S.$$('input[name=ob_prov]').forEach(r => r.addEventListener('change', () => {

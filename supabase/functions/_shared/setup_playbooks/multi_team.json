@@ -135,7 +135,7 @@
           "chips": [
             {
               "label": "No number, just take messages",
-              "text": "no number to ring"
+              "text": "No number, just take messages"
             }
           ],
           "why": "There is one live number for the whole line today, not one per team."

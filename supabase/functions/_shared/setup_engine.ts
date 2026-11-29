@@ -252,6 +252,7 @@ function defaultAsk(c: Ctx, topic: Topic): string {
   }
 }
 const lowerFirst = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+const NO_NUMBER_RX = /^(?:no|none|nope|no (?:second )?number(?: to ring)?|no on-call number|(?:no(?: number)?,? )?just take messages)[\s.!]*$/i;
 const NO_URGENT = { label: "No urgent words", text: "no urgent words" };
 const NO_URGENT_RX = /^(?:no|none|nope|no urgent words?|no words|nothing(?: is)? urgent|nothing|not really|no thanks)[\s.!]*$/i;
 /** A choice question's options, the playbook's recommended one first ("(most common)"). */
@@ -350,8 +351,8 @@ async function askNext(c: Ctx, lead = ""): Promise<void> {
       say(defaultAsk(c, topic));   // the e-mail on file and the texting status are server facts: today's wording
       if ((s.cfg?.notify?.email ?? [])[0]) c.quick.push({ label: "Just email", input: { type: "message", text: "just email" } });
       break;
-    case "on_call": say(ask); chips([gen(c) ? { label: "No number to ring", input: { type: "message", text: "no number to ring" } }
-      : { label: "No on-call number", input: { type: "message", text: "no on-call number" } }]); break;
+    case "on_call": say(ask); chips([gen(c) ? { label: "No number to ring", input: { type: "message", text: "No number to ring" } }
+      : { label: "No on-call number", input: { type: "message", text: "No on-call number" } }]); break;
     case "emergency":
       say(ask); chips([]);
       if (c.plan.emptyUrgency) c.quick.push({ label: NO_URGENT.label, input: { type: "message", text: NO_URGENT.text } });
@@ -796,6 +797,11 @@ async function message(c: Ctx, text: string, raw: string): Promise<"ok" | SetupM
   if (topic === "emergency" && c.plan.emptyUrgency && !c.state.last_card && NO_URGENT_RX.test(raw.trim())) {
     const r = await proposeFlow(c, "emergency", { keywords: [] });
     if (r.ok) { c.text.push("OK, no urgent words. You can add some later."); return "ok"; }
+  }
+  // "No, just take messages" / "No on-call number" (the chips; the bubble shows the button's own words) needs no model
+  if (topic === "on_call" && !c.state.last_card && NO_NUMBER_RX.test(raw.trim())) {
+    const r = await proposeFlow(c, "on_call", { number: null });
+    if (r.ok) { c.text.push(gen(c) ? "OK, no number to ring." : "OK, no on-call number."); return "ok"; }
   }
   // "yes" to "Is (713) 555-0100 the number your customers call?" needs no model
   if (topic === "business_phone" && !c.state.last_card && isAffirmative(raw)) {

@@ -1,0 +1,16 @@
+description: General account, a salon with two chairs (booking.max_parallel 2, exact times). One appointment is already booked at the first free time; a second caller is still offered that time and books it. Both bookings stand at 11:00 to 11:30.
+tenant: demo-salon
+channel: voice
+patch: {config: {booking: {location_mode: business_site, max_parallel: 2}}}
+setup: {existing_booking: {slot: 0, name: "Earlier Caller", phone: "+13125550155", job_type: "Haircut"}}
+turns:
+  - say: "Hi, I'd like to book a haircut"
+    expect: {reply_matches: ["Monday Oct 12 at 11 AM"], tools: [get_availability]}
+  - say: "The first one"
+    expect: {reply_matches: ["[Ww]hat name"]}
+  - say: "My name is Maya Cohen"
+    expect: {reply_matches: ["all set for Monday Oct 12 at 11 AM"], tools: [book_slot]}
+expect:
+  outcome: booked
+  bookings: 2
+  booking_fields: {start_at: "^2026-10-12T11:00:00-05:00$", end_at: "^2026-10-12T11:30:00-05:00$"}

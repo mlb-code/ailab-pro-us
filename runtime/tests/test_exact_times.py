@@ -59,8 +59,9 @@ def cfg_of(slug: str, **patch):
 
 
 def salon(**patch) -> dict:
-    """demo-salon (hours Mon-Fri 09:00-18:00, Sat 10:00-15:00) with windows 09-12 / 12-17 and the owner's choice made."""
-    return raw("demo-salon", **{"booking__location_mode": "business_site",
+    """demo-salon (hours Mon-Fri 09:00-18:00, Sat 10:00-15:00) with windows 09-12 / 12-17, the owner's choice made and
+    one-hour appointments (the default is 30 minutes; see test_slot_minutes_is_optional_with_a_default_of_30)."""
+    return raw("demo-salon", **{"booking__location_mode": "business_site", "booking__slot_minutes": 60,
                                 "booking__windows": [["09:00", "12:00"], ["12:00", "17:00"]], **patch})
 
 
@@ -93,14 +94,27 @@ def test_exact_times_follow_the_owners_meeting_type():
         assert not exact_times(cfg_of(slug, booking__location_mode="business_site")), slug
 
 
-def test_slot_minutes_is_optional_with_a_default_of_60():
+def test_slot_minutes_is_optional_with_a_default_of_30():
     props = json.loads(SCHEMA_PATH.read_text())["$defs"]["Booking"]["properties"]["slot_minutes"]
-    assert props["default"] == 60 and props["minimum"] == 15 and props["maximum"] == 240
-    assert cfg_of("demo-salon").booking.slot_minutes == 60          # a stored config without the field stays valid
-    assert cfg_of("demo-salon", booking__slot_minutes=30).booking.slot_minutes == 30
+    assert props["default"] == 30 and props["minimum"] == 15 and props["maximum"] == 240   # owner decision 2026-11-29
+    cfg = cfg_of("demo-salon", booking__location_mode="business_site")     # a stored config without the field stays valid
+    assert cfg.booking.slot_minutes == 30
+    assert starts(day_windows(cfg, TUE))[:5] == ["09:00", "09:30", "10:00", "10:30", "11:00"]
+    assert all(w.end - w.start == timedelta(minutes=30) for w in day_windows(cfg, TUE))
+    assert "last about 30 minutes" in brain.system_prompt(cfg, "voice")
+    assert cfg_of("demo-salon", booking__slot_minutes=90).booking.slot_minutes == 90
     for bad in (10, 300, "an hour"):
         with pytest.raises(TenantConfigError):
             cfg_of("demo-salon", booking__slot_minutes=bad)
+
+
+def test_max_parallel_is_optional_with_a_default_of_1():
+    props = json.loads(SCHEMA_PATH.read_text())["$defs"]["Booking"]["properties"]["max_parallel"]
+    assert props["default"] == 1 and props["minimum"] == 1 and props["maximum"] == 20
+    assert cfg_of("demo-salon").booking.max_parallel == 1 and cfg_of("demo-salon", booking__max_parallel=3).booking.max_parallel == 3
+    for bad in (0, 21, "two", 1.5):
+        with pytest.raises(TenantConfigError):
+            cfg_of("demo-salon", booking__max_parallel=bad)
 
 
 # --- the slots -----------------------------------------------------------------------------------------------------------
@@ -243,6 +257,60 @@ def test_a_booked_appointment_can_be_moved_to_another_exact_time(provider, tmp_p
     assert "10:00" in free and "15:00" not in free
 
 
+@pytest.mark.parametrize("provider", REAL)
+def test_parallel_appointments_fill_a_time_up_to_the_owners_number(provider, tmp_path):
+    """booking.max_parallel = 2 (two chairs): a start time is offered until two of OUR appointments overlap it. An event the
+    owner put on the calendar still blocks its time completely: we cannot know which chair it occupies."""
+    env = make_env(provider, tmp_path, salon(booking__max_parallel=2))
+    who = lambda n: {"name": f"Caller {n}", "phone": f"+1312555016{n}", "job_type": "Haircut"}   # noqa: E731
+    tue = lambda: [s["slot_id"][11:16] for s in env.hub.availability(env.tid, env.cfg, MON_10, limit=400)   # noqa: E731
+                   if s["slot_id"].startswith("2026-10-13")]
+    ten = "2026-10-13T10:00-11:00"
+    assert env.hub.book(env.tid, env.cfg, MON_10, ten, who(1))["ok"]
+    assert "10:00" in tue(), "one of two taken: still offered"
+    assert env.hub.book(env.tid, env.cfg, MON_10, ten, who(2))["ok"]
+    assert tue() == ["09:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00"], "two of two: full"
+    assert env.hub.book(env.tid, env.cfg, MON_10, ten, who(3)) == {"ok": False, "reason": "slot_unavailable"}
+    # the owner's own event at 14:00-15:00 blocks that time although both chairs are free of our bookings
+    env.busy(datetime(2026, 10, 13, 14, 0, tzinfo=TZ), datetime(2026, 10, 13, 15, 0, tzinfo=TZ))
+    assert tue() == ["09:00", "11:00", "12:00", "13:00", "15:00", "16:00"]
+    assert env.hub.book(env.tid, env.cfg, MON_10, "2026-10-13T14:00-15:00", who(4))["reason"] == "slot_unavailable"
+    # a cancelled appointment frees its place
+    first = next(r for r in env.hub.provider(env.cfg).ledger(env.tid) if r["slot_id"] == ten)
+    assert env.hub.cancel(env.tid, env.cfg, first["event_id"], "test", MON_10)["ok"]
+    assert "10:00" in tue()
+    # the same caller still cannot book twice on one day
+    assert env.hub.book(env.tid, env.cfg, MON_10, "2026-10-13T11:00-12:00", who(2))["reason"] == "duplicate"
+
+
+def test_parallel_appointments_with_half_hour_slots_count_what_overlaps(tmp_path):
+    env = make_env("fake", tmp_path, salon(booking__max_parallel=2, booking__slot_minutes=30))
+    who = lambda n: {"name": f"Caller {n}", "phone": f"+1312555017{n}", "job_type": "Haircut"}   # noqa: E731
+    for n in (1, 2):
+        assert env.hub.book(env.tid, env.cfg, MON_10, "2026-10-13T10:00-10:30", who(n))["ok"]
+    free = [s["slot_id"][11:16] for s in env.hub.availability(env.tid, env.cfg, MON_10, limit=400) if s["slot_id"].startswith("2026-10-13")]
+    assert "10:00" not in free and "09:30" in free and "10:30" in free
+
+
+def test_the_simulator_calendar_follows_max_parallel():
+    cfg = load_record(salon(booking__max_parallel=2)).config
+    cal = FakeCalendar()
+    sid = "2026-10-13T10:00-11:00"
+    assert cal.book("t", cfg, MON_10, sid, {"phone": "+13125550181"})["ok"] and cal.book("t", cfg, MON_10, sid, {"phone": "+13125550182"})["ok"]
+    assert cal.book("t", cfg, MON_10, sid, {"phone": "+13125550183"})["reason"] == "slot_unavailable"
+    one = load_record(salon()).config
+    cal2 = FakeCalendar()
+    assert cal2.book("t", one, MON_10, sid, {"phone": "+13125550181"})["ok"]
+    assert cal2.book("t", one, MON_10, sid, {"phone": "+13125550182"})["reason"] == "slot_unavailable"
+
+
+def test_max_parallel_changes_nothing_for_arrival_windows(tmp_path):
+    env = make_env("fake", tmp_path, salon(booking__location_mode="auto", booking__max_parallel=5, booking__max_per_window=1))
+    who = {"name": "A", "phone": "+13125550190", "job_type": "Haircut"}
+    assert env.hub.book(env.tid, env.cfg, MON_10, "2026-10-13T09:00-12:00", dict(who))["ok"]
+    assert env.hub.book(env.tid, env.cfg, MON_10, "2026-10-13T09:00-12:00", dict(who, phone="+13125550191"))["reason"] == "slot_unavailable"
+
+
 def test_bookings_made_as_arrival_windows_before_the_choice_still_count(tmp_path):
     env = make_env("fake", tmp_path, salon(booking__location_mode="auto", booking__max_per_window=2))   # arrival windows
     who = {"name": "A", "phone": "+13125550150", "job_type": "Haircut"}
@@ -344,6 +412,7 @@ def test_the_prompt_and_tools_of_an_exact_time_account(channel):
     avail = next(x for x in brain.tools(cfg, channel) if x["name"] == "get_availability")
     assert list(avail["input_schema"]["properties"]) == ["job_type", "date_from", "time"] == avail["input_schema"]["required"]
     assert "last about 30 minutes" in brain.system_prompt(load_record(salon(booking__slot_minutes=30)).config, channel)
+    assert "last about 30 minutes" in brain.system_prompt(cfg_of("demo-coach"), channel)       # the default
     # a business that takes messages only never hears about times
     off = load_record(salon(booking__enabled=False)).config
     assert "exact start time" not in brain.system_prompt(off, channel)
@@ -361,7 +430,7 @@ def test_a_phone_appointment_is_confirmed_with_the_time_of_the_call(tmp_path):
     assert "You're all set for Monday Oct 12 at 1 PM. Summit Business Coaching will call you at" in said[-1], said
     tenant = sim.tenant("demo-coach")
     [b] = sim.store.select("bookings", tenant_id=tenant.id)
-    assert b["start_at"].startswith("2026-10-12T13:00") and b["end_at"].startswith("2026-10-12T14:00")
+    assert b["start_at"].startswith("2026-10-12T13:00") and b["end_at"].startswith("2026-10-12T13:30")   # 30 minutes by default
     call.hangup(20)
 
 

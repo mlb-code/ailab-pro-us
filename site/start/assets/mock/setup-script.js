@@ -39,6 +39,10 @@
   const pad = h => (h < 10 ? '0' : '') + h;
 
   // ------------------------------------------------------------ state
+  // a general account (business.niche general) is never spoken to in trade words (the real engine: setup_engine.ts generalAsk,
+  // setup_playbooks.ts generalWords; portal-b.js GEN_WORDS)
+  const isGen = env => (((cfgOf(env).business) || {}).niche) === 'general';
+  const gw = (env, general, trade) => (isGen(env) ? general : trade);
   const isRE = env => (((cfgOf(env).business) || {}).niche) === 'real_estate';
   const cfgOf = env => (env.tenant && env.tenant.config) || {};
   const order = env => isRE(env) ? RE_ORDER : HS_ORDER;
@@ -234,12 +238,13 @@
           const card = propose(env, c, 'services', { services: list.length ? list : ['Buyer consultation', 'Listing consultation', 'Home showing'] }, servicesFields);
           return card.block ? { text: 'First, what the receptionist books for you. These are the usual ones for agents. Keep these?', blocks: [card.block] } : null;
         }
-        return { text: 'First: what jobs should the receptionist book for you? A few words each is fine.', composer: { hint: 'For example: drain cleaning, leak repair' } };
+        return { text: gw(env, 'First: what should the receptionist book for you? A few words each is fine.', 'First: what jobs should the receptionist book for you? A few words each is fine.'),
+          composer: { hint: gw(env, 'For example: haircut, consultation', 'For example: drain cleaning, leak repair') } };
       case 'area': return { text: re ? 'Which areas do you cover? Cities, neighborhoods or ZIP codes are fine.' : 'Where do you work? Cities or ZIP codes are fine.', composer: { hint: 'Cities or ZIP codes', quick_replies: [qr('Skip for now', 'skip')] } };
       case 're_leads': return { text: 'Which leads should it take: buyers, sellers, renters, investors? Name the ones you want.', composer: { quick_replies: [qr('All four', 'buyers, sellers, renters and investors')] } };
       case 're_screening': return { text: 'What should it ask every new caller? For example their timeline, mortgage pre-approval, budget, the neighborhoods they want, or the address of a home to sell.' };
       case 'hours': return { text: 'When is someone usually there to answer?', composer: { hint: 'For example: Mon–Fri 8 to 5, Sat 9 to 12' } };
-      case 'after_hours': return { text: 'After hours, what should happen when someone calls?', blocks: [{ type: 'choices', id: 'after_hours', options: AFTER.map(([v, l]) => ({ id: 'after_hours:' + v, label: l })) }] };
+      case 'after_hours': return { text: 'After hours, what should happen when someone calls?', blocks: [{ type: 'choices', id: 'after_hours', options: AFTER.map(([v, l]) => ({ id: 'after_hours:' + v, label: v === 'emergency_dial' ? gw(env, 'Take a message, and call my number for urgent calls', l) : l })) }] };
       case 'prices': return { text: 'Should the receptionist mention any prices, like a service-call fee? Tell me the price, or say no.', composer: { quick_replies: [qr('No prices', 'no')] } };
       case 'faq': return { text: 'What do callers ask you most? Give me a question and your answer. A few is plenty.', composer: { hint: 'Question? Answer.' } };
       case 'alerts': {
@@ -247,13 +252,16 @@
         return { text: 'Who should hear about new leads right away?' + (em ? ' I have ' + em + '.' : '') + ' Add a mobile number for text alerts? (Texts start once business texting is approved; until then alerts come by email.)',
           composer: { quick_replies: [qr('Just email', 'just email')] } };
       }
-      case 'on_call': return { text: 'Is there a phone number we should ring for urgent jobs, or when a caller asks for a person? We ring it for 20 seconds, then take a message.', composer: { hint: 'A US phone number, or say no', quick_replies: [qr('No on-call number', 'no')] } };
+      case 'on_call': return { text: gw(env, 'Is there a number we should ring when a caller asks for a person or something is urgent? We ring it for 20 seconds, then take a message.',
+        'Is there a phone number we should ring for urgent jobs, or when a caller asks for a person? We ring it for 20 seconds, then take a message.'),
+        composer: { hint: 'A US phone number, or say no', quick_replies: [isGen(env) ? qr('No, just take messages', 'No, just take messages') : qr('No on-call number', 'No on-call number')] } };
       case 'emergency': {
         const sg = SUGGEST[re ? 'real_estate' : 'home_services'];
+        if (isGen(env)) return { text: 'Which words should count as urgent for your business, if any? Tell me yours.', composer: { hint: 'Words that mean it’s urgent' } };
         return { text: 'Which words should count as an emergency? People often say ' + sg.slice(0, 3).map(w => '“' + w + '”').join(', ') + '. Tell me yours, or say “use those”.', composer: { quick_replies: [qr('Use those', 'use those')] } };
       }
       case 'calendar':
-        return { text: 'Now your calendar, so the receptionist can book visits. Which do you use?', blocks: [{ type: 'choices', id: 'calendar', options: [{ id: 'calendar:google', label: 'Google Calendar' }, { id: 'calendar:apple', label: 'Apple Calendar (iCloud)' }, { id: 'calendar:messages_only', label: 'No calendar: take messages only' }] }] };
+        return { text: 'Now your calendar, so the receptionist can book ' + gw(env, 'appointments', 'visits') + '. Which do you use?', blocks: [{ type: 'choices', id: 'calendar', options: [{ id: 'calendar:google', label: 'Google Calendar' }, { id: 'calendar:apple', label: 'Apple Calendar (iCloud)' }, { id: 'calendar:messages_only', label: 'No calendar: take messages only' }] }] };
       case 'tools': return { text: 'Do you use other tools, like a CRM or Zapier? We can send each new lead to them.', blocks: [{ type: 'choices', id: 'tools', options: [{ id: 'tools:skip', label: 'No, skip this' }, { id: 'tools:zapier', label: 'Yes, I have a Zapier webhook' }] }] };
       case 'business_phone':
         if (!biz.main_phone || S.bizAsk) return { text: 'What’s the number your customers call? That’s the line you’ll forward.', composer: { hint: 'A US phone number' } };
@@ -548,12 +556,12 @@
     note: 'It never asks about protected traits, why someone is moving, or steers callers toward or away from an area (fair housing).' });
   const alertsFields = (env, data) => {
     const n = data.notify || {}, kw = ((data.emergency || {}).keywords) || [];
-    return { title: 'Alerts & emergencies', fields: [
+    return { title: gw(env, 'Alerts & urgent calls', 'Alerts & emergencies'), fields: [
       { key: 'notify.email', label: 'Lead alerts by email', kind: 'list', value: n.email || [], text: (n.email || []).join(', ') },
       { key: 'notify.sms', label: 'Text alerts', kind: 'list', value: (n.sms || []).map(fmtPhone), text: (n.sms || []).map(fmtPhone).join(', ') || 'None' },
       { key: 'notify.daily_summary', label: 'Daily summary', kind: 'time', value: n.daily_summary || null, text: n.daily_summary ? t12(n.daily_summary) : 'Off' },
-      { key: 'on_call_number', label: 'On-call number', kind: 'phone', value: data.on_call_number || null, text: data.on_call_number ? fmtPhone(data.on_call_number) : 'None' },
-      { key: 'emergency.keywords', label: 'Emergency words', kind: 'list', value: kw, text: kw.join(', ') }] };
+      { key: 'on_call_number', label: gw(env, 'Number to ring', 'On-call number'), kind: 'phone', value: data.on_call_number || null, text: data.on_call_number ? fmtPhone(data.on_call_number) : 'None' },
+      { key: 'emergency.keywords', label: gw(env, 'Urgent words', 'Emergency words'), kind: 'list', value: kw, text: kw.join(', ') }] };
   };
   const zapFields = (env, data) => ({ title: 'Zapier webhook', fields: [{ key: 'zapier_webhook_url', label: 'New leads go to', kind: 'url', value: data.zapier_webhook_url, text: data.zapier_webhook_url }] });
   const bizFields = (env, data) => ({ title: 'Your business number', fields: [{ key: 'business_phone', label: 'The number your customers call', kind: 'phone', value: data.business_phone, text: fmtPhone(data.business_phone) }] });
@@ -643,7 +651,7 @@
   const READ = {
     services(env, c, out, text, low) {
       const items = splitList(text).filter(x => x.length <= 80).slice(0, 30);
-      if (!items.length || NOPE.test(low)) return clarify(env, c, out, 'services', 'The receptionist needs at least one service to book. What jobs do you take?');
+      if (!items.length || NOPE.test(low)) return clarify(env, c, out, 'services', gw(env, 'The receptionist needs at least one service to book. What do callers book with you?', 'The receptionist needs at least one service to book. What jobs do you take?'));
       showCard(env, c, out, 'services', { services: items }, servicesFields);
     },
     area(env, c, out, text, low) {
@@ -701,13 +709,13 @@
       if (!S.notes.notify.email.length && !mob.length) return clarify(env, c, out, 'alerts', 'Lead alerts need at least one email or mobile number. Where should they go?');
       if (oncall.length) { S.notes.on_call = oncall[0]; S.confirmed.on_call = true; }
       S.confirmed.alerts = true;
-      ask(env, c, out, oncall.length ? 'Got it, and ' + fmtPhone(oncall[0]) + ' as your on-call number. ' : 'Got it. ');
+      ask(env, c, out, oncall.length ? 'Got it, and ' + fmtPhone(oncall[0]) + gw(env, ' as the number to ring. ', ' as your on-call number. ') : 'Got it. ');
     },
     on_call(env, c, out, text, low) {
       const S = c.state, ph = phonesIn(text)[0];
       if (!ph && !NOPE.test(low)) return clarify(env, c, out, 'on_call', 'That doesn’t look like a US phone number. Try again, or say no.');
       S.notes.on_call = ph ? ph.e164 : null; S.confirmed.on_call = true;
-      ask(env, c, out, ph ? 'Got it. ' : 'OK, no on-call number: urgent callers get a message to you. ');
+      ask(env, c, out, ph ? 'Got it. ' : gw(env, 'OK, no number to ring: urgent callers get a message to you. ', 'OK, no on-call number: urgent callers get a message to you. '));
     },
     emergency(env, c, out, text, low) {
       const sg = SUGGEST[isRE(env) ? 'real_estate' : 'home_services'];
@@ -718,7 +726,7 @@
         if (extra) words = words.concat(splitList(extra[1]).map(x => x.toLowerCase()));
       } else words = splitList(text).map(x => x.toLowerCase());
       words = words.filter((w, i) => w && w.length <= 60 && words.indexOf(w) === i).slice(0, 40);
-      if (!words.length) return clarify(env, c, out, 'emergency', 'Tell me at least one word that means an emergency for you, or say “use those”.');
+      if (!words.length) return clarify(env, c, out, 'emergency', gw(env, 'Tell me at least one word that means it’s urgent for you.', 'Tell me at least one word that means an emergency for you, or say “use those”.'));
       const S = c.state, n = S.notes, cfg = cfgOf(env), oc = 'on_call' in n ? n.on_call : ((cfg.handoff || {}).number || null);
       S.confirmed.emergency = true;
       showCard(env, c, out, 'alerts_card', { notify: n.notify || cfg.notify, on_call_number: oc, emergency: { keywords: words, dial: oc } }, alertsFields, 'Here’s your alerts setup. Is this right?');

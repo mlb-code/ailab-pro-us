@@ -20,7 +20,9 @@ const obj = (properties: Record<string, Schema>): Schema => ({ type: "object", a
 const TIME_OR_EMPTY = { type: "string", pattern: "^(([01][0-9]|2[0-3]):[0-5][0-9])?$" };
 const TOPIC_DATA: Record<string, Schema> = {
   services: obj({ items: arr(str(80), 1, 30) }),
-  meeting: obj({ mode: { enum: MEETING_TYPES.map((m) => m[0]) } }),
+  // minutes (appointment length) and parallel (how many at the same time) are optional: only what the owner said
+  meeting: { type: "object", additionalProperties: false, required: ["mode"], properties: { mode: { enum: MEETING_TYPES.map((m) => m[0]) },
+    minutes: { type: ["integer", "null"] }, parallel: { type: ["integer", "null"] } } },
   area: obj({ text: str(500) }),
   prices: obj({ mention: { type: "boolean" }, items: arr(obj({ name: str(80), price_usd: { type: "number", minimum: 0, maximum: 100000 }, note: str(160) }), 0, 30) }),
   re_leads: obj({ types: arr({ enum: RE_LEAD_TYPES.map((r) => r[0]) }, 1, 4) }),

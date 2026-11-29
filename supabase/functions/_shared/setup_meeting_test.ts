@@ -129,3 +129,28 @@ Deno.test("meeting type: optional for an existing account (services step already
   eq(options(r).filter((o: string) => o.startsWith("meeting:")), [], "no meeting choices are shown");
   eq(model.requests.length, 0, "no model call");
 });
+
+// Owner decision 2026-11-29: the owner sets how long one appointment lasts and how many can run at the same time. No extra
+// question is asked; when the owner says it ("appointments are one hour", "we have two chairs") it is part of the meeting card.
+for (const WIRE of ["compact", "json"] as const) {
+  Deno.test(`[${WIRE}] meeting type: "appointments are one hour, two at a time" becomes a card and is saved with the meeting type`, async () => {
+    const { t, model, r: r0 } = await atMeeting("Luna Hair Studio", WIRE, [
+      turn("One hour each, two at a time.", [propose("meeting", { mode: "business_site", minutes: 60, parallel: 2 })]),
+    ]);
+    assert(/Where do your appointments happen/.test(lastText(r0)));
+    let r = await send(t, model, msg("at my salon, appointments are one hour and we have two chairs"));
+    eq(card(r).fields.map((f: any) => [f.key, f.text]), [["location_mode", "At my business"], ["slot_minutes", "1 hour"],
+      ["max_parallel", "Up to 2 appointments (an event on your own calendar still blocks its time)"]]);
+    eq([t.cfg().booking.slot_minutes, t.cfg().booking.max_parallel], [undefined, undefined], "nothing saved before the confirm");
+    r = await send(t, model, { type: "confirm", proposal_id: card(r).proposal_id });
+    eq([t.cfg().booking.location_mode, t.cfg().booking.slot_minutes, t.cfg().booking.max_parallel], ["business_site", 60, 2]);
+    eq([t.item("faq").data.slot_minutes, t.item("faq").data.max_parallel], [60, 2]);
+    assert(!/how long|how many/i.test(lastText(r)), "no extra question: " + lastText(r));
+  });
+}
+
+Deno.test("meeting type: a click saves only the meeting type; the length and the number keep the product defaults", async () => {
+  const { t, model } = await atMeeting("Luna Hair Studio", "compact");
+  await send(t, model, { type: "choose", choice_id: "meeting:business_site" });
+  eq([t.cfg().booking.location_mode, t.cfg().booking.slot_minutes, t.cfg().booking.max_parallel], ["business_site", undefined, undefined]);
+});

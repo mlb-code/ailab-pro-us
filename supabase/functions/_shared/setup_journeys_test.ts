@@ -62,7 +62,6 @@ async function salon() {
     turn("Your answers.", [propose("faq", { items: [{ q: "Where are you located?", a: "We are at 210 Elm Street, next to the public library." },
       { q: "Do you take walk-ins?", a: "We work by appointment, and I can book one for you." }] })]),
     turn("Alerts.", [propose("alerts", { emails: ["owner@lunahair.test"], mobiles: [], daily_summary: "19:00" })]),
-    turn("No number.", [propose("on_call", { number: null })]),
   ]);
   let r = await send(t, model, { type: "resume" });
   eq([conv(t).playbook, conv(t).playbook_source], ["salon_barber", "business_name"], "chosen from the sign-up answer, no opening question");
@@ -86,8 +85,12 @@ async function salon() {
   r = await confirm(t, model, r);
   assert(!/on-call|emergenc|technician/i.test(lastText(r)), "a general account's question for the number to ring: " + lastText(r));
   // live test 2026-11-29: the button "No, just take messages" put "no on-call number" in the owner's own bubble
-  eq(r.body.composer.quick_replies.map((q: any) => [q.label, q.input.text]), [["No, just take messages", "no number to ring"]]);
-  r = await send(t, model, msg("no number to ring")); eq(card(r).topic, "on_call");
+  // the chip sends the button's own words (the owner's bubble shows what they pressed), and needs no model call
+  eq(r.body.composer.quick_replies.map((q: any) => [q.label, q.input.text]), [["No, just take messages", "No, just take messages"]]);
+  const before = model.requests.length;
+  r = await send(t, model, msg("No, just take messages")); eq(card(r).topic, "on_call");
+  eq(model.requests.length, before, "no model call for the chip");
+  eq(lastText(r), "OK, no number to ring.");
   eq([card(r).title, card(r).fields[0].label, card(r).fields[0].text], ["Number to ring", "Number to ring", "None: urgent calls become messages"]);
   assert(/words: this is not a trade business\. Say "number to ring" \(never "on-call"\)/.test(stateMsg(model.requests[model.requests.length - 1])), "the model is told the account's words");
   r = await confirm(t, model, r);
@@ -117,7 +120,6 @@ async function insurance() {
     turn("Your hours.", [propose("hours", { days: days({ mon: ["08:30", "17:00"], tue: ["08:30", "17:00"], wed: ["08:30", "17:00"], thu: ["08:30", "17:00"], fri: ["08:30", "17:00"] }) })]),
     turn("Your answers.", [propose("faq", { items: [{ q: "Which kinds of insurance do you write?", a: "Auto, home, renters and small business." }] })]),
     turn("Alerts.", [propose("alerts", { emails: ["dana@shieldins.test"], mobiles: [], daily_summary: "19:00" })]),
-    turn("No number.", [propose("on_call", { number: null })]),
   ]);
   let r = await send(t, model, { type: "resume" });
   eq(conv(t).playbook, "insurance_agent");

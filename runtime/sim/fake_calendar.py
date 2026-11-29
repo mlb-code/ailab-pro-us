@@ -42,8 +42,8 @@ class FakeCalendar:
                    hold: timedelta = timedelta(0)) -> list[dict]:
         out: list[dict] = []
         for w in candidate_windows(cfg, now, date_from, hold):
-            if self._count(tenant_id, w.slot_id) >= (1 if w.exact else cfg.booking.max_per_window):
-                continue  # an exact appointment (tenants.exact_times): one per start time
+            if self._count(tenant_id, w.slot_id) >= (cfg.booking.max_parallel if w.exact else cfg.booking.max_per_window):
+                continue  # an exact appointment (tenants.exact_times): booking.max_parallel per start time (default 1)
             out.append({"slot_id": w.slot_id, "start": w.start.isoformat(), "end": w.end.isoformat(),
                         "label": label(w.start, w.end, w.exact), **({"exact": True} if w.exact else {})})
             if len(out) >= limit:

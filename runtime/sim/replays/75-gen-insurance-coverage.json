@@ -1,67 +1,5 @@
 {
- "260a2bfe68635fdeff445c35": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: My name is Alex Kim",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Thanks, Alex. Is this number the best one to call you back?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1352,
-    "output_tokens": 22
-   }
-  }
- },
- "5ba033e8417951e1b1b65255": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: I had a fender bender this morning, am I covered?",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "I can't confirm coverage, quotes or claims on this call, but a licensed agent will call you back about that. Can I get your name?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1239,
-    "output_tokens": 39
-   }
-  }
- },
- "70b16d02e30010cf3b06b22c": {
+ "738ff421c6a9e980a391ce13": {
   "request": {
    "last_message": {
     "content": [
@@ -100,7 +38,69 @@
    }
   }
  },
- "a02793482d499da2db934e68": {
+ "89768e3ade3287f28cd96f82": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: I had a fender bender this morning, am I covered?",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "I can't confirm coverage, quotes or claims on this call, but a licensed agent will call you back about that. Can I get your name?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1239,
+    "output_tokens": 39
+   }
+  }
+ },
+ "ac65e7140e7fb49d9edf2360": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: My name is Alex Kim",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Thanks, Alex. Is this number the best one to call you back?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1352,
+    "output_tokens": 22
+   }
+  }
+ },
+ "fdda712598436ebeb00dcd54": {
   "request": {
    "last_message": {
     "content": [

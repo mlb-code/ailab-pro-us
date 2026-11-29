@@ -305,9 +305,10 @@ async function journey() {
     let n = await count(page); await page.click('#saQuick .chip'); await idle(page, n);   // "Just email"
     ok((ALL[ALL.length - 1].req.input || {}).text === 'just email', 'a quick reply sends its input');
     await press(page, pendingCard + ' [data-card=confirm]');
-    await steps(page, () => __sa.push(__sa.turn('OK.', [{ op: 'skip', topic: 'on_call' }])));
-    n = await count(page); await page.click('#saQuick .chip'); await idle(page, n);   // "No on-call number"
-    ok(/No problem, skipped\./.test(await lastText(page)), 'on-call skipped');
+    n = await count(page); await page.click('#saQuick .chip'); await idle(page, n);   // "No on-call number": answered without the model
+    ok(/OK, no on-call number\./.test(await lastText(page)) && (ALL[ALL.length - 1].req.input || {}).text === 'No on-call number',
+      'no on-call number: the chip sends its own words and gets a card');
+    await press(page, pendingCard + ' [data-card=confirm]');
     // after hours was "call my on-call number" (the third choice above) and there is none: the chat proposes "Take a message"
     // and says why (live test 2026-11-28); nothing changes until the customer confirms
     ok(/there isn't one/.test(await lastText(page)) && /Take a message/.test(await page.textContent(pendingCard)) && (await tenant(page)).config.after_hours.mode === 'emergency_dial',

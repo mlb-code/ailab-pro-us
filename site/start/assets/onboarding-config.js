@@ -73,6 +73,10 @@
     } else if (key === 'faq') {
       // where appointments happen (20261201100500_us_meeting_type.sql: checked before the other faq keys, written after them)
       const LOCATION_MODES = ['auto', 'customer_site', 'business_site', 'remote', 'phone', 'video'];
+      // appointment length and parallel appointments (20261203100000_us_appointment_settings.sql: checked first, written last)
+      const whole = (v, lo, hi) => typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi;
+      if ('slot_minutes' in d && !whole(d.slot_minutes, 15, 240)) fail('booking.slot_minutes');
+      if ('max_parallel' in d && !whole(d.max_parallel, 1, 20)) fail('booking.max_parallel');
       if ('location_mode' in d && LOCATION_MODES.indexOf(d.location_mode) === -1) fail('booking.location_mode');
       if ('faq' in d) {
         if (!Array.isArray(d.faq) || d.faq.length > 25) fail('faq');
@@ -116,6 +120,8 @@
         sub('guard').rules = had.concat(v.filter(x => had.indexOf(x) === -1));
       }
       if ('location_mode' in d) sub('booking').location_mode = d.location_mode;
+      if ('slot_minutes' in d) sub('booking').slot_minutes = d.slot_minutes;
+      if ('max_parallel' in d) sub('booking').max_parallel = d.max_parallel;
     } else if (key === 'alerts') {
       if ('notify' in d) {
         const v = d.notify;
@@ -192,6 +198,12 @@
         if (['auto', 'customer_site', 'business_site', 'remote', 'phone', 'video'].indexOf(m) !== -1) out.location_mode = m; else delete out.location_mode;
       }
       if (has('call_rules')) out.call_rules = Array.isArray((c.guard || {}).rules) ? clone(c.guard.rules) : [];
+      // 20261203100000_us_appointment_settings.sql: a value the config does not set leaves the step (the runtime's default applies)
+      [['slot_minutes', 15, 240], ['max_parallel', 1, 20]].forEach(([k, lo, hi]) => {
+        if (!has(k)) return;
+        const v = (c.booking || {})[k];
+        if (typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi) out[k] = v; else delete out[k];
+      });
     } else if (key === 'alerts') {
       if (has('life_safety')) { const v = (c.emergency || {}).life_safety; out.life_safety = v === 'words' || v === 'present_danger' ? v : null; }
     }

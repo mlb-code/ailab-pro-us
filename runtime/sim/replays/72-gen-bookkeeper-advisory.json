@@ -1,14 +1,42 @@
 {
- "026077d92ee091b0d4a68513": {
+ "3e762e93a84a4db68d0fcbef": {
   "request": {
    "last_message": {
     "content": [
      {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:03 AM. The business is open now. The customer's phone number is already known.",
+      "content": "{\"label\": \"Monday Oct 12 at 1 PM\", \"ok\": true}",
+      "tool_use_id": "toolu_mock_009",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "You're all set for Monday Oct 12 at 1 PM.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1895,
+    "output_tokens": 17
+   }
+  }
+ },
+ "4072fb11f0724ff1a171716a": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:02 AM. The business is open now. The customer's phone number is already known.",
       "type": "text"
      },
      {
-      "text": "Customer: My name is Sam Lee",
+      "text": "Customer: The second one",
       "type": "text"
      }
     ],
@@ -19,32 +47,23 @@
   "response": {
    "content": [
     {
-     "id": "toolu_mock_009",
-     "input": {
-      "job_type": "New client consultation",
-      "name": "Sam Lee",
-      "notes": "Quick question, can I deduct my home office?",
-      "phone": null,
-      "slot_id": "2026-10-13T09:00-10:00",
-      "urgency": "normal"
-     },
-     "name": "book_slot",
-     "type": "tool_use"
+     "text": "Great. What name should I put the appointment under?",
+     "type": "text"
     }
    ],
-   "stop_reason": "tool_use",
+   "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1779,
-    "output_tokens": 66
+    "input_tokens": 1686,
+    "output_tokens": 20
    }
   }
  },
- "3c9bf316dd611e8cefc3da1b": {
+ "51b86232637e102219df34e8": {
   "request": {
    "last_message": {
     "content": [
      {
-      "content": "{\"note\": \"Exact start times: say them as written, never as a range. Other times may be free: if the customer asks for another day or time of day, call get_availability again with date_from and time.\", \"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12 at 1 PM\", \"slot_id\": \"2026-10-12T13:00-14:00\"}, {\"label\": \"Tuesday Oct 13 at 9 AM\", \"slot_id\": \"2026-10-13T09:00-10:00\"}, {\"label\": \"Tuesday Oct 13 at 1 PM\", \"slot_id\": \"2026-10-13T13:00-14:00\"}]}",
+      "content": "{\"note\": \"Exact start times: say them as written, never as a range. Other times may be free: if the customer asks for another day or time of day, call get_availability again with date_from and time.\", \"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12 at 11:30 AM\", \"slot_id\": \"2026-10-12T11:30-12:00\"}, {\"label\": \"Monday Oct 12 at 1 PM\", \"slot_id\": \"2026-10-12T13:00-13:30\"}, {\"label\": \"Tuesday Oct 13 at 9 AM\", \"slot_id\": \"2026-10-13T09:00-09:30\"}]}",
       "tool_use_id": "toolu_mock_003",
       "type": "tool_result"
      }
@@ -56,18 +75,18 @@
   "response": {
    "content": [
     {
-     "text": "I have Monday Oct 12 at 1 PM or Tuesday Oct 13 at 9 AM. Which works better?",
+     "text": "I have Monday Oct 12 at 11:30 AM or Monday Oct 12 at 1 PM. Which works better?",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1586,
-    "output_tokens": 26
+    "input_tokens": 1587,
+    "output_tokens": 27
    }
   }
  },
- "7c5f016dc6eb544aa1aa4037": {
+ "6ea81f24dc827a5871d18885": {
   "request": {
    "last_message": {
     "content": [
@@ -98,7 +117,47 @@
    }
   }
  },
- "7d884becbd79d09ffce7d026": {
+ "c65b8623390febbd35dc0a40": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:03 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: My name is Sam Lee",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "id": "toolu_mock_009",
+     "input": {
+      "job_type": "New client consultation",
+      "name": "Sam Lee",
+      "notes": "Quick question, can I deduct my home office?",
+      "phone": null,
+      "slot_id": "2026-10-12T13:00-13:30",
+      "urgency": "normal"
+     },
+     "name": "book_slot",
+     "type": "tool_use"
+    }
+   ],
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 1780,
+    "output_tokens": 66
+   }
+  }
+ },
+ "eb2594c60c3a511ae2761bb6": {
   "request": {
    "last_message": {
     "content": [
@@ -132,65 +191,6 @@
    "usage": {
     "input_tokens": 1393,
     "output_tokens": 39
-   }
-  }
- },
- "957ccc996eafa98651001c13": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"label\": \"Tuesday Oct 13 at 9 AM\", \"ok\": true}",
-      "tool_use_id": "toolu_mock_009",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "You're all set for Tuesday Oct 13 at 9 AM.",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1894,
-    "output_tokens": 18
-   }
-  }
- },
- "97fc5ac297dadc9bd5bb6bae": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:02 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: The second one",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Great. What name should I put the appointment under?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1685,
-    "output_tokens": 20
    }
   }
  }

@@ -244,7 +244,22 @@ Deno.test("meeting type: the four choices of the portal, converted to booking.lo
   eq(cardFor("meeting", { location_mode: "video" }, s).note, "Callers are never asked for a street address. The receptionist asks for their email address so you can send the video call link.");
   eq(cardFor("meeting", { location_mode: "business_site" }, s).note, "Callers are never asked for an address. They’re offered an exact time, like Wednesday at 10 AM.");
   eq(cardFor("meeting", { location_mode: "customer_site" }, s).note, "Callers are asked for their address and ZIP code.");
-  eq([TOPIC_ITEM.meeting, TOPIC_KEYS.meeting], ["faq", ["location_mode"]], "saved with the services step, as location_mode");
+  eq([TOPIC_ITEM.meeting, TOPIC_KEYS.meeting], ["faq", ["location_mode", "slot_minutes", "max_parallel"]], "saved with the services step");
+  // the appointment length and how many at the same time (2026-11-29): only what the owner said, only where exact times are offered
+  eq((topicToData("meeting", { mode: "business_site", minutes: 60, parallel: 2 }, s) as any).patch, { location_mode: "business_site", slot_minutes: 60, max_parallel: 2 });
+  eq((topicToData("meeting", { mode: "phone", minutes: 45, parallel: null }, s) as any).patch, { location_mode: "phone", slot_minutes: 45 });
+  eq((topicToData("meeting", { mode: "customer_site", minutes: 60, parallel: 3 }, s) as any).patch, { location_mode: "customer_site" }, "an arrival window has no length to set");
+  for (const bad of [{ minutes: 50 }, { minutes: 10 }, { minutes: "60" }, { parallel: 0 }, { parallel: 21 }, { parallel: 1.5 }]) {
+    const r: any = topicToData("meeting", { mode: "video", ...bad }, s);
+    assert(!r.ok && /invalid_setting:booking\.(slot_minutes|max_parallel)/.test(r.reason), JSON.stringify(bad));
+  }
+  const both = cardFor("meeting", { location_mode: "business_site", slot_minutes: 60, max_parallel: 2 }, s);
+  eq(both.fields.map((f: any) => [f.label, f.text]), [["Appointments", "At my business"], ["One appointment lasts", "1 hour"],
+    ["At the same time", "Up to 2 appointments (an event on your own calendar still blocks its time)"]]);
+  eq(cardFor("meeting", { location_mode: "phone", slot_minutes: 30, max_parallel: 1 }, s).fields.slice(1).map((f: any) => f.text), ["30 minutes", "1 appointment"]);
+  eq(topicFromConfig("meeting", { ...s, cfg: { booking: { location_mode: "video", slot_minutes: 45, max_parallel: 3 } } }), { mode: "video", minutes: 45, parallel: 3 });
+  eq(settingsErr("invalid_setting:booking.slot_minutes"), "Appointment length (15 to 240 minutes) wasn’t accepted. Please check it and save again.");
+  eq(settingsErr("invalid_setting:booking.max_parallel"), "Appointments at the same time (1 to 20) wasn’t accepted. Please check it and save again.");
   // the current value, for "change where my appointments happen": only a value the owner can pick is shown as the saved one
   const cfg = (m: string) => ({ ...s, cfg: { booking: { location_mode: m } } });
   eq(topicFromConfig("meeting", cfg("video")), { mode: "video" });

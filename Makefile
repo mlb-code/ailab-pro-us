@@ -41,6 +41,7 @@ qa-fast: secrets
 	$(PY) tools/landing_test.py >/dev/null
 	$(NODE) tools/signin_test.mjs >/dev/null
 	$(DENO_RUN) tools/build_quote_fixtures.ts --check
+	$(PY) tools/sql_lint.py --self-test >/dev/null
 	$(PY) tools/sql_lint.py supabase/migrations
 	$(PY) videos/vo_length.py
 
@@ -158,6 +159,7 @@ qa-sql:
 	$(DENO_RUN) supabase/tests/offline/setup_agent_playbooks_run.ts
 	$(DENO_RUN) supabase/tests/offline/meeting_type_run.ts
 	$(DENO_RUN) supabase/tests/offline/apple_calendar_run.ts
+	$(DENO_RUN) supabase/tests/offline/appointment_settings_run.ts
 	$(DENO_RUN) supabase/tests/offline/release_compose_run.ts
 
 # Measurement (2026-10-25): no tag loads with empty IDs; with IDs served (mock) GA4 + Meta Pixel load, events fire,

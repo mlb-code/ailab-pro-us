@@ -16,14 +16,16 @@ const PASS = "MEETING_TYPE_TESTS_PASSED";
 async function fresh(): Promise<PGlite> {
   const db = new PGlite();
   await db.exec(read("tests/offline/supabase_shim.sql"));
-  for (const m of migrations) await db.exec(offline(read("migrations/" + m)));
+  // the migration under test is applied twice in its place (idempotent: the rename happens once); a later migration wraps
+  // its functions again (20261203100000_us_appointment_settings.sql), so it is never re-run after those
+  for (const m of migrations) { await db.exec(offline(read("migrations/" + m))); if (m === MIGRATION) await db.exec(offline(read("migrations/" + m))); }
   return db;
 }
 async function run(db: PGlite): Promise<string> {
   try { await db.exec(test); return "did not raise"; } catch (e) { return e instanceof Error ? e.message : String(e); }
 }
 const patch = (schema: string, fn: string, from: string, to: string) =>
-  `update pg_catalog.pg_proc set prosrc = replace(prosrc, $q$${from}$q$, $q$${to}$q$) where proname = '${fn}' and pronamespace = '${schema}'::regnamespace ` +
+  `update pg_catalog.pg_proc set prosrc = replace(prosrc, $q$${from}$q$, $q$${to}$q$) where proname in ('${fn}', '${fn}_before_appointment_settings', '${fn}_v1') and pronamespace = '${schema}'::regnamespace ` +
   `and position($q$${from}$q$ in prosrc) > 0;`;
 
 let failed = 0;
@@ -36,17 +38,15 @@ const left = (await db.query<{ n: number }>("select count(*)::int n from public.
 check(left === 0, "test left no rows behind" + (left ? ": " + left : ""));
 
 const src = async () => (await db.query<{ proname: string; prosrc: string }>(
-  "select proname, prosrc from pg_catalog.pg_proc where proname in ('onboarding_patch', 'onboarding_patch_before_meeting_type', " +
-  "'onboarding_account_keys', 'admin_save_tenant') order by proname")).rows;
-const before = JSON.stringify(await src());
-let again = "";
-try { await db.exec(offline(read("migrations/" + MIGRATION))); } catch (e) { again = String(e); }
-check(!again && JSON.stringify(await src()) === before && (await src()).length === 4, "the migration is idempotent" + (again ? ": " + again : ""));
-check((await run(db)).startsWith(PASS), "the test passes again after the second run");
-// the wrapper does not copy the general-account rules: it calls the renamed function and checks only location_mode
-const wrapper = (await src()).find((r) => r.proname === "onboarding_patch")!.prosrc;
+  "select proname, prosrc from pg_catalog.pg_proc where proname like 'onboarding_patch%' or proname like 'onboarding_account_keys%' or proname = 'admin_save_tenant' order by proname")).rows;
+check((await src()).map((r) => r.proname).join(",") === "admin_save_tenant,onboarding_account_keys,onboarding_account_keys_v1,onboarding_patch," +
+  "onboarding_patch_base,onboarding_patch_base_v1,onboarding_patch_before_appointment_settings,onboarding_patch_before_meeting_type",
+  "the migration applied twice in its place left one function of each name: " + (await src()).map((r) => r.proname).join(", "));
+// the wrapper does not copy the general-account rules: it calls the renamed function and checks only location_mode (its body
+// now lives under the name the next wrapper gave it)
+const wrapper = (await src()).find((r) => r.proname === "onboarding_patch_before_appointment_settings")!.prosrc;
 check(/private\.onboarding_patch_before_meeting_type\(/.test(wrapper) && !/call_rules|life_safety|niche/.test(wrapper),
-  "private.onboarding_patch wraps the previous function (no copy of its rules)");
+  "the meeting-type wrapper wraps the previous function (no copy of its rules)");
 
 const MUTATIONS: Array<[string, string]> = [
   ["phone is refused", patch("private", "onboarding_patch", "'remote', 'phone', 'video'", "'remote', 'video'")],

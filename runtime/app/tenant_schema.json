@@ -136,11 +136,19 @@
           "type": "string"
         },
         "slot_minutes": {
-          "default": 60,
+          "default": 30,
           "description": "General accounts with appointments at the business, by phone or by video: length of one appointment in minutes (exact start times are offered)",
           "maximum": 240,
           "minimum": 15,
           "title": "Slot Minutes",
+          "type": "integer"
+        },
+        "max_parallel": {
+          "default": 1,
+          "description": "Exact-time accounts: how many appointments can run at the same time (our bookings; the owner's own calendar events always block their time)",
+          "maximum": 20,
+          "minimum": 1,
+          "title": "Max Parallel",
           "type": "integer"
         }
       },

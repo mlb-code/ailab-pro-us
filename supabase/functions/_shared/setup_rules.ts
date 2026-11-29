@@ -45,6 +45,9 @@ export const CARRIER_KEYS = CARRIERS.map((c) => c[0]);
  *  MEETING_TYPES). "remote" (phone or video, not said which) and "auto" stay valid in the config but are never offered. */
 export const MEETING_TYPES: Array<[string, string]> = [["customer_site", "At the customer’s address"], ["business_site", "At my business"],
   ["phone", "By phone: I call the customer"], ["video", "By video call: I send the link"]];
+/** Appointment length the owner can choose (booking.slot_minutes; the same list as portal-b.js SLOT_MINUTES) and how it reads. */
+export const MEETING_MINUTES = [15, 30, 45, 60, 90, 120];
+export const minutesText = (m: number): string => (m === 60 ? "1 hour" : m === 90 ? "1 hour 30 minutes" : m === 120 ? "2 hours" : `${m} minutes`);
 /** What each meeting type means for the caller (the card note). */
 export const MEETING_NOTES: Record<string, string> = {
   customer_site: "Callers are asked for their address and ZIP code.",
@@ -73,7 +76,7 @@ export const TOPIC_ITEM: Record<Topic, ItemKey> = {
 };
 /** The item data keys each topic owns (what a confirm of that topic changes). */
 export const TOPIC_KEYS: Record<Topic, string[]> = {
-  services: ["services"], meeting: ["location_mode"], area: ["service_area"], prices: ["price_on_phone", "fixed_prices"], re_leads: ["re_lead_types"], re_screening: ["re_qualify"],
+  services: ["services"], meeting: ["location_mode", "slot_minutes", "max_parallel"], area: ["service_area"], prices: ["price_on_phone", "fixed_prices"], re_leads: ["re_lead_types"], re_screening: ["re_qualify"],
   faq: ["faq"], hours: ["hours", "timezone"], after_hours: ["after_hours"], alerts: ["notify"], on_call: ["on_call_number"], emergency: ["emergency"],
   calendar: ["booking_mode", "provider", "booking_link"], tools: ["zapier_webhook_url", "skipped"], business_phone: ["business_phone"], carrier: ["carrier"],
   test_call: [],
@@ -245,6 +248,8 @@ export function fromConfig(itemKey: string, cfg: Json, data: Record<string, Json
     if (has("trade")) out.trade = typeof get(cfg, "business.trade") === "string" ? get(cfg, "business.trade") : data.trade;
     if (has("niche")) { const n = get(cfg, "business.niche"); out.niche = n === "general" || n === "home_services" ? n : data.niche; }
     if (has("location_mode")) out.location_mode = get(cfg, "booking.location_mode") ?? data.location_mode;
+    if (has("slot_minutes")) out.slot_minutes = get(cfg, "booking.slot_minutes") ?? data.slot_minutes;
+    if (has("max_parallel")) out.max_parallel = get(cfg, "booking.max_parallel") ?? data.max_parallel;
     if (has("call_rules")) { const r = get(cfg, "guard.rules"); out.call_rules = Array.isArray(r) ? [...r] : data.call_rules; }
   } else if (itemKey === "alerts") {
     const n = cfg?.notify;
@@ -271,7 +276,7 @@ export function fromConfig(itemKey: string, cfg: Json, data: Record<string, Json
 export const ITEM_PATHS: Record<string, string[]> = {
   hours: ["hours", "business.timezone", "after_hours"],
   faq: ["booking.job_types", "faq", "business.service_area_zips", "business.service_area_places", "pricing", "real_estate",
-    "business.trade", "business.niche", "booking.location_mode", "guard.rules"],
+    "business.trade", "business.niche", "booking.location_mode", "booking.slot_minutes", "booking.max_parallel", "guard.rules"],
   alerts: ["notify", "handoff", "emergency"],
   calendar: ["booking.enabled", "booking.provider", "booking.booking_link"],
   tools: ["zapier"],
@@ -366,7 +371,18 @@ export function topicToData(topic: Topic, td: Json, s: Snapshot): Converted {
     }
     case "meeting": {
       if (!MEETING_TYPES.some((m) => m[0] === td.mode)) return fail("invalid_setting:booking.location_mode (customer_site, business_site, phone or video)");
-      return { ok: true, patch: { location_mode: td.mode } };
+      // the appointment length and how many at the same time (2026-11-29): only when the owner said so, and only where
+      // exact times are offered (not at the customer's address, where an arrival window is)
+      const patch: Json = { location_mode: td.mode }, exact = td.mode !== "customer_site";
+      if (td.minutes !== null && td.minutes !== undefined) {
+        if (!MEETING_MINUTES.includes(td.minutes)) return fail("invalid_setting:booking.slot_minutes (15, 30, 45, 60, 90 or 120 minutes)");
+        if (exact) patch.slot_minutes = td.minutes;
+      }
+      if (td.parallel !== null && td.parallel !== undefined) {
+        if (!Number.isInteger(td.parallel) || td.parallel < 1 || td.parallel > 20) return fail("invalid_setting:booking.max_parallel (a whole number, 1 to 20)");
+        if (exact) patch.max_parallel = td.parallel;
+      }
+      return { ok: true, patch };
     }
     case "after_hours": {
       if (!AFTER_HOURS.some((a) => a[0] === td.mode)) return fail("invalid_setting:after_hours.mode");
@@ -435,7 +451,10 @@ export function topicFromConfig(topic: Topic, s: Snapshot): Json | null {
   const d = fromConfig(TOPIC_ITEM[topic], s.cfg, it?.data ?? {}, s.niche);
   switch (topic) {
     case "services": return Array.isArray(d.services) && d.services.length ? { items: d.services } : null;
-    case "meeting": { const m = get(s.cfg, "booking.location_mode") ?? d.location_mode; return MEETING_TYPES.some((x) => x[0] === m) ? { mode: m } : null; }
+    case "meeting": {
+      const m = get(s.cfg, "booking.location_mode") ?? d.location_mode, sm = get(s.cfg, "booking.slot_minutes"), mp = get(s.cfg, "booking.max_parallel");
+      return MEETING_TYPES.some((x) => x[0] === m) ? { mode: m, ...(Number.isInteger(sm) ? { minutes: sm } : {}), ...(Number.isInteger(mp) ? { parallel: mp } : {}) } : null;
+    }
     case "area": return d.service_area ? { text: d.service_area } : null;
     case "prices": return d.price_on_phone === "no" ? { mention: false, items: [] }
       : d.price_on_phone === "fixed" ? { mention: true, items: parsePrices(d.fixed_prices) } : null;
@@ -587,6 +606,7 @@ export function settingsErr(code: string, niche?: string): string {
       : /^notify\.sms/.test(p) ? "Text-alert number" + num + " (a US mobile number, up to 5)"
       : /^notify\.email/.test(p) ? "Alert email" + num + " (up to 5)"
       : /^notify\.daily/.test(p) ? "Daily summary time" : /^notify/.test(p) ? "Alerts (add at least one mobile number or email)"
+      : /^booking\.slot_minutes/.test(p) ? "Appointment length (15 to 240 minutes)" : /^booking\.max_parallel/.test(p) ? "Appointments at the same time (1 to 20)"
       : /^after_hours/.test(p) ? "After-hours choice" : /^on_call/.test(p) ? `${general ? "Number to ring" : "On-call number"} (a US phone number)` : p;
     return what + " wasn’t accepted. Please check it and save again.";
   }
@@ -629,7 +649,10 @@ export function cardFor(topic: Topic, patch: Record<string, Json>, s: Snapshot, 
   let fields: Field[] = [], n = note;
   switch (topic) {
     case "services": fields = [f("services", "Services", "list", patch.services, patch.services.join(" · "))]; break;
-    case "meeting": fields = [f("location_mode", "Appointments", "choice", patch.location_mode, label(MEETING_TYPES, patch.location_mode))];
+    case "meeting": fields = [f("location_mode", "Appointments", "choice", patch.location_mode, label(MEETING_TYPES, patch.location_mode)),
+        ...(patch.slot_minutes ? [f("slot_minutes", "One appointment lasts", "text", patch.slot_minutes, minutesText(patch.slot_minutes))] : []),
+        ...(patch.max_parallel ? [f("max_parallel", "At the same time", "text", patch.max_parallel,
+          patch.max_parallel === 1 ? "1 appointment" : `Up to ${patch.max_parallel} appointments (an event on your own calendar still blocks its time)`)] : [])];
       n = n ?? MEETING_NOTES[patch.location_mode];
       break;
     case "area": {

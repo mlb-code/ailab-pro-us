@@ -73,7 +73,7 @@
         "chips": [
           {
             "label": "No, just take messages",
-            "text": "no number to ring"
+            "text": "No, just take messages"
           }
         ],
         "why": "If your business line already rings your mobile, a second number isn't needed."

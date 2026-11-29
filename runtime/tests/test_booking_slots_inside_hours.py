@@ -295,8 +295,8 @@ def test_go_live_passes_when_the_hours_start_after_the_first_window(name, span, 
 
 
 @pytest.mark.parametrize("mode,offer_text,end", [
-    # the salon's owner chose "at my business": exact start times, one appointment (60 minutes) long (2026-11-29)
-    ("business_site", "Monday Nov 30 at 12 PM or Tuesday Dec 1 at 9 AM. Which works better?", "2026-12-01T10:00"),
+    # the salon's owner chose "at my business": exact start times, one appointment (30 minutes by default) long (2026-11-29)
+    ("business_site", "Monday Nov 30 at 12 PM or Tuesday Dec 1 at 9 AM. Which works better?", "2026-12-01T09:30"),
     # nothing chosen (auto): arrival windows, exactly as before
     ("auto", "Monday Nov 30, 12 PM to 4 PM or Tuesday Dec 1, 9 AM to 12 PM. Which works better?", "2026-12-01T12:00"),
 ])

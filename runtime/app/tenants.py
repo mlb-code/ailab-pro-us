@@ -147,8 +147,13 @@ class Booking(_Strict):
     # account whose appointments are at the business, by phone or by video (location_mode business_site / phone / video /
     # remote; see `exact_times`) is offered and booked an exact start time, not an arrival window: every `windows` entry,
     # clipped to the opening hours, is cut into appointments of this many minutes. Not used by any other account.
-    slot_minutes: int = Field(default=60, ge=15, le=240, description="General accounts with appointments at the business, "
+    slot_minutes: int = Field(default=30, ge=15, le=240, description="General accounts with appointments at the business, "
                               "by phone or by video: length of one appointment in minutes (exact start times are offered)")
+    # How many appointments the business can take at the same time (two chairs, three advisers): the owner's setting. A
+    # start time is offered while fewer than this many of OUR bookings overlap it. An event the owner put on the calendar
+    # still blocks its time completely: we cannot know which chair or person it occupies. Exact-time accounts only.
+    max_parallel: int = Field(default=1, ge=1, le=20, description="Exact-time accounts: how many appointments can run at the "
+                              "same time (our bookings; the owner's own calendar events always block their time)")
 
     @model_validator(mode="after")
     def _windows(self) -> "Booking":
