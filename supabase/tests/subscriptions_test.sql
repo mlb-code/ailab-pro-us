@@ -267,7 +267,7 @@ begin
   perform private.billing_sync();
   if (select config #>> '{plan,service_reason}' from public.tenants where id = ta) <> 'past_due' then raise exception 'FAIL past due after grace'; end if; c := c + 1;
 
-  -- trial that ended without payment (provider never confirmed) -> message mode; reminder 3 days before the end
+  -- trial that ended without payment (provider never confirmed) -> message mode; reminder inside settings.trial_reminder_days_before
   r := public.billing_upsert_subscription('paddle', 'sub_b', 'trialing', 'FR_PRO', ub, 'ctm_b', now() + interval '2 days');
   perform private.billing_sync();
   select count(*) into n from private.email_outbox where template = 'trial_ending' and entity_id = (r ->> 'client_id')::uuid;

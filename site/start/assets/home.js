@@ -61,7 +61,7 @@
       // no plan or offer in the link: the FirstRing plans first, the website as the second path
       : '<span class="eyebrow">' + S.esc(prod ? prod + ' · ' : '') + 'monthly plans · free trial</span>' +
         '<h1 class="t">Sign in to start your free trial.</h1>' +
-        '<p class="lead" id="loginLead">' + how + '. Then pick your plan: ' + S.esc(String(sr.trial_days || 14)) + ' days free, cancel anytime. ' +
+        '<p class="lead" id="loginLead">' + how + '. Then pick your plan: ' + (sr.trial_days ? S.esc(String(sr.trial_days)) + ' days free, cancel anytime. ' : 'free trial, cancel anytime. ') +
         'Need a business website instead? Sign in the same way and start the website questionnaire.</p>') +
       '<div class="card login">' + social +
       '<form id="emailForm" novalidate><div class="field"><label for="email">Email address</label>' +

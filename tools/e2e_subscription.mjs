@@ -34,6 +34,7 @@ function serve() {
 const BASE = `http://localhost:${PORT}`;
 const pb = JSON.parse(fs.readFileSync(path.join(SITE, 'assets/pricebook.json'), 'utf8'));
 const plan = c => (pb.plans || []).find(p => p.code === c);
+const SUB = pb.rules.subscription;   // one free trial for every plan (trial_days, trial_minutes)
 let pass = 0, fail = 0;
 function ok(cond, name) { if (cond) pass++; else { fail++; console.log('  FAIL ' + name); } }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -108,7 +109,7 @@ async function main() {
   const browser = await puppeteer.launch({ executablePath: chromePath(), headless: true, args: ['--no-first-run'] });
   try {
     const page = await newPage(browser);
-    ok(!!plan('FR_STARTER') && !!plan('FR_PRO') && !!plan('FR_BUSINESS'), 'price book has the three FirstRing plans');
+    ok(['FR_STARTER', 'FR_PLUS', 'FR_PRO', 'FR_BUSINESS'].every(plan), 'price book has the four FirstRing plans');
     await page.goto(BASE + '/start/?mock=1', { waitUntil: 'load' });
     await page.evaluate(() => window.StartMock.admin.reset());
     await signIn(page, '/start/', 'dana@coolbreeze.test');
@@ -116,7 +117,7 @@ async function main() {
 
     // ---------------------------------------------------------------- sign-up: mock trial, everything created automatically
     console.log('signup');
-    const r = await page.evaluate(() => window.Backend.mockCheckout('FR_PRO', 14));
+    const r = await page.evaluate(() => window.Backend.mockCheckout('FR_PRO'));   // no days: the price book's trial
     ok(r.status === 'trialing' && r.tenant_id, 'mock checkout: trialing subscription + tenant');
     await portal(page);
     ok((await page.$$eval('[role=tab]', t => t.map(x => x.textContent))).join() === 'Home,Setup checklist,Requests,Quotes,Billing', 'plan client tabs');
@@ -230,16 +231,17 @@ async function main() {
     console.log('billing');
     const pro = plan('FR_PRO'), biz = plan('FR_BUSINESS');
     await portal(page, 'billing');
-    ok(new RegExp('0 of ' + pro.trial_minutes + ' min').test(await page.$eval('#planMinutes', e => e.innerText)), 'trial: minutes of the trial cap (price book)');
-    ok(/1[34] days left in this trial/.test(await page.$eval('#planDays', e => e.innerText)), 'days left in the period');
-    await page.evaluate(id => window.StartMock.admin.setUsage(id, 85), tid); await portal(page, 'billing');
-    ok((await page.$eval('#planMinutes', e => e.innerText)).startsWith('85 of') && await page.$('.plan .bar i.is-high') !== null, '85% of the trial: high bar');
+    ok(new RegExp('0 of ' + SUB.trial_minutes + ' min').test(await page.$eval('#planMinutes', e => e.innerText)), 'trial: minutes of the trial cap (price book)');
+    ok(new RegExp('(' + (SUB.trial_days - 1) + '|' + SUB.trial_days + ') days left in this trial').test(await page.$eval('#planDays', e => e.innerText)), 'days left in the trial (' + SUB.trial_days + ' days)');
+    const high = Math.ceil(SUB.trial_minutes * 0.85);
+    await page.evaluate((id, n) => window.StartMock.admin.setUsage(id, n), tid, high); await portal(page, 'billing');
+    ok((await page.$eval('#planMinutes', e => e.innerText)).startsWith(high + ' of') && await page.$('.plan .bar i.is-high') !== null, '85% of the trial: high bar');
     ok(await page.$('[data-plan-act="upgrade"][data-plan="FR_BUSINESS"]') !== null, 'upgrade button to the next plan');
     await shot(page, 'portal-usage-meter', '#planH');
     await click(page, '[data-plan-act="upgrade"]'); await sleep(300);
     ok((await db(page)).subscriptions[0].plan_code === 'FR_BUSINESS' && (await tenantOf(page)).config.plan.code === 'FR_BUSINESS', 'mock upgrade applied immediately');
     // trial minutes used up -> message mode until the plan starts
-    await page.evaluate(id => window.StartMock.admin.setUsage(id, 100), tid); await portal(page, 'billing');
+    await page.evaluate((id, n) => window.StartMock.admin.setUsage(id, n), tid, SUB.trial_minutes); await portal(page, 'billing');
     ok(/in message mode/.test(await body(page)) && /until your trial ends or you start your paid plan/.test(await body(page)), 'trial cap reached: message-mode banner (runtime rule)');
     await click(page, '#panel [data-plan-act="start"]'); await sleep(300);
     d = await db(page);

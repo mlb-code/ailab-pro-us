@@ -2,9 +2,9 @@
 // out-of-order delivery, plan mapping (incl. the downgrade that waits for the next billing date), and the portal actions
 // against a fake Paddle REST API behind the injectable fetch. Global fetch is replaced by a thrower: any real network call
 // fails the test. Secrets here are fake values assembled at runtime.
-import { BRAND } from "./config.ts";
+import { BRAND, PRICEBOOK } from "./config.ts";
 import {
-  apiBase, mapSubscriptionEvent, PaddleClient, paddleReady, parseSignature, priceId, priceMap, signForTest, type StoredSub,
+  apiBase, mapSubscriptionEvent, PaddleClient, paddleReady, parseSignature, planRank, priceId, priceMap, rank, signForTest, type StoredSub,
   verifySignature, WEBHOOK_EVENTS,
 } from "./paddle.ts";
 import { billingAction } from "./paddle_billing.ts";
@@ -20,12 +20,17 @@ addEventListener("unload", () => { globalThis.fetch = realFetch; });
 const SECRET = ["pdl", "ntfset", "01testsecret", "x".repeat(20)].join("_");
 const API_KEY = ["pdl", "sdbx", "apikey", "01test", "y".repeat(30)].join("_");
 const pid = (s: string) => "pri_" + s.padEnd(26, "0");
+// every plan of the price book, each block tagged with the numbers its Paddle prices were made with (= the price book)
+const PB = PRICEBOOK as unknown as { plans: { code: string; monthly_cents: number }[]; rules: { subscription: { trial_days: number } } };
+const tag = (code: string) => ({ monthly_cents: PB.plans.find((p) => p.code === code)!.monthly_cents, trial_days: PB.rules.subscription.trial_days });
 const PRICES = {
-  FR_STARTER: { trial: pid("startertrial"), paid: pid("starterpaid") },
-  FR_PRO: { trial: pid("protrial"), paid: pid("propaid") },
-  FR_BUSINESS: { trial: pid("biztrial"), paid: pid("bizpaid") },
+  FR_STARTER: { trial: pid("startertrial"), paid: pid("starterpaid"), ...tag("FR_STARTER") },
+  FR_PLUS: { trial: pid("plustrial"), paid: pid("pluspaid"), ...tag("FR_PLUS") },
+  FR_PRO: { trial: pid("protrial"), paid: pid("propaid"), ...tag("FR_PRO") },
+  FR_BUSINESS: { trial: pid("biztrial"), paid: pid("bizpaid"), ...tag("FR_BUSINESS") },
 };
-const BRAND_ON = { ...structuredClone(BRAND), payments: { ...(BRAND.payments as object), paddle: { enabled: true, env: "sandbox", client_token: "test_" + "a".repeat(27), prices: PRICES } } };
+const LEGACY = [{ id: pid("oldprotrial"), plan: "FR_PRO", kind: "trial", monthly_cents: 24900, trial_days: 14 }];
+const BRAND_ON = { ...structuredClone(BRAND), payments: { ...(BRAND.payments as object), paddle: { enabled: true, env: "production", client_token: "live_" + "a".repeat(27), prices: PRICES, legacy_prices: LEGACY } } };
 const MAP = priceMap(BRAND_ON);
 const USER = crypto.randomUUID(), REF = "chk_" + "a".repeat(32), SID = "sub_01hv8x29kz0t586xy6zn1a62ny";
 const DAY = 86400000, t0 = Date.parse("2026-12-01T10:00:00Z");
@@ -138,12 +143,29 @@ Deno.test("idempotency and out-of-order delivery", async () => {
 Deno.test("plan mapping: price ids -> plan codes; unknown price / no user -> 200 + alert", async () => {
   eq(MAP.get(PRICES.FR_STARTER.paid), { plan: "FR_STARTER", kind: "paid" });
   eq(MAP.get(PRICES.FR_BUSINESS.trial), { plan: "FR_BUSINESS", kind: "trial" });
-  eq(MAP.size, 6);
+  eq(MAP.size, 9, "4 plans x 2 + 1 legacy price");
+  eq(MAP.get(LEGACY[0].id), { plan: "FR_PRO", kind: "trial" }, "an older Paddle price still maps to its plan (old subscriptions stay readable)");
   eq(priceId("FR_PRO", "paid", BRAND_ON), PRICES.FR_PRO.paid);
   const BRAND_EMPTY = { payments: { paddle: { enabled: true, client_token: "test_x", prices: { FR_PRO: { trial: "", paid: "" } } } } };
   await rejects(() => Promise.resolve().then(() => priceId("FR_PRO", "paid", BRAND_EMPTY)), "price_not_configured");
   const BRAND_OFF = { payments: { paddle: { ...(BRAND.payments as { paddle: Record<string, unknown> }).paddle, enabled: false } } };
   eq([paddleReady(BRAND_ON), paddleReady(BRAND_OFF), paddleReady(BRAND_EMPTY)], [true, false, false], "enabled=false = off; missing prices = off");
+  // a price id made for other numbers (the 2026-11-25 prices: $249, 14-day trial) is never used for the new price
+  const stale = structuredClone(BRAND_ON);
+  (stale.payments as { paddle: { prices: Record<string, Record<string, unknown>> } }).paddle.prices.FR_PRO = { ...PRICES.FR_PRO, monthly_cents: 24900, trial_days: 14 };
+  await rejects(() => Promise.resolve().then(() => priceId("FR_PRO", "paid", stale)), "price_not_configured");
+  eq(paddleReady(stale), false, "one stale plan = the Paddle path is off");
+  const noPlus = structuredClone(BRAND_ON);
+  delete (noPlus.payments as { paddle: { prices: Record<string, unknown> } }).paddle.prices.FR_PLUS;
+  eq(paddleReady(noPlus), false, "a sellable plan without prices (the new FR_PLUS) = the Paddle path is off");
+  // the shipped brand.json (2026-11-29): Paddle on, the new prices not created yet -> not ready, but old ids still map
+  eq(paddleReady(BRAND), false, "shipped: Paddle on, new prices missing -> sign-up shows 'Card sign-up opens very soon'");
+  eq(priceMap(BRAND).get("pri_01m8cj3b0v74hcgtenrgpdv5pg"), { plan: "FR_PRO", kind: "paid" }, "shipped: the 2026-11-26 Pro price still maps");
+  // env sandbox reads its own block
+  const sb = structuredClone(BRAND_ON);
+  Object.assign((sb.payments as { paddle: Record<string, unknown> }).paddle, { env: "sandbox", sandbox: { client_token: "test_" + "b".repeat(27), prices: {} } });
+  eq([paddleReady(sb), priceMap(sb).size], [false, 0], "sandbox: its own (empty) prices, not the production ids");
+  eq([planRank("FR_STARTER"), planRank("FR_PLUS"), planRank("FR_PRO"), planRank("FR_BUSINESS"), rank("FR_X")], [1, 2, 3, 4, 99], "rank = price-book order (= private.plan_rank)");
   const s = freshStore(), h = hook(s);
   const r = await post(h, event("subscription.created", sub("trialing", "pri_" + "z".repeat(26))));
   eq([r.status, r.body.result, s.alerts.at(-1)?.kind], [200, "skipped:unknown_price", "unknown_price"]);

@@ -361,7 +361,7 @@ async function main() {
     for (const [o, n] of [['RCP', 'real_estate'], ['BNDL', 'home_services'], ['UNSURE', '']]) {
       await page.goto(BASE + '/start/?offer=' + o + (n ? '&niche=' + n : ''), { waitUntil: 'load' });
       await page.waitForSelector('#suForm', { timeout: 6000 }).catch(() => null);
-      ok(!!(await page.$('#suForm')) && !page.url().includes('/start/q/') && (await page.$$('input[name=su_plan]')).length === 3 &&
+      ok(!!(await page.$('#suForm')) && !page.url().includes('/start/q/') && (await page.$$('input[name=su_plan]')).length === pb.rules.subscription.plan_codes.length &&
         (!n || await page.$eval('input[name=su_niche][value=' + n + ']', i => i.checked)), '/start/?offer=' + o + ' → the plan sign-up with the plan choice' + (n ? ', niche kept' : ''));
       await page.evaluate(() => window.StartSignup.clearIntent());
     }

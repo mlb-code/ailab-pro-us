@@ -6,19 +6,28 @@
 
 > v2.0 (אישור מאיר 25.11.2026): FirstRing נמכר רק כמנוי חודשי בשלוש חבילות, בלי דמי הקמה, 14 ימי ניסיון חינם עם כרטיס בהרשמה, ביטול בכל עת. הפריטים הישנים (`RCP`, `BNDL`, התוספות של FirstRing) נשארים בטבלאות למטה בשביל הצעות קיימות, ומסומנים `retired` ב-JSON. האתר העסקי (`WEB`) לא השתנה.
 
-## 0. FirstRing monthly plans (sold now, v2.0)
+> v2.1 (owner decision 2026-11-29): four plans at new prices (Starter $49, the new Plus $99, Pro $199, Business $349), the same price on the website and later in the iOS app; the free trial is 7 days (was 14) and capped at 50 voice minutes (was 100); a phone number from a trial that never paid is kept 14 days (paying customers: 30). Annual billing (12 months for the price of 10) is prepared behind `rules.subscription.annual.enabled = false`. Earlier (v2.0, 2026-11-25): Starter $149 / 200 min, Pro $249 / 500 min, Business $399 / 1,000 min.
+
+## 0. FirstRing monthly plans (sold now, v2.1)
 
 | Plan code | Plan | Monthly | Voice minutes | Go-live |
 |---|---|---|---|---|
-| `FR_STARTER` | Starter | $149 | 200 | 1 business day |
-| `FR_PRO` | Pro | $249 | 500 | 1 business day |
-| `FR_BUSINESS` | Business | $399 | 1,000 | 5 business days |
+| `FR_STARTER` | Starter | $49 | 100 | 1 business day |
+| `FR_PLUS` | Plus | $99 | 250 | 1 business day |
+| `FR_PRO` | Pro | $199 | 500 | 1 business day |
+| `FR_BUSINESS` | Business | $349 | 1,000 | 5 business days |
 
 - `FR_STARTER`: answers calls, books into your calendar, email summary of every call, online account (hours, FAQs, transcripts).
-- `FR_PRO` (badge "Most popular"): everything in Starter + Spanish + chat box on your website.
+- `FR_PLUS` (new 2026-11-29): everything in Starter with more minutes (250 instead of 100). No extra features: Spanish stays on Pro and Business (owner decision), and the website chat box is set up by hand on request, so it stays a Pro feature.
+- `FR_PRO` (badge "Most popular"): everything in Plus + Spanish + chat box on your website.
 - `FR_BUSINESS`: everything in Pro + urgent night calls put through to your on-call tech + a direct link to HubSpot or Jobber; both are set up for the client on request (custom, by request). Go-live takes 5 business days because CRM links and on-call dispatch are set up with the client. No second line (removed 2026-11-27: not built). Housecall Pro and GoHighLevel are not direct links: they connect through Zapier.
-- Real estate: the same three plans and prices, product name "FirstRing AI Lead Assistant". Business for real estate = a direct link to Follow Up Boss, set up on request; there is no on-call dispatch for real estate. The real-estate page never says "receptionist".
-- Every plan: no setup fee; 14-day free trial, card required at sign-up, trial capped at 100 voice minutes, first charge when the trial ends (`rules.subscription`); billed monthly in advance, renews monthly; cancel anytime in the online account, effective at the end of the paid month; minutes do not roll over; never billed per minute. Alerts at 80% and 100% of the included minutes with a one-click upgrade to the next plan; we never charge extra without the client's yes.
+- Real estate: the same four plans and prices, product name "FirstRing AI Lead Assistant". Business for real estate = a direct link to Follow Up Boss, set up on request; there is no on-call dispatch for real estate. The real-estate page never says "receptionist".
+- Every plan: no setup fee; 7-day free trial, card required at sign-up, trial capped at 50 voice minutes, first charge when the trial ends (`rules.subscription.trial_days` / `trial_minutes`: one value for every plan); the "your trial ends soon" e-mail goes out 2 days before the end (`trial_reminder_days_before`); billed monthly in advance, renews monthly; cancel anytime in the online account, effective at the end of the paid month; minutes do not roll over; never billed per minute. Alerts at 80% and 100% of the included minutes with a one-click upgrade to the next plan; we never charge extra without the client's yes. No free plan.
+- The bill promise next to the prices: "Your bill never changes without your approval: no automatic upgrades, no overage charges, no contract." (`rules.subscription.texts.bill_promise`).
+- Phone number after the service ends (`rules.subscription.number_hold_days`): kept 14 days after a trial that never became a paid plan, 30 days after a paid plan ends; a warning e-mail 7 days before the release.
+- Texting (SMS) is not part of any plan and is not promised anywhere while it is off. Planned for later (not published): basic texts on every plan, two-way AI texting on Pro and Business.
+- Extra minutes: not sold. A pack (100 minutes for $39, approved by the customer with a click, never charged automatically) is a candidate for later; it needs a one-time Paddle price, a checkout or a one-time charge on the subscription, and a per-period minute credit in the usage meter. `ADD-USAGE` below is the old quote add-on and stays retired.
+- Annual billing (`rules.subscription.annual`, OFF): 12 months for the price of 10 (`plans[].annual_cents` = 10 x monthly: $490 / $990 / $1,990 / $3,490 a year). Not shown or sold until the switch is on and every plan has its yearly Paddle price.
 - Live in 1 business day after the client finishes the setup checklist (Business: 5 business days).
 - Refunds (final, approved by Meir 2026-11-27): 30-day money-back guarantee on the first paid month (`refund_rules.subscription`); no partial-month refunds after that. Public page: `/legal/refund/`.
 - Spanish (`ADD-ES`), chat (`ADD-CHAT`), dispatch (`ADD-DISPATCH`), a second location (`ADD-LOC`), the CRM link (`ADD-CRM`) and extra minutes (`ADD-USAGE`) are now inside the plans and are no longer sold separately for FirstRing. `BNDL` (receptionist + website) and the `FOUNDING` discount are retired for FirstRing. Feature keys per plan: `plans[].features`, labels in `plan_features`.

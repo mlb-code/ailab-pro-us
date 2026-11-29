@@ -349,7 +349,10 @@
             "per_minute_billing",
             "usage_alert_pct",
             "retired_codes",
-            "texts"
+            "texts",
+            "trial_reminder_days_before",
+            "number_hold_days",
+            "annual"
           ],
           "properties": {
             "plan_codes": {
@@ -370,6 +373,30 @@
             "trial_minutes": {
               "type": "integer",
               "minimum": 0
+            },
+            "trial_reminder_days_before": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "The \"your trial ends soon\" e-mail goes out this many days before the trial ends (= private.settings.trial_reminder_days_before; tools/pricebook_test.py checks the migration default)."
+            },
+            "number_hold_days": {
+              "type": "object",
+              "required": [
+                "unpaid_trial",
+                "paid"
+              ],
+              "additionalProperties": false,
+              "description": "How long a FirstRing phone number stays reserved after the service ends: unpaid_trial = a trial that never became a paid plan, paid = after a paid plan ends (= private.settings.number_release_unpaid_trial_days / number_release_days).",
+              "properties": {
+                "unpaid_trial": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "paid": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
             },
             "trial_card_required": {
               "type": "boolean"
@@ -414,11 +441,48 @@
                 "cancel",
                 "minutes",
                 "go_live",
-                "no_setup"
+                "no_setup",
+                "bill_promise"
               ],
               "additionalProperties": {
                 "type": "string",
                 "minLength": 1
+              }
+            },
+            "annual": {
+              "type": "object",
+              "required": [
+                "enabled",
+                "months_paid",
+                "months_covered",
+                "label",
+                "text"
+              ],
+              "additionalProperties": false,
+              "description": "Annual billing (12 months for the price of 10), prepared behind a switch. enabled=false: nothing about it is shown or sold.",
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "months_paid": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "months_covered": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "note": {
+                  "type": "string"
+                }
               }
             }
           }
@@ -665,7 +729,7 @@
       "items": {
         "$ref": "#/$defs/plan"
       },
-      "description": "FirstRing monthly plans (owner decision 2026-11-25): no setup fee, 14-day free trial, cancel anytime. Read by the site (pricing block), the sign-up (/start/?plan=CODE) and the billing backend."
+      "description": "FirstRing monthly plans (owner decision 2026-11-25, prices v2.1 2026-11-29): no setup fee, one free trial for every plan (rules.subscription), cancel anytime. Order = upgrade order. Read by the site (pricing block), the sign-up (/start/?plan=CODE), the portal, the e-mails, the runtime and the billing backend."
     },
     "plan_features": {
       "type": "object",
@@ -870,8 +934,6 @@
         "setup_cents",
         "included_usage",
         "features",
-        "trial_days",
-        "trial_minutes",
         "go_live_business_days",
         "availability"
       ],
@@ -896,6 +958,11 @@
           "type": "integer",
           "minimum": 1
         },
+        "annual_cents": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Yearly price (rules.subscription.annual: monthly_cents x months_paid). Shown and sold only while rules.subscription.annual.enabled is true."
+        },
         "setup_cents": {
           "const": 0
         },
@@ -911,14 +978,6 @@
               "minimum": 1
             }
           }
-        },
-        "trial_days": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "trial_minutes": {
-          "type": "integer",
-          "minimum": 0
         },
         "go_live_business_days": {
           "type": "integer",
@@ -947,7 +1006,8 @@
             "coming_soon"
           ]
         }
-      }
+      },
+      "description": "One FirstRing plan. The trial length and trial minutes are NOT per plan: they are rules.subscription.trial_days / trial_minutes (one value for every plan, 2026-11-29)."
     }
   }
 }

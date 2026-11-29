@@ -119,6 +119,6 @@
   },
   "pricing": {
     "eyebrow": "Pricing",
-    "title": "Three plans. *No setup fee*."
+    "title": "{plans_count} plans. *No setup fee*."
   }
 }

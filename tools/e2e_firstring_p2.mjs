@@ -262,7 +262,7 @@ async function main() {
     txt = await page.$eval(card, e => e.innerText);
     ok(/Test call with the real model/.test(txt) && /Failed/.test(txt) && /Agent said a price/.test(txt) && /estimated cost/.test(txt), 'admin: AI check failed, problems in English, cost estimate');
     await page.$eval(card + ' .aitx', e => { e.open = true; }); await sleep(100);
-    ok(/Call transcript/.test(await page.$eval(card, e => e.innerText)) && /\$99/.test(await page.$eval(card + ' .aitx', e => e.innerText)), 'admin: transcript incl. what the model tried to say');
+    ok(/Call transcript/.test(await page.$eval(card, e => e.innerText)) && /\$95/.test(await page.$eval(card + ' .aitx', e => e.innerText)), 'admin: transcript incl. what the model tried to say');
     ok(await page.$(card + ' [data-golive]') !== null, 'admin: manual go-live available');
     ok((await overflow(page)).length === 0, 'admin with the AI check: no overflow');
     await shot(page, 'p2-admin-golive-ai', card + ' .aichk');

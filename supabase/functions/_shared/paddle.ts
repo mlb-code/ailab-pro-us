@@ -4,39 +4,76 @@
 // api-reference/subscriptions/{update,cancel,activate,pause,resume}-subscription, build/trials/update-trials,
 // api-reference/customer-portals/create-customer-portal-session, api-reference/adjustments/create-adjustment.
 // Secrets only from the environment (PADDLE_API_KEY, PADDLE_WEBHOOK_SECRET, PADDLE_ENV); never logged, never returned.
-import { BRAND } from "./config.ts";
+import { BRAND, PRICEBOOK } from "./config.ts";
 
 export type PaddleEnv = "sandbox" | "production";
 export const apiBase = (env: PaddleEnv) => env === "production" ? "https://api.paddle.com" : "https://sandbox-api.paddle.com";
 /** Seller dashboard, for the admin links (sandbox and live are separate accounts). */
 export const dashboardBase = (env: PaddleEnv) => env === "production" ? "https://vendors.paddle.com" : "https://sandbox-vendors.paddle.com";
 
-export const PLAN_RANK: Record<string, number> = { FR_STARTER: 1, FR_PRO: 2, FR_BUSINESS: 3 };   // = private.plan_rank
-export const rank = (code: string | null | undefined) => PLAN_RANK[code ?? ""] ?? 99;
+// ------------------------------------------------------------------ the price book's plans (upgrade order = plan order)
+interface PlanRow { code: string; monthly_cents: number; annual_cents?: number; availability?: string }
+interface SubRules { plan_codes?: string[]; trial_days?: number; annual?: { enabled?: boolean } }
+type PB = { plans?: PlanRow[]; rules?: { subscription?: SubRules } };
+const pbPlans = (pb: PB) => pb.plans ?? [];
+const subRules = (pb: PB): SubRules => pb.rules?.subscription ?? {};
+/** = private.plan_rank: 1-based position in the price book's plans (FR_STARTER 1, FR_PLUS 2, FR_PRO 3, FR_BUSINESS 4); 99 = unknown */
+export function planRank(code: string | null | undefined, pb: PB = PRICEBOOK as unknown as PB): number {
+  const i = pbPlans(pb).findIndex((p) => p.code === code);
+  return i === -1 ? 99 : i + 1;
+}
+export const PLAN_RANK: Record<string, number> = Object.fromEntries(pbPlans(PRICEBOOK as unknown as PB).map((p, i) => [p.code, i + 1]));
+export const rank = (code: string | null | undefined) => planRank(code);
 
 // ------------------------------------------------------------------ config
-interface PaddleBrand { enabled?: boolean; env?: string; client_token?: string; prices?: Record<string, { trial?: string; paid?: string }> }
+/** one plan's Paddle prices + the numbers they were created with (brand.json payments.paddle.prices.<CODE>) */
+export interface PlanPrices { trial?: string; paid?: string; annual?: string; monthly_cents?: number; trial_days?: number; annual_cents?: number }
+interface LegacyPrice { id?: string; plan?: string; kind?: string }
+interface PaddleBlock { client_token?: string; prices?: Record<string, PlanPrices>; legacy_prices?: LegacyPrice[] }
+interface PaddleBrand extends PaddleBlock { enabled?: boolean; env?: string; sandbox?: PaddleBlock }
 export const paddleBrand = (brand: Record<string, unknown> = BRAND): PaddleBrand =>
   ((brand.payments as Record<string, unknown> | undefined)?.paddle ?? {}) as PaddleBrand;
+/** the block the env uses: production = client_token + prices, sandbox = payments.paddle.sandbox when present */
+export function paddleBlock(brand: Record<string, unknown> = BRAND): PaddleBlock {
+  const p = paddleBrand(brand);
+  return p.env === "sandbox" && p.sandbox && typeof p.sandbox === "object" ? p.sandbox : p;
+}
 
 export type PriceKind = "trial" | "paid";
-/** price id -> plan code + kind, from brand.json payments.paddle.prices (only non-empty ids) */
+const PRICE_RX = /^pri_[a-z0-9]{10,40}$/;
+/** price id -> plan code + kind, from the env's prices and its legacy_prices (older Paddle prices: never sold again, but
+ *  the webhooks of subscriptions made on them must still map to their plan) */
 export function priceMap(brand: Record<string, unknown> = BRAND): Map<string, { plan: string; kind: PriceKind }> {
   const m = new Map<string, { plan: string; kind: PriceKind }>();
-  for (const [plan, p] of Object.entries(paddleBrand(brand).prices ?? {})) {
+  const b = paddleBlock(brand);
+  for (const x of b.legacy_prices ?? []) {
+    if (x?.id && x.plan && (x.kind === "trial" || x.kind === "paid")) m.set(x.id, { plan: x.plan, kind: x.kind });
+  }
+  for (const [plan, p] of Object.entries(b.prices ?? {})) {
     for (const kind of ["trial", "paid"] as const) if (p?.[kind]) m.set(p[kind]!, { plan, kind });
   }
   return m;
 }
-export function priceId(plan: string, kind: PriceKind, brand: Record<string, unknown> = BRAND): string {
-  const id = paddleBrand(brand).prices?.[plan]?.[kind] ?? "";
-  if (!/^pri_[a-z0-9]{10,40}$/.test(id)) throw new PaddleError("price_not_configured", 503);
-  return id;
+/** The plan may be sold through Paddle: both ids set AND made for the price book's numbers (monthly_cents, trial_days).
+ *  Same rule as tools/paddle_gate.py and signup.js paddleOn(): a stale id (an older price) never charges a new amount. */
+export function planPricesReady(plan: string, brand: Record<string, unknown> = BRAND, pb: PB = PRICEBOOK as unknown as PB): boolean {
+  const row = pbPlans(pb).find((p) => p.code === plan);
+  const e = paddleBlock(brand).prices?.[plan];
+  return !!row && !!e && PRICE_RX.test(e.trial ?? "") && PRICE_RX.test(e.paid ?? "") && e.monthly_cents === row.monthly_cents &&
+    e.trial_days === subRules(pb).trial_days;
 }
-/** the Paddle path is usable: brand switch on, a client token and all 6 price ids */
-export function paddleReady(brand: Record<string, unknown> = BRAND): boolean {
+export function priceId(plan: string, kind: PriceKind, brand: Record<string, unknown> = BRAND, pb: PB = PRICEBOOK as unknown as PB): string {
+  if (!planPricesReady(plan, brand, pb)) throw new PaddleError("price_not_configured", 503);
+  return paddleBlock(brand).prices![plan]![kind]!;
+}
+/** the plans the sign-up sells (price book plan_codes, available) */
+export const sellablePlans = (pb: PB = PRICEBOOK as unknown as PB) =>
+  pbPlans(pb).filter((p) => (subRules(pb).plan_codes ?? []).includes(p.code) && (p.availability ?? "available") === "available").map((p) => p.code);
+/** the Paddle path is usable: brand switch on, a client token, and every sellable plan's prices ready */
+export function paddleReady(brand: Record<string, unknown> = BRAND, pb: PB = PRICEBOOK as unknown as PB): boolean {
   const p = paddleBrand(brand);
-  return p.enabled === true && !!p.client_token && Object.keys(PLAN_RANK).every((c) => !!p.prices?.[c]?.trial && !!p.prices?.[c]?.paid);
+  const plans = sellablePlans(pb);
+  return p.enabled === true && !!paddleBlock(brand).client_token && plans.length > 0 && plans.every((c) => planPricesReady(c, brand, pb));
 }
 
 export interface PaddleSecrets { env: PaddleEnv; apiKey: string; webhookSecret: string }

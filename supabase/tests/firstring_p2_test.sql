@@ -85,7 +85,7 @@ begin
   select * into rel from public.number_releases where tenant_id = ta;
   select * into sub from public.subscriptions where client_id = ca;
   if rel.id is null or rel.status is distinct from 'scheduled' or rel.number is distinct from '+17135550142' or rel.reason is distinct from 'canceled'
-     or rel.service_ended_at is distinct from sub.ends_at or rel.release_at is distinct from sub.ends_at + interval '30 days'
+     or rel.service_ended_at is distinct from sub.ends_at or rel.release_at is distinct from sub.ends_at + interval '14 days'   -- never paid: 14 (2026-11-29)
      or rel.warn_at is distinct from rel.release_at - interval '7 days' or rel.warned_at is not null then
     raise exception 'FAIL release scheduled %', to_jsonb(rel); end if; c := c + 1;
   perform private.number_release_sync(ca); perform private.number_release_sync_all();
@@ -111,13 +111,13 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', ad, 'role', 'authenticated')::text, true);
   r := public.admin_postpone_number_release(ca, 10);
   select * into rel from public.number_releases where tenant_id = ta;
-  if rel.release_at is distinct from sub.ends_at + interval '40 days' or rel.postponed_count is distinct from 1 or rel.warned_at is not null
+  if rel.release_at is distinct from sub.ends_at + interval '24 days' or rel.postponed_count is distinct from 1 or rel.warned_at is not null
      or rel.warn_at is distinct from rel.release_at - interval '7 days' then raise exception 'FAIL postpone %', to_jsonb(rel); end if; c := c + 1;
   begin perform public.admin_postpone_number_release(ca, 0); raise exception 'FAIL 0 days';
   exception when sqlstate 'P0001' then null; end; c := c + 1;
   perform set_config('role', 'postgres', true); perform set_config('request.jwt.claims', '', true);
   perform private.number_release_sync_all();
-  if (select release_at from public.number_releases where tenant_id = ta) is distinct from sub.ends_at + interval '40 days' then
+  if (select release_at from public.number_releases where tenant_id = ta) is distinct from sub.ends_at + interval '24 days' then
     raise exception 'FAIL the hourly sync undid the postponement'; end if; c := c + 1;
   perform set_config('role', 'authenticated', true);
   perform set_config('request.jwt.claims', json_build_object('sub', ad, 'role', 'authenticated')::text, true);
@@ -179,7 +179,7 @@ begin
   update public.subscriptions set trial_ends_at = d where client_id = cb;
   perform private.billing_sync(); perform private.number_release_sync_all();
   select * into rel from public.number_releases where tenant_id = tb;
-  if rel.status is distinct from 'scheduled' or rel.reason is distinct from 'trial_ended' or rel.service_ended_at is distinct from d or rel.release_at is distinct from d + interval '30 days' then
+  if rel.status is distinct from 'scheduled' or rel.reason is distinct from 'trial_ended' or rel.service_ended_at is distinct from d or rel.release_at is distinct from d + interval '14 days' then   -- never paid: 14
     raise exception 'FAIL trial ended unpaid %', to_jsonb(rel); end if; c := c + 1;
   update public.subscriptions set status = 'past_due', past_due_since = now() - interval '60 days',
          current_period_end = now() - interval '40 days' where client_id = cb;

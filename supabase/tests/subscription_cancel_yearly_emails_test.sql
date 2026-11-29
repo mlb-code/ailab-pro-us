@@ -87,7 +87,7 @@ begin
   v := private.email_context(o.id);
   if v ? 'skip' or v #>> '{subscription,status}' is distinct from 'canceled' or (v #>> '{subscription,canceled_at}') is null
      or (v #>> '{subscription,number_kept_until}')::timestamptz is distinct from
-        (select coalesce(ends_at, canceled_at) from public.subscriptions where id = sc) + interval '30 days' then
+        (select coalesce(ends_at, canceled_at) from public.subscriptions where id = sc) + interval '14 days' then   -- never paid: 14 (2026-11-29)
     raise exception 'FAIL trial cancel context %', v; end if; c := c + 1;
   -- a scheduled number release wins over the computed date (Meir postponed it)
   insert into public.number_releases (tenant_id, client_id, subscription_id, number, reason, service_ended_at, warn_at, release_at)

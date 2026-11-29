@@ -25,6 +25,10 @@ jobs:
           deno-version: v2.x
       - name: Static QA gate
         run: make qa-fast
+      # The Paddle checkout is on in brand.json: every plan the site sells needs Paddle prices that charge exactly the
+      # price-book amount and trial (tools/paddle_gate.py). Fails with the list of prices to create; then nothing deploys.
+      - name: Paddle publish gate
+        run: python3 tools/paddle_gate.py
   deploy:
     needs: qa
     runs-on: ubuntu-latest

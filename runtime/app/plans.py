@@ -1,8 +1,9 @@
 """FirstRing monthly plans (owner decision 2026-11-25): what each plan includes, read from the price book.
 
 The price book (`config/pricebook.json`, synced to `app/pricebook.json`) lists `plans` = [{code, name, monthly_cents,
-included_usage.voice_minutes, features[], trial_days, trial_minutes, go_live_business_days, upgrade_to}]. Nothing here
-types a price or a minute count: every number comes from that file.
+included_usage.voice_minutes, features[], go_live_business_days, upgrade_to}] and ONE free trial for every plan in
+`rules.subscription` (trial_days, trial_minutes; 2026-11-29: 7 days, 50 minutes). Nothing here types a price or a minute
+count: every number comes from that file.
 
 A subscription tenant carries `config.plan` (written by the database from `public.subscriptions`, never by the client):
 the plan code, the subscription status, the current period and the service mode. This module turns that block into the
@@ -118,7 +119,7 @@ def terms(cfg: Any) -> Terms | None:
     if row is None:
         inc = None
     elif trialing:
-        inc = float(row.get("trial_minutes") or sub.get("trial_minutes") or 0) or None
+        inc = float(sub.get("trial_minutes") or 0) or None   # one trial cap for every plan (rules.subscription)
     else:
         inc = float((row.get("included_usage") or {}).get("voice_minutes") or 0) or None
     period = f"p{p.period_start}" if p.period_start else None  # 'pYYYY-MM-DD' or 'pYYYY-MM-DDTHHMM' (database)

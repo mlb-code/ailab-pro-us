@@ -104,7 +104,9 @@
         "title": "setup for our first *3* clients.",
         "sub": "+ $300/mo · regular price $3,500 setup"
       },
-      "notes_he": "מחיר לקוח מייסד: 2,450$ הקמה ל-3 הלקוחות הראשונים תמורת מקרה בוחן"
+      "notes_he": "מחיר לקוח מייסד: 2,450$ הקמה ל-3 הלקוחות הראשונים תמורת מקרה בוחן",
+      "skip": true,
+      "skip_note": "Held 2026-11-29: prints the retired setup-fee prices (RCP / BNDL / founding). FirstRing is sold as monthly plans; a replacement post needs the owner's approval."
     },
     {
       "id": "fb-10-how-it-works",
@@ -368,7 +370,9 @@
         "title": "receptionist + website, *one* price.",
         "sub": "+ $400/mo · saves $500 setup and $29 a month"
       },
-      "notes_he": "חבילה: מענה חכם + אתר, 4,900$ הקמה + 400$ לחודש"
+      "notes_he": "חבילה: מענה חכם + אתר, 4,900$ הקמה + 400$ לחודש",
+      "skip": true,
+      "skip_note": "Held 2026-11-29: prints the retired setup-fee prices (RCP / BNDL / founding). FirstRing is sold as monthly plans; a replacement post needs the owner's approval."
     },
     {
       "id": "fb-30-tip",
@@ -664,7 +668,9 @@
         "title": "setup, and 30 days to *decide*.",
         "sub": "First 3 clients · + $300/mo · regular setup $3,500"
       },
-      "notes_he": "מוצר: מחיר מייסד 2,450$ + ערבות שביעות רצון 30 יום (החזר דמי הקמה)"
+      "notes_he": "מוצר: מחיר מייסד 2,450$ + ערבות שביעות רצון 30 יום (החזר דמי הקמה)",
+      "skip": true,
+      "skip_note": "Held 2026-11-29: prints the retired setup-fee prices (RCP / BNDL / founding). FirstRing is sold as monthly plans; a replacement post needs the owner's approval."
     },
     {
       "id": "fb-51-stat",

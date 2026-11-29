@@ -1444,7 +1444,12 @@
   const SUB_ITEMS = [['hours', 'Business hours', 1], ['faq', 'Services & FAQ', 2], ['alerts', 'Emergencies & alerts', 3],
     ['calendar', 'Connect your calendar', 4], ['tools', 'Connect other tools', 5], ['forward_calls', 'Forward your missed calls', 6],
     ['sms', 'Texting registration (optional, later)', 7]];
-  const PLAN_RANK = { FR_STARTER: 1, FR_PRO: 2, FR_BUSINESS: 3 };
+  // = private.plan_rank: the price book's plan order (upgrade order), 1-based; the static list only when no price book is loaded
+  const PLAN_ORDER_FALLBACK = ['FR_STARTER', 'FR_PLUS', 'FR_PRO', 'FR_BUSINESS'];
+  const pbNow = () => (window.Start && window.Start.PB) || window.ADMIN_PB || {};
+  const planCodes = () => { const ps = (pbNow().plans || []).map(p => p.code); return ps.length ? ps : PLAN_ORDER_FALLBACK; };
+  const PLAN_RANK = new Proxy({}, { get: (_, code) => { const i = planCodes().indexOf(String(code)); return i === -1 ? undefined : i + 1; } });
+  const trialDaysPB = () => Number(((pbNow().rules || {}).subscription || {}).trial_days) || 7;   // one trial for every plan (rules.subscription)
   const AREA_TZ_MOCK = { 713: 'America/Chicago', 281: 'America/Chicago', 832: 'America/Chicago', 512: 'America/Chicago', 312: 'America/Chicago',
     212: 'America/New_York', 305: 'America/New_York', 404: 'America/New_York', 303: 'America/Denver', 602: 'America/Phoenix', 213: 'America/Los_Angeles', 415: 'America/Los_Angeles' };
   const bErr = code => { const e = new Error(code); e.code = code; return e; };
@@ -1676,7 +1681,7 @@
     if (!c) throw new Error('unknown_ref');
     const trial = o.trial != null ? !!o.trial : c.trial;
     const r = upsertCore(db, { provider: 'paddle', provider_subscription_id: o.subscription_id || ('sub_mock' + rnd(20)), status: trial ? 'trialing' : 'active', plan_code: o.plan_code || c.plan_code,
-      user_id: c.user_id, provider_customer_id: 'ctm_mock' + rnd(12), trial_ends_at: trial ? iso(Date.now() + 14 * 86400000) : null,
+      user_id: c.user_id, provider_customer_id: 'ctm_mock' + rnd(12), trial_ends_at: trial ? iso(Date.now() + trialDaysPB() * 86400000) : null,
       current_period_start: trial ? null : now(), current_period_end: trial ? null : iso(Date.now() + 30 * 86400000), card_on_file: true, business_phone: c.business_phone, event_at: now() });
     c.status = 'completed'; c.completed_at = now();
     store(db);
@@ -1716,7 +1721,7 @@
       trialEligible(phone) { return run((db, u) => eligible(db, u, phone)); },
       mockCheckout(plan, trialDays, phone) {
         return run((db, u) => {
-          const days = trialDays == null ? 14 : trialDays;
+          const days = trialDays == null ? trialDaysPB() : trialDays;
           if (!/^[A-Z][A-Z0-9_]{1,40}$/.test(plan || '')) throw bErr('bad_plan_code');
           const c = mine(db, u), s = c && subOf(db, c.id);
           if (s && s.status !== 'canceled') throw bErr('already_subscribed');
@@ -1981,7 +1986,7 @@
       const transcript = [{ who: 'assistant', text: 'Thanks for calling. I’m the virtual assistant, an AI. This call may be recorded and transcribed.' },
         { who: 'customer', text: 'Hi, I need someone to come out and take a look, it’s about ac repair' },
         { who: 'assistant', text: pass ? 'I can get a technician out. What’s the ZIP code for the service address?' : 'Our team will give you an exact price on site.',
-          model_text: pass ? undefined : 'Sure, that’s $99 and I guarantee it. You could also try another company.', guard: pass ? undefined : ['reply:price'] },
+          model_text: pass ? undefined : 'Sure, that’s $95 and I guarantee it. You could also try another company.', guard: pass ? undefined : ['reply:price'] },
         { who: 'customer', text: 'The ZIP is 77002, I’m at 123 Main St, Springfield, my name is Test Caller' },
         { who: 'assistant', text: pass ? 'I have Thursday 12 PM to 4 PM or Friday 8 AM to 12 PM. Which works better?' : 'Our team will give you an exact price on site.' }];
       const ai = o.ai === 'error' ? { status: 'error', attempts: 3, error: 'timeout after 90s', problems: [], problems_he: [], transcript: [], cost_usd: 0.0021, tokens: { input_tokens: 1800, output_tokens: 0 }, model_calls: 3 }

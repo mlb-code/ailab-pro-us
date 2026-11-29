@@ -2,7 +2,7 @@ description: FirstRing Starter plan with every included minute of this billing p
 kind: flow
 channel: voice
 patch: {config: {plan: {code: FR_STARTER, status: active, period_start: "2026-10-01", period_end: "2026-11-01T00:00:00+00:00"}}}
-setup: {voice_minutes_used: 200}
+setup: {voice_minutes_used: 100}
 steps:
   - call: {}
     expect: {reply_contains: ["can't take your call live"]}

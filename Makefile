@@ -2,7 +2,7 @@
 #   make install   npm dev deps (Playwright + Puppeteer, no browser download)
 #   make serve     static site on http://localhost:8787 (site/ + /__fixture__/)
 #   make assets    re-stamp ?v=<content hash> on every local script/stylesheet + JS asset maps (after editing site JS/CSS/JSON)
-#   make qa-fast   static checks only (no browsers): secrets, hard-coded values, config sync, price book,
+#   make qa-fast   static checks only (no browsers): secrets, hard-coded values, config sync, price book, Paddle publish gate (report),
 #                  us_setup self-test, generated pages/fixtures up to date, asset ?v= hashes current, sign-in helper unit tests, SQL lint, video VO length. CI runs this.
 #   make qa        EVERYTHING: qa-fast + browsers (3 engines) + Deno tests + offline Postgres (PGlite) suites.
 #                  Every browser suite gets its own server on a free port (no port clashes). Prefer serial `make qa`:
@@ -35,6 +35,8 @@ qa-fast: secrets
 	$(PY) tools/check_hardcoded.py
 	$(PY) tools/sync_config.py --check
 	$(PY) tools/pricebook_test.py
+	$(PY) tools/paddle_gate.py --self-test
+	$(PY) tools/paddle_gate.py --report
 	$(PY) tools/us_setup.py --self-test
 	$(PY) tools/build_landing.py --check
 	$(PY) tools/asset_version.py --check
@@ -161,6 +163,7 @@ qa-sql:
 	$(DENO_RUN) supabase/tests/offline/apple_calendar_run.ts
 	$(DENO_RUN) supabase/tests/offline/appointment_settings_run.ts
 	$(DENO_RUN) supabase/tests/offline/release_compose_run.ts
+	$(DENO_RUN) supabase/tests/offline/pricing_2026_12_run.ts
 
 # Measurement (2026-10-25): no tag loads with empty IDs; with IDs served (mock) GA4 + Meta Pixel load, events fire,
 # GPC/DNT blocks everything, no session replay anywhere (Clarity removed 2026-11-27, even a served clarity_id loads nothing),

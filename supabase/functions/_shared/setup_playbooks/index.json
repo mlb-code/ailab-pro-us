@@ -359,7 +359,7 @@
       ],
       "size": "S",
       "severity": "polish",
-      "summary": "The three plans are sized and priced for businesses. The owner has said a cheaper plan may follow results.",
+      "summary": "The plans are sized and priced for businesses (four since 2026-11-29; Starter is the smallest). There is no plan for individuals; the owner has said one may follow results.",
       "evidence": "config/pricebook.json plans."
     },
     {

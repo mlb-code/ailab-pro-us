@@ -1,8 +1,8 @@
 // E2E for the monthly-plan sign-up (2026-11-26) on the MOCK backend:
 //   A. Paddle off (default, brand.json as shipped): /start/?plan=FR_X -> sign in -> "Your business" (plan switch, fields,
 //      consent required, no em dashes) -> "Your card" with the demo card box -> portal home with the setup checklist running.
-//      All three plans; one trial per business phone (ineligible -> "Start paid plan", charged today); no plan in the URL ->
-//      the three plans on the portal home; an account with a running plan goes to Billing.
+//      Every plan of the price book (four since 2026-11-29); one trial per business phone (ineligible -> "Start paid plan", charged today); no plan in the URL ->
+//      the plans on the portal home; an account with a running plan goes to Billing.
 //   B. Paddle on (brand.json served with test values, Paddle.js FAKED locally: nothing reaches paddle.com): Paddle.js loads
 //      only on the card step, sandbox + client token, inline checkout with the trial price, customer e-mail, customData ref;
 //      payment failure stays on the screen; completed -> "setting up" wait until the webhook (mock) made the subscription.
@@ -44,11 +44,16 @@ const BASE = `http://localhost:${PORT}`;
 const pb = JSON.parse(fs.readFileSync(path.join(SITE, 'assets/pricebook.json'), 'utf8'));
 const brand = JSON.parse(fs.readFileSync(path.join(SITE, 'assets/brand.json'), 'utf8'));
 const plan = c => pb.plans.find(p => p.code === c);
+const SUB = pb.rules.subscription;   // ONE free trial for every plan (trial_days, trial_minutes)
+const CODES = SUB.plan_codes.join();
 const usd = c => '$' + (c / 100).toLocaleString('en-US');
 const pid = s => 'pri_' + s.padEnd(26, '0');
-const PRICES = { FR_STARTER: { trial: pid('startertrial'), paid: pid('starterpaid') }, FR_PRO: { trial: pid('protrial'), paid: pid('propaid') }, FR_BUSINESS: { trial: pid('biztrial'), paid: pid('bizpaid') } };
+// test price ids for every plan, each block tagged with the numbers of the price book (the Paddle rule: ids made for other
+// amounts or another trial never sell a plan)
+const PRICES = Object.fromEntries(pb.plans.map(p => [p.code, { trial: pid(p.code.toLowerCase().replace(/_/g, '') + 'trial'), paid: pid(p.code.toLowerCase().replace(/_/g, '') + 'paid'),
+  monthly_cents: p.monthly_cents, trial_days: SUB.trial_days }]));
 const TOKEN = 'test_' + 'e2etoken'.repeat(3);
-const BRAND_ON = JSON.stringify({ ...brand, setup_agent: { enabled: false }, payments: { ...brand.payments, paddle: { ...brand.payments.paddle, enabled: true, env: 'sandbox', client_token: TOKEN, prices: PRICES } } });
+const BRAND_ON = JSON.stringify({ ...brand, setup_agent: { enabled: false }, payments: { ...brand.payments, paddle: { ...brand.payments.paddle, enabled: true, env: 'sandbox', sandbox: { client_token: TOKEN, prices: PRICES } } } });
 // the mock path is tested with Paddle forced off, whatever the shipped brand.json says (sandbox may be switched on); both serve the
 // setup assistant off: this suite checks the sign-up landing on the setup CHECKLIST (the chat: tools/e2e_setup_agent.mjs)
 const BRAND_OFF = JSON.stringify({ ...brand, setup_agent: { enabled: false }, payments: { ...brand.payments, paddle: { ...brand.payments.paddle, enabled: false } } });
@@ -75,7 +80,7 @@ function ok(cond, name) { if (cond) pass++; else { fail++; console.log('  FAIL '
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const errors = [];
 let paddleRequests = 0;
-async function newPage(browser, { paddle = false, pricebook = null, allowConsole = null } = {}) {
+async function newPage(browser, { paddle = false, pricebook = null, allowConsole = null, brandBody = null } = {}) {
   const page = await browser.newPage();
   await page.setViewport({ width: 390, height: 844 });
   await page.emulateTimezone('America/Chicago');
@@ -86,7 +91,7 @@ async function newPage(browser, { paddle = false, pricebook = null, allowConsole
     if (/fonts\.(googleapis|gstatic)\.com/.test(u)) return r.respond({ status: 200, contentType: 'text/css', body: '' });
     if (/cdn\.paddle\.com\/paddle\/v2\/paddle\.js$/.test(u)) { paddleRequests++; return r.respond({ status: 200, contentType: 'text/javascript', body: FAKE_PADDLE }); }
     if (/paddle\.com/.test(u)) return r.respond({ status: 599, body: 'blocked in tests' });
-    if (u.startsWith(BASE + '/assets/brand.json')) return r.respond({ status: 200, contentType: 'application/json', body: paddle ? BRAND_ON : BRAND_OFF });
+    if (u.startsWith(BASE + '/assets/brand.json')) return r.respond({ status: 200, contentType: 'application/json', body: brandBody || (paddle ? BRAND_ON : BRAND_OFF) });
     if (pricebook && u.startsWith(BASE + '/assets/pricebook.json')) { const o = pricebook(u); if (o) return r.respond(o); }
     return r.continue();
   });
@@ -160,12 +165,13 @@ async function main() {
     await page.waitForSelector('#suForm', { timeout: 6000 });
     console.log('your business');
     ok(await page.$eval('input[name=su_plan][value=FR_STARTER]', e => e.checked), 'plan from the URL preselected');
-    ok((await page.$$eval('input[name=su_plan]', i => i.map(x => x.value))).join() === 'FR_STARTER,FR_PRO,FR_BUSINESS', 'three plans to switch between');
+    ok((await page.$$eval('input[name=su_plan]', i => i.map(x => x.value))).join() === CODES && CODES === 'FR_STARTER,FR_PLUS,FR_PRO,FR_BUSINESS', 'every plan to switch between (Starter, Plus, Pro, Business)');
     ok(await page.$eval('input[name=su_niche][value=home_services]', e => e.checked), 'niche from the URL');
     ok(await page.$('#suTzLine') !== null && await page.$eval('#suTzField', e => e.hidden), 'US time zone detected: shown as a line, no extra field');
     const sum = await text(page, '#suSumBox');
-    ok(sum.includes(usd(0)) && sum.includes(usd(plan('FR_STARTER').monthly_cents) + ' on ' + dateIn(plan('FR_STARTER').trial_days)) && sum.includes(plan('FR_STARTER').trial_minutes + ' min'), 'summary: $0 today, first charge + date, trial minutes [' + sum.replace(/\n/g, ' ') + ']');
-    ok((await text(page, '#suGo')) === 'Start ' + plan('FR_STARTER').trial_days + '-day free trial', 'button: Start 14-day free trial');
+    ok(sum.includes(usd(0)) && sum.includes(usd(plan('FR_STARTER').monthly_cents) + ' on ' + dateIn(SUB.trial_days)) && sum.includes(SUB.trial_days + ' days, up to ' + SUB.trial_minutes + ' min'), 'summary: $0 today, first charge + date, trial minutes [' + sum.replace(/\n/g, ' ') + ']');
+    ok((await text(page, '#suGo')) === 'Start ' + SUB.trial_days + '-day free trial', 'button: Start ' + SUB.trial_days + '-day free trial');
+    ok((await text(page, '.su-promise')) === SUB.texts.bill_promise, 'the bill promise under the summary');
     ok(!/—/.test(await body(page)), 'no em dashes on the sign-up screen');
     await shot(page, 'signup-2-business');
     await click(page, '#suGo');
@@ -191,7 +197,7 @@ async function main() {
        ck.consent_text.includes('Service Agreement (version ' + brand.agreement_version + ')') && ck.consent_text.includes(usd(plan('FR_PRO').monthly_cents)), 'checkout row: plan, trial, phone, agreement version, consent sentence');
     const pr = d.profiles.find(p => p.email === 'dana@coolbreeze.test');
     ok(pr.full_name === 'Dana Miller' && pr.company === 'Cool Breeze HVAC' && pr.phone === '(713) 555-0100' && pr.niche === 'home_services' && pr.timezone === 'America/Chicago', 'profile saved from the sign-up screen');
-    ok((await text(page, '.lead')).startsWith(usd(0) + ' today. Your first charge of ' + usd(plan('FR_PRO').monthly_cents) + ' is on ' + dateIn(14)), 'card step: $0 today + the first charge date');
+    ok((await text(page, '.lead')).startsWith(usd(0) + ' today. Your first charge of ' + usd(plan('FR_PRO').monthly_cents) + ' is on ' + dateIn(SUB.trial_days)), 'card step: $0 today + the first charge date');
     ok(paddleRequests === 0, 'Paddle off: Paddle.js never loaded');
     ok(/Demo checkout/.test(await text(page, '#payStub')), 'clearly marked demo card box');
     await shot(page, 'signup-3-card-demo');
@@ -307,13 +313,30 @@ async function main() {
     await page.type('#p_full_name', 'Pat Pick'); await page.type('#p_company', 'Pick Plumbing'); await page.type('#p_phone', '(404) 555-0133');
     await page.click('#pSave');
     await page.waitForSelector('#pickH');
-    ok((await page.$$eval('[data-pick]', b => b.map(x => x.dataset.pick))).join() === 'FR_STARTER,FR_PRO,FR_BUSINESS' && /Need a business website instead\?/.test(await body(page)) && await page.$('#startQ') !== null,
-       'portal home: the three plans first, the website questionnaire below');
+    ok((await page.$$eval('[data-pick]', b => b.map(x => x.dataset.pick))).join() === CODES && /Need a business website instead\?/.test(await body(page)) && await page.$('#startQ') !== null,
+       'portal home: the plans first, the website questionnaire below');
     ok((await overflow(page)).length === 0, 'plan picker: no overflow');
     await shot(page, 'signup-0-pick-plan');
     await click(page, '[data-pick="FR_BUSINESS"]');
     await page.waitForSelector('#suForm');
     ok(await page.$eval('input[name=su_plan][value=FR_BUSINESS]', e => e.checked) && (await page.$eval('#su_phone', e => e.value)) === '(404) 555-0133', 'picked plan opens the sign-up, profile prefilled');
+    await page.close();
+
+    // ================================================================ the shipped brand.json (2026-11-29): Paddle on, new prices not created
+    console.log('paddle on, prices missing (shipped state)');
+    page = await newPage(browser, { brandBody: JSON.stringify({ ...brand, setup_agent: { enabled: false } }) });
+    await page.goto(BASE + '/start/?mock=1', { waitUntil: 'load' });
+    await page.waitForFunction(() => window.Start && window.Start.PB && window.Start.PB.plans && window.Start.BRAND && window.StartSignup, { timeout: 6000 });
+    const shipped = await page.evaluate(() => ({ on: window.StartSignup.paddleOn(), enabled: window.Start.BRAND.payments.paddle.enabled }));
+    ok(shipped.enabled === true && shipped.on === false, 'shipped: Paddle switched on but no plan has its new Paddle prices -> no card form (never an old price)');
+    const stale = await page.evaluate(() => {   // the 2026-11-25 ids put back for the new prices: still not sold
+      const b = window.Start.BRAND.payments.paddle, legacy = b.legacy_prices || [];
+      const back = Object.fromEntries(window.Start.PB.plans.map(p => [p.code, { ...b.prices[p.code],
+        trial: (legacy.find(x => x.plan === p.code && x.kind === 'trial') || {}).id || 'pri_' + 'x'.repeat(26),
+        paid: (legacy.find(x => x.plan === p.code && x.kind === 'paid') || {}).id || 'pri_' + 'y'.repeat(26), monthly_cents: 14900, trial_days: 14 }]));
+      const keep = b.prices; b.prices = back; const on = window.StartSignup.paddleOn(); b.prices = keep; return on;
+    });
+    ok(stale === false, 'ids made for other numbers (the old $149 / 14-day prices) never turn the Paddle checkout on');
     await page.close();
 
     // ================================================================ B. Paddle on (fake Paddle.js)

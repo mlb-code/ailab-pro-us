@@ -151,7 +151,7 @@
   function planTerms(d) {
     const sub = subOf(d); if (!sub) return null;
     const p = planOf(sub.plan_code) || {}, trial = sub.status === 'trialing';
-    const included = trial ? (p.trial_minutes || ((S.PB.rules || {}).subscription || {}).trial_minutes || 0) : ((p.included_usage || {}).voice_minutes || 0);
+    const included = trial ? (((S.PB.rules || {}).subscription || {}).trial_minutes || 0) : ((p.included_usage || {}).voice_minutes || 0);   // one trial cap for every plan
     const used = ((d.billing || {}).usage || {}).voice_minutes || 0;
     const end = (d.billing.period || {}).end || (trial ? sub.trial_ends_at : sub.current_period_end);
     const days = end ? Math.max(0, Math.ceil((Date.parse(end) - Date.now()) / 86400000)) : null;

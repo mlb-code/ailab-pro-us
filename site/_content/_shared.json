@@ -1,5 +1,5 @@
 {
-  "$comment": "Shared copy for tools/build_landing.py. Tokens in {braces} are filled at build time from config/brand.json and config/pricebook.json: {brand}, {price:CODE.setup|monthly|deposit} (CODE = a price-book item or a plan, e.g. {price:FR_PRO.monthly}), {minutes:FR_PRO}, {days:CODE}, {from_price}, {trial_days}, {trial_minutes}, {trial_text}, {cancel_text}, {minutes_text}, {go_live_text}, {no_setup_text}, {money_back}, {money_back_label}, {money_back_days}, {refund}, {usage_text}, {cancel_days}, {quote_sla}, {quote_sla_cap}, {quote_sla_short}, {business_days}, {refund_label}, {guarantee}, {guarantee_label}, {guarantee_body}, {guarantee_days}, {founding_label}, {worked_with}, {assistant} (per page), {disclaimer}, {country}. Never type a brand name or a price here. FirstRing is sold as 3 monthly plans since 2026-11-25 (no setup fee, free trial): no setup-fee, deposit or quote wording on the FirstRing pages. Markup: **bold**; *word* = the accent word, at most one per heading.",
+  "$comment": "Shared copy for tools/build_landing.py. Tokens in {braces} are filled at build time from config/brand.json and config/pricebook.json: {brand}, {price:CODE.setup|monthly|deposit} (CODE = a price-book item or a plan, e.g. {price:FR_PRO.monthly}), {minutes:FR_PRO}, {days:CODE}, {from_price}, {trial_days}, {trial_minutes}, {plans_count} (\"Four\"), {plans_prices} (every plan's price and minutes in one sentence), {bill_promise}, {annual_text} (empty while yearly billing is off), {trial_text}, {cancel_text}, {minutes_text}, {go_live_text}, {no_setup_text}, {money_back}, {money_back_label}, {money_back_days}, {refund}, {usage_text}, {cancel_days}, {quote_sla}, {quote_sla_cap}, {quote_sla_short}, {business_days}, {refund_label}, {guarantee}, {guarantee_label}, {guarantee_body}, {guarantee_days}, {founding_label}, {worked_with}, {assistant} (per page), {disclaimer}, {country}. Never type a brand name or a price here. FirstRing is sold as monthly plans since 2026-11-25 (four since 2026-11-29) (no setup fee, free trial): no setup-fee, deposit or quote wording on the FirstRing pages. Markup: **bold**; *word* = the accent word, at most one per heading.",
   "worked_with_fallback": "Worked with corporate clients in {country}, including a home-appliance importer",
   "nav": [
     {
@@ -69,7 +69,7 @@
     },
     "cost": {
       "q": "What does it cost, exactly?",
-      "a": "One monthly price, no setup fee. Starter is {price:FR_STARTER.monthly} a month with {minutes:FR_STARTER} voice minutes, Pro is {price:FR_PRO.monthly} with {minutes:FR_PRO}, and Business is {price:FR_BUSINESS.monthly} with {minutes:FR_BUSINESS}. Pro and Business also answer in Spanish and include a chat box on your website (set up for you on request). Every plan starts with a {trial_days}-day free trial (up to {trial_minutes} minutes): we need a card to start, and the first charge comes when the trial ends. {minutes_text}"
+      "a": "One monthly price, no setup fee. {plans_prices} Pro and Business also answer in Spanish and include a chat box on your website (set up for you on request). Every plan starts with a {trial_days}-day free trial (up to {trial_minutes} minutes): we need a card to start, and the first charge comes when the trial ends. {minutes_text}"
     },
     "ai_disclosure": {
       "q": "Will callers know it's AI?",
@@ -304,6 +304,6 @@
   ],
   "plans": {
     "eyebrow": "Pricing",
-    "title": "Three plans. *No setup fee*."
+    "title": "{plans_count} plans. *No setup fee*."
   }
 }
