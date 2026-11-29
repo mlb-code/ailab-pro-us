@@ -26,7 +26,8 @@ from sim import harness
 from sim.fake_calendar import FakeCalendar
 
 MON_10 = datetime(2026, 10, 12, 10, 0, tzinfo=ZoneInfo("America/Chicago"))
-GENERAL = ("demo-salon", "demo-bookkeeper", "demo-photographer", "demo-insurance", "demo-groomer", "demo-itsupport")
+GENERAL = ("demo-salon", "demo-bookkeeper", "demo-photographer", "demo-insurance", "demo-groomer", "demo-itsupport",
+           "demo-coach", "demo-tutor")
 # words a general account must never say or be told to say unless its own settings contain them
 TRADE_WORDS = re.compile(r"technician|service call|on site|home.services|what is wrong|what's wrong|the problem|"
                          r"\bjob types?\b|\bvisit\b|equipment|Trane", re.I)
@@ -73,7 +74,7 @@ def test_general_demo_tenants_are_valid(slug):
 def test_schema_file_knows_the_general_account():
     schema = json.loads(SCHEMA_PATH.read_text())
     assert "general" in schema["$defs"]["Business"]["properties"]["niche"]["enum"]
-    assert schema["$defs"]["Booking"]["properties"]["location_mode"]["enum"] == ["auto", "customer_site", "business_site", "remote"]
+    assert schema["$defs"]["Booking"]["properties"]["location_mode"]["enum"] == ["auto", "customer_site", "business_site", "remote", "phone", "video"]
     assert schema["$defs"]["Guard"]["properties"]["rules"]["items"]["enum"] == ["fair_housing", "lending", "insurance", "tax_financial"]
     assert set(guard.PROFESSION_RULES) == {"fair_housing", "lending", "insurance", "tax_financial"}
 

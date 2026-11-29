@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from ..guard import is_general, scrub_health
+from ..guard import is_general, scrub_health, us_display
 from ..settings import REPO_DIR, brand
 from ..tenants import visits_customer
 
@@ -150,13 +150,26 @@ def lead_alert(business: str, kind: str, lead: dict[str, Any], lb: Labels = TRAD
         pairs.insert(2, ("Email", lead["email"]))
     if lead.get("booking_label"):
         pairs.insert(3, ("Booked", lead["booking_label"]))
+    # a phone / video appointment (general accounts): how it happens, and for a phone call the number to call
+    meeting = lead.get("meeting") if lead.get("booking_label") else None
+    if meeting == "phone":
+        pairs.insert(4, ("Appointment", f"Phone call: you call {us_display(lead.get('call_number') or lead.get('phone')) or '-'}"))
+    elif meeting == "video":
+        pairs.insert(4, ("Appointment", "Video call: send the customer the link"))
     for key, title in QUALIFICATION_TITLES:  # real-estate screening answers
         if q.get(key):
             pairs.append((title, q[key]))
     text = "\n".join([subject, ""] + [f"{k}: {v}" for k, v in pairs] + ["", f"Portal: {portal_url()}"])
+    booked_intro = lb.booked_intro
+    if meeting == "phone":
+        booked_intro = (f"The AI receptionist booked a phone call on your calendar. Call the customer at "
+                        f"{us_display(lead.get('call_number') or lead.get('phone'))} at the booked time.")
+    elif meeting == "video":
+        booked_intro = ("The AI receptionist booked a video call on your calendar. Send the customer the video call link "
+                        "before the booked time.")
     intro = {"urgent": "An urgent request just came in. Please call the customer back now.",
              "human_needed": "The customer asked for a person. Please call back.",
-             "booking": lb.booked_intro,
+             "booking": booked_intro,
              "booking_change": lb.change_intro}.get(
         kind, "The AI receptionist took a new lead for you.")
     body = f"<p>{esc(intro)}</p>{_rows(pairs)}"
@@ -173,6 +186,10 @@ def lead_alert(business: str, kind: str, lead: dict[str, Any], lb: Labels = TRAD
     sms = f"{head}: {name}, {lead.get('phone') or '-'}, {job}"
     if lead.get("booking_label"):
         sms += f", {lead['booking_label']}"
+        if meeting == "phone":
+            sms += f", phone call to {us_display(lead.get('call_number') or lead.get('phone'))}"
+        elif meeting == "video":
+            sms += ", video call"
     brief = [str(q[k]) for k in ("area", "timeline", "pre_approval", "has_agent") if q.get(k)]
     if brief:
         sms += " (" + ", ".join(brief) + ")"

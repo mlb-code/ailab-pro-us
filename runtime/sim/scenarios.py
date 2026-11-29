@@ -180,6 +180,10 @@ def _check_final(out: Outcome, exp: dict, replies: list[str], actions: list[dict
         n = len(store.select("bookings", tenant_id=tenant.id))
         if n != exp["bookings"]:
             f.append(f"bookings {n} != {exp['bookings']}")
+    for k, pat in (exp.get("booking_fields") or {}).items():   # every booking row's field matches (e.g. address)
+        for r in store.select("bookings", tenant_id=tenant.id):
+            if not re.search(pat, str(r.get(k) or "")):
+                f.append(f"booking {k} {r.get(k)!r} does not match /{pat}/")
     if "claude_calls_total" in exp and out.claude_calls != exp["claude_calls_total"]:
         f.append(f"claude calls {out.claude_calls} != {exp['claude_calls_total']}")
     if "booking_statuses" in exp:

@@ -362,6 +362,7 @@ class MockBrain:
         tools_on = {t.get("name") for t in req.get("tools") or []}
         booking_on = "book_slot" in tools_on
         on_site = "Appointments are at the customer's address" in system
+        by_phone = "Appointments are phone calls" in system   # the business calls the customer: the number is confirmed
         biz = (re.search(r"answers calls and messages for (.+?)\.(?: Kind of business:| Your job:)", system)
                or re.search(r"(.+)", "the business")).group(1)
         text = customer[-1] if customer else ""
@@ -390,8 +391,14 @@ class MockBrain:
                 why = ("Caller is outside the service area" if r.get("reason") == "out_of_area" else "Caller could not be booked")
                 return message(f"{why}: {need[:150]}")
             if nm == "book_slot":
+                if r.get("ok") and r.get("call_number"):
+                    return self._reply(f"You're all set for {r['label']}. {biz} will call you at {r['call_number']} then.")
+                if r.get("ok") and "video call link" in str(r.get("note") or ""):
+                    return self._reply(f"You're all set for {r['label']}. {biz} will send you the video call link before then.")
                 if r.get("ok"):
                     return self._reply(f"You're all set for {r['label']}.")
+                if r.get("reason") in ("invalid_phone", "phone_required"):
+                    return self._reply("Sorry, what's the 10-digit number we should call?")
                 if r.get("reason") == "duplicate":
                     return message("Caller already booked that day and called again")
                 return self._reply("Sorry, that time was just taken. Would another time work?")
@@ -449,7 +456,18 @@ class MockBrain:
                     return self._reply("Great. What name should I put the appointment under?")
                 if on_site and not address:
                     return self._reply(f"Thanks, {name.split()[0]}. What's the address for the appointment?")
-                return self._tool(n, "book_slot", {"slot_id": choice["slot_id"], "name": name, "phone": None, "address": address,
+                other = None
+                if by_phone:   # a phone appointment: confirm the number the business will call (read back from the context)
+                    asked = [i for i, t in enumerate(said) if "should we call" in t.lower() or "number should we call" in t.lower()]
+                    if not asked:
+                        known = re.search(r"already known: (\(\d{3}\) \d{3}-\d{4})", ctx)
+                        return self._reply(f"Thanks, {name.split()[0]}. Should we call you at {known.group(1)}?" if known
+                                           else f"Thanks, {name.split()[0]}. What number should we call you at?")
+                    if not GEN_YES.match(text) and (m := PHONE.search(text)):
+                        other = "".join(m.groups())
+                    elif not GEN_YES.match(text) and not re.search(r"already known: ", ctx):
+                        return self._reply("Sorry, what's the 10-digit number we should call?")
+                return self._tool(n, "book_slot", {"slot_id": choice["slot_id"], "name": name, "phone": other, "address": address,
                                                    "job_type": self._general_job(everything, job_types) or job_types[0],
                                                    "urgency": "normal", "notes": need[:200] or None})
             return self._reply(f"Which works better: {slots[0]['label']}" + (f" or {slots[1]['label']}?" if len(slots) > 1 else "?"))

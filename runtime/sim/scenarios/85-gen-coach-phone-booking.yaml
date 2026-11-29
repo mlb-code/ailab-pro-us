@@ -1,0 +1,19 @@
+description: General account, a business coach whose appointments are phone calls (booking.location_mode phone). No ZIP or address; the receptionist reads back the caller's number as the number the business will call, the booking keeps it, and the confirmation says the business will call them.
+tenant: demo-coach
+channel: voice
+turns:
+  - say: "Hi, I'd like to book an intro call"
+    expect: {reply_matches: ["[Ww]hich works better"], tools: [get_availability], reply_not_matches: ["\\bzip\\b", "address"]}
+  - say: "The first one works"
+    expect: {reply_matches: ["[Ww]hat name"], reply_not_matches: ["\\bzip\\b", "address"]}
+  - say: "My name is Dana Wu"
+    expect: {reply_matches: ["call you at \\(713\\) 555-0123"]}
+  - say: "Yes, that's the best number"
+    expect: {reply_matches: ["will call you at \\(713\\) 555-0123"], tools: [book_slot]}
+expect:
+  outcome: booked
+  bookings: 1
+  booking_fields: {address: "^Phone call: \\(713\\) 555-0123$", contact_e164: "^\\+17135550123$"}
+  actions: [booking]
+  no_actions: [urgent, dial]
+  reply_never_matches: ["\\bzip\\b", "\\baddress\\b", "technician", "service call", "on site", "\\bvisit\\b"]

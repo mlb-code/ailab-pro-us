@@ -99,6 +99,10 @@ def lead_from(convo: Any, action: dict[str, Any] | None = None) -> dict[str, Any
         lead.update(email="", qualification={}, address="", job_type="", summary=RECORDING_DECLINED_SUMMARY,
                     transcript=[], recording_declined=True)
         return lead
+    if b.get("meeting") in ("phone", "video"):  # a general account's phone / video appointment (tenants.meeting_kind)
+        lead["meeting"] = b["meeting"]
+        if b.get("call_number"):
+            lead["call_number"] = b["call_number"]
     if b.get("start") and b.get("end"):
         lead["booking"] = {"start": b["start"], "end": b["end"]}
         lead["booking_label"] = slot_label(datetime.fromisoformat(b["start"]), datetime.fromisoformat(b["end"]))
