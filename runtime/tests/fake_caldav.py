@@ -10,7 +10,7 @@ What it copies from the real service (public CalDAV behaviour, RFC 4791 / RFC 66
   VEVENT (with RRULE) plus its overrides, NOT expanded, whenever one instance may fall in the range;
 - `PUT` with `If-None-Match: *` -> 201, or 412 when the resource exists; `DELETE` -> 204 / 404.
 
-It is NOT the real service: see the "unverified against real iCloud" list in the calendar docs.
+It is NOT the real service: nothing in this repository has run against iCloud itself (runtime/README.md, Calendars).
 """
 from __future__ import annotations
 
