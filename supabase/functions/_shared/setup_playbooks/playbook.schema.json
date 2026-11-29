@@ -399,7 +399,9 @@
             "auto",
             "customer_site",
             "business_site",
-            "remote"
+            "remote",
+            "phone",
+            "video"
           ]
         },
         "call_rules": {
@@ -663,7 +665,9 @@
             "auto",
             "customer_site",
             "business_site",
-            "remote"
+            "remote",
+            "phone",
+            "video"
           ]
         },
         "call_rules": {

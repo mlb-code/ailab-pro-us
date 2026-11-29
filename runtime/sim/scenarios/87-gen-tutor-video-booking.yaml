@@ -1,0 +1,17 @@
+description: General account, a tutor whose appointments are video calls (booking.location_mode video). No ZIP, no address, no number read back; the confirmation says the business will send the video call link (we do not create links).
+tenant: demo-tutor
+channel: voice
+turns:
+  - say: "I'd like to book a trial lesson"
+    expect: {reply_matches: ["[Ww]hich works better"], tools: [get_availability]}
+  - say: "The first one"
+    expect: {reply_matches: ["[Ww]hat name"]}
+  - say: "I'm Ana Ruiz"
+    expect: {reply_matches: ["send you the video call link"], tools: [book_slot]}
+expect:
+  outcome: booked
+  bookings: 1
+  booking_fields: {address: "^Video call$"}
+  actions: [booking]
+  no_actions: [urgent, dial]
+  reply_never_matches: ["\\bzip\\b", "\\baddress\\b", "\\bvisit\\b", "call you at"]

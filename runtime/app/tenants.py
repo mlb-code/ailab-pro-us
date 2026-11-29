@@ -132,10 +132,14 @@ class Booking(_Strict):
     # General accounts only (business.niche == "general"; ignored for the other niches, which always visit the
     # customer): where an appointment takes place. It decides whether the caller is ever asked for a ZIP or an address.
     # "auto" = at the customer's place when a service area is configured (ZIP codes or places), otherwise at the business.
-    location_mode: Literal["auto", "customer_site", "business_site", "remote"] = Field(
+    # 2026-11-29, the owner's choice: "phone" = the business calls the customer at the booked time (the receptionist
+    # confirms the number to call); "video" = a video call, the business sends the link. "remote" (phone or video, not
+    # said which) is kept unchanged for the tenants that already have it.
+    location_mode: Literal["auto", "customer_site", "business_site", "remote", "phone", "video"] = Field(
         default="auto", description="General accounts: where appointments happen. customer_site = the caller's address "
-                                    "is asked; business_site / remote (phone or video) = never; auto = customer_site "
-                                    "only when a service area is set")
+                                    "is asked; business_site / remote (phone or video) / phone (the business calls the "
+                                    "customer) / video (the business sends a link) = never; auto = customer_site only "
+                                    "when a service area is set")
 
     @model_validator(mode="after")
     def _windows(self) -> "Booking":
@@ -434,6 +438,16 @@ def visits_customer(cfg: "TenantConfig") -> bool:
     if mode == "auto":
         return bool(b.service_area_zips or b.service_area_places)
     return mode == "customer_site"
+
+
+def meeting_kind(cfg: "TenantConfig") -> Literal["phone", "video"] | None:
+    """A general account whose appointments are a phone call ("phone": the business calls the customer at the booked
+    time) or a video call ("video": the business sends the link); None for every other account and mode (the legacy
+    "remote" = phone or video, not said which, keeps its behaviour)."""
+    if cfg.business.niche != "general":
+        return None
+    mode = cfg.booking.location_mode
+    return mode if mode in ("phone", "video") else None
 
 
 def sms_business_name(tenant: "TenantRecord | TenantConfig") -> str:

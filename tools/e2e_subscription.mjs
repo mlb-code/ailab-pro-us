@@ -318,6 +318,48 @@ async function main() {
       ok((await page.$eval('#ob_areaBox', e => !e.hidden)) === shown, `location_mode ${mode}${zips.length ? ' with an area' : ''}: area field ${shown ? 'shown' : 'hidden'}`);
       if (shown) ok((await page.$eval('label[for=ob_area]', e => e.innerText)) === 'Where you go to customers', 'area label for a general account');
     }
+    // the owner chooses the meeting type (2026-11-29): four plain choices; the older "remote" is shown only while it is set
+    const meetLabels = () => page.$$eval('input[name=ob_meet]', i => i.map(x => x.value + '=' + x.closest('label').textContent + (x.checked ? '*' : '')));
+    await setCfg({ booking: { location_mode: 'remote' }, business: { service_area_zips: [] } });
+    await portal(page, 'onboarding'); await openStep(page, 'faq');
+    ok((await meetLabels()).join('|') === 'customer_site=At the customer’s address|business_site=At my business|phone=By phone: I call the customer|video=By video call: I send the link|remote=By phone or video call*',
+      'meeting type: the four choices, and the older "phone or video" while it is set [' + (await meetLabels()).join('|') + ']');
+    await setCfg({ booking: { location_mode: 'business_site' } });
+    await portal(page, 'onboarding'); await openStep(page, 'faq');
+    ok((await meetLabels()).length === 4 && (await meetLabels())[1].endsWith('*'), 'meeting type: the saved choice is checked, no older option');
+    ok(/Where do your appointments happen\?/.test(await page.$eval('#ob_meetBox', e => e.innerText)), 'meeting type: the question');
+    await click(page, 'input[name=ob_meet][value=customer_site]');
+    ok(!(await page.$eval('#ob_areaBox', e => e.hidden)), 'meeting type: at the customer’s address shows the area field at once');
+    await click(page, 'input[name=ob_meet][value=phone]');
+    ok(await page.$eval('#ob_areaBox', e => e.hidden), 'meeting type: by phone hides the area field');
+    await click(page, '[data-save="faq"]');
+    gt = await gTenant();
+    ok(gt.config.booking.location_mode === 'phone' && (await gItem('faq')).data.location_mode === 'phone', 'meeting type: by phone saved into the live config');
+    // the revert (fixed 2026-11-29): an admin's edit of the meeting type, the kind of business and the 911 mode, made while the
+    // owner's form is open, survives the owner's next saves of the two steps (the form sends neither its old meeting type nor
+    // those keys, and the step copies follow the admin's config)
+    await page.evaluate(async id => { const dd = JSON.parse(localStorage.getItem('aplp_mock_db_v1')), c = dd.tenants.find(x => x.id === id).client_id;
+      const items = dd.onboarding_items.filter(o => o.client_id === c);
+      await window.Backend.updateOnboarding(items.find(o => o.key === 'faq').id, null, { trade: 'hair and beauty', niche: 'general' });
+      await window.Backend.updateOnboarding(items.find(o => o.key === 'alerts').id, null, { life_safety: 'present_danger' }); }, gr.tenant_id);
+    await portal(page, 'onboarding'); await openStep(page, 'faq');
+    await page.evaluate(id => window.StartMock.admin.adminEditTenant(id, { booking: { location_mode: 'video' }, business: { trade: 'barbershop' }, emergency: { life_safety: 'words' } }), gr.tenant_id);
+    await setVal(page, '#ob_services', 'Haircut, Color, Blowout');
+    await click(page, '[data-save="faq"]');
+    await openStep(page, 'alerts');
+    await setVal(page, '#ob_kw', 'running late');
+    await click(page, '[data-save="alerts"]');
+    gt = await gTenant();
+    ok(gt.config.booking.location_mode === 'video' && gt.config.booking.job_types.length === 3 && gt.config.business.trade === 'barbershop' &&
+       gt.config.emergency.life_safety === 'words' && gt.config.emergency.keywords.join() === 'running late',
+      'the admin’s meeting type, kind of business and 911 mode survive the owner’s saves [' + [gt.config.booking.location_mode, gt.config.business.trade, gt.config.emergency.life_safety].join() + ']');
+    await portal(page, 'onboarding'); await openStep(page, 'faq');
+    ok((await meetLabels())[3] === 'video=By video call: I send the link*', 'meeting type: the newer value is what the form shows');
+    if (SHOTS) for (const w of [1440, 390]) {   // the control itself (an element shot: the step re-renders after a resize)
+      await page.setViewport({ width: w, height: 900 }); await sleep(150);
+      const el = await page.$('#ob-faq'); if (el) await el.screenshot({ path: path.join(SHOTS, `portal-general-meeting-type-${w}.png`) });
+    }
+    await page.setViewport({ width: 390, height: 844 });
     ok((await overflow(page)).length === 0, 'general checklist: no overflow');
     await portal(page, 'requests');
     ptxt = await page.$eval('#panel', e => e.innerText);

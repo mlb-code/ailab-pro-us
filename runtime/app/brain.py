@@ -16,7 +16,7 @@ from typing import Any, Callable
 
 from .guard import GENERAL_PRICE_TEXT, SMS_REPLY_MAX, is_general, profession_rules
 from .llm import LLMClient, LLMError
-from .tenants import DAYS, TenantConfig, visits_customer
+from .tenants import DAYS, TenantConfig, meeting_kind, visits_customer
 
 MAX_ITERATIONS = 4
 EFFORT = {"voice": "low", "sms": "low", "chat": "low"}
@@ -253,6 +253,12 @@ def _general_facts(cfg: TenantConfig) -> dict[str, str]:
                   f'"{GENERAL_PRICE_TEXT}"')
     if on_site:
         where = f"Appointments are at the customer's address. Service area ZIP codes: {_area(b)}"
+    elif meeting_kind(cfg) == "phone":
+        where = (f"Appointments are phone calls: {b.name} calls the customer at the booked time. Never ask the caller for "
+                 "a ZIP code or an address.")
+    elif meeting_kind(cfg) == "video":
+        where = (f"Appointments are video calls: {b.name} sends the customer the link before the booked time. Never ask "
+                 "the caller for a ZIP code or an address.")
     elif cfg.booking.location_mode == "remote":
         where = "Appointments are by phone or video. Never ask the caller for a ZIP code or an address."
     elif cfg.booking.location_mode == "business_site":
@@ -270,6 +276,24 @@ def _general_facts(cfg: TenantConfig) -> dict[str, str]:
         "languages": ("English or Spanish (reply in the caller's language)" if "es" in cfg.voice.languages
                       else "English only"),
     }
+
+
+def _meeting_steps(cfg: TenantConfig, channel: str) -> dict[str, str]:
+    """Booking wording of a general account whose appointments are a phone or a video call (tenants.meeting_kind); {}
+    for every other account, which keeps its wording byte for byte."""
+    kind, name = meeting_kind(cfg), cfg.business.name
+    if kind == "phone":
+        confirm = (f"confirm the number {name} should call: read back the customer's number from the context and ask if "
+                   "it is the best one")
+        step3 = (f"3. When the customer picks one, get their name and the mobile number {name} should call, then call "
+                 "book_slot with that slot_id and that number as phone." if channel == "chat" else
+                 f"3. When the customer picks one, get their name, then {confirm}. Then call book_slot with that slot_id "
+                 "(pass phone only if they gave another number).")
+        return {"details": f"get the caller's name, then {confirm}", "step3": step3,
+                "confirm": f"Confirm in one sentence that {name} will call them at that number at the booked time"}
+    if kind == "video":
+        return {"confirm": f"Confirm in one sentence, and say {name} will send them the video call link before the appointment"}
+    return {}
 
 
 def _general_manage_text(cfg: TenantConfig, channel: str = "") -> str:
@@ -297,12 +321,14 @@ def _general_voice_prompt(cfg: TenantConfig) -> str:
     if booking:
         goal = "book an appointment or take a message"
         ask = "ask what the caller needs, then the ZIP of the address" if on_site else "ask what the caller needs"
-        details = "get the name and the address" if on_site else "get the caller's name"
+        m = _meeting_steps(cfg, "voice")
+        details = "get the name and the address" if on_site else m.get("details", "get the caller's name")
+        book_phone = "phone = another number only if they gave one" if "details" in m else "phone is known; another number only if offered"
         area = ("\nA ZIP not in the service area list means you cannot book: call take_message in that same reply, "
                 "without asking first." if on_site else "")
         flow = (f"Flow: {ask}, one question at a time. To book: get_availability for the matching appointment type, "
                 f"offer at most two returned slots by label. Once one is picked, {details}, then book_slot with that "
-                "slot_id (phone is known; another number only if offered). Confirm in one sentence, then end_conversation. "
+                f"slot_id ({book_phone}). {m.get('confirm', 'Confirm in one sentence')}, then end_conversation. "
                 f"Say goodbye once, in the same reply as end_conversation; after it returns, write nothing.{area}\n"
                 f"Cannot book ({'out of area, ' if on_site else ''}no slots, after-hours message mode, nothing listed "
                 "fits, or caller prefers): get the caller's name and ask if this number is the best one to call back, "
@@ -352,16 +378,18 @@ def _general_text_prompt(cfg: TenantConfig, style: str, channel: str = "") -> st
     on_site, booking = visits_customer(cfg), cfg.booking.enabled
     known = ("The customer's phone number is already known; only ask for another number if they offer one."
              if channel != "chat" else "Ask for a mobile number to reach them at.")
+    m = _meeting_steps(cfg, channel)
     if booking:
         goal = "book an appointment or take a message for the team"
         steps = (f"1. Find out what the customer needs{', then the ZIP code of the address' if on_site else ''}. Ask one "
                  "question at a time.\n"
                  f"2. To book, call get_availability with the matching appointment type{' and the ZIP' if on_site else ''}. "
                  "Offer at most two of the returned slots, by their label.\n"
-                 f"3. When the customer picks one, get their name{' and the address' if on_site else ''}, then call "
-                 f"book_slot with that slot_id. {known}\n"
-                 "4. Confirm the booking in one sentence. Then call end_conversation. Say goodbye once, in the same reply "
-                 "as end_conversation; after it returns, write nothing.")
+                 + (m["step3"] if "step3" in m else
+                    f"3. When the customer picks one, get their name{' and the address' if on_site else ''}, then call "
+                    f"book_slot with that slot_id. {known}") + "\n"
+                 f"4. {m.get('confirm', 'Confirm the booking in one sentence')}. Then call end_conversation. Say goodbye once, "
+                 "in the same reply as end_conversation; after it returns, write nothing.")
         if on_site:
             steps += ("\nA ZIP code that is not in the service area list means you cannot book: call take_message in "
                       "that same reply, without asking first.")
@@ -610,6 +638,9 @@ def _general_tools(cfg: TenantConfig, channel: str = "sms") -> list[dict[str, An
     kinds = list(cfg.booking.job_types)
     phone_desc = ("The visitor's mobile number (required in the chat box)" if channel == "chat"
                   else "Only if the customer gave a different callback number")
+    if meeting_kind(cfg) == "phone":   # the number the business calls for the appointment
+        phone_desc = ("The mobile number the business should call for the appointment (required in the chat box)"
+                      if channel == "chat" else "Only if the customer gave a different number for the business to call")
     address = {"address": {"type": "string", "description": "Street address of the appointment, including ZIP"}} if on_site else {}
     out: list[dict[str, Any]] = []
     if booking:

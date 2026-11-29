@@ -122,12 +122,14 @@
         },
         "location_mode": {
           "default": "auto",
-          "description": "General accounts: where appointments happen. customer_site = the caller's address is asked; business_site / remote (phone or video) = never; auto = customer_site only when a service area is set",
+          "description": "General accounts: where appointments happen. customer_site = the caller's address is asked; business_site / remote (phone or video) / phone (the business calls the customer) / video (the business sends a link) = never; auto = customer_site only when a service area is set",
           "enum": [
             "auto",
             "customer_site",
             "business_site",
-            "remote"
+            "remote",
+            "phone",
+            "video"
           ],
           "title": "Location Mode",
           "type": "string"

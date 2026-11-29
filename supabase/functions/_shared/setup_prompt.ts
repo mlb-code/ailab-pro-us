@@ -8,7 +8,7 @@
 //   parseTurn           the model's JSON -> {reply, ops} or the reasons it is unusable (still untrusted: the engine checks each op)
 // deno-lint-ignore-file no-explicit-any
 import { BRAND, PRICEBOOK } from "./config.ts";
-import { AFTER_HOURS, CARRIER_KEYS, DATA_TOPICS, DAYS, FAIR_HOUSING, RE_LEAD_TYPES, RE_QUALIFY, SKIPPABLE, ALL_TOPICS } from "./setup_rules.ts";
+import { AFTER_HOURS, CARRIER_KEYS, DATA_TOPICS, DAYS, FAIR_HOUSING, MEETING_TYPES, RE_LEAD_TYPES, RE_QUALIFY, SKIPPABLE, ALL_TOPICS } from "./setup_rules.ts";
 import { type Schema, validate } from "./setup_schema.ts";
 import { DEFAULT_WIRE, FORMAT_TEXT, fromWire, OP_NAMES, toWire, type Wire } from "./setup_wire.ts";
 export { OP_NAMES };
@@ -20,6 +20,7 @@ const obj = (properties: Record<string, Schema>): Schema => ({ type: "object", a
 const TIME_OR_EMPTY = { type: "string", pattern: "^(([01][0-9]|2[0-3]):[0-5][0-9])?$" };
 const TOPIC_DATA: Record<string, Schema> = {
   services: obj({ items: arr(str(80), 1, 30) }),
+  meeting: obj({ mode: { enum: MEETING_TYPES.map((m) => m[0]) } }),
   area: obj({ text: str(500) }),
   prices: obj({ mention: { type: "boolean" }, items: arr(obj({ name: str(80), price_usd: { type: "number", minimum: 0, maximum: 100000 }, note: str(160) }), 0, 30) }),
   re_leads: obj({ types: arr({ enum: RE_LEAD_TYPES.map((r) => r[0]) }, 1, 4) }),

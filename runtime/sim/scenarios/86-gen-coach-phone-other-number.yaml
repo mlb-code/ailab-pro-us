@@ -1,0 +1,18 @@
+description: General account, phone appointments, by text. The customer asks to be called on another number; the booking keeps that number as the number to call (the texter's own number stays the booking's contact).
+tenant: demo-coach
+channel: sms
+turns:
+  - say: "Can I schedule a coaching session?"
+    expect: {reply_matches: ["[Ww]hich works better"], tools: [get_availability]}
+  - say: "The second one"
+    expect: {reply_matches: ["[Ww]hat name"]}
+  - say: "This is Sam Lee"
+    expect: {reply_matches: ["call you at \\(713\\) 555-0123"]}
+  - say: "No, please call my cell 312-555-0199"
+    expect: {reply_matches: ["will call you at \\(312\\) 555-0199"], tools: [book_slot]}
+expect:
+  outcome: booked
+  bookings: 1
+  booking_fields: {address: "^Phone call: \\(312\\) 555-0199$", contact_e164: "^\\+17135550123$"}
+  actions: [booking]
+  reply_never_matches: ["\\bzip\\b", "\\baddress\\b", "\\bvisit\\b"]

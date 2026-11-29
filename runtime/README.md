@@ -45,7 +45,7 @@ Account types (`business.niche`): `home_services`, `real_estate`, and `general` 
 receptionist (a salon, a bookkeeper, a photographer, an insurance agency...). A general account gets a neutral script built from its
 own settings (`brain._general_voice_prompt`): the business name and `business.trade`, appointment types or messages only
 (`booking.enabled`), a ZIP and an address only when appointments are at the customer's place (`booking.location_mode`; `auto` = only
-with a service area), no built-in trade urgency (its own `emergency.keywords` only; an empty list = no urgent path), neutral fixed sentences (`guard.wording`) and neutral owner e-mails (`notify.templates.labels`).
+with a service area; `phone` = the business calls the customer at the booked time, the receptionist reads back the number to call and the booking, the calendar event and the owner's alert say "Phone call" with that number; `video` = the business sends the link; `remote` = phone or video, kept as it was; tests: `tests/test_meeting_type.py`, scenarios 85-87), no built-in trade urgency (its own `emergency.keywords` only; an empty list = no urgent path), neutral fixed sentences (`guard.wording`) and neutral owner e-mails (`notify.templates.labels`).
 `guard.rules` switches on profession rules for any account type (`guard.PROFESSION_RULES`: `fair_housing`, `lending`, `insurance`,
 `tax_financial`): one prompt line, a check on every reply, and a fixed "a licensed person will call you back" sentence. Urgent words
 are matched as whole words (`guard.keyword_hit`). The 911 line for danger to life runs for every account and cannot be switched

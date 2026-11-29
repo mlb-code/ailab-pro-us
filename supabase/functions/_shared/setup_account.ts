@@ -38,7 +38,7 @@ export const SUPPORT_GENERAL: AccountSupport = { general_niche: "general", niche
 export const SUPPORT_TODAY: AccountSupport = SUPPORT_GENERAL;
 /** The only two 911 modes. Nothing in the setup path can write anything else (and the database refuses anything else). */
 export const LIFE_SAFETY_MODES = ["words", "present_danger"] as const;
-export const LOCATION_MODES = ["auto", "customer_site", "business_site", "remote"] as const;
+export const LOCATION_MODES = ["auto", "customer_site", "business_site", "remote", "phone", "video"] as const;
 export const CALL_RULE_IDS = ["fair_housing", "lending", "insurance", "tax_financial"] as const;
 
 export interface AccountFacts {

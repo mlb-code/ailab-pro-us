@@ -42,7 +42,8 @@ from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
 from ..store import StateStore, Store, StoreError
-from ..tenants import DAYS, TenantConfig, visits_customer
+from ..guard import us_display
+from ..tenants import DAYS, TenantConfig, meeting_kind, visits_customer
 
 log = logging.getLogger("rt.calendar")
 
@@ -383,10 +384,22 @@ def event_text(details: dict[str, Any], cfg: Any = None) -> tuple[str, str]:
     name = details.get("name") or "Customer"
     urgent = str(details.get("urgency") or "normal").lower() == "urgent"
     summary = f"{'URGENT: ' if urgent else ''}{job}: {name}"
+    # a general account's phone / video appointment (tenants.meeting_kind): the title and the first line say so
+    meeting = (details.get("meeting") or meeting_kind(cfg)) if general else None
+    call = details.get("call_number") or details.get("phone")
+    head: list[str] = []
+    if meeting == "phone":
+        summary = f"{'URGENT: ' if urgent else ''}Phone call: {job}: {name}"
+        head = [f"Phone call: call {name} at {us_display(call) or '-'} at the booked time.", ""]
+    elif meeting == "video":
+        summary = f"{'URGENT: ' if urgent else ''}Video call: {job}: {name}"
+        head = ["Video call: send the customer the video call link before the booked time.", ""]
     lines = [
+        *head,
         f"Customer: {name}",
         f"Phone: {details.get('phone') or '-'}",
-        *([f"Alternate phone: {details['alt_phone']}"] if details.get("alt_phone") else []),
+        *([f"Number to call: {call}"] if meeting == "phone" and call and call != details.get("phone") else []),
+        *([f"Alternate phone: {details['alt_phone']}"] if details.get("alt_phone") and meeting != "phone" else []),
         *([f"Address: {details.get('address') or '-'}"] if not general or visits_customer(cfg) else []),
         f"{'Service' if general else 'Job type'}: {job}",
         f"Urgency: {details.get('urgency') or 'normal'}",

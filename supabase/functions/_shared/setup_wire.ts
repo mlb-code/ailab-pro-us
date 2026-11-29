@@ -52,13 +52,13 @@ ${OP_FIELDS("data")}
 - propose: topic + data. data always has every field below; fill the ones for the topic and leave the others empty ("" or [] or false).
 
 DATA FIELDS BY TOPIC
-services: list = the jobs the receptionist books (real estate: the meeting types). area: text = cities, counties, neighborhoods or ZIP codes. prices: mention (false = no prices may be said) and prices = [{name, price_usd (a number), note}]. faq: faq = [{q, a}], numbered as given. hours: hours = exactly 7 strings, Monday to Sunday, like "mon 07:00-18:00" or "sun closed" (24-hour HH:MM). after_hours: choice = book_next_day | message_only | emergency_dial. alerts: emails, mobiles (as typed), time = the daily summary as HH:MM, or "" for none. on_call: number, or "" for none. emergency: list = the words. re_leads: list from buyers, sellers, renters, investors. re_screening: list from timeline, preapproval, budget, areas, property. calendar: choice = google | calendly | messages_only, link = the Calendly booking link. tools: link = the Zapier webhook URL. business_phone: number.`,
+services: list = the jobs the receptionist books (real estate: the meeting types). meeting (where appointments happen): choice = customer_site | business_site | phone | video. area: text = cities, counties, neighborhoods or ZIP codes. prices: mention (false = no prices may be said) and prices = [{name, price_usd (a number), note}]. faq: faq = [{q, a}], numbered as given. hours: hours = exactly 7 strings, Monday to Sunday, like "mon 07:00-18:00" or "sun closed" (24-hour HH:MM). after_hours: choice = book_next_day | message_only | emergency_dial. alerts: emails, mobiles (as typed), time = the daily summary as HH:MM, or "" for none. on_call: number, or "" for none. emergency: list = the words. re_leads: list from buyers, sellers, renters, investors. re_screening: list from timeline, preapproval, budget, areas, property. calendar: choice = google | calendly | messages_only, link = the Calendly booking link. tools: link = the Zapier webhook URL. business_phone: number.`,
   json: `FORMAT
 ${OP_FIELDS("data_json")}
 - propose: topic + data_json = the topic data as one JSON object written as a string, for example "{\\"items\\": [\\"Drain cleaning\\"]}".
 
 TOPIC DATA (the JSON object inside data_json)
-services: {"items": ["..."]} (the jobs; real estate: the meeting types). area: {"text": "cities, counties, neighborhoods or ZIP codes"}. prices: {"mention": false, "items": []} if no prices may be said, else {"mention": true, "items": [{"name": "...", "price_usd": 89, "note": ""}]}. faq: {"items": [{"q": "...", "a": "..."}]}, numbered as given. hours: {"days": {"mon": {"closed": false, "open": "07:00", "close": "18:00"}, ...}} with all 7 days mon..sun; a closed day is {"closed": true, "open": "", "close": ""}; 24-hour HH:MM. after_hours: {"mode": "book_next_day" | "message_only" | "emergency_dial"}. alerts: {"emails": [], "mobiles": [] (as typed), "daily_summary": "19:00" or null}. on_call: {"number": "..." or null}. emergency: {"keywords": []}. re_leads: {"types": [] from buyers, sellers, renters, investors}. re_screening: {"ask": [] from timeline, preapproval, budget, areas, property}. calendar: {"choice": "google" | "calendly" | "messages_only", "calendly_link": "..." or null}. tools: {"zapier_webhook_url": "..."}. business_phone: {"number": "..."}.`,
+services: {"items": ["..."]} (the jobs; real estate: the meeting types). meeting (where appointments happen): {"mode": "customer_site" | "business_site" | "phone" | "video"}. area: {"text": "cities, counties, neighborhoods or ZIP codes"}. prices: {"mention": false, "items": []} if no prices may be said, else {"mention": true, "items": [{"name": "...", "price_usd": 89, "note": ""}]}. faq: {"items": [{"q": "...", "a": "..."}]}, numbered as given. hours: {"days": {"mon": {"closed": false, "open": "07:00", "close": "18:00"}, ...}} with all 7 days mon..sun; a closed day is {"closed": true, "open": "", "close": ""}; 24-hour HH:MM. after_hours: {"mode": "book_next_day" | "message_only" | "emergency_dial"}. alerts: {"emails": [], "mobiles": [] (as typed), "daily_summary": "19:00" or null}. on_call: {"number": "..." or null}. emergency: {"keywords": []}. re_leads: {"types": [] from buyers, sellers, renters, investors}. re_screening: {"ask": [] from timeline, preapproval, budget, areas, property}. calendar: {"choice": "google" | "calendly" | "messages_only", "calendly_link": "..." or null}. tools: {"zapier_webhook_url": "..."}. business_phone: {"number": "..."}.`,
 };
 
 // ------------------------------------------------------------------ wire -> internal
@@ -77,6 +77,7 @@ function compactToTopic(topic: string, d: any): any {
   const td = ((): any => {
     switch (topic) {
       case "services": return { items: d.list };
+      case "meeting": return { mode: d.choice };
       case "area": return { text: d.text };
       case "prices": return { mention: d.mention, items: d.prices };
       case "re_leads": return { types: d.list };
@@ -143,11 +144,12 @@ export function fromWire(wire: Wire, raw: unknown): { ok: true; turn: any } | { 
 function topicToCompact(topic: string, td: any): any {
   const d: any = { list: [], text: "", mention: false, prices: [], faq: [], hours: [], choice: "", emails: [], mobiles: [], time: "", number: "", link: "" };
   if (!isObj(td)) return td;
-  const known: Record<string, string[]> = { services: ["items"], area: ["text"], prices: ["mention", "items"], re_leads: ["types"], re_screening: ["ask"],
+  const known: Record<string, string[]> = { services: ["items"], meeting: ["mode"], area: ["text"], prices: ["mention", "items"], re_leads: ["types"], re_screening: ["ask"],
     faq: ["items"], hours: ["days"], after_hours: ["mode"], alerts: ["emails", "mobiles", "daily_summary"], on_call: ["number"], emergency: ["keywords"],
     calendar: ["choice", "calendly_link"], tools: ["zapier_webhook_url"], business_phone: ["number"] };
   switch (topic) {
     case "services": d.list = td.items; break;
+    case "meeting": d.choice = td.mode; break;
     case "area": d.text = td.text; break;
     case "prices": d.mention = td.mention; d.prices = td.items; break;
     case "re_leads": d.list = td.types; break;

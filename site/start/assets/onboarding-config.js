@@ -1,13 +1,16 @@
 /* Setup checklist data -> tenant config, the browser copy of private.onboarding_patch / parse_price_lines /
    parse_service_area (supabase/migrations/20261125100000_us_subscriptions.sql, and the general-account keys of
-   20261201100200_us_general_account.sql: trade, niche, location_mode, call_rules (add-only), handoff_number, urgent_number, life_safety). Same rules, same error codes
+   20261201100200_us_general_account.sql: trade, niche, location_mode, call_rules (add-only), handoff_number, urgent_number, life_safety;
+   location_mode phone | video: 20261201100500_us_meeting_type.sql). Same rules, same error codes
    (invalid_setting:<path>); supabase/tests/offline/onboarding_parity_run.ts runs both on the same inputs and compares.
    Used by: the mock backend (every checklist save of a FirstRing plan client goes straight into the live config, like the
    database trigger) and the admin "merge onboarding data" button for quote clients. No DOM, no network.
      OnboardingConfig.patch(key, data, cfg)   -> new config (throws Error with .code = 'invalid_setting:<path>')
      OnboardingConfig.merge(cfg, items)       -> every item's data applied in checklist order (bad items skipped)
      OnboardingConfig.parsePrices(lines)      -> [{name, price_usd, note}]   (unreadable lines skipped)
-     OnboardingConfig.parseArea(text)         -> {zips: [...], places: [...]}  */
+     OnboardingConfig.parseArea(text)         -> {zips: [...], places: [...]}
+     OnboardingConfig.accountKeys(key, data, cfg) -> the step data with its account-key copies rebuilt from cfg
+                                                  (private.onboarding_account_keys, 20261201100500_us_meeting_type.sql)  */
 (function (root) {
   const HHMM = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
   const US = v => typeof v === 'string' && /^\+1[2-9][0-9]{9}$/.test(v);
@@ -68,6 +71,9 @@
         cfg.after_hours = { mode: d.after_hours.mode };
       }
     } else if (key === 'faq') {
+      // where appointments happen (20261201100500_us_meeting_type.sql: checked before the other faq keys, written after them)
+      const LOCATION_MODES = ['auto', 'customer_site', 'business_site', 'remote', 'phone', 'video'];
+      if ('location_mode' in d && LOCATION_MODES.indexOf(d.location_mode) === -1) fail('booking.location_mode');
       if ('faq' in d) {
         if (!Array.isArray(d.faq) || d.faq.length > 25) fail('faq');
         d.faq.forEach((e, i) => {
@@ -102,10 +108,6 @@
         if (['general', 'home_services'].indexOf(d.niche) === -1 || (cfg.business || {}).niche === 'real_estate') fail('business.niche');
         sub('business').niche = d.niche;
       }
-      if ('location_mode' in d) {
-        if (['auto', 'customer_site', 'business_site', 'remote'].indexOf(d.location_mode) === -1) fail('booking.location_mode');
-        sub('booking').location_mode = d.location_mode;
-      }
       if ('call_rules' in d) {
         const v = d.call_rules, known = ['fair_housing', 'lending', 'insurance', 'tax_financial'];
         if (!Array.isArray(v) || v.length > 8 || v.some(x => known.indexOf(x) === -1) || v.some((x, i) => v.indexOf(x) !== i)) fail('guard.rules');
@@ -113,6 +115,7 @@
         const had = Array.isArray((cfg.guard || {}).rules) ? cfg.guard.rules : [];
         sub('guard').rules = had.concat(v.filter(x => had.indexOf(x) === -1));
       }
+      if ('location_mode' in d) sub('booking').location_mode = d.location_mode;
     } else if (key === 'alerts') {
       if ('notify' in d) {
         const v = d.notify;
@@ -173,6 +176,25 @@
     }
     return cfg;
   }
+  /** private.onboarding_account_keys: a step's copies of the kind of business (faq: trade, niche, location_mode,
+      call_rules) and the 911 mode (alerts: life_safety) rebuilt from a config, only the keys the step already carries. The
+      admin's tenant save writes them, so the owner's next save of the step applies the admin's values, not an old copy. */
+  function accountKeys(key, data, cfg) {
+    if (!isObj(data)) return data;
+    const out = clone(data), c = cfg || {}, b = c.business || {}, has = k => Object.prototype.hasOwnProperty.call(out, k);
+    if (key === 'faq') {
+      if (has('trade')) out.trade = typeof b.trade === 'string' ? b.trade.trim().slice(0, 60) : '';
+      if (has('niche')) { if (['general', 'home_services'].indexOf(b.niche) !== -1) out.niche = b.niche; else delete out.niche; }
+      if (has('location_mode')) {
+        const m = (c.booking || {}).location_mode == null ? 'auto' : c.booking.location_mode;
+        if (['auto', 'customer_site', 'business_site', 'remote', 'phone', 'video'].indexOf(m) !== -1) out.location_mode = m; else delete out.location_mode;
+      }
+      if (has('call_rules')) out.call_rules = Array.isArray((c.guard || {}).rules) ? clone(c.guard.rules) : [];
+    } else if (key === 'alerts') {
+      if (has('life_safety')) { const v = (c.emergency || {}).life_safety; out.life_safety = v === 'words' || v === 'present_danger' ? v : null; }
+    }
+    return out;
+  }
   function merge(cfg, items) {
     let out = clone(cfg || {});
     (items || []).slice().sort((a, b) => (a.sort || 0) - (b.sort || 0)).forEach(it => {
@@ -180,5 +202,5 @@
     });
     return out;
   }
-  root.OnboardingConfig = { patch, merge, parsePrices, parseArea };
+  root.OnboardingConfig = { patch, merge, parsePrices, parseArea, accountKeys };
 })(typeof window !== 'undefined' ? window : globalThis);

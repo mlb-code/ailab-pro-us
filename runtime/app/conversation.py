@@ -30,7 +30,7 @@ from .llm import LLMClient
 from .settings import Settings
 from .speech import TOOL_FILLERS, TOOL_FILLERS_ES, Speaker
 from .store import StateStore, Store, StoreError, TenantStore
-from .tenants import TenantRecord, sms_business_name, visits_customer
+from .tenants import TenantRecord, meeting_kind, sms_business_name, visits_customer
 from .usage import UsageMeter
 from . import message_mode
 
@@ -722,6 +722,9 @@ class Engine:
         prior = f" Before this, we sent the customer: \"{c.prior}\"" if c.prior else ""
         known = ("The visitor's phone number is not known." if channel == "chat"
                  else "The customer's phone number is already known.")
+        if channel != "chat" and meeting_kind(tenant.config) == "phone" and guard.find_phone(c.contact):
+            # a phone appointment: the number the business would call, so the receptionist can read it back
+            known = f"The customer's phone number is already known: {guard.us_display(guard.find_phone(c.contact))}."
         lang = " The customer uses Spanish: reply in Spanish." if c.meta.get("lang") == "es" else ""
         ctx = (f"[context] Channel: {channel}. Local time: {local:%A %b} {local.day} {local.year}, {local:%I:%M %p}. "
                f"{hours}{urgent} {known}{lang}{prior}{extra}")
@@ -853,6 +856,10 @@ class Engine:
         details = {"name": str(row.get("customer_name") or "")[:80], "phone": row.get("contact_e164") or c.contact,
                    "address": str(row.get("address") or "")[:200], "job_type": row.get("job_type") or cfg.booking.job_types[0],
                    "urgency": row.get("urgency") or "normal", "notes": f"Moved by the customer from {old_label}"}
+        if (kind := meeting_kind(cfg)):   # a phone / video appointment keeps its kind and the number to call
+            details["meeting"] = kind
+            if kind == "phone":
+                details["call_number"] = guard.find_phone(details["address"]) or details["phone"]
         res = self.calendar.reschedule(tenant.id, cfg, now, row["provider_event_id"], slot_id, details)
         if not res.get("ok"):
             return {"ok": False, "reason": res.get("reason", "reschedule_failed")}
@@ -926,12 +933,29 @@ class Engine:
                     return {"ok": False, "reason": "phone_required"}
                 phone, alt_phone = given, None
                 c.collect(phone=given)
+            kind = meeting_kind(cfg)
+            call_number = None
+            if kind == "phone":  # a phone appointment: the business calls this number (another one only if given)
+                other = guard.find_phone(str(alt_phone or "")) if alt_phone else None
+                if alt_phone and not other:
+                    return {"ok": False, "reason": "invalid_phone",
+                            "note": "That is not a US phone number: ask for the 10-digit number to call."}
+                call_number = other or guard.find_phone(phone or "")
+                if not call_number:
+                    return {"ok": False, "reason": "phone_required",
+                            "note": "Ask for the number the business should call, then book_slot with it as phone."}
+                alt_phone = other if other and other != phone else None
+                args = {**args, "address": f"Phone call: {guard.us_display(call_number)}"}
+            elif kind == "video":
+                args = {**args, "address": "Video call"}
+            address = str(args.get("address") or "") if kind else address
             details = {"name": str(args.get("name") or "")[:80], "phone": phone, "address": address[:200],
                        "job_type": args.get("job_type") if args.get("job_type") in cfg.booking.job_types
                        else cfg.booking.job_types[0],
                        "urgency": "urgent" if c.urgency == "urgent" or args.get("urgency") == "urgent" else "normal",
                        "notes": guard.scrub_health(args.get("notes"))[:300],  # no health details saved (item 11)
-                       **({"alt_phone": str(alt_phone)[:20]} if alt_phone else {})}
+                       **({"alt_phone": str(alt_phone)[:20]} if alt_phone else {}),
+                       **({"meeting": kind} if kind else {}), **({"call_number": call_number} if call_number else {})}
             res = self.calendar.book(tenant.id, cfg, now, slot_id, details)
             if not res.get("ok"):
                 if res.get("reason") == "duplicate" and not c.message:
@@ -951,6 +975,12 @@ class Engine:
                 "status": "confirmed"})
             c.set_outcome("booked")
             self._alert(c, actions, "booking", f"New booking: {details['job_type']} {res['label']}")
+            if kind == "phone":
+                return {"ok": True, "label": res["label"], "call_number": guard.us_display(call_number),
+                        "note": "Say the business will call them at call_number at that time."}
+            if kind == "video":
+                return {"ok": True, "label": res["label"],
+                        "note": "Say the business will send them the video call link before the appointment."}
             return {"ok": True, "label": res["label"]}
 
         if name == "qualify_lead":  # real estate: screening answers -> Convo.meta["lead"] (alerts, Zapier, Follow Up Boss)

@@ -49,13 +49,26 @@
   const genWord = (d, k, today) => (d && nicheOf(d) === 'general' ? GEN_WORDS[k] : today);
   /** General accounts only: the receptionist asks where the customer is (so the area field matters) when appointments are at the
       customer's place (booking.location_mode customer_site), or in "auto" mode once a service area is set; never for
-      business_site / remote. Home services and real estate always visit: true. */
-  function needsArea(d, data) {
+      business_site / remote / phone / video. Home services and real estate always visit: true. `chosen` = the meeting type
+      picked in the form right now (before it is saved). */
+  function needsArea(d, data, chosen) {
     if (nicheOf(d) !== 'general') return true;
-    const cfg = (d.tenant || {}).config || {}, mode = (cfg.booking || {}).location_mode || 'auto', b = cfg.business || {};
+    const cfg = (d.tenant || {}).config || {}, mode = chosen || meetingOf(d, data), b = cfg.business || {};
     if (mode === 'customer_site') return true;
     if (mode !== 'auto') return false;
     return !!((b.service_area_zips || []).length || (b.service_area_places || []).length || String((data || {}).service_area || '').trim());
+  }
+  // Where a general account's appointments happen (booking.location_mode), the owner's choice (2026-11-29). "remote" (phone or
+  // video, not said which) is the older value: shown only while a tenant still has it. "auto" = nothing chosen yet.
+  const MEETING_TYPES = [['customer_site', 'At the customer’s address'], ['business_site', 'At my business'],
+    ['phone', 'By phone: I call the customer'], ['video', 'By video call: I send the link']];
+  const MEETING_LEGACY = [['remote', 'By phone or video call']];
+  const meetingOf = (d, data) => ((((d.tenant || {}).config || {}).booking || {}).location_mode) || (data || {}).location_mode || 'auto';
+  function meetingField(d, data) {
+    const cur = meetingOf(d, data), opts = MEETING_TYPES.concat(MEETING_LEGACY.filter(o => o[0] === cur));
+    return '<fieldset class="field" id="ob_meetBox" data-initial="' + esc(cur) + '"><legend class="label">Where do your appointments happen?</legend>' +
+      '<span class="hint" id="ob_meetH">The receptionist asks for an address only when you go to the customer. By phone, it confirms the number you’ll call. By video call, it tells the caller you’ll send the link.</span>' +
+      choices('ob_meet', opts, cur) + '</fieldset>';
   }
   const CALENDLY_RX = /^https:\/\/calendly\.com\/[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)?\/?$/;
   const EIN_RX = /^[0-9]{2}-?[0-9]{7}$/;
@@ -504,6 +517,7 @@
         return '<p>What do callers ask most? Your receptionist answers only from this list and hands anything else to you.</p>' +
           '<div class="field"><label for="ob_services">Services you book</label><span class="hint" id="ob_servicesH">' + esc(genWord(d, 'services_hint', 'Separated by commas, e.g. AC repair, Furnace repair, Maintenance.')) + '</span>' +
           '<input class="input" id="ob_services" aria-describedby="ob_servicesH" value="' + esc((data.services || (cfg.booking || {}).job_types || []).join(', ')) + '"></div>' +
+          (nicheOf(d) === 'general' ? meetingField(d, data) : '') +
           '<div class="field" id="ob_areaBox"' + (needsArea(d, data) ? '' : ' hidden') + '><label for="ob_area">' + esc(re ? 'Areas you cover' : genWord(d, 'area_label', 'Where you work')) + '</label><span class="hint" id="ob_areaH">' +
             esc(genWord(d, 'area_hint', 'ZIP codes, cities, counties or neighborhoods, separated by commas. Callers from outside get a polite “we don’t cover that area”.')) + '</span>' +
           '<input class="input" id="ob_area" aria-describedby="ob_areaH" maxlength="500" value="' + esc(data.service_area || '') + '"></div>' +
@@ -597,6 +611,10 @@
         if (!f.faq.length) errs.push('Add at least one question and answer.');
         if (errs.length) return { errs };
         const data = { services, faq: f.faq, service_area: S.$('#ob_area').value.trim() || null };
+        // the meeting type goes along only when the owner changed it here: an untouched form never sends a value it may have
+        // loaded before an admin's edit (the kind of business and the 911 mode are not sent at all)
+        const meet = S.$('#ob_meetBox'), chosen = picked('ob_meet')[0];
+        if (meet && chosen && chosen !== meet.dataset.initial) data.location_mode = chosen;
         if (isRE(d)) { data.re_lead_types = picked('ob_relead'); data.re_qualify = picked('ob_requal'); }
         else {
           data.price_on_phone = picked('ob_price')[0] || null;
@@ -718,6 +736,10 @@
     if (S.$('#obh_mon_on')) bindHours('obh');
     if (S.$('#obf_faq')) bindFaq('obf');
     S.$$('input[name=ob_price]').forEach(r => r.addEventListener('change', () => { S.$('#ob_pricesBox').hidden = picked('ob_price')[0] !== 'fixed'; }));
+    // the area field follows the meeting type picked (only "At the customer's address" asks callers where they are)
+    S.$$('input[name=ob_meet]').forEach(r => r.addEventListener('change', () => {
+      const box = S.$('#ob_areaBox'); if (box) box.hidden = !needsArea(d, { service_area: S.$('#ob_area').value }, picked('ob_meet')[0]);
+    }));
     if (S.$('#obn_sms')) bindNotify('obn');
     S.$$('input[name=ob_prov]').forEach(r => r.addEventListener('change', () => {
       const v = (S.$('input[name=ob_prov]:checked') || {}).value;

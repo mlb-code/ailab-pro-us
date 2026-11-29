@@ -48,7 +48,7 @@ def test_the_assistants_final_config_is_accepted_by_the_runtime_unchanged(name):
     cfg = validate_config(CONFIGS[name], f"setup-{name}")   # strict: unknown fields, wrong values and cross-field rules fail here
     assert cfg.model_dump(mode="json", exclude_unset=True) is not None
     expect = {"salon": ("general", "hair salon", "business_site", [], "present_danger"),
-              "insurance": ("general", "insurance agency", "remote", ["insurance"], "present_danger"),
+              "insurance": ("general", "insurance agency", "phone", ["insurance"], "present_danger"),
               "plumber": ("home_services", "plumbing", "auto", [], "words")}[name]
     assert (cfg.business.niche, cfg.business.trade, cfg.booking.location_mode, list(cfg.guard.rules), guard.life_safety_mode(cfg)) == expect
     assert visits_customer(cfg) is (name == "plumber"), "only the plumber is ever asked for a ZIP or an address"
