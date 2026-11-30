@@ -32,9 +32,9 @@ Deno.test("codes carry the customer's own number; a tel link keeps * and encodes
   eq(offSentence(plan(carriers, "mint", "missed", NUM, "")), "To turn it off later, dial ##61#, then ##67#, then ##62#.");
   eq(offSentence(plan(carriers, "other", "missed", NUM, "")), "To turn it off later: Dial *73. If nothing happens, dial ##004#.");
 });
-Deno.test("certainty follows the grade: official codes are stated, unpublished ones are 'try this'", () => {
-  for (const [k, sure] of [["verizon", true], ["xfinity_mobile", true], ["spectrum_mobile", true], ["tmobile", true], ["mint", true],
-    ["att", false], ["cricket", false], ["metro", false], ["other", false]] as const) {
+Deno.test("certainty follows the grade: official codes are stated, unpublished or unconfirmable ones are 'try this'", () => {
+  for (const [k, sure] of [["verizon", true], ["xfinity_mobile", true], ["tmobile", true], ["mint", true],
+    ["spectrum_mobile", false], ["att", false], ["cricket", false], ["metro", false], ["other", false]] as const) {
     eq(plan(carriers, k, "missed", NUM, "ios").certain, sure, k);
     const steps = emailParts(carriers, k, "missed", NUM, { check: "u", help: "u" }).steps.join(" ");
     assert(sure ? /Type this code exactly: /.test(steps) : /Try this code: /.test(steps), `${k}: wording`);
@@ -133,4 +133,7 @@ Deno.test("the reminder: the same steps, a reminder footer with unsubscribe; the
   assert(q.text.includes("It may just be quiet.") && /Check it now/.test(q.html) && !BANNED.test(q.text));
   const failed = render("forwarding_quiet", ctxFor("verizon", "all", { state: "not_connected", reason: "check_failed" }));
   eq(failed.subject, "Your calls are not reaching your receptionist"); assert(failed.text.includes("(713) 555-0100"));
+  // automatic mails follow the client e-mail switch and unsubscribe; the steps the owner asked for are transactional
+  eq(TEMPLATES.forwarding_quiet.transactional, false); eq(TEMPLATES.forwarding_steps.transactional, true);
+  assert(/Unsubscribe/.test(q.html));
 });

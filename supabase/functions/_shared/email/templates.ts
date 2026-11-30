@@ -781,11 +781,12 @@ export const TEMPLATES: Record<string, TemplateDef> = {
 
   // ---------------------------------------------------------------- call forwarding (2026-11-29)
   // forwarding_steps: on request ("E-mail me these steps" / "Send these steps to the account owner"). forwarding_reminder: the
-  // same steps, ONE automatic reminder when setup was left with forwarding not connected (a reminder: client e-mail switch +
-  // unsubscribe). forwarding_quiet: no calls reached the receptionist for a while, or a silent re-check failed.
+  // same steps, ONE automatic reminder when setup was left with forwarding not connected. forwarding_quiet: no calls reached
+  // the receptionist for a while, or a silent re-check failed. Both are sent automatically, so both follow the client e-mail
+  // switch and unsubscribe (transactional false); only the steps the owner asked for are transactional.
   forwarding_steps: client("transactional", true, (ctx, { brand }) => forwardingSteps(ctx, brand, false)),
   forwarding_reminder: client("transactional", false, (ctx, { brand }) => forwardingSteps(ctx, brand, true)),
-  forwarding_quiet: client("transactional", true, (ctx, { brand }) => {
+  forwarding_quiet: client("transactional", false, (ctx, { brand }) => {
     const f = ctx.forwarding, biz = fwdPhone(f?.business_phone ?? ""), url = forwardingUrl(brand);
     const failed = f?.reason === "check_failed";
     const since = f?.since ? fmtDate(f.since) : "";

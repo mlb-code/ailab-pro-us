@@ -431,6 +431,10 @@ begin
        or cl.status not in ('onboarding', 'building', 'testing')) then
     return jsonb_build_object('skip', 'not_needed');
   end if;
+  -- the service ended (trial over unpaid, cancelled, past due, paused): no automatic forwarding mail
+  if o.template in ('forwarding_reminder', 'forwarding_quiet') and coalesce(t.config #>> '{plan,service}', 'full') <> 'full' then
+    return jsonb_build_object('skip', 'service_ended');
+  end if;
   if o.template = 'forwarding_quiet' and (it.data ->> 'mode' = 'own_number' or it.status <> 'done'
        or (o.payload ->> 'reason' is distinct from 'check_failed'
            and exists (select 1 from public.calls k where k.tenant_id = t.id and k.started_at > o.created_at))) then
@@ -479,7 +483,8 @@ begin
   return jsonb_build_object('queued', ok, 'to_other', too is not null);
 end $$;
 
--- ONE automatic reminder per account (the outbox key is the item): a plan client whose setup was left with forwarding not
+-- ONE automatic reminder per account (the outbox key is the item): a plan client with its service on (not a trial that ended
+-- unpaid, cancelled, past due or paused) whose setup was left with forwarding not
 -- connected, nothing touched in the checklist for forwarding_reminder_delay_hours, and a number to forward to. Only when
 -- forwarding is what is left (every other required step is done) or the owner already started it (chose the line, tried a
 -- check, or skipped): an account that has not begun its setup gets the general setup mails, not forwarding steps.
@@ -494,7 +499,8 @@ begin
             where o.key = 'forward_calls' and c.billing_mode = 'subscription' and c.anonymized_at is null
               and c.status in ('onboarding', 'building', 'testing') and o.status = 'todo'
               and coalesce(o.data ->> 'mode', '') <> 'own_number' and (o.data ->> 'reminder_queued_at') is null
-              and exists (select 1 from public.tenants t where t.client_id = c.id and t.twilio_number is not null)
+              and exists (select 1 from public.tenants t where t.client_id = c.id and t.twilio_number is not null
+                            and coalesce(t.config #>> '{plan,service}', 'full') = 'full')   -- a trial that ended unpaid: no reminder
               and (o.data ? 'carrier' or (o.data ->> 'skipped_at') is not null or coalesce((o.data ->> 'check_attempts')::int, 0) > 0
                    or not exists (select 1 from public.onboarding_items i where i.client_id = c.id
                                    and i.key not in ('tools', 'sms', 'forward_calls') and i.status <> 'done'))
