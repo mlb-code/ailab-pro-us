@@ -136,23 +136,21 @@ Deno.test(`[${WIRE}] journey (home services): chat to testing, settings equal th
   const before = model.requests.length;
   r = await send(t, model, msg("yes"));
   eq(model.requests.length, before, "'yes' to the business number needs no model");
-  r = await send(t, model, { type: "choose", choice_id: "carrier:verizon" });
-  eq(t.item("forward_calls").data.carrier, "verizon");
-  eq(blocks(r, "action").map((b: any) => b.action), ["forwarding_instructions", "test_call"]);
-  eq(blocks(r, "action")[0], { type: "action", action: "forwarding_instructions", carrier: "verizon", forward_to: "+13465550199", business_phone: "+17135550100" });
-  eq(blocks(r, "action")[1].state, "ready");
-
-  t.item("forward_calls").data.test_started_at = new Date().toISOString();   // start_forwarding_test
-  r = await send(t, model, { type: "event", event: "test_started" });
-  eq(blocks(r, "action").pop().state, "waiting");
+  // call forwarding: ONE card (the portal's forwarding step) and no question about the phone company in the chat
+  eq(blocks(r, "action").map((b: any) => [b.action, b.state]), [["test_call", "ready"]]);
+  assert(/Now let's send your calls to your receptionist at \(346\) 555-0199\. The card below takes about a minute, and we check it for you\./.test(lastText(r)), lastText(r));
+  assert(!/provider|conditional/i.test(lastText(r)), "plain words");
+  // inside the card the owner picks the line and the choice (forwarding.js -> update_onboarding_item), then the check starts
+  Object.assign(t.item("forward_calls").data, { carrier: "verizon", mode: "missed", test_started_at: new Date().toISOString() });
   r = await send(t, model, { type: "event", event: "test_changed" });
-  eq(r.body.messages.filter((m: any) => m.role === "assistant").length, 0, "polling with no change says nothing");
+  eq(r.body.messages.filter((m: any) => m.role === "assistant").length, 0, "the card shows every step itself: the chat says nothing while it is open");
   t.item("forward_calls").data.test_unverified_at = new Date().toISOString();   // calls_forwarding_test: no carrier data
   r = await send(t, model, { type: "event", event: "test_changed" });
-  eq(blocks(r, "action").pop().state, "unverified");
-  assert(/didn't say which line forwarded it/.test(lastText(r)));
-  Object.assign(t.item("forward_calls"), { status: "done" });   // confirm_forwarding_test (self-confirm)
+  eq(r.body.messages.filter((m: any) => m.role === "assistant").length, 0, "still nothing to say");
+  Object.assign(t.item("forward_calls"), { status: "done" });   // confirm_forwarding_test: done, but without proof
+  Object.assign(t.item("forward_calls").data, { verified: "self_confirmed", unverified: true });
   r = await send(t, model, { type: "event", event: "test_changed" });
+  assert(/Saved\. It isn't confirmed yet/.test(r.body.messages.map((m: any) => m.text ?? "").join(" ")) && !/works/i.test(lastText(r)), "never 'works' without proof");
   eq(r.body.status, "complete"); eq(r.body.progress.go_live, "testing"); eq([r.body.progress.done, r.body.progress.total], [5, 5]);
   assert(/All required steps are done/.test(lastText(r)));
   eq(model.left(), 0, "every scripted model turn was used, no extra call");
@@ -522,6 +520,29 @@ Deno.test(`[${WIRE}] forms_saved: the chat sees a manual save and moves on`, asy
   assert(/I see you updated services & faq in the form/.test(lastText(r)), lastText(r));
   assert(/When is someone usually there/.test(lastText(r)));
 });
+Deno.test(`[${WIRE}] call forwarding in the chat: said as it was proven; a skip is said once and the card stays`, async () => {
+  const mk = async (data: Record<string, unknown>, status: "todo" | "done" = "done") => {
+    const t = world({});
+    const model = scriptedSetupModel([]);
+    await send(t, model, { type: "resume" });
+    for (const k of ["faq", "hours", "alerts", "calendar", "tools"]) t.item(k).status = "done";
+    t.item("forward_calls").data.setup_confirmed = { business_phone: "x" };
+    await send(t, model, { type: "event", event: "back_online" });
+    Object.assign(t.item("forward_calls").data, data); t.item("forward_calls").status = status;
+    const r = await send(t, model, { type: "event", event: "test_changed" });
+    return { t, model, r, said: r.body.messages.filter((m: any) => m.role === "assistant").map((m: any) => m.text ?? "").join(" ") };
+  };
+  assert(/^Connected\. A call to your business number reached your receptionist\./.test((await mk({ verified: "probe" })).said));
+  assert(/^Connected\./.test((await mk({ verified: "forwarded_from" })).said));
+  assert(/your receptionist's number is your business number/.test((await mk({ verified: "own_number", mode: "own_number" })).said));
+  assert(/It isn't confirmed yet/.test((await mk({ verified: "owner_said" })).said));
+  const sk = await mk({ skipped_at: new Date().toISOString() }, "todo");
+  assert(/^Skipped for now\. Your calls won't reach your receptionist until this is done/.test(sk.said), sk.said);
+  eq(blocks(sk.r, "action").map((b: any) => b.action), ["test_call"], "the card stays");
+  eq(sk.r.body.status, "active"); eq(sk.r.body.progress.go_live, "steps_left", "a skip never completes the step");
+  const again = await send(sk.t, sk.model, { type: "event", event: "test_changed" });
+  eq(again.body.messages.filter((m: any) => m.role === "assistant").length, 0, "said once");
+});
 Deno.test(`[${WIRE}] no receptionist number yet: test_call state no_number, the conversation stays open`, async () => {
   const t = world({ twilio: null });
   const model = scriptedSetupModel([]);
@@ -540,7 +561,7 @@ Deno.test(`[${WIRE}] no receptionist number yet: test_call state no_number, the 
   const r3 = await send(t, model, { type: "resume" });
   assert(r3.body.messages.length > stored, "the whole thread comes back, plus the catch-up");
   assert(/Good news: your receptionist's number is ready\./.test(lastText(r3)), lastText(r3));
-  eq(blocks(r3, "action").slice(-2).map((b: any) => [b.action, b.state ?? b.forward_to]), [["forwarding_instructions", "+13465550199"], ["test_call", "ready"]]);
+  eq(blocks(r3, "action").slice(-1).map((b: any) => [b.action, b.state]), [["test_call", "ready"]]);
   eq(r3.body.progress.go_live, "steps_left");
   const r4 = await send(t, model, { type: "resume" });
   eq(r4.body.messages.length, r3.body.messages.length, "said once: the next resume is the stored thread only");

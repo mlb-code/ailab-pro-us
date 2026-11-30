@@ -110,7 +110,9 @@ async function newClient(page, email, company, phone, code) {
   await page.evaluate(async () => {
     const ob = await window.Backend.listOnboarding();
     for (const o of ob.filter(x => ['tools', 'sms'].indexOf(x.key) === -1)) {
-      await window.Backend.updateOnboarding(o.id, 'done', o.key === 'calendar' ? { booking_mode: 'messages_only', provider: '' } : {});
+      // call forwarding is completed by proof only (2026-11-29): here "our number is the business number"
+      if (o.key === 'forward_calls') await window.Backend.forwardingUseOwnNumber(o.id);
+      else await window.Backend.updateOnboarding(o.id, 'done', o.key === 'calendar' ? { booking_mode: 'messages_only', provider: '' } : {});
     }
   });
   return r;

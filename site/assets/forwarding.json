@@ -1,0 +1,17 @@
+{
+  "$comment": "Settings of the call-forwarding step that the portal, the Edge Functions and the runtime read (copies by tools/sync_config.py). probe: the automatic check call our system places to the customer's business number. It is placed for real only when the runtime has FORWARDING_PROBE_NUMBER and FORWARDING_PROBE_LIVE=1 (server variables, not here); otherwise the check falls back to the manual test. The gap and the caps are enforced twice: here by the runtime, and by the database (private.settings forwarding_probe_*; keep the two alike). lookup.enabled: carrier detection from the business number (Twilio Lookup, Line Type Intelligence, billed per lookup); false = the portal asks with a short list. The automatic reminder e-mail and the 'no calls reached your receptionist' monitor are database settings only (private.settings forwarding_reminder_* / forwarding_monitor_enabled / forwarding_quiet_* / forwarding_silent_probe_days; see the forwarding migration).",
+  "probe": {
+    "ring_seconds_missed": 40,
+    "ring_seconds_all": 12,
+    "window_seconds": 75,
+    "min_gap_seconds": 20,
+    "max_per_hour": 10,
+    "max_per_day": 25,
+    "answering_machine_detection": false,
+    "announcement": "This is an automatic check from {product}. No action is needed. Goodbye."
+  },
+  "lookup": {
+    "enabled": false,
+    "cache_days": 30
+  }
+}

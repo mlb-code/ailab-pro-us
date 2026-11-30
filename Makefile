@@ -37,6 +37,7 @@ qa-fast: secrets
 	$(PY) tools/pricebook_test.py
 	$(PY) tools/paddle_gate.py --self-test
 	$(PY) tools/paddle_gate.py --report
+	$(PY) tools/carriers_test.py
 	$(PY) tools/us_setup.py --self-test
 	$(PY) tools/build_landing.py --check
 	$(PY) tools/asset_version.py --check
@@ -155,6 +156,7 @@ qa-sql:
 	$(DENO_RUN) supabase/tests/offline/retention_runtime_state_run.ts
 	$(DENO_RUN) supabase/tests/offline/consent_retention_run.ts
 	$(DENO_RUN) supabase/tests/offline/forwarding_self_confirmed_run.ts
+	$(DENO_RUN) supabase/tests/offline/forwarding_fast_path_run.ts
 	$(DENO_RUN) supabase/tests/offline/call_notice_record_run.ts
 	$(DENO_RUN) supabase/tests/offline/setup_agent_run.ts
 	$(DENO_RUN) supabase/tests/offline/general_account_run.ts
@@ -165,6 +167,14 @@ qa-sql:
 	$(DENO_RUN) supabase/tests/offline/release_compose_run.ts
 	$(DENO_RUN) supabase/tests/offline/pricing_2026_12_run.ts
 
+# Call forwarding, the fast path (2026-11-29): the forwarding step on the mock backend. Who pays for the line (short list /
+# detected), "Only calls I miss" / "Every call", the dial button with Copy and a QR code, the automatic check call and each
+# result, Live Voicemail help, the manual test while no check number exists, Connected / Not confirmed yet / Not connected, own
+# number, the steps by e-mail, skip + reminder, go-live. The data: tools/carriers_test.py (qa-fast); the check call: qa-runtime
+# (test_forwarding_probe.py); the database: qa-sql (forwarding_fast_path_run.ts); the mails: qa-deno. SHOTS_DIR saves fw-* shots.
+qa-forwarding:
+	E2E_PORT=$(FREE) $(NODE) tools/e2e_forwarding.mjs
+
 # Measurement (2026-10-25): no tag loads with empty IDs; with IDs served (mock) GA4 + Meta Pixel load, events fire,
 # GPC/DNT blocks everything, no session replay anywhere (Clarity removed 2026-11-27, even a served clarity_id loads nothing),
 # the pixel maps funnel events and stays off the quote page, first-touch UTM reaches the questionnaire. Nothing reaches
@@ -172,7 +182,7 @@ qa-sql:
 qa-measure:
 	E2E_PORT=$(FREE) $(NODE) tools/e2e_measure.mjs
 
-qa: qa-fast qa-deno qa-sql qa-browser qa-demo qa-start qa-signin qa-admin qa-portal-b7 qa-dispatch qa-appointments qa-phase-a qa-paypal qa-measure qa-subscription qa-firstring-p2 qa-signup qa-setup-agent qa-runtime
+qa: qa-fast qa-deno qa-sql qa-browser qa-demo qa-start qa-signin qa-admin qa-portal-b7 qa-dispatch qa-appointments qa-phase-a qa-paypal qa-measure qa-subscription qa-firstring-p2 qa-signup qa-setup-agent qa-forwarding qa-runtime
 	@echo "make qa: all checks passed"
 
 # ---------- social (Facebook post bank, social/bank/) ----------

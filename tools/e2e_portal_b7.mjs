@@ -131,7 +131,7 @@ async function main() {
     ok((await page.$$eval('.obstep .vslot[data-video][data-script]', v => v.length)) === 7, 'every step has a video slot (data-video + data-script)');
     ok(await page.$('.vslot[data-video="onb-welcome"][data-script="01-welcome"]') !== null, 'welcome video slot on top of the checklist');
     ok(await page.$eval('#ob-forward_calls', x => x.open), 'first unfinished step is open');
-    ok(await waitText(page, 'appears here when your receptionist is ready to test'), 'forwarding: no number yet -> explained');
+    ok(await waitText(page, 'appears here when your receptionist is ready'), 'forwarding: no number yet -> explained');
     ok((await overflow(page)).length === 0, 'checklist: no overflow 375/390/414/1280');
     // keyboard: summary toggles with Enter
     await page.focus('#ob-calendar > summary'); await page.keyboard.press('Enter'); await sleep(80);
@@ -221,50 +221,63 @@ async function main() {
     await openStep(page, 'hours'); await save(page, 'hours');
     t = (await db(page)).tenants.find(x => x.id === tenant.id);
     ok(t.config.hours.mon[0] === '07:00' && t.config.after_hours.mode === 'message_only', 'hours + after_hours written to tenant config');
-    // forwarding: carrier instructions + test call
+    // call forwarding (2026-11-29, the fast path; every screen: tools/e2e_forwarding.mjs). Here the step inside the quote client's
+    // checklist: the line, the code with the AI line number, the phone systems from config/carriers.json, and the manual test
+    // that stays while no check number exists (a call through the business line is the proof)
     await openStep(page, 'forward_calls');
-    const digits = tenant.twilio_number.slice(2);
-    await page.select('#ob_car', 'verizon'); await sleep(80);
-    ok((await page.$eval('#ob_carhow', e => e.innerText)).includes('*71' + digits), 'forwarding: Verizon code uses the AI line number');
-    // AT&T publishes no dial codes (att.com KM1011513): the portal sends the client to the phone's settings
-    await page.select('#ob_car', 'att'); await sleep(80);
-    const attHow = await page.$eval('#ob_carhow', e => e.innerText);
-    ok(/Phone app → Settings → Calling accounts/.test(attHow) && /When unanswered/.test(attHow) && !/\*\*61/.test(attHow) && attHow.includes(digits.slice(-4)), 'forwarding: AT&T = phone settings, no dial code');
-    // Comcast Business: VoiceEdge star codes from Comcast's sheet (SLS90624), not the unverified "Voice Manager" menu
-    await page.select('#ob_car', 'comcast'); await sleep(80);
-    const cbHow = await page.$eval('#ob_carhow', e => e.innerText);
-    ok(['*92', '*90', '*93', '*91', digits].every(s => cbHow.includes(s)) && !/Voice Manager/.test(cbHow), 'forwarding: Comcast = VoiceEdge codes *92/*90, off *93/*91');
-    // VoIP business phone systems (task 11, 23.10): app / portal menu paths from each vendor's help page, no dial codes, grouped <optgroup>
-    const groups = await page.$$eval('#ob_car optgroup', gs => gs.map(g => [g.label, g.querySelectorAll('option').length]));
-    ok(groups.length === 2 && groups[0][0] === 'Mobile & landline carriers' && groups[0][1] === 4 && /VoIP/.test(groups[1][0]) && groups[1][1] === 8, 'forwarding: provider list = 4 carriers + 8 VoIP systems in two groups');
-    ok((await page.$$eval('#ob_car option', os => os.map(o => o.value))).slice(-1)[0] === 'other', 'forwarding: "Other / not sure" stays last, outside the groups');
-    const last4 = digits.slice(-4);
-    const VOIP = [
+    const digits = tenant.twilio_number.slice(2), last4 = digits.slice(-4);
+    await page.waitForSelector('#fw [data-fw-car="verizon"]');
+    const pick = async (key, mode) => {
+      if (await page.$('#fw [data-fw="change"]')) { await page.click('#fw [data-fw="change"]'); await sleep(60); }
+      if (await page.$('#fw [data-fw="notcar"]')) { await page.click('#fw [data-fw="notcar"]'); await sleep(60); }
+      if (await page.$('#fw [data-fw-car="' + key + '"]')) await page.click('#fw [data-fw-car="' + key + '"]');
+      else { if (!(await page.$('#ob_car'))) { await page.click('#fw [data-fw="allcars"]'); await sleep(60); } await page.select('#ob_car', key); }
+      await sleep(80); await page.click('#fw [data-fw-mode="' + (mode || 'missed') + '"]');
+      await page.waitForFunction(() => !!document.querySelector('#fw_choice'), { timeout: 4000 }); await sleep(120);
+    };
+    const fw = () => page.$eval('#fw', e => e.innerText);
+    await pick('verizon');
+    ok((await page.$eval('#fw_code', e => e.textContent)) === '*71' + digits, 'forwarding: Verizon code uses the AI line number');
+    // AT&T publishes no dial codes (att.com KM1011513): the code is worded as something to try, and the check decides
+    await pick('att');
+    ok(/AT&T doesn’t publish a code for this\. Try this one\./.test(await fw()) && (await page.$eval('#fw_code', e => e.textContent)).includes(digits), 'forwarding: AT&T = "try this code", never stated as certain');
+    await pick('comcast');
+    ok((await page.$eval('#fw_code', e => e.textContent)) === '*92' + digits && /office phone your customers call/.test(await fw()) && /dial \*93, then \*91/.test(await fw()) && !(await page.$('#fw_code_dial')),
+      'forwarding: Comcast Business = dialled from the office phone (*92, off *93 / *91), no dial button');
+    const groups = await page.evaluate(() => { document.querySelector('#fw [data-fw="change"]').click(); document.querySelector('#fw [data-fw="notcar"]').click(); document.querySelector('#fw [data-fw="allcars"]').click();
+      return [...document.querySelectorAll('#ob_car optgroup')].map(g => [g.label, g.querySelectorAll('option').length]); });
+    ok(groups.length === 3 && groups[0][0] === 'Mobile phones' && groups[0][1] >= 12 && groups[1][0] === 'Office lines' && groups[2][0] === 'Business phone systems' && groups[2][1] >= 9, 'forwarding: every company in three groups (' + JSON.stringify(groups) + ')');
+    ok((await page.$$eval('#ob_car option', os => os.map(o => o.value))).slice(-1)[0] === 'other', 'forwarding: "Someone else / not sure" stays last, outside the groups');
+    const SYSTEMS = [
       ['ringcentral', /Incoming call rules/, /If no one answers/, /Forward the call/],
-      ['googlevoice', /Ring groups/, /Unanswered calls/, /30 seconds/, /Need help with this step/],
       ['nextiva', /Voice Settings/, /Call forwarding \(unanswered\)/, /rings/],
       ['grasshopper', /Call forwarding numbers/, /Ring in specific order/, /Direct connect/, /25 seconds/],
-      ['ooma', /Shared External Line/, /Ring for/, /Need help with this step/],
-      ['dialpad', /Main Line/, /Fallback Options/, /external number/, /support team/],
-      ['zoom', /Call Handling/, /Add Phone Number/, /Sequential/, /Ringing Duration/],
-      ['vonage', /Follow Me/, /10–60 seconds/, /Forward Calls/]];
-    for (const [key, ...rx] of VOIP) {
-      await page.select('#ob_car', key); await sleep(60);
-      const how = await page.$eval('#ob_carhow', e => e.innerText);
-      ok(rx.every(r => r.test(how)) && how.includes(last4) && !/\*7\d|\*\*6\d|\*9\d/.test(how) && /final word/.test(how), 'forwarding: ' + key + ' = app/portal path with the AI line number, no dial codes');
-      ok(/turn it off|Need help with this step/.test(how), 'forwarding: ' + key + ' says how to undo or points to Need help');
+      ['zoom', /Call Handling/, /Add Phone Number/, /Sequential/],
+      ['vonage', /Follow Me/, /60 seconds/]];
+    for (const [key, ...rx] of SYSTEMS) {
+      await pick(key);
+      const how = await fw();
+      ok(rx.every(r => r.test(how)) && how.includes(last4) && !(await page.$('#fw_code')), 'forwarding: ' + key + ' = its own menu path with the AI line number, no dial code');
+      ok(/To turn it off later/.test(how), 'forwarding: ' + key + ' says how to undo');
     }
-    ok(((await db(page)).onboarding_items.find(o => o.key === 'forward_calls').data || {}).carrier === 'vonage', 'forwarding: VoIP provider choice is saved');
-    await page.select('#ob_car', 'att'); await sleep(80);
-    ok(/text-back message/.test(await page.$eval('#ob_textback', e => e.innerText)), 'test call: warns that hanging up silent sends a text-back');
-    ok(/30 minutes/.test(await page.$eval('#ob-forward_calls', e => e.innerText)), 'test call: 30-minute window explained');
+    for (const key of ['googlevoice', 'ooma', 'dialpad']) {
+      await pick(key);
+      ok(!!(await page.$('#fw [data-fw="help"]')) && !(await page.$('#ob_test')), 'forwarding: ' + key + ' needs a person: "Do it with me", nothing to dial');
+    }
+    await pick('vonage');
+    ok(((await db(page)).onboarding_items.find(o => o.key === 'forward_calls').data || {}).carrier === 'vonage', 'forwarding: the choice is saved');
+    await pick('att');
     ok(/We use service providers, including AI assistants, to answer, transcribe and record calls and messages on our behalf\./.test(await page.$eval('#ob_privnote', e => e.innerText)),
       'forward step: the privacy-notice sentence for the client\'s own privacy notice (Service Agreement section 8)');
+    await page.evaluate(() => window.StartMock.admin.probe('manual'));   // no check number yet: the manual test
     await page.click('#ob_test'); await sleep(250);
-    ok(await waitText(page, 'Test started'), 'test call started');
+    ok(await waitText(page, 'Test it yourself: from another phone'), 'manual test explained while no automatic check exists');
+    ok(/text-back message/.test(await page.$eval('#ob_textback', e => e.innerText)), 'manual test: warns that hanging up silent sends a text-back');
+    ok(/30 minutes/.test(await fw()), 'manual test: 30-minute window explained');
     ok(!!(await db(page)).onboarding_items.find(o => o.key === 'forward_calls').data.test_started_at, 'test start stamped');
     await page.click('#ob_testsim');
-    ok(await page.waitForFunction(() => /Forwarding works/.test(document.body.innerText), { timeout: 4000 }).then(() => true).catch(() => false), 'simulated forwarded call marks the step done (poll)');
+    ok(await page.waitForFunction(() => (document.querySelector('#fw_state') || { dataset: {} }).dataset.state === 'connected', { timeout: 4000 }).then(() => true).catch(() => false), 'a call through the business line marks the step done (poll)');
+    ok(/A call to .* reached your receptionist\./.test(await fw()) && !/Forwarding works/.test(await fw()), 'said as it was proven');
     ok((await db(page)).events.some(e => e.type === 'forwarding_test_passed'), 'forwarding_test_passed event');
     // Apple Calendar (iCloud): the form, its errors, connect, test, choose a calendar, disconnect (mock runtime)
     await openStep(page, 'calendar');

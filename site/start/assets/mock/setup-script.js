@@ -183,6 +183,7 @@
     const S = c.state, it = item(env, ITEM[t]);
     if (!it) return true;
     if (t === 'test_call') return it.status === 'done';
+    if (t === 'carrier') return true;   // asked inside the forwarding card (forwarding.js), never as a chat question
     if (S.revisit && S.revisit.indexOf(t) !== -1) return !!(S.confirmed[t] || S.skipped[t]);   // "change my hours": asked again
     if (it.status === 'done') return true;
     if (t === 'test_call' || t === 'calendar') return false;
@@ -266,7 +267,7 @@
       case 'business_phone':
         if (!biz.main_phone || S.bizAsk) return { text: 'What’s the number your customers call? That’s the line you’ll forward.', composer: { hint: 'A US phone number' } };
         return { text: 'Last step: call forwarding. Your business number is ' + fmtPhone(biz.main_phone) + '. Is that the number your customers call?', composer: { hint: 'Yes, or the right number', quick_replies: [qr('Yes', 'yes'), qr('No, it’s another number', 'no, it’s another number')] } };
-      case 'carrier': return { text: 'Who’s your phone provider?', blocks: [{ type: 'choices', id: 'carrier', options: ['verizon', 'att', 'tmobile', 'comcast', 'ringcentral', 'other'].map(k => ({ id: 'carrier:' + k, label: CARRIERS.find(x => x[0] === k)[1] })) }], composer: { hint: 'Or type it, like “Nextiva”' } };
+      case 'carrier': return testQuestion(env, c);   // only on a revisit: the forwarding card asks who the line is with
       case 'test_call': return testQuestion(env, c);
     }
     return null;
@@ -282,13 +283,25 @@
     if (st && Date.parse(st) > Date.now() - 30 * 60000) return 'waiting';
     return 'ready';
   }
+  // passed / no_number / skipped / open: the states the chat says something about (the forwarding card shows every detail)
+  function forwardingPhase(env) {
+    const s = testState(env); if (s === 'passed' || s === 'no_number') return s;
+    return ((item(env, 'forward_calls') || {}).data || {}).skipped_at ? 'skipped' : 'open';
+  }
+  function forwardingPassedText(env) {
+    const d = (item(env, 'forward_calls') || {}).data || {};
+    return d.verified === 'own_number' ? 'Done: your receptionist’s number is your business number, so every call to it is answered. '
+      : d.verified === 'probe' || d.verified === 'forwarded_from' ? 'Connected. A call to your business number reached your receptionist. '
+      : 'Saved. It isn’t confirmed yet: tap Check it now in the forwarding step when you can, and we’ll call to make sure. ';
+  }
+  // ONE card: the portal's forwarding step (who the line is with, the code with Copy, the automatic check call)
   function testQuestion(env, c) {
-    const it = item(env, 'forward_calls'), num = env.tenant && env.tenant.twilio_number, cfg = cfgOf(env);
-    const car = ((it && it.data) || {}).carrier || 'other', label = (CARRIERS.find(x => x[0] === car) || [0, 'your phone provider'])[1];
+    const it = item(env, 'forward_calls'), num = env.tenant && env.tenant.twilio_number;
     const tc = { type: 'action', action: 'test_call', item_id: it ? it.id : null, number: num || null, state: testState(env) };
-    if (!num) return { text: 'Your receptionist’s phone number isn’t ready yet (usually a few minutes). Everything else is saved. Come back when we email you, and I’ll show you how to forward your calls.', blocks: [tc] };
-    return { text: 'Here’s how to forward your missed calls to ' + fmtPhone(num) + ' on ' + label + '. First, try it yourself: call ' + fmtPhone(num) + ' and talk to your receptionist like a customer would. Then turn on forwarding and press Test call.',
-      blocks: [{ type: 'action', action: 'forwarding_instructions', carrier: car, forward_to: num, business_phone: (cfg.business || {}).main_phone || null }, tc] };
+    c.state.last_test = forwardingPhase(env);
+    if (!num) return { text: 'Your receptionist’s phone number isn’t ready yet (usually a few minutes). Everything else is saved. Come back when we email you, and we’ll send your calls to it.', blocks: [tc] };
+    if (c.state.last_test === 'skipped') return { text: 'Skipped for now. Your calls won’t reach your receptionist until this is done; the card below stays ready.', blocks: [tc] };
+    return { text: 'Now let’s send your calls to your receptionist at ' + fmtPhone(num) + '. The card below takes about a minute, and we check it for you.', blocks: [tc] };
   }
 
   // ------------------------------------------------------------ cards (proposals) and saves
@@ -465,24 +478,13 @@
       c.topic = 'calendar';
       return say(env, c, out, 'The calendar didn’t connect. You can try again, or take messages only for now.', (question(env, c, 'calendar') || {}).blocks);
     }
-    if (ev === 'test_started') {
-      const main = (cfgOf(env).business || {}).main_phone;
+    if (ev === 'test_started' || ev === 'test_changed') {
+      const phase = forwardingPhase(env);
+      if (ev === 'test_changed' && phase === S.last_test) return;   // the card shows every step itself: nothing new to say
+      if (phase === 'passed') { S.last_test = phase; return ask(env, c, out, forwardingPassedText(env)); }
       c.topic = 'test_call';
-      return say(env, c, out, 'Test started. From another phone, call ' + (main ? fmtPhone(main) : 'your business number') + ' and let it ring out. I’m watching for it.', [testBlock(env)]);
-    }
-    if (ev === 'test_changed') {
-      const s = testState(env);
-      if (s === 'passed') {
-        const it = item(env, 'forward_calls'), self = ((it && it.data) || {}).verified === 'self_confirmed';
-        return ask(env, c, out, self ? 'Thanks, that counts as your test call. ' : 'Your test call came through your business line. Forwarding works. ');
-      }
-      if (s === 'unverified') return say(env, c, out, 'A call reached your receptionist, but your phone company didn’t say which line forwarded it. Did you call your business number and let it ring out?', [testBlock(env)]);
-      if (s === 'direct') return say(env, c, out, 'That call came straight from your business phone to the receptionist’s number, so it doesn’t test forwarding. From another phone, call your business number and let it ring out.', [testBlock(env)]);
-      if (s === 'mismatch') {
-        const d = (item(env, 'forward_calls') || {}).data || {};
-        return say(env, c, out, 'That call came through ' + fmtPhone(d.test_mismatch_from) + '. If that’s your business line, tell me the number and test again.', [testBlock(env)]);
-      }
-      return;
+      const q = testQuestion(env, c);
+      return say(env, c, out, q.text, q.blocks);
     }
     if (ev === 'forms_saved') {
       const changed = env.items().filter(o => o.updated_at > (S.seen_at || '') && S.writes[o.id] !== o.updated_at && o.key !== 'sms');
@@ -756,7 +758,7 @@
     },
     carrier(env, c, out, text, low) {
       const k = CARRIERS.find(x => x[2].test(low));
-      if (!k) return clarify(env, c, out, 'carrier', 'I don’t know that one. Pick one below, or choose “Other / not sure”.');
+      if (!k) return clarify(env, c, out, 'carrier', 'I don’t know that one. Pick yours in the card.');
       setCarrier(env, c, out, k[0]);
     },
     test_call(env, c, out, text, low) {
@@ -765,7 +767,7 @@
       const k = CARRIERS.find(x => x[0] !== 'other' && x[2].test(low));
       if (k) return setCarrier(env, c, out, k[0]);
       const q = testQuestion(env, c);
-      say(env, c, out, testState(env) === 'no_number' ? q.text : 'When you’ve turned on forwarding, press Test call. I’ll watch for the call.', q.blocks.filter(b => b.action === 'test_call'));
+      say(env, c, out, testState(env) === 'no_number' ? q.text : 'Use the card to send your calls to your receptionist. I’ll see it as soon as it’s connected.', q.blocks.filter(b => b.action === 'test_call'));
     },
     default(env, c, out) { ask(env, c, out, ''); }
   };

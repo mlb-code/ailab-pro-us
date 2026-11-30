@@ -7,7 +7,9 @@
    Phase 2 (2026-11-25): AB.adminSubscriptionsExtra = RPC admin_subscriptions_extra: the number release after the service
    ended (scheduled date, warning, dry run) with "postpone 14 days" (admin_postpone_number_release) and "release now"
    (admin_release_number_now, asks first), and the go-live live AI check (status, problems, cost estimate, transcript).
-   2026-11-27: extra.forwarding.unverified (the client self-confirmed the forwarding test) shows a "Forwarding unverified" badge. */
+   2026-11-27: extra.forwarding.unverified (the client self-confirmed the forwarding test) shows a "Forwarding unverified" badge.
+   2026-11-29 (20261204100100_us_forwarding_fast_path.sql): extra.forwarding.state is what the owner sees too: connected (with what
+   proved it), unconfirmed (the owner's word only) or not_connected (with the last check's result, a lost connection or a skip). */
 (function () {
   let C = null, rows = [], loadErr = null;
   const SUB_ST = { trialing: 'Free trial', active: 'Active', past_due: 'Payment failed', paused: 'Paused', canceled: 'Canceled' };
@@ -54,6 +56,24 @@
 
   // 2026-11-27 (20261129100200_us_forwarding_self_confirmed.sql): forwarding step passed without a verified forward
   function fwdUnverified(r) { const f = (extra[r.client_id] || {}).forwarding; return !!(f && f.unverified); }
+  // call forwarding as it really is: the same three states the owner sees
+  const FWD_PROOF = { probe: 'our check call came back', forwarded_from: 'a real call came through the business line', own_number: 'our number is the business number' };
+  const FWD_OUT = { answered_elsewhere: 'answered by voicemail or a person', no_answer: 'rang out, not forwarded', busy: 'line busy', failed: 'call could not be placed',
+    blocked_number: 'a number we do not dial', manual: 'no automatic check (dry mode)', forwarded: 'came back' };
+  function fwdPill(r) {
+    const esc = C.esc, f = (extra[r.client_id] || {}).forwarding; if (!f || !f.state) return '';
+    if (f.state === 'connected') return '<span class="pill pill--done" data-fwd-state="connected" title="' + esc(FWD_PROOF[f.verified] || '') + '">Forwarding connected</span>';
+    if (f.state === 'unconfirmed') return '';   // the "unverified" badge below says it
+    const why = f.lost_at ? 'lost: the last check did not come back' : f.skipped_at ? 'skipped by the owner' : f.probe_outcome ? 'last check: ' + (FWD_OUT[f.probe_outcome] || f.probe_outcome) : 'not set up yet';
+    return '<span class="pill pill--need_help" data-fwd-state="not_connected" title="' + esc(why) + '">Forwarding not connected' + (f.lost_at ? ' (lost)' : f.skipped_at ? ' (skipped)' : '') + '</span>';
+  }
+  function fwdFact(r) {
+    const f = (extra[r.client_id] || {}).forwarding; if (!f || !f.state) return null;
+    const mode = f.mode === 'own_number' ? 'our number is the business number' : f.mode === 'all' ? 'every call' : f.mode === 'missed' ? 'only missed calls' : '';
+    const what = f.state === 'connected' ? 'Connected: ' + (FWD_PROOF[f.verified] || 'proven') : f.state === 'unconfirmed' ? 'Not confirmed: the owner says it is set, nothing proved it'
+      : 'Not connected' + (f.lost_at ? ', lost on ' + d8(f.lost_at) : f.skipped_at ? ', skipped by the owner' : '');
+    return [what, mode, f.carrier ? 'line: ' + f.carrier : '', f.probe_outcome ? 'last check: ' + (FWD_OUT[f.probe_outcome] || f.probe_outcome) + (f.probe_at ? ' on ' + d8(f.probe_at) : '') : ''].filter(Boolean).join(' · ');
+  }
   function releaseHtml(r, rel) {
     if (!rel) return '';
     const esc = C.esc, open = ['scheduled', 'held', 'failed'].indexOf(rel.status) !== -1;
@@ -120,11 +140,12 @@
         ['Money-back (30 days)', r.money_back_used_at ? 'Used on ' + d8(r.money_back_used_at) + (s.money_back_refund_id ? ' · ' + s.money_back_refund_id : '')
           : s.first_paid_at ? 'Not used · first charge ' + d8(s.first_paid_at) + (mbOpen(s) ? ' · open until ' + d8(new Date(Date.parse(s.first_paid_at) + 30 * 86400000).toISOString()) : ' · window closed') : 'Not used · no charge yet']];
       const pad = s.provider === 'paddle';
+      if (fwdFact(r)) facts.push(['Call forwarding', fwdFact(r)]);
       if (pad) facts.push(['Paddle', 'subscription ' + (s.provider_subscription_id || '—') + ' · customer ' + (s.provider_customer_id || '—')]);
       return '<li class="card sub" data-sub="' + esc(r.client_id) + '"><div class="row"><h3>' + esc(r.business_name || r.email || '—') + '</h3>' +
         '<span class="pill pill--' + (SUB_PILL[s.status] || 'todo') + '">' + esc(SUB_ST[s.status] || s.status) + '</span>' + C.pill('client', r.client_status) +
         (s.trial_duplicate ? '<span class="pill pill--need_help">Second trial for the same phone</span>' : '') + (mm ? '<span class="pill pill--paused">Messages only</span>' : '') +
-        (fwdUnverified(r) ? '<span class="pill pill--pending" data-fwd-unverified title="The test call came without carrier forwarding data: call the business line to check">Forwarding unverified (self-confirmed)</span>' : '') + '</div>' +
+        fwdPill(r) + (fwdUnverified(r) ? '<span class="pill pill--pending" data-fwd-unverified title="Nothing has proved that calls to the business line reach us: call the business line to check">Forwarding unverified (self-confirmed)</span>' : '') + '</div>' +
         '<p class="muted small"><bdi dir="ltr">' + esc(r.email || '') + '</bdi></p>' +
         '<dl class="kv">' + facts.map(([k, v]) => '<dt>' + esc(k) + '</dt><dd><bdi dir="auto">' + esc(v) + '</bdi></dd>').join('') + '</dl>' +
         (pad ? '<p class="small plan-ids"><a href="' + esc(dash() + '/subscriptions-v2/' + encodeURIComponent(s.provider_subscription_id || '')) + '" target="_blank" rel="noopener" data-paddle-link>Open subscription in Paddle</a>' +

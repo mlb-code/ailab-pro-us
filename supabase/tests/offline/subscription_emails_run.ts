@@ -41,11 +41,11 @@ const MUTATIONS: Array<[string, string]> = [
   ["no admin alert", fn("subscriptions_emails", "replace(prosrc, $q$perform private.enqueue_email_safe('admin_new_subscription'$q$, $q$perform private.enqueue_email_safe('trial_ending'$q$)")],
   ["second alert at the end of a scheduled cancel", fn("subscriptions_emails", "replace(prosrc, $q$and not old.cancel_at_period_end then$q$, $q$then$q$)")],
   ["scheduled cancel not announced", fn("subscriptions_emails", "replace(prosrc, $q$new.cancel_at_period_end and not old.cancel_at_period_end and$q$, $q$false and$q$)")],
-  ["returning customer welcomed again", fn("email_context", "replace(prosrc, $q$if older then return$q$, $q$if false then return$q$)")],
-  ["duplicate trial welcomed", fn("email_context", "replace(prosrc, $q$if sub.trial_duplicate then return$q$, $q$if false then return$q$)")],
-  ["stale trial mail still sent", fn("email_context", "replace(prosrc, $q$o.template = 'trial_welcome' and sub.status <> 'trialing'$q$, $q$false$q$)")],
-  ["business phone in the client mail", fn("email_context", "replace(prosrc, $q$and o.audience = 'admin' then$q$, $q$then$q$)")],
-  ["the client's latest row instead of the queued one", fn("email_context", "replace(prosrc, $q$x.id = v_sid::uuid and x.client_id = cl.id$q$, $q$x.id = (private.client_sub(cl.id)).id$q$)")],
+  ["returning customer welcomed again", fn("email_context_before_forwarding", "replace(prosrc, $q$if older then return$q$, $q$if false then return$q$)")],
+  ["duplicate trial welcomed", fn("email_context_before_forwarding", "replace(prosrc, $q$if sub.trial_duplicate then return$q$, $q$if false then return$q$)")],
+  ["stale trial mail still sent", fn("email_context_before_forwarding", "replace(prosrc, $q$o.template = 'trial_welcome' and sub.status <> 'trialing'$q$, $q$false$q$)")],
+  ["business phone in the client mail", fn("email_context_before_forwarding", "replace(prosrc, $q$and o.audience = 'admin' then$q$, $q$then$q$)")],
+  ["the client's latest row instead of the queued one", fn("email_context_before_forwarding", "replace(prosrc, $q$x.id = v_sid::uuid and x.client_id = cl.id$q$, $q$x.id = (private.client_sub(cl.id)).id$q$)")],
 ];
 for (const [name, sql] of MUTATIONS) {
   const m = await fresh();

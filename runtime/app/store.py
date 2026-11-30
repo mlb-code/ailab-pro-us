@@ -136,6 +136,17 @@ class Store(ABC):
         accounts (simulator, tests): None."""
         return None
 
+    def forwarding_result(self, tenant_id: str, probe_id: str, outcome: str, detail: dict[str, Any] | None = None) -> bool:
+        """The result of a call-forwarding check call (app.forwarding_probe). Production: the service-role RPC
+        runtime_forwarding_result writes it to the client's checklist item. The JSON store has no checklist (simulator,
+        tests): the result is kept as an event so it can be read back."""
+        self.log_event("runtime", "tenant", tenant_id, "forwarding.result", {"probe_id": probe_id, "outcome": outcome, **(detail or {})})
+        return True
+
+    def forwarding_due(self, limit: int = 5) -> list[dict[str, Any]]:
+        """Silent re-checks that are due ("every call" accounts). Production: RPC runtime_forwarding_due. JSON store: none."""
+        return []
+
     def log_event(self, actor: str, entity: str, entity_id: str | None, type_: str,
                   payload: dict[str, Any] | None = None) -> dict[str, Any]:
         return self.insert("events", {"actor": actor, "entity": entity, "entity_id": entity_id,
@@ -290,6 +301,16 @@ class SupabaseStore(Store):
         resp = self._ok(self._client.post("/rpc/runtime_account_email", json={"p_client": client_id}))
         v = resp.json() if resp.content else None
         return v.strip() if isinstance(v, str) and v.strip() else None
+
+    def forwarding_result(self, tenant_id, probe_id, outcome, detail=None):
+        resp = self._ok(self._client.post("/rpc/runtime_forwarding_result", json={
+            "p_tenant": tenant_id, "p_probe": probe_id, "p_outcome": outcome, "p_detail": detail or {}}))
+        return bool(resp.json()) if resp.content else False
+
+    def forwarding_due(self, limit=5):
+        resp = self._ok(self._client.post("/rpc/runtime_forwarding_due", json={"p_limit": limit}))
+        rows = resp.json() if resp.content else []
+        return rows if isinstance(rows, list) else []
 
     def put_credential(self, tenant_id, provider, ciphertext, expires_at=None):
         self._ok(self._client.post("/rpc/runtime_put_credential", json={

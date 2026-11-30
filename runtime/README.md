@@ -96,6 +96,17 @@ FirstRing phase 2 (2026-11-25; `supabase/migrations/*_us_firstring_p2.sql`, test
   unpaid; release 30 days later, warning 7 days before; a resubscribe cancels). `POST /jobs/tick` sends the customer's 7-day
   warning e-mail (once), re-checks the subscription, and releases the number **only with `TWILIO_RELEASE_LIVE=1`**; unset = dry run
   (row `held` + Hebrew note to Meir with the number). Admin: postpone / release now in the "מנויים" tab.
+- Call forwarding, the automatic check call (`app/forwarding_probe.py`, 2026-11-29): instead of "call your business from another
+  phone", the runtime calls the customer's business number from ONE fixed number of ours and watches whether the call comes back
+  to the customer's own number (caller = the probe number while the check rings; `ForwardedFrom` is a second proof when the carrier
+  sends it). The returning call is rejected before any call row, AI turn or usage. It dials **only with `FORWARDING_PROBE_LIVE=1`
+  and `FORWARDING_PROBE_NUMBER=+1...`** (a Twilio number of this account, used for nothing else); unset = dry mode: nothing is
+  dialled and the portal shows the manual test. Only US local numbers are dialled (state / DC area codes; never toll-free, premium,
+  N11, Canada or the Caribbean), with a gap and a cap per tenant (`config/forwarding.json`). `POST /forwarding/probe` and
+  `POST /forwarding/lookup` (admin token, called by the Edge Function `forwarding`); Twilio posts to `/voice/probe/answer` and
+  `/voice/probe/status`. `POST /jobs/tick` also runs the silent re-checks for "every call" accounts (the database's list). The
+  carrier lookup (Twilio Lookup, Line Type Intelligence) runs only with `config/forwarding.json` `lookup.enabled: true`.
+  `FORWARDING_PROBE_DRY=drive` (simulator, tests): a dry check stays "ringing" so the webhooks can be posted by hand.
 - Live AI check before go-live (**`GOLIVE_LIVE_AI_CHECK=1`**, default off): one scripted ~5-turn conversation on the real model
   through the live-call engine (voice prompt, text only). Fail -> job `failed`, client stays in testing, Hebrew e-mail with the
   transcript. Model error / timeout: `GOLIVE_AI_RETRIES` (2) retries of `GOLIVE_AI_TIMEOUT_S` (90) each, then the job is `held`

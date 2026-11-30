@@ -31,12 +31,15 @@ if (!okMain) failed++;
 const left = (await db.query<{ n: number }>("select count(*)::int n from public.clients")).rows[0].n;
 left === 0 ? console.log("✅ test left no rows behind") : (failed++, console.log("❌ rows left behind: " + left));
 
+// (since 20261204100100_us_forwarding_fast_path.sql the admin e-mail and event live in private.forwarding_unverified_alert, and
+// 'unverified' in the admin read = the state "unconfirmed")
+const priv = (fn: string, from: string, to: string) => patch(fn, from, to).replace("'public'::regnamespace", "'private'::regnamespace");
 const MUTATIONS: Array<[string, string]> = [
   ["self-confirm not marked unverified", patch("confirm_forwarding_test", "'unverified', true,", "")],
-  ["no admin e-mail", patch("confirm_forwarding_test", "perform private.enqueue_email_safe(", "perform private.enqueue_email_safe('x' || ")],
-  ["admin event visible to the client", patch("confirm_forwarding_test", "'by', case when by_admin then 'admin' else 'client' end), false);", "'by', case when by_admin then 'admin' else 'client' end), true);")],
-  ["admin view hides it", patch("admin_subscriptions_extra", "'unverified', o.status = 'done' and o.data ->> 'verified' is distinct from 'forwarded_from',", "'unverified', false,")],
-  ["admin view calls a verified forward unverified", patch("admin_subscriptions_extra", "is distinct from 'forwarded_from',", "is not null,")],
+  ["no admin e-mail", priv("forwarding_unverified_alert", "perform private.enqueue_email_safe(", "perform private.enqueue_email_safe('x' || ")],
+  ["admin event visible to the client", priv("forwarding_unverified_alert", "'by', case when by_admin then 'admin' else 'client' end), false);", "'by', case when by_admin then 'admin' else 'client' end), true);")],
+  ["admin view hides it", patch("admin_subscriptions_extra", "'unverified', private.forwarding_state(o.status::text, o.data) = 'unconfirmed',", "'unverified', false,")],
+  ["admin view calls a verified forward unverified", patch("admin_subscriptions_extra", "'unverified', private.forwarding_state(o.status::text, o.data) = 'unconfirmed',", "'unverified', o.status = 'done',")],
 ];
 for (const [name, sql] of MUTATIONS) {
   const m = await fresh();

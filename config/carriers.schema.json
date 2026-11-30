@@ -1,0 +1,507 @@
+{
+  "$comment": "Schema of config/carriers.json, within the subset tools/schema_lite.py supports. Semantic rules (grades vs wording, banned words, the six main companies) are in tools/carriers_test.py.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "checked",
+    "main_carriers",
+    "short_lists",
+    "iphone",
+    "carriers"
+  ],
+  "properties": {
+    "$comment": {
+      "type": "string"
+    },
+    "version": {
+      "const": 1
+    },
+    "checked": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "main_carriers": {
+      "type": "array",
+      "minItems": 6,
+      "items": {
+        "type": "string"
+      }
+    },
+    "short_lists": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "minItems": 2,
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "iphone": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "live_voicemail",
+        "dial_links"
+      ],
+      "properties": {
+        "live_voicemail": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "verified",
+            "sources",
+            "why",
+            "steps",
+            "older"
+          ],
+          "properties": {
+            "verified": {
+              "enum": [
+                "official",
+                "third_party",
+                "unverified"
+              ]
+            },
+            "sources": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/source"
+              }
+            },
+            "why": {
+              "type": "string",
+              "minLength": 3
+            },
+            "steps": {
+              "type": "array",
+              "minItems": 2,
+              "items": {
+                "type": "string",
+                "minLength": 3
+              }
+            },
+            "older": {
+              "type": "string",
+              "minLength": 3
+            }
+          }
+        },
+        "dial_links": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "verified",
+            "sources",
+            "note"
+          ],
+          "properties": {
+            "verified": {
+              "enum": [
+                "official",
+                "third_party",
+                "unverified"
+              ]
+            },
+            "sources": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/source"
+              }
+            },
+            "note": {
+              "type": "string",
+              "minLength": 3
+            }
+          }
+        }
+      }
+    },
+    "carriers": {
+      "type": "array",
+      "minItems": 12,
+      "items": {
+        "$ref": "#/$defs/carrier"
+      }
+    }
+  },
+  "$defs": {
+    "code": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dial",
+        "verified",
+        "certain"
+      ],
+      "properties": {
+        "dial": {
+          "type": "string",
+          "pattern": "^[*#0-9]*(\\{n\\})?[*#0-9]*$",
+          "minLength": 3
+        },
+        "verified": {
+          "enum": [
+            "official",
+            "third_party",
+            "unverified"
+          ]
+        },
+        "certain": {
+          "type": "boolean"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 3
+        },
+        "note": {
+          "type": "string",
+          "minLength": 3
+        }
+      }
+    },
+    "text": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "text",
+        "verified"
+      ],
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 3
+        },
+        "verified": {
+          "enum": [
+            "official",
+            "third_party",
+            "unverified"
+          ]
+        }
+      }
+    },
+    "steps": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "lines",
+        "verified"
+      ],
+      "properties": {
+        "lines": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 5
+          }
+        },
+        "verified": {
+          "enum": [
+            "official",
+            "third_party",
+            "unverified"
+          ]
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "url",
+        "checked",
+        "how",
+        "covers"
+      ],
+      "properties": {
+        "url": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^https://"
+        },
+        "checked": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "how": {
+          "enum": [
+            "official_page_read",
+            "official_page_via_search_snippet",
+            "third_party"
+          ]
+        },
+        "covers": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "mode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "code",
+            "steps",
+            "none"
+          ]
+        },
+        "official_silent": {
+          "type": "boolean"
+        },
+        "code": {
+          "$ref": "#/$defs/code"
+        },
+        "retry": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "required": [
+            "dial",
+            "verified",
+            "certain"
+          ],
+          "properties": {
+            "dial": {
+              "type": "string",
+              "pattern": "^[*#0-9]*(\\{n\\})?[*#0-9]*$",
+              "minLength": 3
+            },
+            "verified": {
+              "enum": [
+                "official",
+                "third_party",
+                "unverified"
+              ]
+            },
+            "certain": {
+              "type": "boolean"
+            },
+            "label": {
+              "type": "string",
+              "minLength": 3
+            },
+            "note": {
+              "type": "string",
+              "minLength": 3
+            }
+          }
+        },
+        "more": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/code"
+          }
+        },
+        "off": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/code"
+          }
+        },
+        "hears": {
+          "$ref": "#/$defs/text"
+        },
+        "combined": {
+          "$ref": "#/$defs/code"
+        },
+        "alt_code": {
+          "$ref": "#/$defs/code"
+        },
+        "android_steps": {
+          "$ref": "#/$defs/steps"
+        },
+        "steps": {
+          "$ref": "#/$defs/steps"
+        },
+        "off_text": {
+          "$ref": "#/$defs/text"
+        },
+        "why": {
+          "type": "string",
+          "minLength": 5
+        }
+      }
+    },
+    "carrier": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "label",
+        "group",
+        "family",
+        "lookup_names",
+        "dial_from",
+        "conditional",
+        "missed",
+        "all",
+        "portal",
+        "live_voicemail",
+        "notes",
+        "sources"
+      ],
+      "properties": {
+        "key": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{1,30}$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 2
+        },
+        "group": {
+          "enum": [
+            "mobile",
+            "landline",
+            "system",
+            "other"
+          ]
+        },
+        "family": {
+          "type": "string",
+          "minLength": 2
+        },
+        "lookup_names": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 2
+          }
+        },
+        "dial_from": {
+          "enum": [
+            "this_phone",
+            "desk_phone",
+            "none"
+          ]
+        },
+        "needs_help": {
+          "type": "boolean"
+        },
+        "conditional": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value",
+            "verified"
+          ],
+          "properties": {
+            "value": {
+              "type": "boolean"
+            },
+            "verified": {
+              "enum": [
+                "official",
+                "third_party",
+                "unverified"
+              ]
+            },
+            "note": {
+              "type": "string"
+            }
+          }
+        },
+        "missed": {
+          "$ref": "#/$defs/mode"
+        },
+        "all": {
+          "$ref": "#/$defs/mode"
+        },
+        "portal": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "required": [
+            "url",
+            "label",
+            "who",
+            "path",
+            "verified"
+          ],
+          "properties": {
+            "url": {
+              "type": "string",
+              "pattern": "^https://"
+            },
+            "label": {
+              "type": "string",
+              "minLength": 2
+            },
+            "who": {
+              "type": "string"
+            },
+            "path": {
+              "$ref": "#/$defs/text"
+            },
+            "verified": {
+              "enum": [
+                "official",
+                "third_party",
+                "unverified"
+              ]
+            }
+          }
+        },
+        "live_voicemail": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "blocks_missed",
+            "verified"
+          ],
+          "properties": {
+            "blocks_missed": {
+              "type": "boolean"
+            },
+            "verified": {
+              "enum": [
+                "official",
+                "third_party",
+                "unverified"
+              ]
+            },
+            "note": {
+              "type": "string"
+            }
+          }
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 3
+          }
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/source"
+          }
+        }
+      }
+    }
+  }
+}

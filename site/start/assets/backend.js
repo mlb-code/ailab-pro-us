@@ -43,6 +43,12 @@
    Sign-up + Paddle (SQL in supabase/migrations/*_us_paddle.sql):
      checkoutStart(plan, phone, agreementVersion, consentText, trial) -> {ref, plan_code, trial, business_phone} (billing_checkout_start)
      paddleAction(action, {plan_code}) -> Edge Function paddle-billing (change_plan | start_now | cancel | resume | update_card | manage)
+   Call forwarding, the fast path (SQL in supabase/migrations/*_us_forwarding_fast_path.sql, Edge Function forwarding):
+     forwardingCheck(itemId)  -> {mode: 'auto', from, ring_seconds, silent_ring} (our system is calling the business number; poll
+                                 listOnboarding for item.data.probe) | {mode: 'manual' | 'blocked' | 'limited' | 'failed'}
+     forwardingLookup(itemId) -> {found, carrier, label, line_type, options: [{key, label}]}   (which company the line is with)
+     forwardingMarkSet(itemId) / forwardingUseOwnNumber(itemId) / forwardingReset(itemId) -> the item
+     forwardingSendSteps(itemId, toEmail|null) -> {queued, to_other}
    Setup assistant (Edge Function setup-agent, contract v1 in docs/setup-agent-design-2026-11-27.md section 2.3):
      setupChat(input, clientTurnId) -> response {v, conversation_id, status, messages, progress, composer, fallback, limits}
        input = {type: 'resume'} | {type: 'message', text} | {type: 'confirm'|'change', proposal_id} | {type: 'choose', choice_id}
@@ -216,6 +222,13 @@
       },
       async paddleAction(action, extra) { return invoke('paddle-billing', Object.assign({ action }, extra || {})); },
       async confirmForwardingTest(id) { return must(await sb.rpc('confirm_forwarding_test', { p_item: id })); },
+      // call forwarding, the fast path (20261204100100_us_forwarding_fast_path.sql; Edge Function `forwarding`)
+      async forwardingCheck(id) { return invoke('forwarding', { action: 'check', item_id: id }); },
+      async forwardingLookup(id) { return invoke('forwarding', { action: 'lookup', item_id: id }); },
+      async forwardingMarkSet(id) { return must(await sb.rpc('forwarding_mark_set', { p_item: id })); },
+      async forwardingUseOwnNumber(id) { return must(await sb.rpc('forwarding_use_own_number', { p_item: id })); },
+      async forwardingReset(id) { return must(await sb.rpc('forwarding_reset', { p_item: id })); },
+      async forwardingSendSteps(id, to) { return must(await sb.rpc('forwarding_send_steps', { p_item: id, p_to: to || null })); },
       // setup assistant: one turn; the same client_turn_id on a retry returns the same answer (idempotent on the server)
       async setupChat(input, clientTurnId) {
         const r = await sb.functions.invoke('setup-agent', { body: { v: 1, client_turn_id: clientTurnId, input } });
@@ -303,6 +316,8 @@
     'getResults', 'markNoShow', 'setAvgJobValue',
     // FirstRing monthly plans
     'getBilling', 'trialEligible', 'mockCheckout', 'changePlan', 'cancelPlan', 'resumePlan', 'confirmForwardingTest', 'setupChat',
+    // call forwarding, the fast path
+    'forwardingCheck', 'forwardingLookup', 'forwardingMarkSet', 'forwardingUseOwnNumber', 'forwardingReset', 'forwardingSendSteps',
     // sign-up + Paddle
     'checkoutStart', 'paddleAction'].forEach(fn => {
     api[fn] = async (...args) => { await readyP; if (!impl) throw new Error('backend_off'); return impl[fn](...args); };

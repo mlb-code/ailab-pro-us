@@ -866,27 +866,73 @@
     return Object.assign(cur, { month: m, previous: Object.assign(prev, { month: pm }), avg_job_value_usd: avg,
       est_value_usd: avg == null ? null : Math.round(cur.booked * avg * 100) / 100, worth_calling_back: back });
   }
-  // trigger calls_forwarding_test: a call within [start - 1 min, start + 30 min] marks forward_calls done
+  // ---------------------------------------------------------------- call forwarding (20261204100100_us_forwarding_fast_path.sql)
+  const FWD_PROOFS = ['probe', 'forwarded_from', 'own_number'];
+  const FWD_SERVER_KEYS = ['verified', 'unverified', 'connected_at', 'lost_at', 'probe', 'probe_log', 'check_attempts', 'check_fails', 'test_started_at', 'test_number',
+    'test_call_at', 'test_call_id', 'test_unverified_at', 'test_mismatch_at', 'test_mismatch_from', 'test_direct', 'self_confirmed_at', 'self_confirmed_by', 'last_verified_at',
+    'reminder_queued_at', 'quiet_alert_at', 'steps_sent_at'];
+  /** private.forwarding_state */
+  const fwdState = it => (!it || it.status !== 'done' || (it.data || {}).lost_at ? 'not_connected' : FWD_PROOFS.indexOf((it.data || {}).verified) !== -1 ? 'connected' : 'unconfirmed');
+  /** private.forwarding_write: merge, drop keys, optionally set the status */
+  function fwdWrite(db, it, status, data, remove) {
+    const d = Object.assign({}, it.data || {}, data || {}); (remove || []).forEach(k => { delete d[k]; });
+    it.data = d; if (status) { it.done_at = status === 'done' ? (it.status === 'done' ? it.done_at : now()) : null; it.status = status; }
+    it.updated_at = now(); return it;
+  }
+  const fwdEvent = (db, it, type, payload, visible) => { const c = db.clients.find(x => x.id === it.client_id) || {};
+    db.events.push({ id: uuid(), actor: 'runtime', entity: 'onboarding_item', entity_id: it.id, user_id: c.user_id || null, type, payload: payload || {}, client_visible: visible !== false, created_at: now() }); };
+  /** the admin is told once per item that the step was closed without proof */
+  function fwdUnverifiedAlert(db, it, uid, how) {
+    db.events.push({ id: uuid(), actor: 'client', entity: 'client', entity_id: it.client_id, user_id: uid, type: 'forwarding_self_confirmed',
+      payload: { item: it.id, test_call_id: (it.data || {}).test_call_id || null, test_call_at: (it.data || {}).test_unverified_at || null, how, by: 'client' }, client_visible: false, created_at: now() });
+    if (!db.outbox.some(m => m.template === 'admin_provisioning_alert' && m.idem_key === 'admin_provisioning_alert:forwarding_self_confirmed:' + it.id)) {
+      db.outbox.push({ id: uuid(), idem_key: 'admin_provisioning_alert:forwarding_self_confirmed:' + it.id, to: 'owner', template: 'admin_provisioning_alert',
+        subject: 'Call forwarding unverified', payload: { step: 'forwarding_self_confirmed' }, created_at: now() });
+    }
+  }
+  /** public.runtime_forwarding_result: what the check call found */
+  function fwdResult(db, itemId, probeId, outcome, detail) {
+    const it = db.onboarding_items.find(o => o.id === itemId); if (!it || ((it.data || {}).probe || {}).id !== probeId) return false;
+    let pr = it.data.probe; if (pr.status === 'done') return false;
+    const was = fwdState(it);
+    if (outcome === 'ringing') { fwdWrite(db, it, null, { probe: Object.assign({}, pr, { status: 'ringing', from: (detail || {}).from }) }); return true; }
+    pr = Object.assign({}, pr, { status: 'done', outcome, finished_at: now() }, detail && detail.proof ? { proof: detail.proof } : {});
+    if (outcome === 'forwarded') {
+      fwdWrite(db, it, 'done', { probe: pr, verified: 'probe', last_verified_at: now(), connected_at: it.data.connected_at || now(), check_fails: 0 }, ['lost_at', 'unverified', 'skipped_at']);
+      if (was !== 'connected') fwdEvent(db, it, 'forwarding_test_passed', { verified: 'probe' });
+      autoGoLive(db, it.client_id); return true;
+    }
+    if (['answered_elsewhere', 'no_answer', 'busy'].indexOf(outcome) !== -1) {
+      const lost = it.status === 'done' && it.data.verified !== 'own_number' && !it.data.lost_at;
+      fwdWrite(db, it, null, Object.assign({ probe: pr, check_fails: (it.data.check_fails || 0) + 1 }, lost ? { lost_at: now() } : {}));
+      if (it.status === 'done' && was !== 'not_connected') fwdEvent(db, it, 'forwarding_lost', { outcome });
+      return true;
+    }
+    fwdWrite(db, it, null, { probe: pr }); return true;
+  }
+  // trigger calls_forwarding_test: a call whose ForwardedFrom is the business line proves forwarding whenever it arrives;
+  // inside a manual test window a call without that data is recorded as unverified (or as coming from another line)
   function forwardingCheck(db, call) {
     const t = db.tenants.find(x => x.id === call.tenant_id); if (!t) return;
-    const it = db.onboarding_items.find(o => o.client_id === t.client_id && o.key === 'forward_calls' && o.status !== 'done' && o.data && o.data.test_started_at);
-    if (!it) return;
-    const st = Date.parse(it.data.test_started_at), at = Date.parse(call.started_at);
+    const it = db.onboarding_items.find(o => o.client_id === t.client_id && o.key === 'forward_calls');
+    if (!it || (it.data || {}).mode === 'own_number') return;
+    const main = ((t.config || {}).business || {}).main_phone || null, fwd = call.forwarded_from || null, data = it.data || {};
+    if (fwd && fwd === main) {
+      if (fwdState(it) === 'connected') return;
+      fwdWrite(db, it, 'done', { test_call_at: call.started_at, test_call_id: call.id, verified: 'forwarded_from', last_verified_at: call.started_at, connected_at: data.connected_at || call.started_at },
+        ['lost_at', 'unverified', 'skipped_at']);
+      fwdEvent(db, it, 'forwarding_test_passed', { call_id: call.id, verified: 'forwarded_from' });
+      autoGoLive(db, t.client_id); return;
+    }
+    if (it.status === 'done' || !data.test_started_at) return;
+    const st = Date.parse(data.test_started_at), at = Date.parse(call.started_at);
     if (!(at >= st - 60000 && at <= st + 30 * 60000)) return;
-    // 2026-11-25: the call must come THROUGH the business line (ForwardedFrom = business.main_phone)
-    const main = ((t.config || {}).business || {}).main_phone || null, fwd = call.forwarded_from || null;
-    it.updated_at = now();
-    if (fwd && fwd !== main) { it.data = Object.assign({}, it.data, { test_mismatch_at: call.started_at, test_mismatch_from: fwd, test_call_id: call.id }); return; }
-    if (!fwd) { it.data = Object.assign({}, it.data, { test_unverified_at: call.started_at, test_call_id: call.id, test_direct: call.from_e164 === main }); return; }
-    it.status = 'done'; it.done_at = now();
-    it.data = Object.assign({}, it.data, { test_call_at: call.started_at, test_call_id: call.id, verified: 'forwarded_from' });
-    const c = db.clients.find(x => x.id === t.client_id) || {};
-    db.events.push({ id: uuid(), actor: 'runtime', entity: 'onboarding_item', entity_id: it.id, user_id: c.user_id || null, type: 'forwarding_test_passed', payload: { call_id: call.id }, client_visible: true, created_at: now() });
-    autoGoLive(db, t.client_id);
+    if (fwd) fwdWrite(db, it, null, { test_mismatch_at: call.started_at, test_mismatch_from: fwd, test_call_id: call.id });
+    else fwdWrite(db, it, null, { test_unverified_at: call.started_at, test_call_id: call.id, test_direct: call.from_e164 === main });
   }
 
   // the scripted setup assistant is loaded on first use (demo mode only; a real portal never fetches it)
-  const AVM = /*asset-v*/{"/start/assets/mock/setup-script.js":"6418593615"}/*/asset-v*/;
+  const AVM = /*asset-v*/{"/start/assets/mock/setup-script.js":"80386d6d96"}/*/asset-v*/;
   function loadSetupScript() {
     if (window.StartMockSetup) return Promise.resolve();
     return new Promise((res, rej) => {
@@ -912,6 +958,9 @@
     const nameOf = (db, uid) => { const p = db.profiles.find(x => x.id === uid) || {}; return p.company || p.full_name || p.email || ''; };
     const emailOf = (db, uid) => (db.profiles.find(p => p.id === uid) || {}).email || null;
     const tenantRow = t => t && { id: t.id, client_id: t.client_id, slug: t.slug, status: t.status, twilio_number: t.twilio_number || null, config: t.config || {} };
+    /** private.forwarding_item: the caller's own forward_calls item (or an admin's view of it) */
+    const fwdItem = (x, id) => { const it = x.db.onboarding_items.find(o => o.id === id);
+      if (!it || it.key !== 'forward_calls' || !(ownsClient(x, it.client_id) || isAdmin(x))) throw err('not_your_item'); return it; };
     // public.update_onboarding_item (+ the private.onboarding_apply trigger for plan clients): one item, the caller's rights.
     // Shared by the checklist (updateOnboarding) and the setup assistant's saves (setupChat), like the real function does.
     function obApply(x, id, status, data) {
@@ -920,6 +969,12 @@
       if (status != null && ['todo', 'done', 'need_help'].indexOf(status) === -1) throw err('invalid_status');
       if (data != null && (typeof data !== 'object' || Array.isArray(data))) throw err('data_must_be_object');
       const merged = Object.assign({}, it.data || {}, data || {});
+      // private.onboarding_forwarding_guard: a client cannot write the proof keys of the forwarding step or mark it done
+      if (it.key === 'forward_calls' && !isAdmin(x)) {
+        FWD_SERVER_KEYS.forEach(k => { if (k in (it.data || {})) merged[k] = it.data[k]; else delete merged[k]; });
+        if (merged.mode === 'own_number' && (it.data || {}).mode !== 'own_number') { if ('mode' in (it.data || {})) merged.mode = it.data.mode; else delete merged.mode; }
+        if (status === 'done' && it.status !== 'done') throw err('forwarding_not_verified');
+      }
       // private.onboarding_go_live_gate: go-live only in 'testing' with every item done (optional 'tools' + 'sms' excepted)
       if (merged.go_live_requested_at && !(it.data || {}).go_live_requested_at && !isAdmin(x)) {
         const cl = x.db.clients.find(cc => cc.id === it.client_id) || {};
@@ -1039,8 +1094,82 @@
           if (!it || it.key !== 'forward_calls' || !(ownsClient(x, it.client_id) || isAdmin(x))) throw err('not_your_item');
           const t = x.db.tenants.find(tt => tt.client_id === it.client_id && tt.twilio_number);
           if (!t) throw err('no_forwarding_number');
-          it.data = Object.assign({}, it.data, { test_started_at: now(), test_number: t.twilio_number }); it.updated_at = now();
+          fwdWrite(x.db, it, null, { test_started_at: now(), test_number: t.twilio_number });
           return { number: t.twilio_number, started_at: it.data.test_started_at, window_minutes: 30 };
+        });
+      },
+      // ---- call forwarding, the fast path. forwardingCheck = Edge Function `forwarding` + the runtime's check call: here the
+      // call is imagined and its result arrives after a short wait. Demo knobs (this tab): StartMock.admin.probe(outcome, ms)
+      // with outcome forwarded (default) | answered_elsewhere | no_answer | busy | failed | manual | blocked | limited, and
+      // StartMock.admin.lookup({line_type, carrier_name}) for what detection finds (default: nothing, as with the flag off).
+      forwardingCheck(id) {
+        return run(x => {
+          const it = fwdItem(x, id);
+          const t = x.db.tenants.find(tt => tt.client_id === it.client_id && tt.twilio_number);
+          if (!t) throw err('no_forwarding_number');
+          const biz = ((t.config || {}).business || {}).main_phone || null;
+          if (!biz) throw err('no_business_number');
+          if (biz === t.twilio_number || (it.data || {}).mode === 'own_number') throw err('own_number');
+          const log = ((it.data || {}).probe_log || []).filter(ts => Date.parse(ts) > Date.now() - 86400000);
+          const gap = +(ss.get('start_mock_probe_gap') || 0);   // seconds; the server's default is 20 (0 here so demos are not slowed down)
+          if (log.length && Date.parse(log[log.length - 1]) > Date.now() - gap * 1000) throw err('check_too_soon');
+          if (log.filter(ts => Date.parse(ts) > Date.now() - 3600000).length >= 10 || log.length >= 25) throw err('check_limit');
+          const pid = uuid(), mode = (it.data || {}).mode === 'all' ? 'all' : 'missed', want = ss.get('start_mock_probe') || 'forwarded';
+          fwdWrite(x.db, it, null, { probe: { id: pid, status: 'requested', started_at: now(), mode }, probe_log: log.concat([now()]), check_attempts: ((it.data || {}).check_attempts || 0) + 1,
+            test_started_at: now(), test_number: t.twilio_number }, ['test_unverified_at', 'test_mismatch_at', 'test_mismatch_from', 'test_direct']);
+          const base = { number: t.twilio_number, business_phone: biz, started_at: now(), window_minutes: 30 };
+          if (want === 'limited') return Object.assign(base, { mode: 'limited' });
+          if (want === 'manual' || want === 'blocked') { fwdResult(x.db, it.id, pid, want === 'blocked' ? 'blocked_number' : 'manual', {}); return Object.assign(base, { mode: want }); }
+          fwdResult(x.db, it.id, pid, 'ringing', { from: '+12025550143' });
+          setTimeout(() => { const db = load(); fwdResult(db, it.id, pid, want, want === 'forwarded' ? { proof: { caller_id: true, forwarded_from: null } } : {}); store(db); },
+            +(ss.get('start_mock_probe_delay') || 1200));
+          return Object.assign(base, { mode: 'auto', from: '+12025550143', ring_seconds: mode === 'all' ? 12 : 40, silent_ring: mode === 'all' });
+        });
+      },
+      forwardingLookup(id) {
+        const x = ctx(); if (x.err) return fail(x.err);
+        let it; try { it = fwdItem(x, id); } catch (e) { return fail(e.code || e.message); }
+        const saved = (it.data || {}).lookup; let knob = null; try { knob = JSON.parse(ss.get('start_mock_lookup') || 'null'); } catch (e) { knob = null; }
+        const found = saved && saved.line_type ? saved : knob;
+        if (found && !saved) { it.data = Object.assign({}, it.data, { lookup: { line_type: found.line_type, carrier_name: found.carrier_name || '', at: now() } }); store(x.db); }
+        return window.Forwarding.lookupAnswer(found ? found.line_type : 'unknown', found ? found.carrier_name || '' : '').then(a => Object.assign(a, { source: saved ? 'saved' : found ? 'lookup' : 'off' }));
+      },
+      forwardingMarkSet(id) {
+        return run(x => {
+          const it = fwdItem(x, id);
+          if ((it.data || {}).mode === 'own_number' || fwdState(it) === 'connected') return it;
+          if (!((it.data || {}).check_attempts > 0) && !(it.data || {}).test_started_at) throw err('check_first');
+          fwdWrite(x.db, it, 'done', { verified: 'owner_said', unverified: true, self_confirmed_at: now(), self_confirmed_by: 'client' }, ['skipped_at', 'lost_at']);
+          fwdEvent(x.db, it, 'forwarding_owner_said', { unverified: true }); fwdUnverifiedAlert(x.db, it, x.u.id, 'owner_said');
+          autoGoLive(x.db, it.client_id); return it;
+        });
+      },
+      forwardingUseOwnNumber(id) {
+        return run(x => {
+          const it = fwdItem(x, id);
+          if (!x.db.tenants.some(tt => tt.client_id === it.client_id && tt.twilio_number)) throw err('no_forwarding_number');
+          fwdWrite(x.db, it, 'done', { mode: 'own_number', verified: 'own_number', connected_at: now(), last_verified_at: now() }, ['lost_at', 'unverified', 'skipped_at', 'probe']);
+          fwdEvent(x.db, it, 'forwarding_test_passed', { verified: 'own_number' });
+          autoGoLive(x.db, it.client_id); return it;
+        });
+      },
+      forwardingReset(id) {
+        return run(x => fwdWrite(x.db, fwdItem(x, id), 'todo', {}, ['mode', 'verified', 'unverified', 'connected_at', 'lost_at', 'probe', 'self_confirmed_at', 'self_confirmed_by', 'test_call_at',
+          'test_started_at', 'test_unverified_at', 'test_mismatch_at', 'test_mismatch_from', 'test_direct', 'check_fails']));
+      },
+      forwardingSendSteps(id, to) {
+        return run(x => {
+          const it = fwdItem(x, id), too = String(to || '').trim().toLowerCase();
+          if (too && !/^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$/.test(too)) throw err('bad_email');
+          if (!x.db.tenants.some(tt => tt.client_id === it.client_id && tt.twilio_number)) throw err('no_forwarding_number');
+          const mine = x.db.outbox.filter(m => m.template === 'forwarding_steps' && m.client_id === it.client_id && Date.parse(m.created_at) > Date.now() - 86400000);
+          if (mine.length >= 5) throw err('email_limit');
+          const key = 'forwarding_steps:' + it.id + ':' + now().slice(0, 13) + ':' + (too || 'self');
+          if (mine.some(m => m.idem_key === key)) return { queued: false, to_other: !!too };
+          x.db.outbox.push({ id: uuid(), idem_key: key, client_id: it.client_id, to: too || emailOf(x.db, x.u.id), template: 'forwarding_steps', subject: 'Send the calls you miss to your receptionist',
+            payload: { carrier: (it.data || {}).carrier || 'other', mode: (it.data || {}).mode === 'all' ? 'all' : 'missed', to_email: too || null }, created_at: now() });
+          fwdWrite(x.db, it, null, { steps_sent_at: now() });
+          return { queued: true, to_other: !!too };
         });
       },
       // Google OAuth: the real adapter asks the calendar-connect Edge Function for a runtime /oauth/<p>/start link.
@@ -1851,15 +1980,10 @@
           if (!it || it.key !== 'forward_calls' || !db.clients.some(c => c.id === it.client_id && c.user_id === u.id)) throw bErr('not_your_item');
           if (!(it.data || {}).test_unverified_at) throw bErr('no_test_call');
           if (it.data.test_direct) throw bErr('called_directly');
-          // 20261129100200_us_forwarding_self_confirmed.sql: recorded as UNVERIFIED, an admin-only event + one admin e-mail
-          it.status = 'done'; it.done_at = now(); it.data = Object.assign({}, it.data, { test_call_at: it.data.test_unverified_at, verified: 'self_confirmed',
-            unverified: true, self_confirmed_at: now(), self_confirmed_by: 'client' });
-          db.events.push({ id: uuid(), actor: 'client', entity: 'client', entity_id: it.client_id, user_id: u.id, type: 'forwarding_self_confirmed',
-            payload: { item: it.id, test_call_id: it.data.test_call_id || null, test_call_at: it.data.test_unverified_at, by: 'client' }, client_visible: false, created_at: now() });
-          if (!db.outbox.some(m => m.template === 'admin_provisioning_alert' && m.idem_key === 'admin_provisioning_alert:forwarding_self_confirmed:' + it.id)) {
-            db.outbox.push({ id: uuid(), idem_key: 'admin_provisioning_alert:forwarding_self_confirmed:' + it.id, to: 'owner', template: 'admin_provisioning_alert',
-              subject: 'Call forwarding unverified', payload: { step: 'forwarding_self_confirmed' }, created_at: now() });
-          }
+          // recorded as UNVERIFIED ("Not confirmed yet" for the owner), an admin-only event + one admin e-mail
+          if (fwdState(it) === 'connected') return it;
+          fwdWrite(db, it, 'done', { test_call_at: it.data.test_unverified_at, verified: 'self_confirmed', unverified: true, self_confirmed_at: now(), self_confirmed_by: 'client' }, ['skipped_at']);
+          fwdUnverifiedAlert(db, it, u.id, 'self_confirmed');
           autoGoLive(db, it.client_id);
           return it;
         });
@@ -2017,9 +2141,11 @@
             return { client_id: c.id, release: r ? Object.assign({}, r, { result: undefined, would_release: (r.result || {}).would_release || null }) : null,
               golive: j ? { status: j.status, updated_at: j.updated_at, passed: (j.result || {}).passed, ai_check: (j.result || {}).ai_check || null } : null,
               // 20261129100200_us_forwarding_self_confirmed.sql: unverified = done without carrier forwarding data
-              forwarding: fw ? { status: fw.status, verified: (fw.data || {}).verified || null, unverified: fw.status === 'done' && (fw.data || {}).verified !== 'forwarded_from',
+              forwarding: fw ? { status: fw.status, verified: (fw.data || {}).verified || null, state: fwdState(fw), unverified: fwdState(fw) === 'unconfirmed',
                 self_confirmed_at: (fw.data || {}).self_confirmed_at || null, self_confirmed_by: (fw.data || {}).self_confirmed_by || null,
-                test_call_at: (fw.data || {}).test_call_at || null } : null };
+                test_call_at: (fw.data || {}).test_call_at || null, mode: (fw.data || {}).mode || null, carrier: (fw.data || {}).carrier || null,
+                lost_at: (fw.data || {}).lost_at || null, skipped_at: (fw.data || {}).skipped_at || null, probe_outcome: ((fw.data || {}).probe || {}).outcome || null,
+                probe_at: ((fw.data || {}).probe || {}).finished_at || ((fw.data || {}).probe || {}).started_at || null } : null };
           });
         });
       },
@@ -2074,6 +2200,10 @@
         db.questionnaires.push(q); store(db); return q.id; },
       seedTenant: opts => seedTenant(opts),    // B7: tenant + receptionist demo data for the signed-in client ({niche:'real_estate'} = real-estate tenant)
       seedResults: () => seedResults(),        // appointment manager: Results panel / no-show demo data
+      // call forwarding: what the next check call finds in this tab (outcome, delay in ms, gap in seconds between checks) and what
+      // detection finds for the business number ({line_type, carrier_name}; null = nothing, as with the lookup flag off)
+      probe: (outcome, ms, gap) => { ss.set('start_mock_probe', outcome || ''); ss.set('start_mock_probe_delay', ms == null ? '' : String(ms)); ss.set('start_mock_probe_gap', gap == null ? '' : String(gap)); },
+      lookup: found => ss.set('start_mock_lookup', found ? JSON.stringify(found) : ''),
       simulateCall: (tid, opts) => simulateCall(tid, opts),  // B7: a call reaches the tenant number ({forwardedFrom, from}; default = forwarded by the business line)
       seedDispatch: opts => seedDispatch(opts), // ADD-DISPATCH demo data (tools/e2e_dispatch.mjs)
       runtimeTick: opts => runtimeTick(opts),   // FirstRing: what /jobs/tick does (dry-run number, go-live check {golive: 'pass'|'fail'})

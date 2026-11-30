@@ -12,8 +12,18 @@ export type EmailBrand = Brand & {
 
 export const esc = (s: unknown) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
-const inline = (s: string) => esc(s).replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
-const plain = (s: string) => s.replace(/\*\*([^*]+)\*\*/g, "$1");
+/** **bold**, and `code` (a dial code: it may hold * itself, so it is set aside before the bold pass) */
+const inline = (s: string) => {
+  const codes: string[] = [];
+  const held = esc(s).replace(/`([^`]+)`/g, (_m, c) => `\u0000${codes.push(c) - 1}\u0000`);
+  return held.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/\u0000(\d+)\u0000/g, (_m, i) => `<strong style="font-family:Menlo,Consolas,monospace;white-space:nowrap">${codes[Number(i)]}</strong>`);
+};
+const plain = (s: string) => {
+  const codes: string[] = [];
+  return s.replace(/`([^`]+)`/g, (_m, c) => `\u0000${codes.push(c) - 1}\u0000`).replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/\u0000(\d+)\u0000/g, (_m, i) => codes[Number(i)]);
+};
 
 export type Block =
   | { p: string }
@@ -21,6 +31,8 @@ export type Block =
   | { facts: Array<[string, string]> }
   | { list: string[]; title?: string }
   | { quote: string; title?: string }
+  /** numbered steps, one action each (the call-forwarding mails) */
+  | { steps: string[]; title?: string }
   | { button: { label: string; url: string } };
 
 export interface EmailSpec {
@@ -64,6 +76,13 @@ function blockHtml(b: Block, he: boolean): string {
     return (b.title ? `<p style="margin:6px 0 4px;font:bold 15px/1.4 ${SANS};color:${C.ink};text-align:${align}">${esc(b.title)}</p>` : "") +
       `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px">${items}</table>`;
   }
+  if ("steps" in b) {
+    const items = b.steps.map((x, i) =>
+      `<tr><td bgcolor="${C.card}" width="30" style="padding:7px 0;font:bold 16px/1.5 ${SANS};color:${C.amber};vertical-align:top;text-align:${align}">${i + 1}.</td>` +
+      `<td bgcolor="${C.card}" style="padding:7px 0;font:16px/1.5 ${SANS};color:${C.ink};text-align:${align};word-break:break-word"${he ? ' dir="auto"' : ""}>${inline(x)}</td></tr>`).join("");
+    return (b.title ? `<p style="margin:6px 0 4px;font:bold 15px/1.4 ${SANS};color:${C.ink};text-align:${align}">${esc(b.title)}</p>` : "") +
+      `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px">${items}</table>`;
+  }
   if ("quote" in b) {
     return (b.title ? `<p style="margin:6px 0 4px;font:bold 15px/1.4 ${SANS};color:${C.ink};text-align:${align}">${esc(b.title)}</p>` : "") +
       `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px"><tr>` +
@@ -85,6 +104,7 @@ function blockText(b: Block): string {
   if ("small" in b) return plain(b.small);
   if ("facts" in b) return b.facts.filter(([, v]) => v !== "").map(([k, v]) => `${k}: ${v}`).join("\n");
   if ("list" in b) return (b.title ? b.title + "\n" : "") + b.list.map((x) => `- ${plain(x)}`).join("\n");
+  if ("steps" in b) return (b.title ? b.title + "\n" : "") + b.steps.map((x, i) => `${i + 1}. ${plain(x)}`).join("\n");
   if ("quote" in b) return (b.title ? b.title + "\n" : "") + b.quote.split("\n").map((l) => `> ${l}`).join("\n");
   return `${b.button.label}: ${b.button.url}`;
 }

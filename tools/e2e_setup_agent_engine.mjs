@@ -341,35 +341,36 @@ async function journey() {
     await press(page, '#saLog .sa-chips.sa-live .chip:nth-child(1)');   // tools: skip
     ok((await item(page, 'tools')).status === 'done', 'tools skipped');
 
-    // forwarding: "yes" (no model), carrier, then no number yet
+    // call forwarding: "yes" (no model), then ONE card (the checklist's forwarding step) and no phone-company question; no number yet
     ok(/Is that the number your customers call\?/.test(await lastText(page)), 'business number question');
     const calls0 = await page.evaluate(() => window.__saH.model.requests.length);
     n = await count(page); await page.click('#saQuick .chip:nth-child(1)'); await idle(page, n);   // Yes
     ok((await page.evaluate(() => window.__saH.model.requests.length)) === calls0, '"yes" to the business number needs no model call');
-    ok((await page.$$eval('#saLog .sa-chips.sa-live .chip', c => c.map(x => x.textContent))).includes('Verizon'), 'carrier choices');
-    await press(page, '#saLog .sa-chips.sa-live .chip:nth-child(1)');   // Verizon
-    ok((await item(page, 'forward_calls')).data.carrier === 'verizon', 'carrier saved');
+    ok(await page.$('#saLog .sa-chips.sa-live') === null && !/provider/i.test(await lastText(page)), 'no phone-company question in the chat');
     ok(await page.$('#saLog .acard--test_call') !== null && /being set up/.test(await page.textContent('#saLog .acard--test_call')), 'no number yet: test card state no_number');
     ok((await recs(page)).slice(-1)[0].res.progress.go_live === 'waiting_number', 'go_live waiting_number');
-    // the number arrives; the customer comes back (the e-mail): resume tells them and shows the instructions
+    // the number arrives; the customer comes back (the e-mail): resume tells them and shows the card
     await page.evaluate(() => window.StartMock.admin.runtimeTick());
     t = await tenant(page);
     await portal(page, 'onboarding');
-    await page.waitForFunction(() => document.querySelector('#saLog .acard--forwarding_instructions'), null, { timeout: 8000 }).catch(() => {});
+    await page.waitForFunction(() => document.querySelector('#saLog #fw [data-fw-car]'), null, { timeout: 8000 }).catch(() => {});
     await sleep(200);
     ok(/your receptionist's number is ready/i.test(await logText(page)), 'resume after the number arrived: the assistant says so');
-    const fw = await page.$('#saLog .acard--forwarding_instructions') ? await page.textContent('#saLog .acard--forwarding_instructions') : '';
-    ok(/Forwarding for Verizon/.test(fw) && fw.includes('*71' + t.twilio_number.slice(2)), 'forwarding instructions with the Verizon dial code');
-    ok(await page.$('#saLog .acard--test_call [data-test="start"]') !== null, 'test call card: ready, with the button');
+    await page.click('#saLog #fw [data-fw-car="verizon"]'); await sleep(150);
+    n = await count(page); await page.click('#saLog #fw [data-fw-mode="missed"]'); await idle(page, n);
+    await page.waitForSelector('#saLog #fw_code', { timeout: 8000 });
+    ok((await item(page, 'forward_calls')).data.carrier === 'verizon' && (await page.textContent('#saLog #fw_code')) === '*71' + t.twilio_number.slice(2), 'the forwarding card: line saved, the Verizon code with the number inside');
+    ok(await page.$('#saLog #ob_test') !== null, 'the card has "Check it now"');
 
-    // test call -> forwarded by the business line -> passed -> testing -> live
-    await press(page, '#saLog .acard--test_call [data-test="start"]');
-    ok(!!(await item(page, 'forward_calls')).data.test_started_at && /Test started/.test(await lastText(page)), 'Test call: start_forwarding_test, then the engine says what to do');
+    // the check call comes back (the mock's check) -> connected -> testing -> live
+    await page.evaluate(() => window.StartMock.admin.probe('forwarded', 400, 0));
     n = await count(page);
-    await page.evaluate(tid => window.StartMock.admin.simulateCall(tid), t.id);
-    await idle(page, n);
-    await page.waitForFunction(() => /All required steps are done/.test(document.querySelector('#saLog') ? document.querySelector('#saLog').textContent : ''), null, { timeout: 10000 }).catch(() => {});
-    ok(/Your test call came through\. Forwarding works\./.test(await logText(page)), 'test_changed -> passed');
+    await page.click('#saLog #ob_test');
+    await page.waitForFunction(() => /All required steps are done/.test(document.querySelector('#saLog') ? document.querySelector('#saLog').textContent : ''), null, { timeout: 12000 }).catch(() => {});
+    await page.waitForSelector('#saDone', { timeout: 8000 }).catch(() => {});
+    const fwd = await item(page, 'forward_calls');
+    ok(fwd.status === 'done' && fwd.data.verified === 'probe', 'the check call proved it (verified: probe)');
+    ok(/Connected\. A call to your business number reached your receptionist\./.test(await logText(page)) && !/Forwarding works/.test(await logText(page)), 'test_changed -> said as it was proven');
     ok((await db(page)).clients[0].status === 'testing' && (await recs(page)).slice(-1)[0].res.progress.go_live === 'testing', 'client testing; go_live testing');
     ok(await page.$('#saDone') !== null && /You’re all set/.test(await page.textContent('#saDone')), 'status complete: the finished card');
     await page.evaluate(() => window.StartMock.admin.runtimeTick());

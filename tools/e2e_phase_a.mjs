@@ -237,6 +237,11 @@ async function run(browser, width) {
   await noOverflow('checklist');
   // calendar: done only with a connected calendar or the explicit "messages only" choice (2026-11-25)
   await page.evaluate(async () => { const ob = await window.Backend.listOnboarding(); for (const o of ob) if (o.key !== 'sms') await window.Backend.updateOnboarding(o.id, 'done', o.key === 'calendar' ? { booking_mode: 'messages_only' } : {}).catch(() => {}); });
+  // call forwarding cannot be marked done by the client (2026-11-29): only proof completes it. Here: what the server writes when a
+  // real call arrives through the business line (calls_forwarding_test)
+  ok((await page.evaluate(() => window.Backend.listOnboarding().then(ob => ob.find(o => o.key === 'forward_calls').status))) === 'todo', 'a hand-made "done" does not complete call forwarding');
+  await page.evaluate(() => { const k = 'aplp_mock_db_v1', d = JSON.parse(localStorage.getItem(k)); const it = d.onboarding_items.find(o => o.key === 'forward_calls');
+    it.status = 'done'; it.data = Object.assign({}, it.data, { verified: 'forwarded_from', connected_at: new Date().toISOString() }); localStorage.setItem(k, JSON.stringify(d)); });
   const early = await page.evaluate(() => window.Backend.listOnboarding().then(ob => window.Backend.updateOnboarding(ob.find(o => o.key === 'sms').id, 'done', { go_live_requested_at: new Date().toISOString() })).then(() => 'ok', e => e.message));
   ok(early === 'go_live_not_ready', 'early go-live request refused (' + early + ')');
   await signOut();
