@@ -1,7 +1,7 @@
 {
   "$comment": "Call-forwarding data per phone company: the ONE source for the portal's forwarding step, the setup chat and the forwarding e-mails. Copies are made by tools/sync_config.py (never edit a copy). Placeholders in codes and steps: {n} = the customer's FirstRing number as 10 digits, {fmt} = the same number formatted like (713) 555-0142. Grades (`verified`): official = read on the company's own support page on the `checked` date; third_party = seen in a search-engine snippet of the official page or in independent guides, not read on the page itself; unverified = neither. `certain: false` = customer copy must say 'try this' and rely on the automatic check. Customer copy never says 'conditional forwarding' or 'provider'. Tests: tools/carriers_test.py.",
   "version": 1,
-  "checked": "2026-11-29",
+  "checked": "2026-11-30",
   "main_carriers": [
     "verizon",
     "att",
@@ -79,6 +79,16 @@
           "checked": "2026-11-29",
           "how": "official_page_read",
           "covers": [
+            "path: Settings, Apps, Phone, Live Voicemail"
+          ]
+        },
+        {
+          "url": "https://www.verizon.com/support/knowledge-base-305781/",
+          "checked": "2026-11-30",
+          "how": "official_page_read",
+          "covers": [
+            "on by default",
+            "blocks *71",
             "path: Settings, Apps, Phone, Live Voicemail"
           ]
         }
@@ -214,6 +224,17 @@
           "covers": [
             "live_voicemail"
           ]
+        },
+        {
+          "url": "https://www.verizon.com/support/knowledge-base-181139/",
+          "checked": "2026-11-30",
+          "how": "official_page_read",
+          "covers": [
+            "missed.code",
+            "all.code",
+            "hears"
+          ],
+          "note": "Re-read: *71 and *72 followed by the 10-digit number; a series of beeps, then the call ends."
         }
       ]
     },
@@ -383,6 +404,16 @@
             "missed.off"
           ],
           "note": "Setup guides from three independent third parties agree on this code (names are kept in the internal research report of 2026-11-29)."
+        },
+        {
+          "url": "https://www.att.com/support/article/wireless/KM1011513/",
+          "checked": "2026-11-30",
+          "how": "official_page_read",
+          "covers": [
+            "no codes published",
+            "portal"
+          ],
+          "note": "Re-read: settings can only be changed from the wireless phone; no dial codes on the page (last updated April 2, 2025)."
         }
       ]
     },
@@ -506,6 +537,16 @@
             "live_voicemail"
           ],
           "note": "The page refuses automated reading (HTTP 403). The text was seen only in search-engine snippets of this official page, so it is graded third_party."
+        },
+        {
+          "url": "https://www.t-mobile.com/support/plans-features/self-service-short-codes",
+          "checked": "2026-11-30",
+          "how": "official_page_via_search_snippet",
+          "covers": [
+            "all",
+            "off"
+          ],
+          "note": "Re-check: the page still refuses automated reading (HTTP 403). Search snippets of it show **21*1 (all calls), ##21#, ##61# (off for no reply) and ##004# (reset)."
         }
       ]
     },
@@ -587,6 +628,18 @@
             "notes"
           ],
           "note": "Page metadata: modified 2026-08-31"
+        },
+        {
+          "url": "https://www.xfinity.com/support/articles/how-to-use-call-forwarding",
+          "checked": "2026-11-30",
+          "how": "official_page_read",
+          "covers": [
+            "missed",
+            "all",
+            "off",
+            "hears"
+          ],
+          "note": "Re-read: *71 unanswered calls, *72 all calls, *73 off, from the Xfinity Mobile device."
         }
       ]
     },
@@ -609,7 +662,8 @@
         "code": {
           "dial": "*71{n}",
           "verified": "third_party",
-          "certain": true
+          "certain": false,
+          "note": "Re-checked 2026-11-30: the official page needs a signed-in browser and no snippet of it showing the codes could be found again; only independent guides list *71 / *72 / *73. Worded as something to try; the automatic check decides."
         },
         "retry": null,
         "more": [],
@@ -617,7 +671,7 @@
           {
             "dial": "*73",
             "verified": "third_party",
-            "certain": true
+            "certain": false
           }
         ],
         "hears": {
@@ -630,13 +684,13 @@
         "code": {
           "dial": "*72{n}",
           "verified": "third_party",
-          "certain": true
+          "certain": false
         },
         "off": [
           {
             "dial": "*73",
             "verified": "third_party",
-            "certain": true
+            "certain": false
           }
         ],
         "hears": {
@@ -682,6 +736,17 @@
             "portal.path"
           ],
           "note": "The page shows its steps only to signed-in customers. The codes and the menu path were seen only in search-engine snippets of this official page, so they are graded third_party."
+        },
+        {
+          "url": "https://www.spectrum.net/support/mobile/spectrum-mobile-call-forwarding",
+          "checked": "2026-11-30",
+          "how": "third_party",
+          "covers": [
+            "missed",
+            "all",
+            "off"
+          ],
+          "note": "Re-check: the page renders only with JavaScript and cookies; a search limited to spectrum.net returned no snippet with the codes. Independent guides agree on *71 / *72 / *73 (Spectrum Mobile runs on the Verizon network)."
         }
       ]
     },
@@ -893,6 +958,17 @@
             "off"
           ],
           "note": "The page refuses automated reading (HTTP 403). The text was seen only in search-engine snippets of this official page, so it is graded third_party."
+        },
+        {
+          "url": "https://www.mintmobile.com/faqs/how-do-i-turn-on-off-call-forwarding/",
+          "checked": "2026-11-30",
+          "how": "official_page_via_search_snippet",
+          "covers": [
+            "missed",
+            "all",
+            "off"
+          ],
+          "note": "Re-check: the page still refuses automated reading (HTTP 403). Search snippets of it show **61*1 and **21*1 followed by the number and #, ##21# and ##61#."
         }
       ]
     },

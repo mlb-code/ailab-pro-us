@@ -14,7 +14,7 @@
    Customer words: never "conditional forwarding", never "provider". A code that is not certain says "Try this code". */
 (function () {
   // content-hash versions, filled in by tools/asset_version.py
-  const AV = /*asset-v*/{"/assets/carriers.json":"eebee1d463","/assets/forwarding.json":"fb0355d035","/assets/forwarding_steps.mjs":"8a26062901"}/*/asset-v*/;
+  const AV = /*asset-v*/{"/assets/carriers.json":"5823191731","/assets/forwarding.json":"fb0355d035","/assets/forwarding_steps.mjs":"8a26062901"}/*/asset-v*/;
   const S = window.Start, B = window.Backend;
   const esc = s => S.esc(s);
   const v = u => u + (AV[u] ? '?v=' + AV[u] : '');

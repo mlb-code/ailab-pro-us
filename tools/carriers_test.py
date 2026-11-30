@@ -1,7 +1,7 @@
 """Checks config/carriers.json (the call-forwarding data per phone company) and config/forwarding.json. Stdlib only.
 
   - carriers.json validates against config/carriers.schema.json;
-  - the main companies are all there, each with sources checked on the file's date;
+  - the main companies are all there, each with sources checked within the 30 days up to the file's date (its last check);
   - grades and wording agree: a code may be worded as certain only when it was read on the company's own page, or seen in a
     search snippet of that page; where the company publishes nothing (official_silent) or the grade is unverified, the code
     is "try this" (certain false) and the flow relies on the automatic check;
@@ -12,6 +12,7 @@
 usage: python3 tools/carriers_test.py      exit 0 = all checks pass
 """
 import json
+from datetime import date
 import os
 import re
 import sys
@@ -87,8 +88,10 @@ def check(doc, schema, fwd):
             continue
         if not c['sources']:
             errs.append(f'{k}: no sources')
-        if any(s['checked'] != doc['checked'] for s in c['sources']):
-            errs.append(f"{k}: every source of a main company must be checked on {doc['checked']}")
+        # the file's date is the last check; every source of a main company is from that check or one up to 30 days before it
+        last = date.fromisoformat(doc['checked'])
+        if any(not (0 <= (last - date.fromisoformat(s['checked'])).days <= 30) for s in c['sources']):
+            errs.append(f"{k}: every source of a main company must be checked within the 30 days up to {doc['checked']}")
         if c['group'] != 'mobile' or c['dial_from'] != 'this_phone':
             errs.append(f'{k}: a main company is a mobile line dialled from the phone itself')
     for name, keys in doc['short_lists'].items():
