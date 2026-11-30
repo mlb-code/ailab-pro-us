@@ -5,6 +5,7 @@
 import { isDegenerateTurn, isPlaceholderReply, runTurn, type Input } from "./setup_engine.ts";
 import { costUsd, scriptedSetupModel as baseScripted, SETUP_MODEL, type SetupModel } from "./setup_model.ts";
 import { pathValues } from "./setup_rules.ts";
+import { playbookById } from "./setup_playbooks.ts";
 import { systemFor } from "./setup_prompt.ts";
 import { assert, eq } from "./test_util.ts";
 import {
@@ -34,6 +35,10 @@ async function send(t: { store: any; db: any; uid: string }, model: SetupModel |
 }
 const msg = (text: string): Input => ({ type: "message", text });
 const card = (r: any) => cards(r.body).pop();
+/** Open one topic directly, the way "Add prices" in the closing message or "change my prices" does (state.revisit). */
+const openTopic = (t: T, r: any, topic: string) => { t.store.convs.get(r.body.conversation_id).state.revisit = topic; };
+/** A conversation whose starter card is out of the way (declined item by item): every topic is asked on its own. */
+const noStarter = (t: T, r: any) => { t.store.convs.get(r.body.conversation_id).state.starter = "done"; };
 const statusOf = (t: T, k: string) => t.item(k).status;
 
 // Every test below runs twice: the scripted model writes its turns in the "compact" and in the "json" wire format
@@ -41,86 +46,63 @@ const statusOf = (t: T, k: string) => t.item(k).status;
 for (const WIRE of ["compact", "json"] as const) {
 const scriptedSetupModel = (steps: any[], usage?: any) => baseScripted(steps, usage, WIRE);
 
-// ------------------------------------------------------------------ the home-services journey of design section 1.1
-Deno.test(`[${WIRE}] journey (home services): chat to testing, settings equal the forms', one model call per typed turn`, async () => {
+// ------------------------------------------------------------------ the short home-services journey (2026-12-04)
+Deno.test(`[${WIRE}] journey (home services): starter card, hours, calendar, forwarding; extras added later; settings equal the forms'`, async () => {
   const t = world();
+  const PB = playbookById("plumbing");
   const model = scriptedSetupModel([
-    turn("Here's what I understood.", [propose("services", { items: ["Drain cleaning", "Water heater repair", "Leak repair", "Toilet repair", "Remodel estimate"] })]),
-    confirmLatest(),
-    turn("Here's your area.", [propose("area", { text: "Houston, Bellaire, West University, 77005, 77401" })]),
-    turn("Your hours.", [propose("hours", { days: days({ mon: ["07:00", "18:00"], tue: ["07:00", "18:00"], wed: ["07:00", "18:00"], thu: ["07:00", "18:00"], fri: ["07:00", "18:00"], sat: ["08:00", "12:00"] }) })]),
     turn("Updated.", [propose("hours", { days: days({ mon: ["07:00", "18:00"], tue: ["07:00", "18:00"], wed: ["07:00", "18:00"], thu: ["07:00", "18:00"], fri: ["07:00", "16:00"], sat: ["08:00", "12:00"] }) })]),
     turn("Prices it may say.", [propose("prices", { mention: true, items: [{ name: "Service call", price_usd: 89, note: "" }, { name: "Drain cleaning", price_usd: 150, note: "" }] })]),
     confirmLatest(),
-    turn("Your questions.", [propose("faq", { items: [{ q: "Do you work weekends?", a: "Yes, Saturday mornings." }, { q: "Are you licensed?", a: "Yes, Texas license M-12345." },
-      { q: "Do you charge for estimates?", a: "Remodel estimates are free." }] })]),
-    confirmLatest(),
-    turn("Alerts.", [propose("alerts", { emails: ["maria@lopezplumbing.com"], mobiles: [], daily_summary: "19:00" }), propose("on_call", { number: "713 555 0177" })]),
-    confirmLatest(),
-    turn("Emergency words.", [propose("emergency", { keywords: ["flooding", "burst pipe", "sewage backup", "no hot water"] })]),
-    confirmLatest(),
+    turn("Your on-call number.", [propose("on_call", { number: "713 555 0177" })]),
   ]);
   let r = await send(t, model, { type: "resume" });
-  eq(r.body.messages.map((m: any) => m.role), ["assistant", "note", "assistant"], "greeting, AI disclosure note, first question");
+  eq(r.body.messages.map((m: any) => m.role), ["assistant", "note", "assistant"], "greeting, AI disclosure note, the starter card");
   assert(/^Hi Maria, I'm the FirstRing setup assistant, an AI\./.test(r.body.messages[0].text), "says it is an AI");
-  assert(/what jobs should the receptionist book/i.test(lastText(r)));
-  // 2026-11-28 playbooks: "Lopez Plumbing" selects the plumbing playbook from the business name, said once, correctable
-  assert(/^From your business name I'm guessing plumbing\. .* First: what jobs should the receptionist book for you\? Plumbers usually list/.test(lastText(r)), lastText(r));
-  eq(r.body.composer.quick_replies.map((q: any) => q.label), ["Use these", "Not my kind of business"]);
+  assert(/About 3 minutes, then call forwarding\./.test(r.body.messages[0].text), r.body.messages[0].text);
+  // "Lopez Plumbing" selects the plumbing playbook from the business name, said once, correctable; its usual choices are the card
+  eq(lastText(r), "From your business name I'm guessing plumbing. I'll set this up that way; tell me if that's off. Here's a starter setup with the usual choices for plumbing. Use it as it is, or change something.");
+  const starter = card(r);
+  eq([starter.topic, starter.title, starter.status], ["starter", "Starter setup", "pending"]);
+  eq(starter.actions, [{ id: "confirm", label: "Use this" }, { id: "change", label: "Change something" }]);
+  eq(starter.fields.map((f: any) => f.label), ["Services", "After hours", "Lead alerts by email", "Daily summary", "Emergency words"]);
+  eq(starter.fields[0].value, PB.topics.services.suggest.items, "the playbook's usual services");
+  eq(starter.fields[1].text, "Take a message", "'call my on-call number' needs a number: without one the card says what really happens");
+  eq(starter.fields[2].text, "maria@lopezplumbing.com", "lead alerts go to the sign-up e-mail");
+  assert(starter.note.startsWith("After hours the receptionist takes a message and alerts you right away. Add an on-call number later"), starter.note);
+  eq(r.body.composer.quick_replies.map((q: any) => q.label), ["Not my kind of business"]);
   eq(t.store.convs.get(r.body.conversation_id).playbook, "plumbing");
-  eq(model.requests.length, 0, "the greeting costs no model call");
+  eq(model.requests.length, 0, "the greeting and the starter card cost no model call");
+  assert(!settingWrites(t).length, "nothing saved before 'Use this'");
 
-  r = await send(t, model, msg("drains, water heaters, leaks, toilet repair. also remodels but those need an estimate"));
-  eq(card(r).topic, "services"); eq(card(r).fields[0].text, "Drain cleaning · Water heater repair · Leak repair · Toilet repair · Remodel estimate");
-  assert(!settingWrites(t).length, "nothing saved before the confirm");
-  r = await send(t, model, msg("yes"));
-  assert(/^Saved\. Where do you work\?/.test(lastText(r)), lastText(r));
-  eq(t.item("faq").data.services.length, 5); eq(statusOf(t, "faq"), "todo", "answers saved as you go, the step stays open");
-  eq(t.cfg().booking.job_types[0], "Drain cleaning", "the live config follows at once (onboarding_apply)");
+  r = await send(t, model, { type: "confirm", proposal_id: starter.proposal_id });
+  eq(r.body.messages[0].text, "Use this", "the owner's bubble shows the button's own words");
+  eq([statusOf(t, "faq"), statusOf(t, "alerts"), statusOf(t, "hours")], ["done", "done", "todo"], "one tap: services and alerts are done; the hours step waits for the hours");
+  eq(t.cfg().booking.job_types, PB.topics.services.suggest.items, "the live config follows at once (onboarding_apply)");
+  eq([t.cfg().after_hours.mode, t.cfg().emergency.keywords, t.cfg().notify.email], ["message_only", PB.topics.emergency.suggest.keywords, ["maria@lopezplumbing.com"]]);
+  eq(Object.keys(t.item("faq").data.setup_confirmed), ["services"]); eq(Object.keys(t.item("alerts").data.setup_confirmed).sort(), ["alerts", "emergency"]);
+  eq(lastText(r), "Saved. When is someone usually there to answer?");
+  eq(r.body.composer.quick_replies.map((q: any) => q.label), ["Mon–Fri 9 to 5", "Mon–Fri 8 to 5", "Mon–Sat 9 to 6"]);
 
-  r = await send(t, model, msg("houston, bellaire, west u, 77005 77401"));
-  eq(card(r).note, "Callers outside these get a polite “we don’t cover that area”.");
-  r = await send(t, model, { type: "confirm", proposal_id: card(r).proposal_id });
-  assert(/When is someone usually there to answer/.test(lastText(r)));
-
+  // opening hours the server reads with certainty: saved at once, shown as a saved card with "Change"
   r = await send(t, model, msg("mon-fri 7 to 6, saturday 8-12"));
   const first = card(r);
-  eq(first.title, "Business hours, Central time"); eq(first.fields[0].text, "Mon–Fri 7:00 AM–6:00 PM · Sat 8:00 AM–12:00 PM · Sun closed");
+  eq([first.title, first.status, first.actions], ["Business hours, Central time", "confirmed", [{ id: "change", label: "Change" }]]);
+  eq(first.fields[0].text, "Mon–Fri 7:00 AM–6:00 PM · Sat 8:00 AM–12:00 PM · Sun closed");
+  eq(statusOf(t, "hours"), "done", "hours + after hours = the step is done"); eq(t.cfg().hours.fri, ["07:00", "18:00"]);
+  eq(blocks(r, "choices")[0].options.map((o: any) => o.id), ["calendar:google", "calendar:apple", "calendar:messages_only"]);
+  eq(model.requests.length, 0, "still no model call");
+
+  // "Change" on the saved card opens the topic again; a correction in words is read by the model and confirmed
+  r = await send(t, model, { type: "change", proposal_id: first.proposal_id });
+  eq(lastText(r), "Sure. When is someone usually there to answer?");
   r = await send(t, model, msg("actually friday we close at 4"));
   const second = card(r);
-  eq(second.fields[0].text, "Mon–Thu 7:00 AM–6:00 PM · Fri 7:00 AM–4:00 PM · Sat 8:00 AM–12:00 PM · Sun closed", "the correction");
-  const stale = await send(t, model, { type: "confirm", proposal_id: first.proposal_id });
-  assert(!settingWrites(t).some((w) => w.data.hours?.fri?.[1] === "18:00"), "the superseded card is never saved");
-  assert(/already saved or replaced/.test(lastText(stale)));
+  eq([second.status, second.fields[0].text], ["pending", "Mon–Thu 7:00 AM–6:00 PM · Fri 7:00 AM–4:00 PM · Sat 8:00 AM–12:00 PM · Sun closed"], "the correction");
+  eq(t.cfg().hours.fri, ["07:00", "18:00"], "what the model read is not saved before the confirm");
   r = await send(t, model, { type: "confirm", proposal_id: second.proposal_id });
-  eq(blocks(r, "choices")[0].id, "after_hours");
-  r = await send(t, model, { type: "choose", choice_id: "after_hours:emergency_dial" });
-  eq(statusOf(t, "hours"), "done", "hours + after hours confirmed = the step is done");
-  // 2026-11-28 playbooks: the plumbing playbook words this question (was: today's "mention any prices"); the journey is unchanged
-  assert(/^Saved\. .*Should the receptionist say any prices\? Plumbers often share only one or two/.test(lastText(r)), lastText(r));
-  eq(r.body.composer.quick_replies.map((q: any) => q.label), ["No prices on the phone"], "the playbook's quick reply");
-
-  r = await send(t, model, msg("service call is 89, drain cleaning 150. nothing else"));
-  eq(card(r).fields[0].text, "Service call: $89 · Drain cleaning: $150");
-  r = await send(t, model, msg("yes"));
-  r = await send(t, model, msg("do you do weekends - yes saturday mornings. are you licensed - yes, TX license M-12345. do you charge for estimates - remodel estimates are free"));
-  eq(card(r).fields[0].label, "Questions & answers (3)");
-  r = await send(t, model, msg("yes"));
-  eq(statusOf(t, "faq"), "done", "services + area + prices + faq = done");
-  assert(/I have maria@lopezplumbing\.com/.test(lastText(r)));
-
-  r = await send(t, model, msg("just email. and my on-call is 713 555 0177"));
-  eq(card(r).topic, "alerts");
-  r = await send(t, model, msg("yes"));
-  const oc = card(r);
-  eq([oc.topic, oc.fields[0].text], ["on_call", "(713) 555-0177"], "the on-call number given earlier comes back as a card, no new question");
-  assert(/From what you told me earlier/.test(lastText(r)));
-  r = await send(t, model, { type: "confirm", proposal_id: oc.proposal_id });
-  assert(/emergency/i.test(lastText(r)));
-  r = await send(t, model, msg("use those plus no hot water"));
-  r = await send(t, model, msg("👍"));
-  eq(statusOf(t, "alerts"), "done");
-  eq(blocks(r, "choices")[0].options.map((o: any) => o.id), ["calendar:google", "calendar:apple", "calendar:messages_only"]);
+  eq(t.cfg().hours.fri, ["07:00", "16:00"]);
+  assert(/^Saved\. Now your calendar/.test(lastText(r)), lastText(r));
 
   r = await send(t, model, { type: "choose", choice_id: "calendar:google" });
   eq(blocks(r, "action")[0], { type: "action", action: "connect_calendar", provider: "google", tenant_id: t.tenantId });
@@ -129,13 +111,40 @@ Deno.test(`[${WIRE}] journey (home services): chat to testing, settings equal th
   t.w.credentials.add(`${t.tenantId}:google`);
   await t.db.update(t.items.calendar, "done", { provider: "google", connected_at: new Date().toISOString(), booking_mode: null });
   r = await send(t, model, { type: "event", event: "calendar_returned" });
-  assert(/^Google Calendar connected\./.test(lastText(r)), lastText(r));
-  r = await send(t, model, { type: "choose", choice_id: "tools:skip" });
-  eq(statusOf(t, "tools"), "done");
+  // the one closing message: the optional extras, then call forwarding
+  eq(lastText(r), "Google Calendar connected. That's everything your receptionist needs. Optional extras are below: add one now, or any time later here or in the checklist. " +
+    "Last step: call forwarding. Your business number is (713) 555-0100. Is that the number your customers call?");
+  eq(blocks(r, "choices")[0].options, [{ id: "later:area", label: "Add your service area" }, { id: "later:prices", label: "Add prices" },
+    { id: "later:faq", label: "Add questions & answers" }, { id: "later:on_call", label: "Add an on-call number" }, { id: "later:tools", label: "Connect other tools" }]);
+  eq([r.body.progress.done, r.body.progress.total, r.body.progress.topic], [4, 5, "business_phone"], "every required step but call forwarding is done");
+
+  // an extra the owner picks: asked, read by the model, confirmed; then the remaining extras once more
+  r = await send(t, model, { type: "choose", choice_id: "later:prices" });
+  assert(/^Should the receptionist say any prices\? Plumbers often share only one or two/.test(lastText(r)), lastText(r));
+  eq(r.body.composer.quick_replies.map((q: any) => q.label), ["No prices on the phone"], "the playbook's quick reply");
+  r = await send(t, model, msg("service call is 89, drain cleaning 150. nothing else"));
+  eq(card(r).fields[0].text, "Service call: $89 · Drain cleaning: $150");
+  r = await send(t, model, msg("yes"));
+  assert(/^Saved\. Want to add anything else\? Last step: call forwarding\./.test(lastText(r)), lastText(r));
+  eq(blocks(r, "choices")[0].options.map((o: any) => o.id), ["later:area", "later:faq", "later:on_call", "later:tools"]);
+  r = await send(t, model, { type: "choose", choice_id: "later:on_call" });
+  assert(/on-call number/.test(lastText(r)), lastText(r));
+  r = await send(t, model, msg("713 555 0177"));
+  eq([card(r).topic, card(r).fields[0].text], ["on_call", "(713) 555-0177"]);
+  r = await send(t, model, { type: "confirm", proposal_id: card(r).proposal_id });
+  // the starter chose "Take a message" only for want of a number: now the playbook's usual choice is offered, never switched on silently
+  eq([card(r).topic, card(r).fields[0].value, card(r).status], ["after_hours", "emergency_dial", "pending"]);
+  eq(lastText(r), "Saved. Now that there's an on-call number, the receptionist can also call it after hours for emergencies. Want that?");
+  eq(t.cfg().after_hours.mode, "message_only");
+  r = await send(t, model, { type: "confirm", proposal_id: card(r).proposal_id });
+  eq(t.cfg().after_hours.mode, "emergency_dial");
+  assert(/^Saved\. Want to add anything else\? Last step: call forwarding\./.test(lastText(r)), lastText(r));
+
   assert(/Your business number is \(713\) 555-0100/.test(lastText(r)));
   const before = model.requests.length;
   r = await send(t, model, msg("yes"));
   eq(model.requests.length, before, "'yes' to the business number needs no model");
+  eq(blocks(r, "choices").length, 1, "on to call forwarding: the extras are not offered again");
   r = await send(t, model, { type: "choose", choice_id: "carrier:verizon" });
   eq(t.item("forward_calls").data.carrier, "verizon");
   eq(blocks(r, "action").map((b: any) => b.action), ["forwarding_instructions", "test_call"]);
@@ -155,7 +164,9 @@ Deno.test(`[${WIRE}] journey (home services): chat to testing, settings equal th
   r = await send(t, model, { type: "event", event: "test_changed" });
   eq(r.body.status, "complete"); eq(r.body.progress.go_live, "testing"); eq([r.body.progress.done, r.body.progress.total], [5, 5]);
   assert(/All required steps are done/.test(lastText(r)));
+  eq(statusOf(t, "tools"), "todo", "other tools were never asked: optional, the step stays open in the checklist");
   eq(model.left(), 0, "every scripted model turn was used, no extra call");
+  eq(model.requests.length, 4, "the model read three typed answers and one typed yes; everything else was the server's");
   for (const req of model.requests) eq(req.messages[req.messages.length - 1].role, "system", "the state message is the last message");
 
   // what the forms would have saved for the same answers
@@ -163,57 +174,73 @@ Deno.test(`[${WIRE}] journey (home services): chat to testing, settings equal th
   let form: any = defaultConfig();
   form = OC.patch("hours", { hours: { mon: ["07:00", "18:00"], tue: ["07:00", "18:00"], wed: ["07:00", "18:00"], thu: ["07:00", "18:00"], fri: ["07:00", "16:00"], sat: ["08:00", "12:00"], sun: null },
     timezone: "America/Chicago", after_hours: { mode: "emergency_dial" } }, form);
-  form = OC.patch("faq", { services: ["Drain cleaning", "Water heater repair", "Leak repair", "Toilet repair", "Remodel estimate"], service_area: "Houston, Bellaire, West University, 77005, 77401",
-    price_on_phone: "fixed", fixed_prices: ["Service call: $89", "Drain cleaning: $150"],
-    faq: [{ q: "Do you work weekends?", a: "Yes, Saturday mornings." }, { q: "Are you licensed?", a: "Yes, Texas license M-12345." }, { q: "Do you charge for estimates?", a: "Remodel estimates are free." }] }, form);
+  form = OC.patch("faq", { services: PB.topics.services.suggest.items, price_on_phone: "fixed", fixed_prices: ["Service call: $89", "Drain cleaning: $150"] }, form);
   form = OC.patch("alerts", { notify: { sms: [], email: ["maria@lopezplumbing.com"], daily_summary: "19:00" }, on_call_number: "+17135550177",
-    emergency: { keywords: ["flooding", "burst pipe", "sewage backup", "no hot water"], dial: "+17135550177" } }, form);
-  // 2026-11-28 combined release: the chat also saves the profession when the playbook is chosen (setup_account.ts): the
-  // plumber's trade words and the 911 mode of a trade; the account stays home services, no location mode, no call rules
+    emergency: { keywords: PB.topics.emergency.suggest.keywords, dial: "+17135550177" } }, form);
+  // the chat also saves the profession when the playbook is chosen (setup_account.ts): the plumber's trade words and the 911
+  // mode of a trade; the account stays home services, no location mode, no call rules
   form = OC.patch("faq", { trade: "plumbing" }, form);
   form = OC.patch("alerts", { life_safety: "words" }, form);
   eq([t.cfg().business.niche, t.cfg().business.trade, t.cfg().emergency.life_safety, t.cfg().booking.location_mode, t.cfg().guard],
     ["home_services", "plumbing", "words", undefined, undefined], "a trade keeps its account type; only its words and 911 mode are written");
   for (const k of ["hours", "faq", "alerts"]) eq(pathValues(k, t.cfg()), pathValues(k, form), `${k}: the chat saved what the form would have`);
-  eq(t.item("hours").data.via, "setup_assistant"); assert(t.item("faq").data.setup_confirmed.faq, "confirmed keys recorded on the item");
+  eq(t.item("hours").data.via, "setup_assistant"); assert(t.item("faq").data.setup_confirmed.prices, "confirmed keys recorded on the item");
 
   // resume on another device: same thread, live card statuses
   r = await send(t, model, { type: "resume" });
   const st = Object.fromEntries(cards(r.body).map((c: any) => [c.proposal_id, c.status]));
-  eq([st[first.proposal_id], st[second.proposal_id]], ["superseded", "confirmed"]);
+  eq([st[starter.proposal_id], st[first.proposal_id], st[second.proposal_id]], ["confirmed", "confirmed", "confirmed"]);
 });
 
-Deno.test(`[${WIRE}] journey (real estate): default meeting types pre-filled, screening with the fair-housing line`, async () => {
+Deno.test(`[${WIRE}] journey (real estate): the starter card carries the sign-up meeting types, lead types and the screening with the fair-housing line`, async () => {
   const t = world({ niche: "real_estate" });
-  const model = scriptedSetupModel([
-    turn("Got it.", [propose("re_leads", { types: ["buyers", "sellers", "renters"] })]), confirmLatest(),
-    turn("Areas.", [propose("area", { text: "Austin, Round Rock, 78701" })]), confirmLatest(),
-    turn("Every caller.", [propose("re_screening", { ask: ["timeline", "preapproval", "budget"] })]), confirmLatest(),
-  ]);
+  const model = scriptedSetupModel([turn("Got it.", [propose("re_leads", { types: ["buyers", "sellers", "renters"] })])]);
   let r = await send(t, model, { type: "resume" });
-  const svc = card(r);
-  eq([svc.topic, svc.fields[0].text], ["services", "Buyer consultation · Listing consultation · Home showing"], "product defaults, shown, not invented");
-  r = await send(t, model, { type: "confirm", proposal_id: svc.proposal_id });
-  assert(/buyers, sellers, renters, investors/.test(lastText(r)));
+  const st = card(r);
+  eq([st.topic, st.fields[0].label, st.fields[0].text], ["starter", "Services", "Buyer consultation · Listing consultation · Home showing"], "product defaults, shown, not invented");
+  eq(st.fields.map((f: any) => f.key), ["services", "re_lead_types", "re_qualify", "after_hours", "email", "daily_summary", "keywords"]);
+  eq(st.fields[2].text, "When they plan to buy, sell or move · Mortgage pre-approval status · Neighborhoods they want · Address of the property to sell");
+  // "Change something": the items as choices; the one the owner names is asked on its own, the others are saved as shown
+  r = await send(t, model, { type: "change", proposal_id: st.proposal_id });
+  eq(lastText(r), "Which one should I change? I'll save the others as shown.");
+  eq(blocks(r, "choices")[0].options.map((o: any) => o.id), ["starter:services", "starter:re_leads", "starter:re_screening", "starter:after_hours", "starter:alerts", "starter:emergency"]);
+  eq(settingWrites(t).length, 0, "nothing saved yet");
+  r = await send(t, model, { type: "choose", choice_id: "starter:re_leads" });
+  assert(/^Saved the others\. Which leads call you/.test(lastText(r)), lastText(r));
+  const saved = card(r);
+  eq([saved.topic, saved.status, saved.actions], ["starter", "confirmed", [{ id: "change", label: "Change" }]]);
+  assert(!saved.fields.some((f: any) => f.key === "re_lead_types"), "the saved card shows what was saved");
+  eq(t.cfg().real_estate.screening, ["intent", "timeline", "pre_approval", "area", "property_address", "has_agent"]);
+  assert(t.item("faq").data.setup_confirmed.re_screening && !t.item("faq").data.setup_confirmed.re_leads, "the named item is not saved");
+  eq([statusOf(t, "faq"), statusOf(t, "alerts")], ["todo", "done"]);
+  eq(t.store.proposals.get(st.proposal_id).status, "superseded");
   r = await send(t, model, msg("buyers sellers and renters"));
-  r = await send(t, model, msg("yes"));
-  r = await send(t, model, msg("austin, round rock, 78701"));
-  r = await send(t, model, msg("ok"));
-  r = await send(t, model, msg("timeline, preapproval and budget"));
+  eq(card(r).topic, "re_leads");
+  r = await send(t, model, { type: "confirm", proposal_id: card(r).proposal_id });
+  eq(t.cfg().real_estate.renters, true); eq(statusOf(t, "faq"), "done");
+  assert(/^Saved\. When/.test(lastText(r)) && r.body.progress.topic === "hours", lastText(r));
+  // a quick reply's own words are read by the server: saved at once, no model
+  const t2 = world({ niche: "real_estate" });
+  const m2 = scriptedSetupModel([]);
+  r = await send(t2, m2, { type: "resume" });
+  r = await send(t2, m2, { type: "change", proposal_id: card(r).proposal_id });
+  r = await send(t2, m2, { type: "choose", choice_id: "starter:re_screening" });
+  eq(r.body.composer.quick_replies.map((q: any) => q.label), ["Timeline and pre-approval", "All of them"]);
+  r = await send(t2, m2, msg(r.body.composer.quick_replies[0].input.text));
+  eq([card(r).topic, card(r).status], ["re_screening", "confirmed"]);
   assert(card(r).note.includes("fair housing"), "the screening card carries the fair-housing sentence");
-  r = await send(t, model, msg("correct"));
-  eq(t.cfg().real_estate.renters, true);
-  eq(t.cfg().real_estate.screening, ["intent", "timeline", "price_range", "pre_approval", "has_agent"]);
-  assert(/When is someone usually there/.test(lastText(r)));
+  eq(t2.cfg().real_estate.screening, ["intent", "timeline", "pre_approval", "has_agent"]);
+  eq(m2.requests.length, 0);
 });
 
 // ------------------------------------------------------------------ confirmation is enforced on the server
 async function withCard(t: T, extraSteps: any[] = []) {
   const model = scriptedSetupModel([turn("Hours.", [propose("hours", { days: days({ mon: ["09:00", "17:00"] }) })]), ...extraSteps]);
   await send(t, model, { type: "resume" });
-  // jump straight to hours: services/area/... are not needed for these checks
+  // jump straight to hours: the services are not needed for these checks. "we do ..." is wording the server does not read
+  // itself (setup_rules.ts parseHoursText), so the model reads it and the owner confirms its card
   t.item("faq").status = "done";
-  const r = await send(t, model, msg("monday 9 to 5"));
+  const r = await send(t, model, msg("we do monday 9 to 5"));
   return { model, r, card: card(r) };
 }
 Deno.test(`[${WIRE}] attack: confirm with a forged id, another conversation's id, or before the card -> nothing is written`, async () => {
@@ -224,7 +251,7 @@ Deno.test(`[${WIRE}] attack: confirm with a forged id, another conversation's id
   const mb = scriptedSetupModel([turn("B hours.", [propose("hours", { days: days({ tue: ["10:00", "14:00"] }) })])]);
   await send(tb, mb, { type: "resume" });
   t.w.items.get(other.items.faq)!.status = "done";
-  const rb = await send(tb, mb, msg("tuesday 10 to 2"));
+  const rb = await send(tb, mb, msg("we do tuesday 10 to 2"));
   const foreign = card(rb).proposal_id;
   const writes = settingWrites(t).length;
   let r = await send(t, model, { type: "confirm", proposal_id: crypto.randomUUID() });
@@ -268,12 +295,12 @@ Deno.test(`[${WIRE}] attack: model output with foreign fields, ids or unknown op
     turn("ok", [{ op: "propose", topic: "billing", data: {} }])]);
   await send(t, model, { type: "resume" });
   t.item("faq").status = "done";
-  let r = await send(t, model, msg("monday 9 to 5"));
+  let r = await send(t, model, msg("we do monday 9 to 5"));
   eq(model.requests.length, 2, "one repair call, never more");
   assert(stateMsg(model.requests[1]).includes("REPAIR: Your output did not match the schema"), "the repair names the problem");
   eq(lastText(r), "I couldn't fit that into the settings. Could you say it more briefly?");
   eq(blocks(r, "open_form")[0].item_key, "hours");
-  r = await send(t, model, msg("monday 9 to 5"));
+  r = await send(t, model, msg("we do monday 9 to 5"));
   eq(settingWrites(t).length, 0); eq(cards(r.body).length, 0, "no card from an invalid output");
 });
 Deno.test(`[${WIRE}] attack: an invented price is rejected and repaired from the customer's words`, async () => {
@@ -282,9 +309,7 @@ Deno.test(`[${WIRE}] attack: an invented price is rejected and repaired from the
     turn("Prices.", [propose("prices", { mention: true, items: [{ name: "Service call", price_usd: 99, note: "" }] })]),
     turn("Prices.", [propose("prices", { mention: true, items: [{ name: "Service call", price_usd: 89, note: "" }] })]),
   ]);
-  await send(t, model, { type: "resume" });
-  for (const k of ["faq"]) t.item(k).data.setup_confirmed = { services: "x", area: "x" };
-  t.item("hours").status = "done";
+  openTopic(t, await send(t, model, { type: "resume" }), "prices");
   const r = await send(t, model, msg("service call is 89"));
   assert(stateMsg(model.requests[1]).includes('invented: price for "Service call" "99" was not said by the customer'), stateMsg(model.requests[1]));
   eq(card(r).fields[0].text, "Service call: $89");
@@ -308,10 +333,10 @@ Deno.test(`[${WIRE}] invalid_setting from the database preview -> one repair -> 
   await send(t, model, { type: "resume" });
   t.item("faq").status = "done";
   t.w.patch = () => { const e: any = new Error("invalid_setting:hours.mon"); e.code = e.message; throw e; };
-  let r = await send(t, model, msg("monday 9 to 5"));
+  let r = await send(t, model, msg("we do monday 9 to 5"));
   assert(stateMsg(model.requests[1]).includes("invalid_setting:hours.mon: Hours for mon (opening must be before closing, HH:MM)"));
   eq(blocks(r, "open_form").length, 0);
-  r = await send(t, model, msg("monday 9 to 5 please"));
+  r = await send(t, model, msg("we do monday 9 to 5 please"));
   eq(blocks(r, "open_form")[0], { type: "open_form", item_key: "hours", label: "Want to fill this one in the form instead?" });
   eq(model.requests.length, 4, "two calls per turn at most");
 });
@@ -328,7 +353,7 @@ Deno.test(`[${WIRE}] confirm after the form changed the step re-proposes from th
   r = await send(t, model, { type: "confirm", proposal_id: c2.proposal_id });
   eq([t.item("hours").data.hours.mon, t.cfg().after_hours.mode], [["09:00", "17:00"], "message_only"], "the form's change survives the chat's save");
   // a write the database refuses
-  r = await send(t, model, msg("monday 9 to 5"));
+  r = await send(t, model, msg("we do monday 9 to 5"));
   t.w.patch = (k: string, d: any, cfg: any) => { if (d.setup_confirmed?.hours && d.confirmed_at) { const e: any = new Error("invalid_setting:hours.mon"); e.code = e.message; throw e; } return onboardingConfig().patch(k, d, cfg); };
   r = await send(t, model, { type: "confirm", proposal_id: card(r).proposal_id });
   eq(blocks(r, "notice")[0].text, "Hours for mon (opening must be before closing, HH:MM) wasn’t accepted. Please check it and save again.");
@@ -520,7 +545,8 @@ Deno.test(`[${WIRE}] forms_saved: the chat sees a manual save and moves on`, asy
   t.item("faq").status = "done";
   const r = await send(t, model, { type: "event", event: "forms_saved" });
   assert(/I see you updated services & faq in the form/.test(lastText(r)), lastText(r));
-  assert(/When is someone usually there/.test(lastText(r)));
+  assert(/Here's the rest of the starter setup\./.test(lastText(r)), lastText(r));
+  eq(card(r).fields.map((f: any) => f.key), ["after_hours", "email", "daily_summary", "keywords"], "the starter card without what the form answered");
 });
 Deno.test(`[${WIRE}] no receptionist number yet: test_call state no_number, the conversation stays open`, async () => {
   const t = world({ twilio: null });
@@ -570,9 +596,7 @@ Deno.test(`[${WIRE}] size: a full FAQ (25 long pairs) still fits the message row
   const t = world();
   const pairs = Array.from({ length: 25 }, (_, i) => ({ q: `Question ${"q".repeat(140)} ${String.fromCharCode(65 + i)}?`, a: `Answer ${"a".repeat(430)}.` }));
   const model = scriptedSetupModel([turn("Your questions.", [propose("faq", { items: pairs })])]);
-  await send(t, model, { type: "resume" });
-  t.item("faq").data.setup_confirmed = { services: "x", area: "x", prices: "x" };
-  t.item("hours").status = "done";
+  openTopic(t, await send(t, model, { type: "resume" }), "faq");
   const r = await send(t, model, msg("here are my questions"));
   eq(cards(r)[0].fields[0].label, "Questions & answers (25)");
   assert(new TextEncoder().encode(JSON.stringify(r.body.messages.at(-1).blocks)).length < 16000);
@@ -647,7 +671,7 @@ Deno.test(`[${WIRE}] a placeholder reply next to a good card is dropped; short r
   eq([model.requests.length, card(r).topic, lastText(r)], [1, "hours", "Here's what I understood."]);
   const r2 = await send(t, model, msg("??"));   // no content from the customer: no retry; the "?" is not shown, the server asks
   eq([model.requests.length, r2.body.status], [2, "active"]);
-  assert(/When is someone usually there to answer/.test(lastText(r2)), lastText(r2));
+  assert(/Here's the rest of the starter setup\./.test(lastText(r2)), lastText(r2));
   for (const [reply, ops, bad] of [["x", [], true], ["", [], true], ["...", [], true], ["TODO", [], true], ["ok", [], true], ["x", [{ op: "skip" }], false],
     ["Got it.", [], false], ["What time do you close on Fridays?", [], false]] as const) {
     eq(isDegenerateTurn({ reply, ops: [...ops] }), bad, JSON.stringify(reply));
@@ -655,63 +679,55 @@ Deno.test(`[${WIRE}] a placeholder reply next to a good card is dropped; short r
   eq([isPlaceholderReply("x"), isPlaceholderReply(" \"x\". "), isPlaceholderReply("Xavier's hours?"), isPlaceholderReply("✓")], [true, true, false, true]);
 });
 // ------------------------------------------------------------------ after hours vs the on-call number (live test 2026-11-28)
-const alertsJustEmail = () => propose("alerts", { emails: ["maria@lopezplumbing.com"], mobiles: [], daily_summary: "19:00" });
 async function toOnCall(t: T, model: SetupModel, emergencyFromHours: boolean) {
-  await send(t, model, { type: "resume" });
-  t.item("faq").status = "done";
-  let r = await send(t, model, msg(LIVE_HOURS));
+  let r = await send(t, model, { type: "resume" });
+  noStarter(t, r); t.item("faq").status = "done";
+  r = await send(t, model, msg(LIVE_HOURS));
   r = await send(t, model, { type: "confirm", proposal_id: card(r).proposal_id });
   if (emergencyFromHours) {
     const ah = card(r);
     eq([ah.topic, ah.fields[0].value], ["after_hours", "emergency_dial"], "the after-hours answer from the hours message comes back as a card");
-    eq(ah.note, "I'll ask for the on-call number to call when we get to your alerts.", "the card says the number comes later");
+    eq(ah.note, "I'll ask for the on-call number next.", "the card says the number is the next question");
     r = await send(t, model, { type: "confirm", proposal_id: ah.proposal_id });
-  } else {
-    r = await send(t, model, { type: "choose", choice_id: "after_hours:emergency_dial" });
-    assert(/^Saved\. I'll ask for the on-call number to call when we get to your alerts\./.test(lastText(r)), lastText(r));
-  }
+  } else r = await send(t, model, { type: "choose", choice_id: "after_hours:emergency_dial" });
   eq([t.item("hours").status, t.item("hours").data.after_hours.mode], ["done", "emergency_dial"]);
-  r = await send(t, model, msg("just email"));
-  r = await send(t, model, { type: "confirm", proposal_id: card(r).proposal_id });
-  assert(/on-call number we should call for emergencies/.test(lastText(r)), lastText(r));
+  // "call my on-call number" needs a number: it is the next question (the number is otherwise an optional extra)
+  assert(/^Saved\. .*on-call number we should call for emergencies/.test(lastText(r)), lastText(r));
+  eq(r.body.progress.topic, "on_call");
   return r;
 }
 Deno.test(`[${WIRE}] after hours 'call my on-call number', then no on-call number: the chat proposes 'Take a message' and says why`, async () => {
   const t = world();
-  const model = scriptedSetupModel([
-    turn("Here are your hours.", [liveHours(), propose("after_hours", { mode: "emergency_dial" })]),
-    turn("Alerts.", [alertsJustEmail()]),
-    turn("No on-call number.", [propose("on_call", { number: null })]),
-  ]);
+  const model = scriptedSetupModel([turn("Here are your hours.", [liveHours(), propose("after_hours", { mode: "emergency_dial" })])]);
   await toOnCall(t, model, true);
   let r = await send(t, model, msg("no on-call number"));
-  eq([card(r).topic, card(r).fields[0].text], ["on_call", "None: urgent calls become messages"]);
-  r = await send(t, model, { type: "confirm", proposal_id: card(r).proposal_id });
-  eq(t.item("alerts").data.on_call_number, null, "the on-call answer is saved");
-  const fix = card(r);
-  eq([fix.topic, fix.fields[0].value, fix.fields[0].text], ["after_hours", "message_only", "Take a message"]);
+  eq(model.requests.length, 1, "the quick reply's words are read by the server");
+  const [oc, fix] = cards(r);
+  eq([oc.topic, oc.status, oc.fields[0].text], ["on_call", "confirmed", "None: urgent calls become messages"]);
+  eq(t.item("alerts").data.on_call_number, null, "the on-call answer is saved at once");
+  eq([fix.topic, fix.status, fix.fields[0].value, fix.fields[0].text], ["after_hours", "pending", "message_only", "Take a message"]);
   eq(fix.note, "No on-call number, so urgent calls become messages that alert you right away.");
-  eq((lastText(r).match(/[.!?](\s|$)/g) ?? []).length, 2, "'Saved.' plus one sentence");
-  assert(/^Saved\. Your after-hours setting says to call your on-call number, but there isn't one/.test(lastText(r)), lastText(r));
+  assert(/^OK, no on-call number\. Your after-hours setting says to call your on-call number, but there isn't one/.test(lastText(r)), lastText(r));
   eq([r.body.progress.topic, t.item("hours").data.after_hours.mode], ["after_hours", "emergency_dial"], "nothing changes before the confirm");
   r = await send(t, model, { type: "confirm", proposal_id: fix.proposal_id });
   eq([t.item("hours").data.after_hours.mode, t.cfg().after_hours.mode, t.item("hours").status], ["message_only", "message_only", "done"]);
-  assert(/emergency/i.test(lastText(r)) && r.body.progress.topic === "emergency", "then the flow goes on");
+  assert(/Who should hear about new leads/.test(lastText(r)) && r.body.progress.topic === "alerts", "then the flow goes on");
 });
 Deno.test(`[${WIRE}] on-call skipped under 'call my on-call number' -> the same re-proposal; an on-call number given -> nothing to fix`, async () => {
   const t = world();
-  const model = scriptedSetupModel([turn("Here are your hours.", [liveHours()]), turn("Alerts.", [alertsJustEmail()]), turn("Skipped.", [{ op: "skip", topic: "on_call" }])]);
+  const model = scriptedSetupModel([turn("Here are your hours.", [liveHours()])]);
   await toOnCall(t, model, false);
   let r = await send(t, model, msg("skip"));
   eq([card(r).topic, card(r).fields[0].value], ["after_hours", "message_only"]);
   assert(/^No problem, skipped\. Your after-hours setting says/.test(lastText(r)), lastText(r));
+  eq(model.requests.length, 1, "'skip' needs no model");
 
   const t2 = world();
-  const m2 = scriptedSetupModel([turn("Here are your hours.", [liveHours()]), turn("Alerts.", [alertsJustEmail()]), turn("On-call.", [propose("on_call", { number: "713 555 0177" })])]);
+  const m2 = scriptedSetupModel([turn("Here are your hours.", [liveHours()]), turn("On-call.", [propose("on_call", { number: "713 555 0177" })])]);
   await toOnCall(t2, m2, false);
   r = await send(t2, m2, msg("713 555 0177"));
   r = await send(t2, m2, { type: "confirm", proposal_id: card(r).proposal_id });
-  eq([t2.item("alerts").data.on_call_number, t2.item("hours").data.after_hours.mode, r.body.progress.topic], ["+17135550177", "emergency_dial", "emergency"]);
+  eq([t2.item("alerts").data.on_call_number, t2.item("hours").data.after_hours.mode, r.body.progress.topic], ["+17135550177", "emergency_dial", "alerts"]);
   eq(cards(r).length, 0, "no after-hours card");
 });
 Deno.test(`[${WIRE}] a normal question is not mistaken for a claimed save`, async () => {
@@ -729,7 +745,7 @@ Deno.test("[json] malformed data_json: one repair, then the fixed text and the f
   const model = baseScripted([broken, broken], undefined, "json");
   await send(t, model, { type: "resume" });
   t.item("faq").status = "done";
-  const r = await send(t, model, msg("monday 9 to 5"));
+  const r = await send(t, model, msg("we do monday 9 to 5"));
   eq(model.requests.length, 2, "exactly one repair");
   assert(stateMsg(model.requests[1]).includes("REPAIR: Your output did not match the schema ($.ops[0].data_json: not valid JSON)"), stateMsg(model.requests[1]));
   eq(lastText(r), "I couldn't fit that into the settings. Could you say it more briefly?");

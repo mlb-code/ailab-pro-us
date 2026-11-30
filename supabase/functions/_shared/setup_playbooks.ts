@@ -180,6 +180,8 @@ const nameOf = (p: any) => (p.trade_label ? String(p.trade_label) : lowerFirst(S
 export const OPENING = INDEX.detection.opening_question as { ask: string; hint: string; confirm: string; from_name: string };
 export const EXCLUDED_SAY: string = INDEX.detection.on_excluded.say;
 const GENERIC_CONFIRM = "Thanks. I don't have a ready-made setup for that kind of business, so I'll ask the general questions and follow your words.";
+/** The kind of business in a sentence ("plumbing", "hair and beauty"). */
+export const tradeName = (p: any): string => nameOf(p);
 /** After the opening answer (or a correction): what the assistant says before the first question. */
 export function confirmLine(p: any): string {
   if (p.id === INDEX.detection.fallback) return GENERIC_CONFIRM;

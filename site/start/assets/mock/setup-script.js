@@ -7,6 +7,11 @@
    (pending / confirmed / superseded / failed), choices, action (connect_calendar, forwarding_instructions, test_call), notice,
    open_form; corrections; the calendar OAuth return; the forwarding test with self-confirm; "I see you updated ... in the form";
    failures (env.fail, set by ?mock_setup_fail=); resume after a reload or on another "device" (the conversation is in the mock db).
+   The short setup (2026-12-04), like the real engine (supabase/functions/_shared/setup_engine.ts): one "Starter setup" card with
+   the usual choices ("Use this" saves it in one tap; "Change something" lists its items, saves the others and asks the one
+   named), then opening hours (hours written plainly are saved at once and shown as a saved card with "Change"), the calendar
+   and call forwarding. Service area, prices, questions and answers, the number to ring and other tools are optional extras,
+   offered once in one message before call forwarding and never required.
    Loaded after mock-backend.js; window.StartMockSetup.turn(env, request) -> response. */
 (function (root) {
   const HS_ORDER = ['services', 'area', 'hours', 'after_hours', 'prices', 'faq', 'alerts', 'on_call', 'emergency', 'calendar', 'tools', 'business_phone', 'carrier', 'test_call'];
@@ -14,6 +19,12 @@
   const ITEM = { services: 'faq', area: 'faq', prices: 'faq', re_leads: 'faq', re_screening: 'faq', faq: 'faq', hours: 'hours', after_hours: 'hours',
     alerts: 'alerts', on_call: 'alerts', emergency: 'alerts', calendar: 'calendar', tools: 'tools', business_phone: 'forward_calls', carrier: 'forward_calls', test_call: 'forward_calls' };
   const OPTIONAL = ['tools', 'sms'];
+  // "add later": never asked in the main flow, never required (setup_rules.ts LATER_TOPICS)
+  const LATER = ['area', 'prices', 'faq', 'on_call', 'tools'];
+  const FORWARDING = ['business_phone', 'carrier', 'test_call'];
+  const HOURS_CHIPS = ['Mon–Fri 9 to 5', 'Mon–Fri 8 to 5', 'Mon–Sat 9 to 6'];
+  const TITLE = { services: 'Services you book', re_leads: 'Leads that call you', re_screening: 'Questions for every caller', after_hours: 'After hours', alerts: 'Lead alerts', emergency: 'Emergency words',
+    hours: 'Business hours', area: 'Where you work', prices: 'Prices it may say', faq: 'Questions & answers', on_call: 'On-call number' };
   const CARRIERS = [['verizon', 'Verizon', /verizon/], ['att', 'AT&T', /\bat\s?&\s?t\b|\batt\b/], ['tmobile', 'T-Mobile', /t-?mobile/], ['comcast', 'Comcast Business', /comcast|xfinity/],
     ['ringcentral', 'RingCentral', /ring\s?central/], ['googlevoice', 'Google Voice', /google\s?voice/], ['nextiva', 'Nextiva', /nextiva/], ['grasshopper', 'Grasshopper', /grasshopper/],
     ['ooma', 'Ooma Office', /ooma/], ['dialpad', 'Dialpad', /dialpad/], ['zoom', 'Zoom Phone', /zoom/], ['vonage', 'Vonage Business', /vonage/], ['other', 'Other / not sure', /other|not sure|don.?t know|no idea/]];
@@ -126,8 +137,9 @@
       const r = redact(inp.text); if (r !== inp.text) c.state.nudge = true;
       return r;
     }
-    if (inp.type === 'confirm') return 'Looks right';
-    if (inp.type === 'change') return 'Change something';
+    const prop = env.db.setup_proposals.find(x => x.id === inp.proposal_id && x.conversation_id === c.id);
+    if (inp.type === 'confirm') return prop && prop.topic === 'starter' ? 'Use this' : 'Looks right';
+    if (inp.type === 'change') return prop && prop.status === 'pending' ? 'Change something' : 'Change';
     if (inp.type === 'choose') {
       for (const m of msgsOf(env, c).slice().reverse()) for (const b of m.blocks || []) if (b.type === 'choices') { const o = (b.options || []).find(x => x.id === inp.choice_id); if (o) return o.label; }
       return inp.choice_id;
@@ -184,35 +196,149 @@
     if (!it) return true;
     if (t === 'test_call') return it.status === 'done';
     if (S.revisit && S.revisit.indexOf(t) !== -1) return !!(S.confirmed[t] || S.skipped[t]);   // "change my hours": asked again
+    if (LATER.indexOf(t) !== -1) return true;   // an optional extra: only when the owner picks it
     if (it.status === 'done') return true;
     if (t === 'test_call' || t === 'calendar') return false;
     return !!(S.confirmed[t] || S.skipped[t]);
   }
   const nextTopic = (env, c) => order(env).find(t => !topicDone(env, c, t)) || null;
-  function ask(env, c, out, prefix) {
+  /** `pre`: blocks that go first in the answer (a card the server saved at once). */
+  function ask(env, c, out, prefix, pre) {
     const S = c.state;
     if (S.revisit && S.revisit.every(x => S.confirmed[x] || S.skipped[x])) S.revisit = null;
     const t = nextTopic(env, c);
     c.topic = t;
-    if (!t) return complete(env, c, out, prefix);
+    pre = pre || [];
+    if (!S.revisit && S.starter !== 'done') {   // the starter card comes before any single question
+      const st = starter(env, c, out);
+      if (st) return say(env, c, out, (prefix || '') + st.text, pre.concat([st.block]), { hint: 'Or tell me what to change', quick_replies: [] });
+    }
+    if ((!t || FORWARDING.indexOf(t) !== -1) && (!S.later_offered || S.later_more)) {   // the one closing message: the optional extras
+      const open = laterOpen(env, c), again = !!S.later_offered;
+      S.later_offered = true; S.later_more = false;
+      if (open.length) {
+        prefix = (prefix || '') + (again ? 'Want to add anything else? ' : 'That’s everything your receptionist needs. Optional extras are below: add one now, or any time later here or in the checklist. ');
+        pre = pre.concat([{ type: 'choices', id: 'later', options: open.map(x => ({ id: 'later:' + x, label: LATER_LABEL[x][isGen(env) || isRE(env) ? 1 : 0] })) }]);
+      }
+    }
+    if (!t) return complete(env, c, out, prefix, pre);
     const q = question(env, c, t);
     if (!q) return;
-    say(env, c, out, (prefix || '') + q.text, q.blocks, q.composer);
+    say(env, c, out, (prefix || '') + q.text, pre.concat(q.blocks || []), q.composer);
   }
-  function complete(env, c, out, prefix) {
+  const LATER_LABEL = { area: ['Add your service area', 'Add the areas you cover'], prices: ['Add prices', 'Add prices'], faq: ['Add questions & answers', 'Add questions & answers'],
+    on_call: ['Add an on-call number', 'Add a number to ring'], tools: ['Connect other tools', 'Connect other tools'] };
+  /** The optional extras this account has no answer for yet. */
+  function laterOpen(env, c) {
+    const S = c.state, cfg = cfgOf(env), b = cfg.business || {}, tools = (item(env, 'tools') || {}).data || {};
+    const has = { area: ((b.service_area_zips || []).length + (b.service_area_places || []).length) > 0, prices: !!cfg.pricing, faq: (cfg.faq || []).length > 0,
+      on_call: !!(cfg.handoff || {}).number, tools: !!(tools.skipped || tools.zapier_webhook_url) };
+    return LATER.filter(t => item(env, ITEM[t]) && !has[t] && !S.confirmed[t] && !S.skipped[t] && !(t === 'prices' && isRE(env)) && !(t === 'area' && isGen(env)));
+  }
+  function complete(env, c, out, prefix, pre) {
     if (c.status !== 'complete') { c.status = 'complete'; c.completed_at = env.now(); }
     const live = env.client.status === 'live';
     say(env, c, out, (prefix || '') + (live ? 'Everything is set up and you’re live. Want to change something? Just tell me, like “change my hours”.'
-      : 'All required steps are done. We’re running automatic test calls against your settings now; you’ll be live within minutes and get an email.'), [],
+      : 'All required steps are done. We’re running automatic test calls against your settings now; you’ll be live within minutes and get an email.'), pre || [],
     { hint: 'Tell me what to change', quick_replies: [] });
     if (live) c.state.said.live = true;
+  }
+  // ------------------------------------------------------------ the starter card
+  const STARTER_TOPICS = env => isRE(env) ? ['services', 're_leads', 're_screening', 'after_hours', 'alerts', 'emergency'] : ['services', 'after_hours', 'alerts', 'emergency'];
+  /** The usual choices for the topics not answered yet, per checklist step: { parts: [{topic, key, patch}], fields } */
+  function starterParts(env, c, without) {
+    const S = c.state, cfg = cfgOf(env), re = isRE(env), parts = [];
+    STARTER_TOPICS(env).forEach(t => {
+      const it = item(env, ITEM[t]);
+      if (!it || it.status === 'done' || S.confirmed[t] || t === without) return;
+      if (t === 'services') { const list = ((cfg.booking || {}).job_types || []).slice(0, 30); if (list.length) parts.push({ topic: t, key: 'faq', patch: { services: list } }); }
+      else if (t === 're_leads') parts.push({ topic: t, key: 'faq', patch: { re_lead_types: ['buyers', 'sellers'] } });
+      else if (t === 're_screening') parts.push({ topic: t, key: 'faq', patch: { re_qualify: ['timeline', 'preapproval', 'areas', 'property'] } });
+      else if (t === 'after_hours') parts.push({ topic: t, key: 'hours', patch: { after_hours: { mode: isGen(env) || re ? 'book_next_day' : 'message_only' } } });
+      else if (t === 'alerts') {
+        const cur = cfg.notify || {}, em = (cur.email || []).length ? cur.email.slice(0, 5) : [(env.profile || {}).email].filter(Boolean);
+        if (em.length) parts.push({ topic: t, key: 'alerts', patch: { notify: { email: em, sms: cur.sms || [], daily_summary: cur.daily_summary === undefined ? '19:00' : cur.daily_summary } } });
+      } else if (t === 'emergency') {
+        const oc = (cfg.handoff || {}).number || null;
+        parts.push({ topic: t, key: 'alerts', patch: { on_call_number: oc, emergency: { keywords: isGen(env) ? [] : SUGGEST[re ? 'real_estate' : 'home_services'].slice(0, 4), dial: oc } } });
+      }
+    });
+    return parts;
+  }
+  function starterFields(env, parts) {
+    const f = [];
+    parts.forEach(p => {
+      const d = p.patch;
+      if (p.topic === 'services') f.push({ key: 'services', label: 'Services', kind: 'list', value: d.services, text: d.services.join(' · ') });
+      if (p.topic === 're_leads') f.push({ key: 're_lead_types', label: 'Leads', kind: 'list', value: d.re_lead_types.map(k => RE_LEADS.find(x => x[0] === k)[1]), text: d.re_lead_types.join(', ') });
+      if (p.topic === 're_screening') f.push({ key: 're_qualify', label: 'Every caller is asked', kind: 'list', value: d.re_qualify.map(k => RE_ASK.find(x => x[0] === k)[1]), text: d.re_qualify.join(', ') });
+      if (p.topic === 'after_hours') { const l = (AFTER.find(a => a[0] === d.after_hours.mode) || [0, ''])[1]; f.push({ key: 'after_hours', label: 'After hours', kind: 'choice', value: d.after_hours.mode, text: l }); }
+      if (p.topic === 'alerts') {
+        f.push({ key: 'email', label: 'Lead alerts by email', kind: 'list', value: d.notify.email, text: d.notify.email.join(', ') });
+        f.push({ key: 'daily_summary', label: 'Daily summary', kind: 'time', value: d.notify.daily_summary || null, text: d.notify.daily_summary ? t12(d.notify.daily_summary) : 'off' });
+      }
+      if (p.topic === 'emergency') f.push({ key: 'keywords', label: gw(env, 'Urgent words', 'Emergency words'), kind: 'list', value: d.emergency.keywords, text: d.emergency.keywords.join(', ') || 'None: no words count as urgent' });
+    });
+    return f;
+  }
+  const byKey = parts => parts.reduce((m, p) => { (m[p.key] = m[p.key] || { topics: [], patch: {} }).topics.push(p.topic); Object.assign(m[p.key].patch, p.patch); return m; }, {});
+  const STARTER_NOTE = 'You can change any of this later, here in the chat or in the forms.';
+  function starterBlock(env, parts, id, saved) {
+    return { type: 'summary_card', proposal_id: id, topic: 'starter', item_key: parts[0].key, title: 'Starter setup', status: saved ? 'confirmed' : 'pending', fields: starterFields(env, parts), note: STARTER_NOTE,
+      actions: saved ? [{ id: 'change', label: 'Change' }] : [{ id: 'confirm', label: 'Use this' }, { id: 'change', label: 'Change something' }] };
+  }
+  /** The starter card as one pending proposal (data.items: the full data per checklist step); null = fewer than two topics left. */
+  function starter(env, c, out) {
+    const S = c.state, parts = starterParts(env, c), groups = byKey(parts);
+    env.db.setup_proposals.filter(p => p.conversation_id === c.id && p.topic === 'starter' && p.status === 'pending').forEach(p => {
+      p.status = 'superseded'; p.decided_at = env.now(); if (out) out.updates.push({ proposal_id: p.id, status: 'superseded' });
+    });
+    const items = {}, base = {};
+    Object.keys(groups).forEach(k => { const data = fullData(env, k, groups[k].patch); if (!preview(env, k, data)) { items[k] = data; base[k] = (item(env, k) || {}).updated_at || ''; } });
+    const kept = parts.filter(p => items[p.key]);
+    if (kept.length < 2) { S.starter = 'done'; return null; }
+    const again = !!S.starter_shown; S.starter_shown = true; S.starter_topics = kept.map(p => p.topic);
+    const p = { id: env.uuid(), conversation_id: c.id, client_id: env.client.id, topic: 'starter', item_key: kept[0].key, data: { items, topics: S.starter_topics }, base, status: 'pending', shown_seq: 0, error: null, created_at: env.now(), decided_at: null };
+    env.db.setup_proposals.push(p);
+    return { block: starterBlock(env, kept, p.id, false), text: again ? 'Here’s the rest of the starter setup.' : 'Here’s a starter setup with the usual choices. Use it as it is, or change something.' };
+  }
+  /** Save the starter's steps; returns the error code of the first refused step, or null. */
+  function saveStarter(env, c, items, topics) {
+    const S = c.state, before = topics.map(t => S.confirmed[t]);
+    topics.forEach(t => { S.confirmed[t] = true; });
+    for (const k of Object.keys(items)) {
+      const err = save(env, c, k, items[k]);
+      if (err) { topics.forEach((t, i) => { if (ITEM[t] === k) S.confirmed[t] = before[i]; }); return err; }
+    }
+    return null;
+  }
+  function starterChoices(env, c, out, pending) {
+    const topics = (c.state.starter_topics || []).filter(t => TITLE[t]);
+    if (!topics.length) return say(env, c, out, 'Tell me what you’d like to change.');
+    say(env, c, out, pending ? 'Which one should I change? I’ll save the others as shown.' : 'Which one should I change?',
+      [{ type: 'choices', id: 'starter', options: topics.map(t => ({ id: 'starter:' + t, label: t === 'emergency' ? gw(env, 'Urgent words', TITLE[t]) : TITLE[t] })) }], { hint: 'Pick one above', quick_replies: [] });
+  }
+  /** Save one topic at once and show it as a saved card with "Change"; then the next question. */
+  function saveNow(env, c, out, topic, patch, fieldsFn, prefix, extra) {
+    const S = c.state, key = ITEM[topic], data = fullData(env, key, patch), was = S.confirmed[topic];
+    if (preview(env, key, data)) return repair(env, c, out, topic);
+    S.confirmed[topic] = true;
+    const err = save(env, c, key, data);
+    if (err) { S.confirmed[topic] = was; return repair(env, c, out, topic); }
+    env.db.setup_proposals.filter(p => p.conversation_id === c.id && (p.topic === topic || p.topic === 'starter') && p.status === 'pending').forEach(p => {
+      p.status = 'superseded'; p.decided_at = env.now(); out.updates.push({ proposal_id: p.id, status: 'superseded' });
+    });
+    const f = fieldsFn(env, data, patch, extra);
+    const block = Object.assign({ type: 'summary_card', proposal_id: env.uuid(), topic, item_key: key, title: f.title, status: 'confirmed', fields: f.fields }, f.note ? { note: f.note } : {}, { actions: [{ id: 'change', label: 'Change' }] });
+    S.attempts[topic] = 0;
+    ask(env, c, out, prefix === undefined ? 'Saved. ' : prefix, [block]);
   }
   function greet(env, c, out) {
     const p = env.profile || {}, cfg = cfgOf(env), biz = cfg.business || {};
     const first = String(p.full_name || '').trim().split(/\s+/)[0];
     const rules = ((env.pb || {}).rules || {}).subscription || {};
     const product = ((rules.product_names || {})[biz.niche] || rules.product || '').trim();
-    out.added.push(addMsg(env, c, 'assistant', 'Hi' + (first ? ' ' + first : '') + ', I’m the ' + (product ? product + ' ' : '') + 'setup assistant, an AI. I’ll ask a few short questions and set up your receptionist from your answers. About 10 minutes. You can stop any time and pick up later.' +
+    out.added.push(addMsg(env, c, 'assistant', 'Hi' + (first ? ' ' + first : '') + ', I’m the ' + (product ? product + ' ' : '') + 'setup assistant, an AI. I’ve prepared most of your receptionist’s setup; you check it, tell me your hours and connect your calendar. About 3 minutes, then call forwarding. You can stop any time and pick up later.' +
       (biz.name ? ' From your sign-up I already have ' + biz.name + (biz.main_phone ? ' at ' + fmtPhone(biz.main_phone) : '') + '.' : '')));
     out.added.push(addMsg(env, c, 'note', 'Your answers are processed by our AI provider (Anthropic) to set up your account. Please don’t share passwords or card numbers.'));
     ask(env, c, out, '');
@@ -243,10 +369,10 @@
       case 'area': return { text: re ? 'Which areas do you cover? Cities, neighborhoods or ZIP codes are fine.' : 'Where do you work? Cities or ZIP codes are fine.', composer: { hint: 'Cities or ZIP codes', quick_replies: [qr('Skip for now', 'skip')] } };
       case 're_leads': return { text: 'Which leads should it take: buyers, sellers, renters, investors? Name the ones you want.', composer: { quick_replies: [qr('All four', 'buyers, sellers, renters and investors')] } };
       case 're_screening': return { text: 'What should it ask every new caller? For example their timeline, mortgage pre-approval, budget, the neighborhoods they want, or the address of a home to sell.' };
-      case 'hours': return { text: 'When is someone usually there to answer?', composer: { hint: 'For example: Mon–Fri 8 to 5, Sat 9 to 12' } };
+      case 'hours': return { text: 'When is someone usually there to answer?', composer: { hint: 'For example: Mon–Fri 8 to 5, Sat 9 to 12', quick_replies: HOURS_CHIPS.map(x => qr(x, x)) } };
       case 'after_hours': return { text: 'After hours, what should happen when someone calls?', blocks: [{ type: 'choices', id: 'after_hours', options: AFTER.map(([v, l]) => ({ id: 'after_hours:' + v, label: v === 'emergency_dial' ? gw(env, 'Take a message, and call my number for urgent calls', l) : l })) }] };
       case 'prices': return { text: 'Should the receptionist mention any prices, like a service-call fee? Tell me the price, or say no.', composer: { quick_replies: [qr('No prices', 'no')] } };
-      case 'faq': return { text: 'What do callers ask you most? Give me a question and your answer. A few is plenty.', composer: { hint: 'Question? Answer.' } };
+      case 'faq': return { text: 'What do callers ask you most? Give me a question and your answer. A few is plenty.', composer: { hint: 'Question? Answer.', quick_replies: [qr('Skip for now', 'skip')] } };
       case 'alerts': {
         const em = ((cfg.notify || {}).email || [])[0] || (env.profile || {}).email || '';
         return { text: 'Who should hear about new leads right away?' + (em ? ' I have ' + em + '.' : '') + ' Add a mobile number for text alerts? (Texts start once business texting is approved; until then alerts come by email.)',
@@ -328,7 +454,8 @@
     const bad = preview(env, key, data);
     if (bad) return { error: bad };
     const S = c.state;
-    env.db.setup_proposals.filter(p => p.conversation_id === c.id && p.topic === topic && p.status === 'pending').forEach(p => {
+    // a newer card replaces the waiting one for the same topic, and a waiting starter card (shown again, without this topic, later)
+    env.db.setup_proposals.filter(p => p.conversation_id === c.id && (p.topic === topic || p.topic === 'starter') && p.status === 'pending').forEach(p => {
       p.status = 'superseded'; p.decided_at = env.now(); if (out) out.updates.push({ proposal_id: p.id, status: 'superseded' });
     });
     const it = item(env, key);
@@ -356,7 +483,7 @@
     say(env, c, out, text + (blocks.length ? ' Want to fill this one in the form instead?' : ''), blocks, (q || {}).composer);
   }
   const TOPICS_OF = { faq: env => isRE(env) ? ['services', 're_leads', 'area', 're_screening', 'faq'] : ['services', 'area', 'prices', 'faq'], hours: () => ['hours', 'after_hours'], alerts: () => ['alerts', 'on_call', 'emergency'] };
-  const itemComplete = (env, c, key) => (TOPICS_OF[key] ? TOPICS_OF[key](env) : []).every(t => c.state.confirmed[t] || c.state.skipped[t]);
+  const itemComplete = (env, c, key) => (TOPICS_OF[key] ? TOPICS_OF[key](env) : []).every(t => LATER.indexOf(t) !== -1 || c.state.confirmed[t] || c.state.skipped[t]);
   // save a whole item as the customer's own update_onboarding_item would; returns null or the error code
   function save(env, c, key, data, statusOverride) {
     const it = item(env, key); if (!it) return 'no_item';
@@ -371,6 +498,22 @@
     const S = c.state;
     const p = env.db.setup_proposals.find(x => x.id === pid && x.conversation_id === c.id);
     if (!p || p.status !== 'pending') return ask(env, c, out, 'That card was already handled. ');
+    if (p.topic === 'starter') {   // "Use this": every step of the card, unless a form changed one meanwhile
+      const stale = Object.keys(p.data.items).some(k => ((item(env, k) || {}).updated_at || '') !== p.base[k]);
+      p.decided_at = env.now();
+      if (stale) {
+        p.status = 'superseded'; out.updates.push({ proposal_id: p.id, status: 'superseded' }); S.starter_shown = false;
+        return ask(env, c, out, 'Your settings changed since I showed this card (maybe in the form), so here it is again with the latest values. ');
+      }
+      const err = saveStarter(env, c, p.data.items, p.data.topics);
+      S.starter = 'done';
+      if (err) {
+        p.status = 'failed'; p.error = String(err).slice(0, 120); out.updates.push({ proposal_id: p.id, status: 'failed' });
+        return say(env, c, out, 'I couldn’t save that.', [{ type: 'notice', kind: 'err', text: errText(err) }, { type: 'open_form', item_key: p.item_key, label: 'Fix it in the form' }]);
+      }
+      p.status = 'confirmed'; out.updates.push({ proposal_id: p.id, status: 'confirmed' });
+      return ask(env, c, out, 'Saved. ');
+    }
     const it = item(env, p.item_key);
     if (it && (it.updated_at || '') !== p.base) {   // the forms changed this step meanwhile: a fresh card from the new state
       p.status = 'superseded'; p.decided_at = env.now(); out.updates.push({ proposal_id: p.id, status: 'superseded' });
@@ -407,8 +550,19 @@
   }
   function change(env, c, pid, out) {
     const p = env.db.setup_proposals.find(x => x.id === pid && x.conversation_id === c.id);
-    if (!p || p.status !== 'pending') return ask(env, c, out, 'That card was already handled. ');
     const S = c.state;
+    if (p && p.topic === 'starter' && (p.status === 'pending' || p.status === 'confirmed')) return starterChoices(env, c, out, p.status === 'pending');
+    if (!p || p.status !== 'pending') {   // "Change" on a saved card: that topic is asked again
+      let b = null;
+      msgsOf(env, c).forEach(m => (m.blocks || []).forEach(x => { if (x.type === 'summary_card' && x.proposal_id === pid) b = x; }));
+      const saved = b && ((p && p.status === 'confirmed') || (!p && b.status === 'confirmed'));
+      if (!saved) return ask(env, c, out, 'That card was already handled. ');
+      if (b.topic === 'starter') return starterChoices(env, c, out, false);
+      const ts = b.topic === 'alerts_card' ? ['alerts', 'on_call', 'emergency'] : [b.topic];
+      ts.forEach(x => { delete S.confirmed[x]; delete S.skipped[x]; });
+      S.revisit = ts;
+      return ask(env, c, out, 'Sure. ');
+    }
     if (p.topic === 'alerts_card') {   // the combined alerts card: the three questions again (answers kept until replaced)
       ['alerts', 'on_call', 'emergency'].forEach(t => { delete S.confirmed[t]; });
       p.status = 'superseded'; p.decided_at = env.now(); out.updates.push({ proposal_id: p.id, status: 'superseded' });
@@ -425,7 +579,29 @@
       S.confirmed.after_hours = true;
       const err = save(env, c, 'hours', fullData(env, 'hours', { after_hours: { mode: v } }));
       if (err) { delete S.confirmed.after_hours; return say(env, c, out, errText(err), [{ type: 'open_form', item_key: 'hours', label: 'Fix it in the form' }]); }
+      // "call my number" needs a number: it is the next question
+      if (v === 'emergency_dial' && !(cfgOf(env).handoff || {}).number && !S.confirmed.on_call) S.revisit = (S.revisit || []).filter(x => x !== 'after_hours').concat(['on_call']);
       return ask(env, c, out, 'Got it. ');
+    }
+    if (g === 'starter' && TITLE[v]) {
+      const p = env.db.setup_proposals.find(x => x.conversation_id === c.id && x.topic === 'starter' && x.status === 'pending');
+      let pre = [], prefix = 'Sure. ';
+      if (p) {   // the others are saved as shown; the named one is asked on its own
+        const parts = starterParts(env, c, v), groups = byKey(parts), items = {};
+        Object.keys(groups).forEach(k => { items[k] = fullData(env, k, groups[k].patch); });
+        p.status = 'superseded'; p.decided_at = env.now(); out.updates.push({ proposal_id: p.id, status: 'superseded' });
+        const err = parts.length ? saveStarter(env, c, items, parts.map(x => x.topic)) : null;
+        if (!err && parts.length) { pre = [starterBlock(env, parts, env.uuid(), true)]; prefix = 'Saved the others. '; S.starter_topics = parts.map(x => x.topic); }
+        S.starter = 'done';
+      }
+      delete S.confirmed[v]; delete S.skipped[v];
+      S.revisit = [v];
+      return ask(env, c, out, prefix, pre);
+    }
+    if (g === 'later' && LATER.indexOf(v) !== -1) {
+      delete S.confirmed[v]; delete S.skipped[v];
+      S.revisit = [v]; S.later_more = true;
+      return ask(env, c, out, '');
     }
     if (g === 'calendar') {
       c.topic = 'calendar';
@@ -450,7 +626,7 @@
   function setCarrier(env, c, out, key) {
     const it = item(env, 'forward_calls');
     try { if (it) env.apply(it.id, null, { carrier: key }); } catch (e) { /* the carrier is a display preference */ }
-    c.state.confirmed.carrier = true;
+    c.state.confirmed.carrier = true; c.state.later_more = false;
     return ask(env, c, out, '');
   }
   function onEvent(env, c, ev, out) {
@@ -563,6 +739,8 @@
       { key: 'on_call_number', label: gw(env, 'Number to ring', 'On-call number'), kind: 'phone', value: data.on_call_number || null, text: data.on_call_number ? fmtPhone(data.on_call_number) : 'None' },
       { key: 'emergency.keywords', label: gw(env, 'Urgent words', 'Emergency words'), kind: 'list', value: kw, text: kw.join(', ') }] };
   };
+  const onCallFields = (env, data) => ({ title: gw(env, 'Number to ring', 'On-call number'), fields: [{ key: 'on_call_number', label: gw(env, 'Number to ring', 'On-call number'), kind: 'phone', value: data.on_call_number || null,
+    text: data.on_call_number ? fmtPhone(data.on_call_number) : 'None: urgent calls become messages' }] });
   const zapFields = (env, data) => ({ title: 'Zapier webhook', fields: [{ key: 'zapier_webhook_url', label: 'New leads go to', kind: 'url', value: data.zapier_webhook_url, text: data.zapier_webhook_url }] });
   const bizFields = (env, data) => ({ title: 'Your business number', fields: [{ key: 'business_phone', label: 'The number your customers call', kind: 'phone', value: data.business_phone, text: fmtPhone(data.business_phone) }] });
 
@@ -675,10 +853,17 @@
     },
     hours(env, c, out, text) {
       const prevP = env.db.setup_proposals.filter(p => p.conversation_id === c.id && p.topic === 'hours' && p.status === 'pending').pop();
-      const h = (prevP && correctHours(text, prevP.data.hours)) || parseHours(text);
+      const savedH = ((item(env, 'hours') || {}).data || {}).hours, full = parseHours(text);
+      const fromSaved = !prevP && !full && savedH ? correctHours(text, savedH) : null;
+      const h = (prevP && correctHours(text, prevP.data.hours)) || full || fromSaved;
       if (!h) return clarify(env, c, out, 'hours', 'I didn’t catch the days and times. Which days are you open, and from when to when? For example “Mon–Fri 8 to 5”.');
       const tz = ((item(env, 'hours') || {}).data || {}).timezone || (cfgOf(env).business || {}).timezone;
-      showCard(env, c, out, 'hours', Object.assign({ hours: h }, tz ? { timezone: tz } : {}), hoursFields, prevP ? 'Updated. Is this right now?' : null);
+      const patch = Object.assign({ hours: h }, tz ? { timezone: tz } : {});
+      // hours written plainly ("Mon-Fri 8 to 5") as the first answer: saved at once, shown as a saved card with "Change". A
+      // correction of a card or of the saved hours ("friday we close at 4", or anything after "Change") is a card to check.
+      const changing = !!(c.state.revisit && c.state.revisit.indexOf('hours') !== -1);
+      if (!prevP && !fromSaved && !changing) return saveNow(env, c, out, 'hours', patch, hoursFields);
+      showCard(env, c, out, 'hours', patch, hoursFields, prevP ? 'Updated. Is this right now?' : null);
     },
     after_hours(env, c, out, text, low) {
       const v = /emergenc|on-?call|call me|urgent/.test(low) ? 'emergency_dial' : /book|slot|schedule|next/.test(low) ? 'book_next_day' : /message/.test(low) ? 'message_only' : null;
@@ -696,7 +881,8 @@
       if (!items.length) return clarify(env, c, out, 'prices', 'Tell me each price with its name, like “service call 89”, or say no.');
       showCard(env, c, out, 'prices', { price_on_phone: 'fixed', fixed_prices: items.map(priceLine) }, pricesFields, null, items);
     },
-    faq(env, c, out, text) {
+    faq(env, c, out, text, low) {
+      if (/^skip\b/.test(low)) { c.state.skipped.faq = true; return ask(env, c, out, 'No problem, skipped. '); }   // an optional extra
       let pairs = parseFaq(text); const cut = pairs.length > 25; pairs = pairs.slice(0, 25);
       if (!pairs.length) return clarify(env, c, out, 'faq', 'Give me a question and its answer, like “Do you work weekends? Yes, Saturday mornings.”');
       showCard(env, c, out, 'faq', { faq: pairs }, faqFields, null, cut);
@@ -714,8 +900,14 @@
     on_call(env, c, out, text, low) {
       const S = c.state, ph = phonesIn(text)[0];
       if (!ph && !NOPE.test(low)) return clarify(env, c, out, 'on_call', 'That doesn’t look like a US phone number. Try again, or say no.');
-      S.notes.on_call = ph ? ph.e164 : null; S.confirmed.on_call = true;
-      ask(env, c, out, ph ? 'Got it. ' : gw(env, 'OK, no number to ring: urgent callers get a message to you. ', 'OK, no on-call number: urgent callers get a message to you. '));
+      S.notes.on_call = ph ? ph.e164 : null;
+      if (S.revisit && S.revisit.indexOf('emergency') !== -1) {   // inside "change my alerts": saved with the combined alerts card
+        S.confirmed.on_call = true;
+        return ask(env, c, out, ph ? 'Got it. ' : gw(env, 'OK, no number to ring: urgent callers get a message to you. ', 'OK, no on-call number: urgent callers get a message to you. '));
+      }
+      const kw = ((cfgOf(env).emergency || {}).keywords) || [];
+      saveNow(env, c, out, 'on_call', { on_call_number: S.notes.on_call, emergency: { keywords: kw, dial: S.notes.on_call } }, onCallFields,
+        ph ? 'Saved. ' : gw(env, 'OK, no number to ring: urgent callers get a message to you. ', 'OK, no on-call number: urgent callers get a message to you. '));
     },
     emergency(env, c, out, text, low) {
       const sg = SUGGEST[isRE(env) ? 'real_estate' : 'home_services'];
@@ -749,6 +941,7 @@
     },
     business_phone(env, c, out, text, low) {
       const ph = phonesIn(text)[0];
+      c.state.later_more = false;
       if (!ph && YES.test(low.replace(/[.!\s]+$/, ''))) { c.state.confirmed.business_phone = true; return ask(env, c, out, ''); }
       if (!ph && /^no\b/.test(low)) { c.state.bizAsk = true; return ask(env, c, out, ''); }
       if (!ph) return clarify(env, c, out, 'business_phone', 'That doesn’t look like a US phone number. What’s the number your customers call?');

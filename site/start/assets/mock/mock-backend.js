@@ -886,7 +886,7 @@
   }
 
   // the scripted setup assistant is loaded on first use (demo mode only; a real portal never fetches it)
-  const AVM = /*asset-v*/{"/start/assets/mock/setup-script.js":"6418593615"}/*/asset-v*/;
+  const AVM = /*asset-v*/{"/start/assets/mock/setup-script.js":"452845e4c6"}/*/asset-v*/;
   function loadSetupScript() {
     if (window.StartMockSetup) return Promise.resolve();
     return new Promise((res, rej) => {

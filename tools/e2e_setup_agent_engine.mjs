@@ -6,18 +6,21 @@
 //   -> runTurn. Settings are read from and written to the mock backend's database through update_onboarding_item's mock (the
 //   path the forms take, OnboardingConfig.patch = the parity-tested copy of onboarding_patch), so the forms, the tabs, the
 //   forwarding test and the automatic go-live all see what the assistant saved. Only the model is scripted.
-//   chromium (wire "compact", the default): the home-services journey from the greeting to live, a correction, choices, quick
-//     replies, "Edit manually" + forms_saved, Google Calendar OAuth return, the number arriving later (resume), the test call,
-//     the line going live (resume), a model failure + "Try again" with the same client_turn_id, reload, HTTP errors as the
-//     page sees them (403 / 429 / 400), and the server's kill switch: the plain checklist, identical to the flag off.
+//   chromium (wire "compact", the default): the home-services journey from the greeting to live on the short setup
+//     (2026-12-04): the starter card and its "Change something", hours saved at once from plain words and their "Change", a
+//     correction, choices, quick replies, the optional extras before call forwarding (a refused save among them, the on-call
+//     number added later), "Edit manually" + forms_saved, Google Calendar OAuth return, the number arriving later (resume), the
+//     test call, the line going live (resume), a model failure + "Try again" with the same client_turn_id, reload, HTTP errors
+//     as the page sees them (403 / 429 / 400), and the server's kill switch: the plain checklist, identical to the flag off.
 //   chromium (playbooks, 2026-11-28): the opening question for a business name that names no kind of business (a salon:
 //     its playbook, no model call) and the stop for a dental office (composer off, after a reload too).
 //   chromium (combined release 2026-11-28, general account type): a hair salon that signs up as "Other business" (niche
-//     general, "What kind of business?" = Hair salon) goes through the chat to the forwarding step; its final tenant config is
+//     general, "What kind of business?" = Hair salon) goes through the chat to the forwarding step ("Use this", then "Change"
+//     on the saved starter card for where appointments happen and the urgent words, hours by a quick reply); its final tenant config is
 //     then read by the runtime's own validation (runtime/.venv: python -m sim validate) and must be a general account at the
 //     business with booking, no urgent words and the present-danger 911 line. An insurance agency (home-services sign-up)
 //     gets the insurance call rule before the first question.
-//   webkit (wire "json"): the opening question, first card, typed yes, reload.
+//   webkit (wire "json"): the opening question, the starter card, a typed yes, reload.
 // Every request is checked against setup_contract.json Request, every answer against Response / Error.
 //   node tools/e2e_setup_agent_engine.mjs     (own static server on E2E_PORT; needs deno on PATH or DENO=<path>)
 import http from 'node:http';
@@ -223,6 +226,12 @@ function contractCheck(ALL, label) {
 }
 
 // ------------------------------------------------------------------ chromium: the whole journey on the real engine
+const chipSel = '#saLog .sa-chips.sa-live .chip';
+/** a server-issued choice by its own words (two sets can be open at once: the optional extras and the next question's) */
+async function choose(page, label) { const n = await count(page); await page.locator(chipSel, { hasText: label }).first().click(); await idle(page, n); }
+async function quick(page, label) { const n = await count(page); await page.locator('#saQuick .chip', { hasText: label }).first().click(); await idle(page, n); }
+const starterCard = '#saLog section.scard[data-status="confirmed"]:has(h4:text-is("Starter setup"))';
+const modelCalls = page => page.evaluate(() => window.__saH.model.requests.length);
 async function journey() {
   const { browser, page, errs, ALL } = await newContext(chromium, 'compact');
   try {
@@ -232,122 +241,118 @@ async function journey() {
     await page.waitForSelector('#saLog'); await page.waitForFunction(() => document.querySelectorAll('#saLog .bubble--in').length >= 2);
     await sleep(200);
     const greet = await page.$$eval('#saLog .bubble--in', b => b.map(x => x.textContent));
-    ok(/Hi Maria, I'm the FirstRing setup assistant, an AI\./.test(greet[0]), 'greeting from the server: first name, says it is an AI [' + greet[0] + ']');
+    ok(/Hi Maria, I'm the FirstRing setup assistant, an AI\./.test(greet[0]) && /About 3 minutes, then call forwarding\./.test(greet[0]), 'greeting from the server: first name, an AI, the honest time [' + greet[0] + ']');
     ok(/processed by our AI provider \(Anthropic\)/.test(await page.$$eval('#saLog .sa-note', n => n.map(x => x.textContent).join('|'))), 'the server\'s AI disclosure shows as a note');
-    ok(/what jobs should the receptionist book/i.test(greet[greet.length - 1]), 'first question: services');
-    // 2026-11-28 playbooks: "Lopez Plumbing" runs the plumbing playbook (was: today's hint 'List the jobs you book' as the
-    // placeholder). Its hint is too long for the box, so it shows under it; the guess is said once with a quick reply to fix it.
-    ok(/From your business name I'm guessing plumbing\./.test(greet[greet.length - 1]), 'the playbook guessed from the business name is said [' + greet[greet.length - 1].slice(0, 80) + ']');
-    ok(await page.$eval('#saHint', h => h.textContent) === 'List the jobs, separated by commas' && await page.$eval('#saText', t => t.placeholder) === 'Type your answer',
-      'the playbook\'s composer hint (longer than the box: under it)');
-    ok((await page.$$eval('#saQuick .chip', c => c.map(x => x.textContent))).join('|') === 'Use these|Not my kind of business', 'the playbook\'s quick replies + the correction');
-    ok((await page.evaluate(() => window.__saH.model.requests.length)) === 0, 'the greeting costs no model call');
+    // 2026-12-04 short setup: "Lopez Plumbing" runs the plumbing playbook, said once; its usual choices come as ONE starter card
+    ok(/From your business name I'm guessing plumbing\./.test(greet[greet.length - 1]) && /Here's a starter setup with the usual choices for plumbing\./.test(greet[greet.length - 1]),
+      'the playbook guessed from the business name, then the starter card [' + greet[greet.length - 1].slice(0, 120) + ']');
+    ok((await page.$$eval(pendingCard + ' .scard__f dt', l => l.map(x => x.textContent).join('|'))) === 'Services|After hours|Lead alerts by email|Daily summary|Emergency words',
+      'starter card: services, after hours, alerts, emergency words [' + await page.$$eval(pendingCard + ' .scard__f dt', l => l.map(x => x.textContent).join('|')) + ']');
+    ok(/Drain cleaning/.test(await page.textContent(pendingCard)) && /Add an on-call number later/.test(await page.textContent(pendingCard)), 'the playbook\'s services; no on-call number yet, so after hours takes a message and the card says why');
+    ok((await page.$$eval(pendingCard + ' [data-card]', b => b.map(x => x.textContent).join('|'))) === 'Use this|Change something', 'starter card: "Use this" and "Change something"');
+    ok((await modelCalls(page)) === 0, 'the greeting and the starter card cost no model call');
 
-    // services: card -> "Looks right"
-    await say(page, 'drains, water heaters, leaks', () => __sa.push(__sa.turn("Here's what I understood.", [__sa.propose('services', { items: ['Drain cleaning', 'Water heater repair', 'Leak repair'] })])));
-    ok(await page.$$eval(pendingCard + ' .scard__f li', l => l.map(x => x.textContent).join('|')) === 'Drain cleaning|Water heater repair|Leak repair', 'services card (kind list) from the engine');
-    ok(await page.evaluate(() => document.activeElement && document.activeElement.dataset.card === 'confirm'), 'focus on the card\'s "Looks right"');
-    await press(page, pendingCard + ' [data-card=confirm]');
+    // "Change something": the items as choices; the named one is asked on its own, the others are saved as shown
+    await press(page, pendingCard + ' [data-card=change]');
+    ok((await page.$$eval(chipSel, c => c.map(x => x.textContent))).join('|') === 'Services you book|After hours|Lead alerts|Emergency words' && /I'll save the others as shown\./.test(await lastText(page)),
+      'Change something: the starter\'s items as choices');
+    ok(await page.evaluate(() => /^starter:/.test((document.activeElement || {}).dataset.choice || '')), 'focus on the first of them');
+    await choose(page, 'Emergency words');
     let it = await item(page, 'faq'), t = await tenant(page);
-    ok(it.data.services.join() === 'Drain cleaning,Water heater repair,Leak repair' && it.data.via === 'setup_assistant' && it.status === 'todo', 'confirm wrote the FULL faq item through update_onboarding_item (todo until the step is complete)');
-    ok(t.config.booking.job_types.join() === 'Drain cleaning,Water heater repair,Leak repair', 'the live config follows (onboarding_apply rules)');
-    ok(await page.$eval('#saLog section.scard', s => s.dataset.status === 'confirmed' && !s.querySelector('[data-card]')), 'the card turns "Saved" without buttons');
-    ok(/Saved\. Where do you work\?/.test(await lastText(page)), 'next: area');
+    ok(/Drain cleaning/.test(it.data.services.join()) && it.data.via === 'setup_assistant' && it.status === 'done', 'the others saved: the FULL faq item through update_onboarding_item, done without the optional extras');
+    ok(/Drain cleaning/.test(t.config.booking.job_types.join()) && t.config.after_hours.mode === 'message_only' && t.config.notify.email.join() === 'maria@lopezplumbing.test', 'the live config follows (onboarding_apply rules)');
+    ok(await page.$eval(starterCard, s => s.dataset.status === 'confirmed' && !/Emergency words/.test(s.textContent) && [...s.querySelectorAll('[data-card]')].map(b => b.textContent).join() === 'Change'),
+      'a saved starter card without the item being changed, one quiet "Change"');
+    ok(/Saved the others\. Which words should count as an emergency\?/.test(await lastText(page)) && (await modelCalls(page)) === 0, 'next: the emergency words on their own, still no model call');
+    // what the model reads is still shown as a card to confirm
+    await say(page, 'flooding, burst pipe', () => __sa.push(__sa.turn('Emergency words.', [__sa.propose('emergency', { keywords: ['flooding', 'burst pipe'] })])));
+    ok(await page.$$eval(pendingCard + ' .scard__f li', l => l.map(x => x.textContent).join('|')) === 'flooding|burst pipe', 'the model\'s reading: a card with "Looks right"');
+    await press(page, pendingCard + ' [data-card=confirm]');
+    ok((await item(page, 'alerts')).status === 'done' && (await tenant(page)).config.emergency.keywords.join() === 'flooding,burst pipe', 'alerts step done (the on-call number is optional)');
+    ok(/Saved\. When is someone usually there to answer\?/.test(await lastText(page)) && (await page.$$eval('#saQuick .chip', c => c.map(x => x.textContent))).join('|') === 'Mon–Fri 9 to 5|Mon–Fri 8 to 5|Mon–Sat 9 to 6',
+      'next: the hours, with three quick replies');
 
-    // area: a typed "yes" confirms (model op), the page re-reads the card statuses
-    await say(page, 'Houston, Bellaire, 77005', () => __sa.push(__sa.turn('Your area.', [__sa.propose('area', { text: 'Houston, Bellaire, 77005' })])));
-    ok(/77005/.test(await page.textContent(pendingCard)), 'area card');
-    await say(page, 'yes', () => __sa.push(__sa.confirmLatest()));
-    await page.waitForFunction(() => !document.querySelector('#saLog section.scard[data-status="pending"]'));
+    // hours written plainly: the server reads them, saves at once and shows a saved card (no model call, no second tap)
+    let calls = await modelCalls(page);
+    await say(page, 'mon-fri 7 to 6, sat 8-12');
     t = await tenant(page);
-    ok(t.config.business.service_area_zips.join() === '77005' && /Houston/.test((t.config.business.service_area_places || []).join()), 'typed "yes": saved; the card shows Saved after the resume refresh');
-
-    // hours + a correction (supersede), then the after-hours choices
-    await say(page, 'mon-fri 7 to 6, sat 8-12', () => __sa.push(__sa.turn('Your hours.', [__sa.propose('hours', { days: __sa.days({ mon: ['07:00', '18:00'], tue: ['07:00', '18:00'], wed: ['07:00', '18:00'], thu: ['07:00', '18:00'], fri: ['07:00', '18:00'], sat: ['08:00', '12:00'] }) })])));
-    ok(/Central time/.test(await page.textContent(pendingCard)) && /Mon–Fri 7:00 AM–6:00 PM/.test(await page.textContent(pendingCard)), 'hours card (kind hours): 7 AM–6 PM, Central time');
-    await say(page, 'actually friday we close at 4', () => __sa.push(__sa.turn('Updated.', [__sa.propose('hours', { days: __sa.days({ mon: ['07:00', '18:00'], tue: ['07:00', '18:00'], wed: ['07:00', '18:00'], thu: ['07:00', '18:00'], fri: ['07:00', '16:00'], sat: ['08:00', '12:00'] }) })])));
+    ok(t.config.hours.mon.join() === '07:00,18:00' && t.config.hours.sat.join() === '08:00,12:00' && t.config.hours.sun === null && (await modelCalls(page)) === calls, 'hours saved at once by the server, no model call');
+    const hoursCard = '#saLog section.scard:has(h4:text-matches("Business hours"))';
+    ok(await page.$eval(hoursCard, s => s.dataset.status === 'confirmed' && /Mon–Fri 7:00 AM–6:00 PM/.test(s.textContent) && /Central time/.test(s.textContent) && !!s.querySelector('[data-card=change]')), 'a saved hours card (Central time) with "Change"');
+    ok((await item(page, 'hours')).status === 'done' && /3 of 5 steps done/.test(await page.textContent('#obCount')), 'hours step done; header progress from the server: 3 of 5');
+    ok((await page.$$eval(chipSel, c => c.map(x => x.textContent))).join('|').includes('Google Calendar'), 'next: the calendar');
+    ok(await page.evaluate(() => /^calendar:/.test((document.activeElement || {}).dataset.choice || '')), 'focus on the next question\'s choice, not on the saved card\'s "Change"');
+    // "Change" on the saved card: asked again; a change to saved hours is read by the model and confirmed (not certain)
+    await press(page, hoursCard + ' [data-card=change]');
+    ok(/Sure\. When is someone usually there to answer\?/.test(await lastText(page)), '"Change" on a saved card asks again');
+    await say(page, 'weekdays 7 to 6 but fridays we close at 4', () => __sa.push(__sa.turn('Your hours.', [__sa.propose('hours', { days: __sa.days({ mon: ['07:00', '18:00'], tue: ['07:00', '18:00'], wed: ['07:00', '18:00'], thu: ['07:00', '18:00'], fri: ['07:00', '16:00'] }) })])));
+    await say(page, 'and saturday 8 to noon', () => __sa.push(__sa.turn('Updated.', [__sa.propose('hours', { days: __sa.days({ mon: ['07:00', '18:00'], tue: ['07:00', '18:00'], wed: ['07:00', '18:00'], thu: ['07:00', '18:00'], fri: ['07:00', '16:00'], sat: ['08:00', '12:00'] }) })])));
     const st1 = await page.$$eval('#saLog section.scard', s => s.map(x => x.dataset.status));
     ok(st1.slice(-2).join() === 'superseded,pending', 'a correction replaces the card (' + st1.join() + ')');
     await press(page, pendingCard + ' [data-card=confirm]');
     t = await tenant(page);
-    ok(t.config.hours.fri.join() === '07:00,16:00' && t.config.hours.sun === null, 'corrected hours saved');
-    ok((await page.$$eval('#saLog .sa-chips.sa-live .chip', c => c.length)) === 3, 'after-hours choices (3)');
-    // the plumbing playbook recommends "call my on-call number": first, marked (was the third option before playbooks)
-    ok(/call my on-call number for emergencies \(most common\)/.test(await page.textContent('#saLog .sa-chips.sa-live .chip:nth-child(1)')), 'the recommended after-hours option comes first');
-    await press(page, '#saLog .sa-chips.sa-live .chip:nth-child(1)');
-    it = await item(page, 'hours'); t = await tenant(page);
-    ok(it.status === 'done' && t.config.after_hours.mode === 'emergency_dial', 'a choice is its own confirmation: hours step done');
-    ok(/1 of 5 steps done/.test(await page.textContent('#obCount')), 'header progress from the server: 1 of 5');
+    ok(t.config.hours.fri.join() === '07:00,16:00' && t.config.hours.sat.join() === '08:00,12:00' && t.config.hours.sun === null, 'corrected hours saved');
 
-    // prices, FAQ
-    await say(page, 'service call is 89', () => __sa.push(__sa.turn('Prices it may say.', [__sa.propose('prices', { mention: true, items: [{ name: 'Service call', price_usd: 89, note: '' }] })])));
-    ok(/Service call: \$89/.test(await page.textContent(pendingCard)), 'prices card');
-    // a save the database refuses (as if a rule changed between the card and the confirm): failed card, the forms' words
+    // "Edit manually": the forms show the assistant's answers; a form save is noticed
+    await page.click('#saManual'); await page.waitForSelector('.obsteps');
+    await page.evaluate(() => { document.querySelector('#ob-hours').open = true; document.querySelector('#ob-faq').open = true; });
+    ok(await page.$eval('#obh_fri_c', i => i.value) === '16:00' && /^Drain cleaning, /.test(await page.$eval('#ob_services', i => i.value)), 'the forms show what the assistant saved');
+    await page.fill('#obh_sat_c', '13:00'); await page.click('[data-save="hours"]'); await page.waitForTimeout(400);
+    let n = await count(page);
+    await page.click('[data-saview="chat"]'); await idle(page, n);
+    ok(ALL.slice(n).some(r => r.req.input.type === 'event' && r.req.input.event === 'forms_saved'), 'back to chat sends forms_saved');
+    ok(/I see you updated business hours in the form\./.test(await logText(page)), 'the engine saw the form change [' + (await lastText(page)) + ']');
+
+    // calendar: Google OAuth round trip
+    await choose(page, 'Google Calendar');
+    ok(await page.$('#saLog [data-calconnect="google"]') !== null, 'connect_calendar action (google)');
+    await Promise.all([page.waitForURL(/#onboarding/), page.click('#saLog [data-calconnect="google"]')]);
+    await page.waitForFunction(() => { const l = document.querySelector('#saLog'); return !!l && /Google Calendar connected\./.test(l.textContent) && !document.querySelector('#saTyping') && !l.dataset.sync; });
+    await sleep(200);
+    ok((await item(page, 'calendar')).status === 'done', 'calendar done after the OAuth return (event calendar_returned)');
+    // the optional extras: offered once, in one message, before call forwarding; nothing waits for them
+    ok(/That's everything your receptionist needs\./.test(await lastText(page)) && /Is that the number your customers call\?/.test(await lastText(page)), 'the closing message with the optional extras, then call forwarding');
+    ok((await page.$$eval(chipSel, c => c.map(x => x.textContent))).join('|') === 'Add your service area|Add prices|Add questions & answers|Add an on-call number|Connect other tools', 'the optional extras as choices');
+    ok((await item(page, 'tools')).status === 'todo' && /4 of 5 steps done/.test(await page.textContent('#obCount')), 'other tools: still open in the checklist, never asked; 4 of 5');
+
+    // an extra with a quick reply: saved at once
+    calls = await modelCalls(page);
+    await choose(page, 'Add prices');
+    ok(/Should the receptionist say any prices\?/.test(await lastText(page)), 'Add prices: the prices question');
+    await quick(page, 'No prices on the phone');
+    ok((await tenant(page)).config.pricing.mode !== 'listed' && (await modelCalls(page)) === calls && /OK, no prices on the phone\. Want to add anything else\?/.test(await lastText(page)),
+      'the quick reply is saved at once (no model call); the remaining extras offered again');
+    ok((await page.$$eval(chipSel, c => c.map(x => x.textContent))).join('|') === 'Add your service area|Add questions & answers|Add an on-call number|Connect other tools', 'the extras left');
+    // an extra the model reads; a save the database refuses (as if a rule changed between the card and the confirm)
+    await choose(page, 'Add questions & answers');
+    await say(page, 'do you work weekends? yes, saturday mornings', () => __sa.push(__sa.turn('Your questions.', [__sa.propose('faq', { items: [{ q: 'Do you work weekends?', a: 'Yes, Saturday mornings.' }] })])));
+    ok((await page.$$eval(pendingCard + ' .sa-faq li', l => l.length)) === 1, 'FAQ card (kind faq)');
     await page.evaluate(() => { const p = [...window.__saH.store.proposals.values()].filter(x => x.status === 'pending').pop(); p.data.faq = [{ q: '', a: 'no question' }]; window.__saH.save(); });
     await press(page, pendingCard + ' [data-card=confirm]');
     ok(await page.$('#saLog section.scard[data-status="failed"]') !== null && /Not saved/.test(await page.textContent('#saLog section.scard[data-status="failed"]')), 'refused save: the card says Not saved');
     const formsWords = await page.evaluate(() => window.PortalB.settingsErr(Object.assign(new Error('invalid_setting:faq[0].q'), { code: 'invalid_setting:faq[0].q' })));
     ok((await page.$$eval('#saLog .sa-notice', n => n.map(x => x.textContent))).includes(formsWords), 'the engine\'s error text = the forms\' wording (' + formsWords + ')');
     ok(await page.$('#saLog .sa-openform[data-openform="faq"]') !== null && /What should I change\?/.test(await lastText(page)), 'open_form to the FAQ step, and a question');
-    await say(page, 'just the service call, 89', () => __sa.push(__sa.turn('Prices it may say.', [__sa.propose('prices', { mention: true, items: [{ name: 'Service call', price_usd: 89, note: '' }] })])));
+    await say(page, 'weekends: saturday mornings', () => __sa.push(__sa.turn('Your questions.', [__sa.propose('faq', { items: [{ q: 'Do you work weekends?', a: 'Yes, Saturday mornings.' }] })])));
     await press(page, pendingCard + ' [data-card=confirm]');
-    ok((await tenant(page)).config.pricing.items.length === 1, 'prices saved on the second card');
-    await say(page, 'do you work weekends? yes, saturday mornings', () => __sa.push(__sa.turn('Your questions.', [__sa.propose('faq', { items: [{ q: 'Do you work weekends?', a: 'Yes, Saturday mornings.' }] })])));
-    ok((await page.$$eval(pendingCard + ' .sa-faq li', l => l.length)) === 1, 'FAQ card (kind faq)');
+    ok((await tenant(page)).config.faq.length === 1, 'the FAQ saved on the second card');
+    // the on-call number: the starter took messages after hours only because there was none; now the owner is asked (a card)
+    await choose(page, 'Add an on-call number');
+    await say(page, '713 555 0188', () => __sa.push(__sa.turn('Your on-call number.', [__sa.propose('on_call', { number: '+17135550188' })])));
     await press(page, pendingCard + ' [data-card=confirm]');
-    it = await item(page, 'faq');
-    ok(it.status === 'done', 'services & FAQ step done');
-
-    // alerts: quick reply, skip on-call by quick reply, emergency words
-    const email = (await tenant(page)).config.notify.email[0];
-    ok(new RegExp('I have ' + email.replace(/[.]/g, '\\.')).test(await lastText(page)), 'alerts question names the e-mail on file');
-    await steps(page, e => __sa.push(__sa.turn('Alerts.', [__sa.propose('alerts', { emails: [e], mobiles: [], daily_summary: '19:00' })])), email);
-    let n = await count(page); await page.click('#saQuick .chip'); await idle(page, n);   // "Just email"
-    ok((ALL[ALL.length - 1].req.input || {}).text === 'just email', 'a quick reply sends its input');
+    ok(/Now that there's an on-call number, the receptionist can also call it after hours for emergencies\. Want that\?/.test(await lastText(page)) && (await tenant(page)).config.after_hours.mode === 'message_only',
+      'a number added later: "call it after hours" offered as a card, nothing switched on silently');
     await press(page, pendingCard + ' [data-card=confirm]');
-    n = await count(page); await page.click('#saQuick .chip'); await idle(page, n);   // "No on-call number": answered without the model
-    ok(/OK, no on-call number\./.test(await lastText(page)) && (ALL[ALL.length - 1].req.input || {}).text === 'No on-call number',
-      'no on-call number: the chip sends its own words and gets a card');
-    await press(page, pendingCard + ' [data-card=confirm]');
-    // after hours was "call my on-call number" (the third choice above) and there is none: the chat proposes "Take a message"
-    // and says why (live test 2026-11-28); nothing changes until the customer confirms
-    ok(/there isn't one/.test(await lastText(page)) && /Take a message/.test(await page.textContent(pendingCard)) && (await tenant(page)).config.after_hours.mode === 'emergency_dial',
-      'no on-call number under "call my on-call number": an After hours "Take a message" card, with the reason');
-    await press(page, pendingCard + ' [data-card=confirm]');
-    ok((await tenant(page)).config.after_hours.mode === 'message_only' && /emergency/i.test(await lastText(page)), 'confirmed: after hours = take a message; next: emergency words');
-    await say(page, 'flooding, burst pipe', () => __sa.push(__sa.turn('Emergency words.', [__sa.propose('emergency', { keywords: ['flooding', 'burst pipe'] })])));
-    await press(page, pendingCard + ' [data-card=confirm]');
-    it = await item(page, 'alerts');
-    ok(it.status === 'done' && (await tenant(page)).config.emergency.keywords.join() === 'flooding,burst pipe', 'alerts step done');
-    ok(/calendar/i.test(await lastText(page)), 'next: calendar');
-
-    // "Edit manually": the forms show the assistant's answers; a form save is noticed
-    await page.click('#saManual'); await page.waitForSelector('.obsteps');
-    await page.evaluate(() => { document.querySelector('#ob-hours').open = true; document.querySelector('#ob-faq').open = true; });
-    ok(await page.$eval('#obh_fri_c', i => i.value) === '16:00' && await page.$eval('#ob_services', i => i.value) === 'Drain cleaning, Water heater repair, Leak repair', 'the forms show what the assistant saved');
-    await page.fill('#obh_sat_c', '13:00'); await page.click('[data-save="hours"]'); await page.waitForTimeout(400);
-    n = await count(page);
-    await page.click('[data-saview="chat"]'); await idle(page, n);
-    ok(ALL.slice(n).some(r => r.req.input.type === 'event' && r.req.input.event === 'forms_saved'), 'back to chat sends forms_saved');
-    ok(/I see you updated business hours in the form\./.test(await logText(page)), 'the engine saw the form change [' + (await lastText(page)) + ']');
-
-    // calendar: Google OAuth round trip
-    await press(page, '#saLog .sa-chips.sa-live .chip:nth-child(1)');
-    ok(await page.$('#saLog [data-calconnect="google"]') !== null, 'connect_calendar action (google)');
-    await Promise.all([page.waitForURL(/#onboarding/), page.click('#saLog [data-calconnect="google"]')]);
-    await page.waitForFunction(() => { const l = document.querySelector('#saLog'); return !!l && /Google Calendar connected\./.test(l.textContent) && !document.querySelector('#saTyping') && !l.dataset.sync; });
-    await sleep(200);
-    ok((await item(page, 'calendar')).status === 'done', 'calendar done after the OAuth return (event calendar_returned)');
-    await press(page, '#saLog .sa-chips.sa-live .chip:nth-child(1)');   // tools: skip
-    ok((await item(page, 'tools')).status === 'done', 'tools skipped');
+    t = await tenant(page);
+    ok(t.config.after_hours.mode === 'emergency_dial' && t.config.handoff.number === '+17135550188' && /Want to add anything else\?/.test(await lastText(page)), 'confirmed: after hours calls the on-call number');
 
     // forwarding: "yes" (no model), carrier, then no number yet
     ok(/Is that the number your customers call\?/.test(await lastText(page)), 'business number question');
-    const calls0 = await page.evaluate(() => window.__saH.model.requests.length);
-    n = await count(page); await page.click('#saQuick .chip:nth-child(1)'); await idle(page, n);   // Yes
-    ok((await page.evaluate(() => window.__saH.model.requests.length)) === calls0, '"yes" to the business number needs no model call');
-    ok((await page.$$eval('#saLog .sa-chips.sa-live .chip', c => c.map(x => x.textContent))).includes('Verizon'), 'carrier choices');
-    await press(page, '#saLog .sa-chips.sa-live .chip:nth-child(1)');   // Verizon
+    const calls0 = await modelCalls(page);
+    await quick(page, 'Yes');
+    ok((await modelCalls(page)) === calls0, '"yes" to the business number needs no model call');
+    ok((await page.$$eval(chipSel, c => c.map(x => x.textContent))).includes('Verizon'), 'carrier choices');
+    await choose(page, 'Verizon');
     ok((await item(page, 'forward_calls')).data.carrier === 'verizon', 'carrier saved');
     ok(await page.$('#saLog .acard--test_call') !== null && /being set up/.test(await page.textContent('#saLog .acard--test_call')), 'no number yet: test card state no_number');
     ok((await recs(page)).slice(-1)[0].res.progress.go_live === 'waiting_number', 'go_live waiting_number');
@@ -449,13 +454,15 @@ async function playbooks() {
     ok(/For example: roofing, dog grooming, insurance agency/.test(await page.textContent('#saHint')), 'its hint under the composer');
     await say(page, 'hair salon');
     const said = await lastText(page);
-    ok(/the way hair and beauty businesses usually need/.test(said) && !/take messages instead of booking appointments/.test(said) && /Salons and barbers usually list/.test(said),
-      'the salon playbook and its first question; booking is offered (no messages-only sentence) [' + said.slice(0, 120) + ']');
+    ok(/the way hair and beauty businesses usually need/.test(said) && /Here's a starter setup with the usual choices for hair and beauty\./.test(said),
+      'the salon playbook, then its starter card [' + said.slice(0, 160) + ']');
+    const card = await page.textContent(pendingCard);
+    ok(/Haircut/.test(card) && /At my business/.test(card) && /30 minutes/.test(card) && /Book the next open slot/.test(card) && /Urgent words/.test(card) && !/Emergency/.test(card),
+      'the salon\'s starter: services, at the business, 30-minute appointments, booking after hours, a general account\'s words [' + card.replace(/\s+/g, ' ').slice(0, 200) + ']');
     const tc = (await tenant(page)).config;
     ok(tc.business.niche === 'general' && tc.business.trade === 'hair and beauty' && tc.booking.location_mode === 'business_site' && tc.emergency.life_safety === 'present_danger',
       'the profession is written at once: a general account at the business [' + JSON.stringify([tc.business.niche, tc.business.trade, tc.booking.location_mode]) + ']');
-    ok((await page.evaluate(() => window.__saH.model.requests.length)) === 0, 'no model call for the opening answer');
-    ok((await page.$$eval('#saQuick .chip', c => c.map(x => x.textContent))).includes('Use these'), 'the salon\'s quick reply');
+    ok((await modelCalls(page)) === 0, 'no model call for the opening answer and the starter card');
     contractCheck(ALL, 'playbooks (salon)');
 
     await signUp(page, 'desk@smilebright.test', 'Ana Cruz', 'Smile Bright Dental', '(713) 555-0105');
@@ -463,8 +470,8 @@ async function playbooks() {
     await page.waitForFunction(() => document.querySelectorAll('#saLog .bubble--in').length >= 2);
     await sleep(200);
     const stop = await lastText(page);
-    ok(/We don't set up the receptionist for medical, therapy, veterinary, legal or debt collection offices yet/.test(stop) && !/receptionist book/.test(stop),
-      'a dental office: the assistant stops politely, no setup question');
+    ok(/We don't set up the receptionist for medical, therapy, veterinary, legal or debt collection offices yet/.test(stop) && !/receptionist book|starter setup/.test(stop) && await page.$(pendingCard) === null,
+      'a dental office: the assistant stops politely, no setup question, no starter card');
     ok(/Sent to our team/.test(await logText(page)), 'a person is asked (notice)');
     ok(await page.$eval('#saText', t => t.disabled) && await page.$eval('#saSend', b => b.disabled), 'nothing else is offered: the composer is off');
     ok((await db(page)).onboarding_items.some(o => o.status === 'need_help'), 'the admin sees a step that needs help');
@@ -496,43 +503,46 @@ async function generalSignup() {
     await portal(page, 'onboarding');
     await page.waitForFunction(() => document.querySelectorAll('#saLog .bubble--in').length >= 2);
     await sleep(200);
-    ok(/From what you told us at sign-up, I'll set this up for hair and beauty/.test(await lastText(page)) && !/what kind of work do you do/i.test(await lastText(page)),
-      'the sign-up answer picks the salon playbook: no opening question [' + (await lastText(page)).slice(0, 90) + ']');
+    ok(/From what you told us at sign-up, I'll set this up for hair and beauty/.test(await lastText(page)) && !/what kind of work do you do/i.test(await lastText(page)) && await page.$(pendingCard) !== null,
+      'the sign-up answer picks the salon playbook: no opening question, the starter card [' + (await lastText(page)).slice(0, 90) + ']');
     tc = (await tenant(page)).config;
     ok(tc.business.trade === 'Hair salon' && tc.booking.location_mode === 'business_site' && tc.emergency.life_safety === 'present_danger', 'the owner\'s words kept; where and the 911 mode written');
-    await say(page, 'haircut, color and blowouts', () => __sa.push(__sa.turn("Here's what I understood.", [__sa.propose('services', { items: ['Haircut', 'Color', 'Blowout'] })])));
+    // "Use this": one tap, no model call
     await press(page, pendingCard + ' [data-card=confirm]');
-    // where appointments happen (2026-11-29): the owner's choice, the salon's usual one first, saved by a click (no model call)
-    const meet = await page.$$eval('#saLog .sa-chips.sa-live .chip', c => c.map(x => x.textContent));
+    tc = (await tenant(page)).config;
+    ok(tc.booking.job_types.includes('Haircut') && tc.booking.slot_minutes === 30 && tc.after_hours.mode === 'book_next_day' && tc.emergency.keywords.length > 0 && (await modelCalls(page)) === 0,
+      'Use this: services, 30-minute appointments, booking after hours and urgent words saved in one tap, no model call');
+    ok(/Saved\. When are you open\?/.test(await lastText(page)), 'next: the hours');
+    // "Change" on the saved starter card: where appointments happen, the owner's choice by a click (no model call)
+    await press(page, starterCard + ' [data-card=change]');
+    const items = await page.$$eval(chipSel, c => c.map(x => x.textContent));
+    ok(items.join('|') === 'Services you book|Where appointments happen|After hours|Lead alerts|Urgent words', 'the saved starter\'s items as choices, a general account\'s words [' + items.join(' | ') + ']');
+    await choose(page, 'Where appointments happen');
+    const meet = await page.$$eval(chipSel, c => c.map(x => x.textContent));
     ok(/Where do your appointments happen\?/.test(await lastText(page)) && meet.join('|') === 'At my business (most common)|At the customer’s address|By phone: I call the customer|By video call: I send the link',
       'the meeting type question with its four choices [' + meet.join(' | ') + ']');
-    const calls = await page.evaluate(() => window.__saH.model.requests.length);
-    await press(page, '#saLog .sa-chips.sa-live .chip:nth-child(3)');   // By phone: the owner says otherwise
-    ok((await tenant(page)).config.booking.location_mode === 'phone' && (await page.evaluate(() => window.__saH.model.requests.length)) === calls, 'by phone saved from a click, no model call');
-    ok(/Saved: by phone\. When are you open\?/.test(await lastText(page)), 'no service area question by phone [' + (await lastText(page)).slice(0, 80) + ']');
-    await say(page, 'mon to fri 9 to 6, sat 10 to 3', () => __sa.push(__sa.turn('Your hours.', [__sa.propose('hours', { days: __sa.days({ mon: ['09:00', '18:00'], tue: ['09:00', '18:00'], wed: ['09:00', '18:00'], thu: ['09:00', '18:00'], fri: ['09:00', '18:00'], sat: ['10:00', '15:00'] }) })])));
-    await press(page, pendingCard + ' [data-card=confirm]');
-    const ah = await page.$$eval('#saLog .sa-chips.sa-live .chip', c => c.map(x => x.textContent));
-    ok(ah.length === 3 && /^Book the next open slot/.test(ah[0]) && ah[2] === 'Take a message, and call my number for urgent calls', 'after hours: booking offered, neutral words [' + ah.join(' | ') + ']');
-    await press(page, '#saLog .sa-chips.sa-live .chip:nth-child(1)');
-    await say(page, 'a haircut is 45', () => __sa.push(__sa.turn('Prices.', [__sa.propose('prices', { mention: true, items: [{ name: 'Haircut', price_usd: 45, note: '' }] })])));
-    await press(page, pendingCard + ' [data-card=confirm]');
-    await say(page, 'we are at 210 Elm Street', () => __sa.push(__sa.turn('Your answers.', [__sa.propose('faq', { items: [{ q: 'Where are you located?', a: 'We are at 210 Elm Street.' }] })])));
-    await press(page, pendingCard + ' [data-card=confirm]');
-    const email = (await tenant(page)).config.notify.email[0];
-    await steps(page, e => __sa.push(__sa.turn('Alerts.', [__sa.propose('alerts', { emails: [e], mobiles: [], daily_summary: '19:00' })])), email);
-    await say(page, 'just email');
-    await press(page, pendingCard + ' [data-card=confirm]');
+    await choose(page, 'By phone');
+    ok((await tenant(page)).config.booking.location_mode === 'phone' && (await modelCalls(page)) === 0, 'by phone saved from a click, no model call');
+    ok(/Saved: by phone\. When are you open\?/.test(await lastText(page)), 'back to the hours [' + (await lastText(page)).slice(0, 80) + ']');
+    // urgent words are optional on a general account: the quick reply saves "none" at once
+    await press(page, starterCard + ' [data-card=change]');
+    await choose(page, 'Urgent words');
+    ok(!/emergenc|on-call|technician/i.test(await lastText(page)) && (await page.$$eval('#saQuick .chip', c => c.map(x => x.textContent))).includes('No urgent words'), 'the urgent-words question in a general account\'s words, "No urgent words" offered');
+    await quick(page, 'No urgent words');
+    const uw = await page.textContent('#saLog section.scard:last-of-type');
+    ok((await tenant(page)).config.emergency.keywords.length === 0 && /OK, no urgent words\./.test(await lastText(page)) && /Urgent words/.test(uw) && !/Emergency/.test(uw),
+      'saved at once: no urgent words, a general account\'s title [' + uw.replace(/\s+/g, ' ').slice(0, 120) + ']');
+    // the hours by a quick reply: saved at once
+    await quick(page, 'Mon–Sat 9 to 6');
+    tc = (await tenant(page)).config;
+    ok(tc.hours.sat.join() === '09:00,18:00' && tc.hours.sun === null && (await modelCalls(page)) === 0, 'the hours quick reply is saved at once, no model call');
+    ok((await page.$$eval(chipSel, c => c.map(x => x.textContent))).join('|').includes('Google Calendar'), 'the calendar choices (booking returns)');
+    await choose(page, 'No calendar');   // the OAuth return is covered by the home-services journey
+    ok((await page.$$eval(chipSel, c => c.map(x => x.textContent))).join('|') === 'Add prices|Add questions & answers|Add a number to ring|Connect other tools', 'the optional extras in a general account\'s words (no service area by phone)');
+    await choose(page, 'Add a number to ring');
     ok(!/on-call|emergenc|technician/i.test(await lastText(page)), 'the number-to-ring question has no trade words [' + (await lastText(page)).slice(0, 90) + ']');
-    await say(page, 'none', () => __sa.push(__sa.turn('No number.', [__sa.propose('on_call', { number: null })])));
-    await press(page, pendingCard + ' [data-card=confirm]');
-    ok((await page.$$eval('#saQuick .chip', c => c.map(x => x.textContent))).includes('No urgent words'), 'urgent words are optional on a general account');
-    let n = await count(page); await page.click('#saQuick .chip:last-child'); await idle(page, n);   // "No urgent words"
-    const uw = await page.textContent(pendingCard);
-    ok(/Urgent words/.test(uw) && !/Emergency/.test(uw), 'the card: urgent words, a general account\'s title [' + uw.replace(/\s+/g, ' ').slice(0, 120) + ']');
-    await press(page, pendingCard + ' [data-card=confirm]');
-    ok((await page.$$eval('#saLog .sa-chips.sa-live .chip', c => c.map(x => x.textContent))).join('|').includes('Google Calendar'), 'the calendar choices (booking returns)');
-    await press(page, '#saLog .sa-chips.sa-live .chip:nth-child(3)');   // No calendar: take messages only (the OAuth return is covered by the home-services journey)
+    await quick(page, 'No, just take messages');
+    ok(/OK, no number to ring\./.test(await lastText(page)) && (await modelCalls(page)) === 0, 'no number to ring: saved at once, a general account\'s words');
     tc = (await tenant(page)).config;
     ok(Array.isArray(tc.emergency.keywords) && tc.emergency.keywords.length === 0 && tc.after_hours.mode === 'book_next_day', 'saved: no urgent words, book after hours');
     const v = runtimeValidates(tc, 'setup-salon-browser');
@@ -551,6 +561,7 @@ async function generalSignup() {
     tc = (await tenant(page)).config;
     ok(tc.business.niche === 'general' && (tc.guard || {}).rules && tc.guard.rules.join() === 'insurance' && tc.booking.location_mode === 'phone',
       'insurance: moved to general, the insurance rule and "by phone" (the suggestion the owner confirms later) written before the first question');
+    ok(/By phone: I call the customer/.test(await page.textContent(pendingCard)), 'the insurance starter card: appointments by phone');
     const vi = runtimeValidates(tc, 'setup-insurance-browser');
     ok(vi.ok, 'the runtime accepts it [' + vi.out.trim().slice(0, 120) + ']');
     contractCheck(ALL, 'general insurance');
@@ -558,28 +569,27 @@ async function generalSignup() {
   } finally { await browser.close(); }
 }
 
-// ------------------------------------------------------------------ webkit (wire json): first card, typed yes, reload
+// ------------------------------------------------------------------ webkit (wire json): the starter card, typed yes, reload
 async function shortRun() {
   const { browser, page, errs, ALL } = await newContext(webkit, 'json');
   try {
-    console.log('webkit (wire json): card, typed yes, reload');
+    console.log('webkit (wire json): starter card, typed yes, reload');
     await signUp(page, 'ray@brightair.test', 'Ray Diaz', 'Bright Air', '(602) 555-0100');
     await portal(page, 'onboarding');
     await page.waitForFunction(() => document.querySelectorAll('#saLog .bubble--in').length >= 2);
     // 2026-11-28 playbooks: "Bright Air" names no kind of business, so the server asks once (no model call)
     ok(/what kind of work do you do\?/i.test(await lastText(page)), 'webkit: the opening question');
     await say(page, 'heating and air conditioning');
-    ok(/the way heating and air conditioning businesses usually need/.test(await lastText(page)) && (await page.evaluate(() => window.__saH.model.requests.length)) === 0,
-      'webkit: the answer picks the playbook without the model');
-    await say(page, 'ac repair and tune ups', () => __sa.push(__sa.turn("Here's what I understood.", [__sa.propose('services', { items: ['AC repair', 'Tune-up'] })])));
-    ok(await page.$$eval(pendingCard + ' .scard__f li', l => l.map(x => x.textContent).join('|')) === 'AC repair|Tune-up', 'webkit: services card');
-    await say(page, 'yes', () => __sa.push(__sa.confirmLatest()));
+    ok(/the way heating and air conditioning businesses usually need/.test(await lastText(page)) && await page.$(pendingCard) !== null && (await modelCalls(page)) === 0,
+      'webkit: the answer picks the playbook and shows its starter card, without the model');
+    // a short typed "yes" to the starter card is its "Use this" (no model call)
+    await say(page, 'yes');
     await page.waitForFunction(() => !document.querySelector('#saLog section.scard[data-status="pending"]'));
-    ok((await tenant(page)).config.booking.job_types.join() === 'AC repair,Tune-up', 'webkit: typed yes saved');
+    ok((await tenant(page)).config.booking.job_types.length > 1 && (await item(page, 'faq')).status === 'done' && (await modelCalls(page)) === 0, 'webkit: typed yes saved the starter, no model call');
     const before = await page.$$eval('#saLog > li[data-key]', l => l.length);
     await portal(page, 'onboarding');
     await page.waitForFunction(k => document.querySelectorAll('#saLog > li[data-key]').length >= k, before);
-    ok((await page.$$eval('#saLog > li[data-key]', l => l.length)) === before && /Where do you work/.test(await lastText(page)), 'webkit: reload resumes');
+    ok((await page.$$eval('#saLog > li[data-key]', l => l.length)) === before && /When is someone usually there to answer\?/.test(await lastText(page)), 'webkit: reload resumes');
     contractCheck(ALL, 'webkit');
     ok(errs.length === 0, 'webkit: no console errors' + (errs.length ? ' [' + errs.slice(0, 3).join(' | ') + ']' : ''));
   } finally { await browser.close(); }

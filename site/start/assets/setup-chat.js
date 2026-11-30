@@ -212,9 +212,14 @@
       const err = added.some(m => (m.blocks || []).some(b => b.type === 'notice' && b.kind === 'err'));
       ups.push({ proposal_id: input.proposal_id, status: err ? 'failed' : 'confirmed' });
     }
+    // a newer card for the same topic replaces an older one still waiting: a new card to check, or one the server saved at once
+    const inOrder = cards();
     added.forEach(m => (m.blocks || []).forEach(b => {
-      if (b.type !== 'summary_card' || b.status !== 'pending') return;
-      cards().forEach(c => { if (c.topic === b.topic && c.proposal_id !== b.proposal_id && c.status === 'pending') ups.push({ proposal_id: c.proposal_id, status: 'superseded' }); });
+      if (b.type !== 'summary_card' || (b.status !== 'pending' && b.status !== 'confirmed')) return;
+      const at = inOrder.indexOf(b);   // only cards EARLIER in the thread are replaced (a resume brings the whole thread again)
+      // ... of the same topic, and a starter card still waiting: one card waits for an answer at a time (the server shows the
+      // rest of the starter setup again once this card is answered)
+      inOrder.forEach((c, i) => { if (i < at && (c.topic === b.topic || c.topic === 'starter') && c.proposal_id !== b.proposal_id && c.status === 'pending') ups.push({ proposal_id: c.proposal_id, status: 'superseded' }); });
     }));
     ups.forEach(u => cards().forEach(c => { if (c.proposal_id === u.proposal_id && ['pending', 'confirmed', 'superseded', 'failed'].indexOf(u.status) !== -1) c.status = u.status; }));
     st.status = res.status; st.progress = res.progress || st.progress; st.composer = res.composer || null; st.limits = res.limits || null; st.fallback = res.fallback || null; st.at = Date.now();
@@ -231,8 +236,14 @@
     renderAll();
     afterRender(added, opts);
     // a typed answer can confirm or replace a card on the server ("yes", a correction): read the cards' live statuses again
-    if (input.type === 'message' && hadPending && !opts.refresh) setTimeout(() => { if (S.$('#saLog') && !st.busy) send({ type: 'resume' }, { silent: true, refresh: true }); }, 0);
-    if (!changed && !(input.type === 'event' && input.event !== 'back_online')) { refreshHead(); return; }
+    // (it waits for the header refresh below to finish: a card confirmed by a typed "yes" that completed a step used to keep
+    // its "Check this" buttons, because this request was dropped while the fresh data was loading)
+    const reread = n => { if (!S.$('#saLog')) return; if (st.busy || st.applying) { if (n < 50) setTimeout(() => reread(n + 1), 100); return; } send({ type: 'resume' }, { silent: true, refresh: true }); };
+    if (input.type === 'message' && hadPending && !opts.refresh) setTimeout(() => reread(0), 0);
+    // a save that leaves the step counts as they were (a correction, an optional extra, a change after go-live) still changes
+    // what the forms show: the page's data is read again whenever this turn saved something
+    const savedNow = input.type === 'confirm' || input.type === 'choose' || input.type !== 'resume' && added.some(m => m.role !== 'user' && (m.blocks || []).some(b => b && b.type === 'summary_card' && b.status === 'confirmed'));
+    if (!changed && !savedNow && !(input.type === 'event' && input.event !== 'back_online')) { refreshHead(); return; }
     // a step was saved or go-live moved: the header counts, the go-live line and the tabs come from fresh data
     const d = st.d, was = d.client && d.client.status, log = S.$('#saLog');
     st.applying = true; log.dataset.sync = '1';
@@ -396,8 +407,15 @@
         x.type = 'button'; x.dataset.card = a.id; x.dataset.proposal = b.proposal_id || ''; row.appendChild(x);
       });
       s.appendChild(row);
-    }
+    } else if (b.status === 'confirmed') savedActions(s, b);
     return s;
+  }
+  // a saved card keeps one quiet "Change" (the short setup saves a clear answer at once, without a second "Looks right" tap)
+  function savedActions(sec, b) {
+    if (!Array.isArray(b.actions) || !b.actions.some(a => a && a.id === 'change') || !b.proposal_id) return;
+    const row = el('div', 'btn-row scard__a scard__a--saved');
+    const x = el('button', 'btn btn--sm btn--ghost', 'Change'); x.type = 'button'; x.dataset.card = 'change'; x.dataset.proposal = b.proposal_id; row.appendChild(x);
+    sec.appendChild(row);
   }
   // a card whose status changed (saved, replaced by a correction, refused by the server): updated in place, nothing re-announced
   function cardStatus(sec, b) {
@@ -405,6 +423,7 @@
     sec.dataset.status = b.status; sec.className = 'scard scard--' + (STATUS[b.status] ? b.status : 'pending');
     const p = sec.querySelector('.scard__p'); if (p) { p.className = 'pill scard__p pill--' + stt[0]; p.textContent = stt[1]; }
     if (b.status !== 'pending') { const a = sec.querySelector('.scard__a'); if (a) a.remove(); }
+    if (b.status === 'confirmed') savedActions(sec, b);
     if (b.status === 'superseded' && !sec.querySelector('.scard__r')) sec.appendChild(el('p', 'muted small scard__r', 'Replaced by the newer version below.'));
   }
   // a field value by kind; anything else shows the server's ready-made `text`
@@ -589,7 +608,9 @@
       if ((t.dataset.card || t.dataset.choice || t.dataset.quick != null || t.dataset.saretry) && (st.busy || navigator.onLine === false)) { renderComposer(); renderBanner(); return; }
       if (t.dataset.card) {
         const pid = t.dataset.proposal;
-        S.$$('[data-card][data-proposal="' + pid + '"]').forEach(x => { x.disabled = true; });
+        // a card waiting for an answer is answered once; a saved card's "Change" stays usable (the card stays saved, and a
+        // second tap while this one is on its way is held off by st.busy above)
+        if (!t.closest('.scard__a--saved')) S.$$('[data-card][data-proposal="' + pid + '"]').forEach(x => { x.disabled = true; });
         send({ type: t.dataset.card === 'confirm' ? 'confirm' : 'change', proposal_id: pid }, { label: t.textContent });
       } else if (t.dataset.choice) {
         t.parentNode.querySelectorAll('button').forEach(x => { x.disabled = true; });
@@ -677,7 +698,8 @@
     const newCtl = added && added.length ? (() => {
       const ids = added.map(m => m.id);
       const lis = S.$$('#saLog > li').filter(li => ids.indexOf(li.dataset.key) !== -1);
-      for (const li of lis) { const b = li.querySelector('.scard__a button, .sa-chips button, .acard .sa-live button'); if (b) return b; }
+      // the next question's control, not a saved card's quiet "Change" above it
+      for (const li of lis) { const b = li.querySelector('.scard__a:not(.scard__a--saved) button, .sa-chips button, .acard .sa-live button'); if (b) return b; }
       return null;
     })() : null;
     const wantFocus = !opts.silent || opts.focus;

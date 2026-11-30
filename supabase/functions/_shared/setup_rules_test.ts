@@ -4,7 +4,7 @@
 import {
   cardFor, currentTopic, fromConfig, hoursText, ITEM_PATHS, parseArea, parsePrices, pathValues, priceLine, provenance, addProv, emptyProv, redact,
   settingsErr, type Snapshot, testState, toE164, topicToData, topicsFor, fullItemData, MEETING_NOTES, MEETING_TYPES, TOPIC_ITEM, TOPIC_KEYS,
-  topicFromConfig,
+  topicFromConfig, itemStatusAfter, LATER_TOPICS, parseHoursText, topicAnswered, topicDone,
 } from "./setup_rules.ts";
 import { isAffirmative } from "./setup_engine.ts";
 import { assert, eq } from "./test_util.ts";
@@ -218,8 +218,19 @@ Deno.test("topics: order per niche, optional skips, revisit first; test-call sta
   const s = snap();
   eq(currentTopic(s, {}), "services");
   s.items[1].data.setup_confirmed = { services: "x" };
-  eq(currentTopic(s, {}), "area"); eq(currentTopic(s, { skipped: ["area"] }), "hours"); eq(currentTopic(s, { skipped: ["area"], revisit: "services" }), "services");
-  s.items[0].status = "done"; eq(currentTopic(s, { skipped: ["area"] }), "prices", "a step done in the forms is done for the chat");
+  // the short setup (2026-12-04): area, prices, questions and answers, the number to ring and other tools never hold the flow
+  eq(LATER_TOPICS, ["area", "prices", "faq", "on_call", "tools"]);
+  eq(currentTopic(s, {}), "hours", "the service area is an optional extra"); eq(currentTopic(s, { revisit: "area" }), "area", "opened when the owner names it");
+  eq(currentTopic(s, { drafts: { prices: { mention: false, items: [] } } }), "hours"); eq(currentTopic(s, { revisit: "services" }), "services");
+  eq([topicDone("prices", s, {}), topicAnswered("prices", s, {}), topicDone("prices", s, { drafts: { prices: {} } })], [true, false, false],
+    "done for the flow, not answered; an answer the owner already gave waits as a card");
+  eq(itemStatusAfter(s.items[1], "services", s, {}), "done", "the services step is done without the optional topics");
+  eq(itemStatusAfter(s.items[2], "alerts", s, {}), "todo"); eq(itemStatusAfter(s.items[2], ["alerts", "emergency"], s, {}), "done", "several topics of one step (the starter card)");
+  s.items[0].status = "done"; eq(currentTopic(s, {}), "alerts", "a step done in the forms is done for the chat");
+  s.items[0].status = "todo";
+  s.items[0].data.setup_confirmed = { hours: "x" }; eq(currentTopic(s, { drafts: { prices: {} } }), "after_hours");
+  s.items[0].data.setup_confirmed = { hours: "x", after_hours: "x" }; eq(currentTopic(s, { drafts: { prices: {} } }), "prices", "the waiting answer comes up in its place");
+  s.items[0].data.setup_confirmed = {};
   const fc = s.items[5];
   eq(testState(s), "ready");
   fc.data.test_started_at = new Date().toISOString(); eq(testState(s), "waiting");
@@ -269,4 +280,32 @@ Deno.test("meeting type: the four choices of the portal, converted to booking.lo
   const item = { id: "i", key: "faq", status: "todo" as const, data: { location_mode: "business_site", services: ["Haircut"] } };
   eq(fullItemData("meeting", { location_mode: "phone" }, item, cfg("business_site")).location_mode, "phone");
   eq(fullItemData("services", { services: ["Cut"] }, item, cfg("video")).location_mode, "video");
+});
+
+// The short setup (2026-12-04): opening hours the server reads itself are saved without a second "Looks right" tap, so the
+// reader says null whenever anything is left to guess.
+Deno.test("opening hours read by the server: certain forms only; anything open to a guess goes to the model", () => {
+  const read = (t: string) => { const r = parseHoursText(t); return r ? hoursText(Object.fromEntries(Object.entries(r.days).map(([d, v]) => [d, v.closed ? null : [v.open, v.close]]))) : null; };
+  for (const [text, want] of [
+    ["Tue to Sat 9 to 6", "Mon closed · Tue–Sat 9:00 AM–6:00 PM · Sun closed"],
+    ["tue-sat 9 to 6", "Mon closed · Tue–Sat 9:00 AM–6:00 PM · Sun closed"],
+    ["mon-fri 8am-5pm, sat 9-1", "Mon–Fri 8:00 AM–5:00 PM · Sat 9:00 AM–1:00 PM · Sun closed"],
+    ["Mon–Fri 9 to 5", "Mon–Fri 9:00 AM–5:00 PM · Sat–Sun closed"],
+    ["weekdays 8:30 to 5, closed weekends", "Mon–Fri 8:30 AM–5:00 PM · Sat–Sun closed"],
+    ["every day 9 to 9", "Mon–Sun 9:00 AM–9:00 PM"],
+    ["monday through friday 7 to 6, saturday 8-12", "Mon–Fri 7:00 AM–6:00 PM · Sat 8:00 AM–12:00 PM · Sun closed"],
+    ["tuesday to friday 9 to 7, saturday 8 to 4, closed sunday monday", "Mon closed · Tue–Fri 9:00 AM–7:00 PM · Sat 8:00 AM–4:00 PM · Sun closed"],
+    ["Mon-Fri 08:00-17:00", "Mon–Fri 8:00 AM–5:00 PM · Sat–Sun closed"],
+    ["mon, wed, fri 10 to 2", "Mon 10:00 AM–2:00 PM · Tue closed · Wed 10:00 AM–2:00 PM · Thu closed · Fri 10:00 AM–2:00 PM · Sat–Sun closed"],
+    ["Mon-Thu 9-5 and Fri 9-noon", "Mon–Thu 9:00 AM–5:00 PM · Fri 9:00 AM–12:00 PM · Sat–Sun closed"],
+    ["We're open Monday to Saturday from 10am until 8pm.", "Mon–Sat 10:00 AM–8:00 PM · Sun closed"],
+    ["sat-mon 10 to 4", "Mon 10:00 AM–4:00 PM · Tue–Fri closed · Sat–Sun 10:00 AM–4:00 PM"],
+  ] as const) eq(read(text), want, text);
+  for (const text of ["9 to 5", "mon-fri 2 to 10", "friday we close at 4", "24/7", "mon-fri 9 to 5, mon 10 to 2", "mon-fri 9-5 by appointment", "mon-fri 9pm to 5", "mon-fri 6 to 6am",
+    "we do monday 9 to 5", "monday", "closed", "mon-mon 9 to 5", "mon-fri 25 to 30", "weekdays nine to five", "Monday to Friday 7am to 6pm, Saturday 8 to noon, closed Sunday. After hours only emergencies.", ""]) {
+    eq(read(text), null, `not certain: ${text}`);
+  }
+  // what it reads is valid hours topic data (the same converter the model's proposals go through)
+  const s = snap();
+  eq((topicToData("hours", parseHoursText("Tue to Sat 9 to 6"), s) as any).patch.hours, { mon: null, tue: ["09:00", "18:00"], wed: ["09:00", "18:00"], thu: ["09:00", "18:00"], fri: ["09:00", "18:00"], sat: ["09:00", "18:00"], sun: null });
 });
