@@ -16,7 +16,7 @@
   "variants": {
     "setup_fine": {
       "off": "No sales calls. {trial_days}-day free trial. Cancel anytime.",
-      "on": "Set up by chat in about 10 minutes. {trial_days}-day free trial. Cancel anytime."
+      "on": "Set up by chat in about 3 minutes. {trial_days}-day free trial. Cancel anytime."
     }
   },
   "hero": {
@@ -136,9 +136,9 @@
         "text": "Sign in, then your business name, phone and type of business, then your card."
       },
       {
-        "num": "10 min",
+        "num": "3 min",
         "title": "Set up by chat",
-        "text": "Our AI setup assistant asks about your business, your hours and what callers ask, and sets up your receptionist from your answers. Prefer forms? They're one tap away."
+        "text": "Our AI setup assistant shows you a starter setup for your kind of business. You check it, add your hours and connect your calendar. Prefer forms? They're one tap away."
       },
       {
         "num": "{days:FR_STARTER} day",
