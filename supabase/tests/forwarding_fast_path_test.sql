@@ -6,6 +6,7 @@
 do $$
 declare
   ua uuid := gen_random_uuid(); ub uuid := gen_random_uuid(); uc uuid := gen_random_uuid(); ad uuid := gen_random_uuid();
+  ud uuid := gen_random_uuid(); cd uuid; td uuid; idd uuid; cl public.clients;
   r jsonb; ca uuid; ta uuid; cb uuid; tb uuid; cc uuid; tc uuid; it public.onboarding_items; ia uuid; ib uuid; ic uuid;
   n int; c int := 0; pid text; ctx jsonb; oid bigint; i int;
   svc constant text := 'service_role';
@@ -117,7 +118,8 @@ begin
   select count(*) into n from public.events e where e.type = 'forwarding_test_passed' and e.entity_id = ia and e.payload ->> 'verified' = 'probe' and e.client_visible;
   if n <> 1 then raise exception 'FAIL passed event (%)', n; end if; c := c + 1;
 
-  -- a later check that does not come back: no longer shown as working (the step stays done; nothing is un-lived)
+  -- a later check that does not come back ("Not connected"): the step goes back to "to do" (20261204100300), no longer shown as
+  -- working; nothing is un-lived
   update public.onboarding_items set data = data - 'probe_log' where id = ia;
   perform set_config('role', 'authenticated', true);
   perform set_config('request.jwt.claims', json_build_object('sub', ua, 'role', 'authenticated')::text, true);
@@ -125,8 +127,13 @@ begin
   perform set_config('role', 'service_role', true); perform set_config('request.jwt.claims', json_build_object('role', svc)::text, true);
   perform public.runtime_forwarding_result(ta, pid, 'answered_elsewhere', '{"answered_by": "machine_start"}'::jsonb);
   select * into it from public.onboarding_items where id = ia;
-  if it.status <> 'done' or it.data ->> 'lost_at' is null or private.forwarding_state(it.status::text, it.data) <> 'not_connected'
-     or it.data #>> '{probe,answered_by}' <> 'machine_start' then raise exception 'FAIL lost %', it.data; end if; c := c + 1;
+  if it.status <> 'todo' or it.data ->> 'lost_at' is null or private.forwarding_state(it.status::text, it.data) <> 'not_connected'
+     or it.data #>> '{probe,answered_by}' <> 'machine_start' or it.data ->> 'verified' <> 'probe' then raise exception 'FAIL lost %', it.data; end if; c := c + 1;
+  -- a step still done with lost_at (written before 20261204100300, or by an admin) is never shown as connected either
+  if private.forwarding_state('done', '{"verified": "probe", "lost_at": "2026-12-01T10:00:00Z"}'::jsonb) <> 'not_connected' then
+    raise exception 'FAIL a done step with lost_at shown as connected'; end if; c := c + 1;
+  -- (the next block expects the connected step it had: put it back as the check left it before)
+  perform private.forwarding_write(ia, 'done', '{}'::jsonb);
   -- a result that says nothing (dry run / could not be placed / a number we do not dial) changes no proof
   perform set_config('role', 'postgres', true); perform set_config('request.jwt.claims', '', true);
   update public.onboarding_items set data = (data - 'probe_log' - 'lost_at') where id = ia;
@@ -302,6 +309,11 @@ begin
   if private.forwarding_state(it.status::text, it.data) <> 'not_connected' then raise exception 'FAIL silent re-check failed but still connected'; end if; c := c + 1;
   select count(*) into n from private.email_outbox o where o.template = 'forwarding_quiet' and o.entity_id = cc and o.payload ->> 'reason' = 'check_failed';
   if n <> 1 then raise exception 'FAIL no mail after a failed silent re-check (%)', n; end if; c := c + 1;
+  if it.status <> 'todo' then raise exception 'FAIL a failed silent re-check left the step done (%)', it.status; end if; c := c + 1;
+  if (select status from public.clients where id = cc) <> 'live' then raise exception 'FAIL a failed re-check un-lived the account'; end if; c := c + 1;
+  select o.id into oid from private.email_outbox o where o.template = 'forwarding_quiet' and o.entity_id = cc and o.payload ->> 'reason' = 'check_failed';
+  ctx := private.email_context(oid);
+  if ctx ? 'skip' or ctx #>> '{forwarding,reason}' <> 'check_failed' then raise exception 'FAIL check_failed mail skipped with the step to do %', ctx; end if; c := c + 1;
 
   -- ================================================================ the admin sees the same three states
   perform set_config('role', 'authenticated', true);
@@ -315,6 +327,57 @@ begin
   -- an admin may close the step by hand (their own call), and it is still not shown as proven
   it := public.update_onboarding_item(ic, 'done', '{"note": "checked by phone"}'::jsonb);
   perform set_config('role', 'postgres', true); perform set_config('request.jwt.claims', '', true);
+
+  -- ================================================================ D: go-live never follows a failed check (20261204100300)
+  perform set_config('role', 'postgres', true); perform set_config('request.jwt.claims', '', true);
+  insert into auth.users (id, email) values (ud, 'fp-d@example.com');
+  update public.profiles set company = 'Golive Roofing', phone = '(713) 555-0133' where id = ud;
+  update private.settings set forwarding_probe_min_gap_s = 1 where id = 1;
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claims', json_build_object('sub', ud, 'role', 'authenticated')::text, true);
+  r := public.billing_mock_checkout('FR_STARTER', 14); cd := (r ->> 'client_id')::uuid; td := (r ->> 'tenant_id')::uuid;
+  perform set_config('role', 'postgres', true); perform set_config('request.jwt.claims', '', true);
+  update public.tenants set twilio_number = '+17135550193' where id = td;
+  update public.onboarding_items set status = 'done' where client_id = cd and key not in ('forward_calls', 'tools', 'sms');
+  select id into idd from public.onboarding_items where client_id = cd and key = 'forward_calls';
+  -- a first check that rings out, then "I've set it up": done but "Not confirmed yet" (unchanged) -> testing, the go-live check runs
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claims', json_build_object('sub', ud, 'role', 'authenticated')::text, true);
+  r := public.forwarding_check_begin(idd);
+  perform set_config('role', 'service_role', true); perform set_config('request.jwt.claims', json_build_object('role', svc)::text, true);
+  perform public.runtime_forwarding_result(td, r ->> 'probe_id', 'no_answer', '{}'::jsonb);
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claims', json_build_object('sub', ud, 'role', 'authenticated')::text, true);
+  it := public.forwarding_mark_set(idd);
+  select * into cl from public.clients where id = cd;
+  if it.status <> 'done' or private.forwarding_state(it.status::text, it.data) <> 'unconfirmed' or cl.status <> 'testing' then
+    raise exception 'FAIL owner said -> testing: % % %', it.status, private.forwarding_state(it.status::text, it.data), cl.status; end if; c := c + 1;
+  -- the next check says "Not connected": the step is "to do" again
+  perform set_config('role', 'postgres', true); perform set_config('request.jwt.claims', '', true);
+  update public.onboarding_items set data = data - 'probe_log' where id = idd;
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claims', json_build_object('sub', ud, 'role', 'authenticated')::text, true);
+  r := public.forwarding_check_begin(idd); pid := r ->> 'probe_id';
+  perform set_config('role', 'service_role', true); perform set_config('request.jwt.claims', json_build_object('role', svc)::text, true);
+  perform public.runtime_forwarding_result(td, pid, 'busy', '{}'::jsonb);
+  perform set_config('role', 'postgres', true); perform set_config('request.jwt.claims', '', true);
+  select * into it from public.onboarding_items where id = idd;
+  if it.status <> 'todo' or private.forwarding_state(it.status::text, it.data) <> 'not_connected' or it.data ->> 'lost_at' is null then
+    raise exception 'FAIL a failed check left the step %', it; end if; c := c + 1;
+  -- the go-live check passes meanwhile: still not live, because call forwarding is not done
+  update public.provisioning_jobs set status = 'done', result = '{"passed": true, "failed": []}' where tenant_id = td and kind = 'golive_sim';
+  if (select status from public.clients where id = cd) = 'live' then raise exception 'FAIL live after a failed forwarding check'; end if; c := c + 1;
+  -- a check that comes back connects it, and go-live follows on its own
+  update public.onboarding_items set data = data - 'probe_log' where id = idd;
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claims', json_build_object('sub', ud, 'role', 'authenticated')::text, true);
+  r := public.forwarding_check_begin(idd); pid := r ->> 'probe_id';
+  perform set_config('role', 'service_role', true); perform set_config('request.jwt.claims', json_build_object('role', svc)::text, true);
+  perform public.runtime_forwarding_result(td, pid, 'forwarded', '{"proof": {"caller_id": true}}'::jsonb);
+  perform set_config('role', 'postgres', true); perform set_config('request.jwt.claims', '', true);
+  select * into it from public.onboarding_items where id = idd;
+  if it.status <> 'done' or private.forwarding_state(it.status::text, it.data) <> 'connected' or (select status from public.clients where id = cd) <> 'live' then
+    raise exception 'FAIL connected -> live: % %', it.status, (select status from public.clients where id = cd); end if; c := c + 1;
 
   raise exception 'FORWARDING_FAST_PATH_TESTS_PASSED (% checks)', c;
 end $$;

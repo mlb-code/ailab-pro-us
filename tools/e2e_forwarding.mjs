@@ -167,7 +167,7 @@ async function main() {
     await click(page, '#ob_test');
     ok(await waitState(page, 'not_connected'), 'a later check that fails turns the status red');
     it = await item(page);
-    ok(it.status === 'done' && !!it.data.lost_at && /are not reaching your receptionist right now/.test(await fwText(page)), 'the step stays done (nothing un-lives) but is shown as lost');
+    ok(it.status === 'todo' && !!it.data.lost_at && /are not reaching your receptionist right now/.test(await fwText(page)), 'a failed check puts the step back to "to do", shown as lost (owner decision 2026-11-30)');
     ok(await has(page, '#fwdReminder'), 'a reminder at the top of the Setup tab');
     await probe(page, 'forwarded');
     await click(page, '#ob_test');
@@ -353,6 +353,20 @@ async function main() {
     let d = await db(page);
     ok(d.clients[0].status === 'testing' && d.provisioning_jobs.some(j => j.kind === 'golive_sim'), 'own number + the other steps: testing and the go-live check queued');
     await page.evaluate(i => window.Backend.forwardingReset(i), id);
+    // "I've set it up" (Not confirmed yet, unchanged): done, so the go-live check runs; then a check says Not connected
+    await portal(page);
+    await click(page, '#fw [data-fw="markset"]'); await sleep(300);
+    ok((await item(page)).status === 'done' && (await db(page)).clients[0].status === 'testing', '"I’ve set it up": done, not confirmed yet, the go-live check runs');
+    await probe(page, 'busy'); await click(page, '#ob_test');
+    ok(await waitState(page, 'not_connected') && (await item(page)).status === 'todo', 'a check that says Not connected: the step is "to do" again');
+    await page.evaluate(() => window.StartMock.admin.runtimeTick()); await sleep(200);
+    ok((await db(page)).clients[0].status !== 'live', 'the go-live check runs, but a failed forwarding check never goes live');
+    await page.evaluate(i => window.Backend.updateOnboarding(i, null, { mode: 'missed' }), id);   // the owner picks "Only calls I miss" again
+    await portal(page);
+    await probe(page, 'forwarded'); await click(page, '#ob_test');
+    ok(await waitState(page, 'connected'), 'a check that comes back: Connected');
+    await page.evaluate(() => window.StartMock.admin.runtimeTick()); await sleep(200);
+    ok((await db(page)).clients[0].status === 'live', 'and go-live follows on its own');
     await page.goto(BASE + '/start/?step=forward_calls&r=' + (++nav) + '#onboarding', { waitUntil: 'load' }); await page.waitForSelector('[role=tablist]');
     ok(await page.$eval('#ob-forward_calls', e => e.open), 'the link from the e-mail opens the step (?step=forward_calls)');
     ok(!errors.length, 'no console errors (' + errors.slice(0, 3).join(' | ') + ')');

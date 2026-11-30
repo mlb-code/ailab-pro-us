@@ -568,6 +568,16 @@ Deno.test(`[${WIRE}] call forwarding in the chat: said as it was proven; a skip 
   eq(sk.r.body.status, "active"); eq(sk.r.body.progress.go_live, "steps_left", "a skip never completes the step");
   const again = await send(sk.t, sk.model, { type: "event", event: "test_changed" });
   eq(again.body.messages.filter((m: any) => m.role === "assistant").length, 0, "said once");
+  // a check that says "Not connected" after it was done (20261204100300): the step is "to do" again, nothing says it works,
+  // the setup is not complete and go-live waits
+  const ok = await mk({ verified: "probe" });
+  Object.assign(ok.t.item("forward_calls"), { status: "todo" });
+  Object.assign(ok.t.item("forward_calls").data, { lost_at: new Date().toISOString(), probe: { status: "done", outcome: "no_answer" } });
+  const lost = await send(ok.t, ok.model, { type: "event", event: "test_changed" });
+  const lostSaid = lost.body.messages.filter((m: any) => m.role === "assistant").map((m: any) => m.text ?? "").join(" ");
+  assert(!/Connected|works|All required steps are done/.test(lostSaid), lostSaid);
+  eq(blocks(lost, "action").map((b: any) => [b.action, b.state]), [["test_call", "ready"]], "the card is back");
+  eq([lost.body.status, lost.body.progress.go_live, lost.body.progress.done], ["active", "steps_left", 4], "not complete: go-live waits for call forwarding");
 });
 Deno.test(`[${WIRE}] no receptionist number yet: test_call state no_number, the conversation stays open`, async () => {
   const t = world({ twilio: null });

@@ -904,8 +904,10 @@
     }
     if (['answered_elsewhere', 'no_answer', 'busy'].indexOf(outcome) !== -1) {
       const lost = it.status === 'done' && it.data.verified !== 'own_number' && !it.data.lost_at;
-      fwdWrite(db, it, null, Object.assign({ probe: pr, check_fails: (it.data.check_fails || 0) + 1 }, lost ? { lost_at: now() } : {}));
-      if (it.status === 'done' && was !== 'not_connected') fwdEvent(db, it, 'forwarding_lost', { outcome });
+      // "Not connected": a step that was done goes back to "to do" (20261204100300), so the account does not go live on it
+      const wasDone = it.status === 'done', reopen = wasDone && it.data.verified !== 'own_number';
+      fwdWrite(db, it, reopen ? 'todo' : null, Object.assign({ probe: pr, check_fails: (it.data.check_fails || 0) + 1 }, lost ? { lost_at: now() } : {}));
+      if (wasDone && was !== 'not_connected') fwdEvent(db, it, 'forwarding_lost', { outcome });
       return true;
     }
     fwdWrite(db, it, null, { probe: pr }); return true;
