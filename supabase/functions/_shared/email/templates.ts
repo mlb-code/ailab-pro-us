@@ -104,7 +104,7 @@ const chatSetup = (ctx: EmailCtx, b: EmailBrand) => isPlan(ctx) && (b as { setup
 const setupStep = (ctx: EmailCtx, b: EmailBrand): Block[] => ctx.client?.status === "live"
   ? [{ p: "Your receptionist is already live. Nothing to do." }]
   : chatSetup(ctx, b)
-  ? [{ p: "**Next step:** finish setup in your portal. Our AI setup assistant asks a few short questions (about 10 minutes); prefer forms? They're one tap away. After your test call, your receptionist goes live on its own." }]
+  ? [{ p: "**Next step:** finish setup in your portal. Our AI setup assistant has a starter setup ready (about 3 minutes); prefer forms? They're one tap away. After your test call, your receptionist goes live on its own." }]
   : [{ p: "**Next step:** finish the setup checklist in your portal. After your test call, our automatic checks run and your receptionist goes live on its own." }];
 /** where the customer finds their phone provider's forwarding steps: the checklist, or Setup when the assistant is on */
 const howWhere = (ctx: EmailCtx, b: EmailBrand) => chatSetup(ctx, b) ? "Setup in your portal shows how" : "the setup checklist in your portal shows how";

@@ -496,7 +496,7 @@
           : '<fieldset class="field"><legend class="label">Should the receptionist mention prices?</legend>' + choices('ob_price', PRICE_ON_PHONE, data.price_on_phone) + '</fieldset>' +
             '<div class="field" id="ob_pricesBox"' + (data.price_on_phone === 'fixed' ? '' : ' hidden') + '><label for="ob_prices">Fixed prices it may say</label><span class="hint" id="ob_pricesH">' + esc(genWord(d, 'prices_hint', 'One per line, e.g. “Service call: your price”. Anything not listed is handed to you.')) + '</span>' +
             '<textarea class="textarea short" id="ob_prices" aria-describedby="ob_pricesH" maxlength="2000">' + esc((data.fixed_prices || []).join('\n')) + '</textarea></div>') +
-          '<h3 class="h-sub">Frequently asked questions</h3>' + faqEditor('obf', data.faq || cfg.faq) + saveBtn(it);
+          '<h3 class="h-sub">Frequently asked questions <span class="muted small">(optional)</span></h3>' + faqEditor('obf', data.faq || cfg.faq) + saveBtn(it);
       }
       case 'alerts': {
         const em = data.emergency || cfg.emergency || {};
@@ -551,7 +551,8 @@
         const services = list(S.$('#ob_services').value);
         const f = readFaq('obf');
         const errs = (services.length ? schemaErrs(services, '#/$defs/Booking/properties/job_types', 'Services') : ['Add at least one service you book.']).concat(f.errs);
-        if (!f.faq.length) errs.push('Add at least one question and answer.');
+        // questions and answers are optional (2026-12-04, the short setup, setup_rules.ts LATER_TOPICS): the step is done with
+        // the services alone, as in the setup chat; go-live never needed one (try_go_live, runtime/app/golive.py faq_answer)
         if (errs.length) return { errs };
         const data = { services, faq: f.faq, service_area: S.$('#ob_area').value.trim() || null };
         // the meeting type goes along only when the owner changed it here: an untouched form never sends a value it may have

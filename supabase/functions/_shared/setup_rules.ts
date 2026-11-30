@@ -74,7 +74,7 @@ export type Topic = "services" | "meeting" | "area" | "prices" | "re_leads" | "r
 export const DATA_TOPICS: Topic[] = ["services", "meeting", "area", "prices", "re_leads", "re_screening", "faq", "hours", "after_hours", "alerts", "on_call",
   "emergency", "calendar", "tools", "business_phone"];
 export const ALL_TOPICS: Topic[] = [...DATA_TOPICS, "carrier", "test_call"];
-export const SKIPPABLE: Topic[] = ["area", "on_call", "tools"];
+export const SKIPPABLE: Topic[] = ["area", "prices", "faq", "on_call", "tools"];   // the "add later" topics (LATER_TOPICS)
 export const TOPIC_ITEM: Record<Topic, ItemKey> = {
   services: "faq", meeting: "faq", area: "faq", prices: "faq", re_leads: "faq", re_screening: "faq", faq: "faq", hours: "hours", after_hours: "hours",
   alerts: "alerts", on_call: "alerts", emergency: "alerts", calendar: "calendar", tools: "tools", business_phone: "forward_calls",
@@ -112,6 +112,12 @@ export const afterHoursFor = (niche: Niche): Array<[string, string]> =>
   niche === "general" ? AFTER_HOURS.map(([k, l]) => [k, k === "emergency_dial" ? GENERAL_EMERGENCY_DIAL : l] as [string, string]) : AFTER_HOURS;
 export const isTopic = (t: unknown): t is Topic => typeof t === "string" && (ALL_TOPICS as string[]).includes(t);
 export const OPTIONAL_ITEMS = ["tools", "sms"];   // go-live never waits for these (subscriptions.sql try_go_live)
+/** The short setup (2026-12-04). Go-live needs the checklist steps done (subscriptions.sql try_go_live) and, in the runtime's
+ *  go-live check (runtime/app/golive.py), one service to book, opening hours and an alert e-mail; it does not need a service
+ *  area, prices, questions and answers, a number to ring or other tools. Those topics are "add later": never asked in the main
+ *  flow, offered once in one closing message, opened when the owner names one, and a step is done without them. */
+export const LATER_TOPICS: Topic[] = ["area", "prices", "faq", "on_call", "tools"];
+export const FORWARDING_TOPICS: Topic[] = ["business_phone", "carrier", "test_call"];
 
 /** Conversation memory the rules read (setup_conversations.state). */
 export interface ConvState {
@@ -124,8 +130,14 @@ export interface ConvState {
 const itemOf = (s: Snapshot, key: string) => s.items.find((i) => i.key === key);
 const confirmedAt = (it: Item | undefined, t: Topic) => !!(it?.data?.setup_confirmed && it.data.setup_confirmed[t]);
 
-/** Done from the item status and confirmed keys, not from chat memory (section 2.7). An item done in the forms is done here. */
+/** Done for the flow: an "add later" topic never holds the setup up, unless the owner already gave an answer for it that
+ *  waits as a card (state.drafts). Everything else: topicAnswered. */
 export function topicDone(t: Topic, s: Snapshot, st: ConvState): boolean {
+  if ((LATER_TOPICS as string[]).includes(t) && !(st.drafts && st.drafts[t])) return true;
+  return topicAnswered(t, s, st);
+}
+/** Answered, from the item status and confirmed keys, not from chat memory (section 2.7). An item done in the forms is done here. */
+export function topicAnswered(t: Topic, s: Snapshot, st: ConvState): boolean {
   const it = itemOf(s, TOPIC_ITEM[t]);
   if (!it) return true;   // no such checklist step for this client: nothing to ask
   if (it.status === "done" && t !== "test_call") return true;
@@ -143,13 +155,15 @@ export function currentTopic(s: Snapshot, st: ConvState): Topic | null {
   if (st.revisit && isTopic(st.revisit) && topicsFor(s.niche).includes(st.revisit)) return st.revisit;
   return topicsFor(s.niche).find((t) => !topicDone(t, s, st)) ?? null;
 }
-/** Status to send with a confirmed topic: done once every topic of the item is done, never down from done. */
-export function itemStatusAfter(item: Item, topic: Topic, s: Snapshot, st: ConvState): "todo" | "done" {
+/** Status to send with a confirmed topic (or several topics of one item, the starter card): done once every topic of the
+ *  item that the flow needs is done, never down from done. */
+export function itemStatusAfter(item: Item, topic: Topic | Topic[], s: Snapshot, st: ConvState): "todo" | "done" {
   if (item.status === "done") return "done";
   if (item.key === "calendar" || item.key === "forward_calls") return "todo";     // OAuth / test triggers only
   if (item.key === "tools") return "done";
   const mine = topicsFor(s.niche).filter((t) => TOPIC_ITEM[t] === item.key);
-  const marked: Item = { ...item, data: { ...item.data, setup_confirmed: { ...(item.data.setup_confirmed ?? {}), [topic]: "now" } } };
+  const now = Object.fromEntries((Array.isArray(topic) ? topic : [topic]).map((t) => [t, "now"]));
+  const marked: Item = { ...item, data: { ...item.data, setup_confirmed: { ...(item.data.setup_confirmed ?? {}), ...now } } };
   const s2: Snapshot = { ...s, items: s.items.map((i) => (i.key === item.key ? marked : i)) };
   return mine.every((t) => topicDone(t, s2, st)) ? "done" : "todo";
 }
@@ -563,6 +577,95 @@ export function provenance(topic: Topic, td: Json, said: Prov, s: Snapshot): str
     case "tools": if (!said.u.includes(normUrl(String(td.zapier_webhook_url ?? "")))) errs.push("the webhook URL was not given by the customer"); break;
   }
   return errs;
+}
+
+// ------------------------------------------------------------------ opening hours the server reads itself (2026-12-04)
+const DAY_WORDS: Record<string, number> = { mon: 0, monday: 0, mondays: 0, tue: 1, tues: 1, tuesday: 1, tuesdays: 1, wed: 2, weds: 2, wednesday: 2, wednesdays: 2,
+  thu: 3, thur: 3, thurs: 3, thursday: 3, thursdays: 3, fri: 4, friday: 4, fridays: 4, sat: 5, saturday: 5, saturdays: 5, sun: 6, sunday: 6, sundays: 6 };
+const DAY_SETS: Record<string, number[]> = { weekdays: [0, 1, 2, 3, 4], weekends: [5, 6], weekend: [5, 6], daily: [0, 1, 2, 3, 4, 5, 6], everyday: [0, 1, 2, 3, 4, 5, 6] };
+type HTok = { k: "day"; d: number } | { k: "days"; d: number[] } | { k: "time"; h: number; m: number; ap: "am" | "pm" | null; h24: boolean }
+  | { k: "to" } | { k: "closed" } | { k: "sep" };
+function hoursTokens(text: string): HTok[] | null {
+  let t = ` ${String(text ?? "").toLowerCase()} `.replace(/[–—−]/g, "-").replace(/\ba\.m\./g, "am").replace(/\bp\.m\./g, "pm")
+    .replace(/\b(?:every ?day|7 days(?: a week)?|seven days(?: a week)?|all week)\b/g, " daily ")
+    .replace(/\b(?:we(?:'re| are)|i(?:'m| am)|it'?s|our hours are|hours|open|from|is|are|on|at|then|the|and)\b/g, " ")
+    .replace(/\b(?:through|thru|until|till|til|to)\b/g, " - ");
+  t = t.replace(/(\d)\s*(am|pm)\b/g, "$1$2").replace(/\s*-\s*/g, " - ").replace(/[,;.&/]+(?!\d)/g, " , ");
+  const out: HTok[] = [];
+  for (const w of t.split(/\s+/).filter(Boolean)) {
+    if (w === "-") { out.push({ k: "to" }); continue; }
+    if (w === ",") { out.push({ k: "sep" }); continue; }
+    if (w === "closed") { out.push({ k: "closed" }); continue; }
+    if (w in DAY_WORDS) { out.push({ k: "day", d: DAY_WORDS[w] }); continue; }
+    if (w in DAY_SETS) { out.push({ k: "days", d: DAY_SETS[w] }); continue; }
+    if (w === "noon") { out.push({ k: "time", h: 12, m: 0, ap: "pm", h24: true }); continue; }
+    const m = /^(\d{1,2})(?::([0-5]\d))?(am|pm)?$/.exec(w);
+    if (!m) return null;                                   // a word this reader does not know: the model reads the message
+    const h = Number(m[1]), ap = (m[3] as "am" | "pm" | undefined) ?? null;
+    if (h > 23 || (ap && (h < 1 || h > 12))) return null;
+    out.push({ k: "time", h, m: Number(m[2] ?? 0), ap, h24: !ap && (h >= 13 || (m[1].length === 2 && m[1][0] === "0") || h === 0) });
+  }
+  return out;
+}
+const hhmm = (h: number, m: number) => `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+/** One time span as the owner wrote it. Without am/pm: an opening hour from 5 to 11 is in the morning and the closing hour
+ *  is after it on the same day ("9 to 6" = 09:00-18:00, "9 to 12" = 09:00-12:00). Anything else is not certain: null. */
+function spanOf(a: Extract<HTok, { k: "time" }>, b: Extract<HTok, { k: "time" }>): [string, string] | null {
+  const fix = (t: Extract<HTok, { k: "time" }>) => (t.ap === "am" ? t.h % 12 : t.ap === "pm" ? (t.h % 12) + 12 : t.h24 ? t.h : null);
+  let o = fix(a), c = fix(b);
+  if (o === null) { if (a.h >= 5 && a.h <= 11) o = a.h; else if (a.h === 12) o = 12; else return null; }
+  if (c === null) { c = b.h === 12 ? 12 : b.h + 12; if (b.h < 1 || b.h > 12) return null; }
+  const open = hhmm(o, a.m), close = hhmm(c, b.m);
+  return open < close && c - o <= 18 ? [open, close] : null;
+}
+/** Opening hours the server can read with certainty from the owner's own words, as hours topic data; null = not certain
+ *  (the model reads the message and the owner confirms its card). Certain means: every word is a day, a time, "to", "closed"
+ *  or filler; each time span follows its days (or "closed" stands next to them); no day is given twice; a day that is not
+ *  named is closed. Examples: "Tue to Sat 9 to 6", "mon-fri 8am-5pm, sat 9-1", "weekdays 8:30 to 5, closed weekends",
+ *  "every day 9 to 9". Not certain: "9 to 5" (which days?), "mon-fri 2 to 10" (am or pm?), "friday we close at 4". */
+export function parseHoursText(text: string): { days: Record<string, { closed: boolean; open: string; close: string }> } | null {
+  const toks = hoursTokens(text);
+  if (!toks || toks.length < 3 || toks.length > 60) return null;
+  const set: Array<[string, string] | "closed" | undefined> = new Array(7).fill(undefined);
+  const give = (ds: number[], v: [string, string] | "closed") => { for (const d of ds) { if (set[d] !== undefined) return false; set[d] = v; } return true; };
+  let i = 0;
+  const daysAt = (): number[] | null => {   // "mon", "mon - fri", "mon , wed , fri", "weekdays"
+    const ds: number[] = [];
+    for (;;) {
+      const t = toks[i];
+      if (t?.k === "days") { ds.push(...t.d); i++; }
+      else if (t?.k === "day") {
+        const n = toks[i + 1], e = toks[i + 2];
+        if (n?.k === "to" && e?.k === "day") {
+          if (e.d === t.d) return null;
+          for (let d = t.d; ; d = (d + 1) % 7) { ds.push(d); if (d === e.d) break; }
+          i += 3;
+        } else { ds.push(t.d); i++; }
+      } else break;
+      if (toks[i]?.k === "sep" && (toks[i + 1]?.k === "day" || toks[i + 1]?.k === "days")) i++;
+    }
+    return ds.length && new Set(ds).size === ds.length ? ds : null;
+  };
+  while (i < toks.length) {
+    if (toks[i].k === "sep") { i++; continue; }
+    if (toks[i].k === "closed") {            // "closed sunday monday"
+      i++;
+      const ds = daysAt();
+      if (!ds || !give(ds, "closed")) return null;
+      continue;
+    }
+    const ds = daysAt();
+    if (!ds) return null;
+    const a = toks[i], to = toks[i + 1], b = toks[i + 2];
+    if (a?.k === "closed") { i++; if (!give(ds, "closed")) return null; continue; }
+    if (a?.k !== "time" || to?.k !== "to" || b?.k !== "time") return null;
+    const span = spanOf(a, b);
+    if (!span || !give(ds, span)) return null;
+    i += 3;
+  }
+  if (!set.some((v) => Array.isArray(v))) return null;
+  return { days: Object.fromEntries(DAYS.map((d, n) => { const v = set[n];
+    return [d, Array.isArray(v) ? { closed: false, open: v[0], close: v[1] } : { closed: true, open: "", close: "" }]; })) };
 }
 
 // ------------------------------------------------------------------ redaction (section 4.5)

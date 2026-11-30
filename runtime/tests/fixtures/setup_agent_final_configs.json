@@ -54,10 +54,16 @@
       ],
       "job_types": [
         "Haircut",
-        "Color",
-        "Blowout"
+        "Color consultation",
+        "Color or highlights",
+        "Blowout or style",
+        "Beard trim",
+        "Kids cut",
+        "Manicure or pedicure",
+        "Waxing"
       ],
-      "location_mode": "business_site"
+      "location_mode": "business_site",
+      "slot_minutes": 30
     },
     "notify": {
       "sms": [],
@@ -74,26 +80,15 @@
     },
     "emergency": {
       "life_safety": "present_danger",
-      "dial": null,
-      "keywords": []
+      "keywords": [],
+      "dial": null
     },
     "after_hours": {
       "mode": "book_next_day"
     },
-    "pricing": {
-      "mode": "listed",
-      "items": [
-        {
-          "name": "Haircut",
-          "price_usd": 45,
-          "note": ""
-        },
-        {
-          "name": "Blowout",
-          "price_usd": 35,
-          "note": ""
-        }
-      ]
+    "handoff": {
+      "mode": "message",
+      "number": null
     },
     "faq": [
       {
@@ -104,14 +99,7 @@
         "q": "Do you take walk-ins?",
         "a": "We work by appointment, and I can book one for you."
       }
-    ],
-    "handoff": {
-      "mode": "message",
-      "number": null
-    },
-    "zapier": {
-      "webhook_url": null
-    }
+    ]
   },
   "insurance": {
     "business": {
@@ -163,10 +151,14 @@
         ]
       ],
       "job_types": [
-        "Quote review call",
-        "Policy review call"
+        "New quote call",
+        "Policy review",
+        "Coverage change request call",
+        "Claim help call back",
+        "Commercial insurance consultation"
       ],
-      "location_mode": "phone"
+      "location_mode": "phone",
+      "slot_minutes": 30
     },
     "notify": {
       "sms": [],
@@ -188,28 +180,22 @@
     },
     "emergency": {
       "life_safety": "present_danger",
-      "dial": null,
-      "keywords": []
-    },
-    "after_hours": {
-      "mode": "message_only"
+      "keywords": [
+        "car accident",
+        "had an accident",
+        "policy cancels today",
+        "cancellation notice",
+        "need proof of insurance today",
+        "tree fell on",
+        "broken into"
+      ]
     },
     "pricing": {
       "mode": "none",
       "items": []
     },
-    "faq": [
-      {
-        "q": "Which kinds of insurance do you write?",
-        "a": "Auto, home, renters and small business."
-      }
-    ],
-    "handoff": {
-      "mode": "message",
-      "number": null
-    },
-    "zapier": {
-      "webhook_url": null
+    "after_hours": {
+      "mode": "book_next_day"
     }
   },
   "plumber": {
@@ -232,24 +218,24 @@
     },
     "hours": {
       "mon": [
-        "08:00",
-        "17:00"
+        "07:00",
+        "18:00"
       ],
       "tue": [
-        "08:00",
-        "17:00"
+        "07:00",
+        "18:00"
       ],
       "wed": [
-        "08:00",
-        "17:00"
+        "07:00",
+        "18:00"
       ],
       "thu": [
-        "08:00",
-        "17:00"
+        "07:00",
+        "18:00"
       ],
       "fri": [
-        "08:00",
-        "17:00"
+        "07:00",
+        "18:00"
       ],
       "sat": null,
       "sun": null
@@ -269,8 +255,13 @@
       ],
       "job_types": [
         "Drain cleaning",
+        "Water heater repair",
         "Leak repair",
-        "Water heater repair"
+        "Toilet repair",
+        "Faucet or fixture install",
+        "Sewer line inspection",
+        "Garbage disposal repair",
+        "Repipe estimate"
       ]
     },
     "notify": {
@@ -287,7 +278,19 @@
       "service": "full"
     },
     "emergency": {
-      "life_safety": "words"
+      "life_safety": "words",
+      "keywords": [
+        "flooding",
+        "burst pipe",
+        "sewage backup",
+        "no water",
+        "water won't stop",
+        "water heater leaking",
+        "overflowing toilet"
+      ]
+    },
+    "after_hours": {
+      "mode": "message_only"
     }
   }
 }

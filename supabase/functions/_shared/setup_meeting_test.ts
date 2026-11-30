@@ -7,7 +7,7 @@
 import { type Input, runTurn } from "./setup_engine.ts";
 import { scriptedSetupModel as baseScripted, type SetupModel } from "./setup_model.ts";
 import { assert, eq } from "./test_util.ts";
-import { blocks, cards, confirmLatest, contractErrors, lastText, propose, turn, world } from "./setup_fixtures_test.ts";
+import { blocks, cards, contractErrors, lastText, propose, turn, world } from "./setup_fixtures_test.ts";
 
 const realFetch = globalThis.fetch;
 globalThis.fetch = (() => Promise.reject(new Error("network disabled in tests"))) as typeof fetch;
@@ -30,22 +30,23 @@ async function send(t: T, model: SetupModel | null, input: Input) {
 const msg = (text: string): Input => ({ type: "message", text });
 const card = (r: any) => cards(r.body).pop();
 const options = (r: any) => (blocks(r, "choices")[0]?.options ?? []).map((o: any) => o.id);
-/** A plan client named `name` whose services are already confirmed: the next question is where appointments happen. */
+/** A plan client named `name` who asks to change where appointments happen on the starter card (the rest of the card is
+ *  saved): the question is where appointments happen. */
 async function atMeeting(name: string, wire: "compact" | "json", steps: any[] = []) {
   const t = world();
   t.cfg().business.name = name;
-  const model = baseScripted([turn("Here's what I understood.", [propose("services", { items: ["Intro call"] })]), confirmLatest(), ...steps], undefined, wire);
-  await send(t, model, { type: "resume" });
-  await send(t, model, msg("intro calls"));
-  const r = await send(t, model, msg("yes"));
+  const model = baseScripted([...steps], undefined, wire);
+  let r = await send(t, model, { type: "resume" });
+  r = await send(t, model, { type: "change", proposal_id: card(r).proposal_id });
+  r = await send(t, model, { type: "choose", choice_id: "starter:meeting" });
   return { t, model, r };
 }
 
 for (const WIRE of ["compact", "json"] as const) {
-  Deno.test(`[${WIRE}] meeting type: asked after the services, the usual answer first; a click saves it without the model`, async () => {
+  Deno.test(`[${WIRE}] meeting type: asked on its own, the usual answer first; a click saves it without the model`, async () => {
     const { t, model, r } = await atMeeting("Shield Insurance Group", WIRE);
     eq(t.cfg().booking.location_mode, "phone", "the playbook's suggestion is already written with the profession");
-    assert(/^Saved\. Where do your appointments happen\?/.test(lastText(r)), lastText(r));
+    assert(/^Saved the others\. Where do your appointments happen\?/.test(lastText(r)), lastText(r));
     eq(options(r), ["meeting:phone", "meeting:customer_site", "meeting:business_site", "meeting:video"]);
     eq(r.body.progress.topic, "meeting");
     const calls = model.requests.length;
@@ -91,23 +92,28 @@ for (const WIRE of ["compact", "json"] as const) {
     eq(t.cfg().booking.location_mode, "phone", "changed later");
   });
 
-  Deno.test(`[${WIRE}] meeting type: at the customer's address asks for the service area, even where the playbook skips it`, async () => {
+  Deno.test(`[${WIRE}] meeting type: at the customer's address the service area is one of the optional extras, even where the playbook skips it`, async () => {
     const { t, model, r } = await atMeeting("Ledger & Co Bookkeeping", WIRE);
     eq(options(r)[0], "meeting:business_site", "an accounting office: at the business suggested");
     const r2 = await send(t, model, { type: "choose", choice_id: "meeting:customer_site" });
     eq(t.cfg().booking.location_mode, "customer_site");
-    assert(/^Saved: at the customer’s address\. .*(cities|ZIP)/i.test(lastText(r2)), "the area question: " + lastText(r2));
-    eq(r2.body.progress.topic, "area");
+    assert(/^Saved: at the customer’s address\. When/.test(lastText(r2)), "on to the hours: " + lastText(r2));
+    eq(r2.body.progress.topic, "hours");
+    t.item("hours").status = "done"; t.item("calendar").status = "done";
+    const r3 = await send(t, model, { type: "event", event: "forms_saved" });
+    eq(options(r3)[0], "later:area", "the area can be added: appointments are at the customer's address");
+    const r4 = await send(t, model, { type: "choose", choice_id: "later:area" });
+    assert(/(cities|ZIP)/i.test(lastText(r4)), "the area question: " + lastText(r4));
   });
 }
 
 Deno.test("meeting type: never asked of a trade (it always visits; real estate likewise, setup_rules_test.ts)", async () => {
   const t = world();
-  const model = baseScripted([turn("OK.", [propose("services", { items: ["Drain cleaning"] })]), confirmLatest()]);
-  await send(t, model, { type: "resume" });
-  await send(t, model, msg("drains"));
-  const r = await send(t, model, msg("yes"));
-  assert(/^Saved\. Where do you work\?/.test(lastText(r)) && !options(r).length, "the plumber's next question is the area: " + lastText(r));
+  const model = baseScripted([]);
+  const r0 = await send(t, model, { type: "resume" });
+  assert(!card(r0).fields.some((f: any) => f.key === "location_mode"), "not on the plumber's starter card");
+  const r = await send(t, model, { type: "confirm", proposal_id: card(r0).proposal_id });
+  assert(/^Saved\. When is someone usually there/.test(lastText(r)) && !options(r).length, "the plumber's next question is the hours: " + lastText(r));
   eq(t.cfg().booking.location_mode, undefined, "nothing written");
 });
 

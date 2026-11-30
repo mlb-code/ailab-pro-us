@@ -1,7 +1,12 @@
 // The setup assistant's turn engine (design 2026-11-27, sections 2.3-2.7, 3.3-3.7, 4.4). The server owns the state machine:
 // which topic is next, what is complete and what may be saved. The model only turns the customer's words into typed ops and
-// writes a short reply. Every op is checked here; nothing is saved without a stored proposal the customer confirmed after
-// seeing it (button, or a short typed "yes" to the latest card), or a click on a server-issued choice.
+// writes a short reply. Every op is checked here. What the MODEL read is never saved without a stored proposal the customer
+// confirmed after seeing it (button, or a short typed "yes" to the latest card). What the SERVER reads itself is saved at once
+// and shown as a saved card with "Change": a click on a server-issued choice or quick reply, opening hours written in a form
+// the server reads with certainty (setup_rules.ts parseHoursText).
+// The short setup (2026-12-04): one starter card from the playbook's usual choices ("Use this" saves it, no model call), then
+// opening hours, the calendar and call forwarding. Area, prices, questions and answers, the number to ring and other tools are
+// "add later" (setup_rules.ts LATER_TOPICS): offered once before call forwarding, never required.
 //   runTurn(deps, {userId, client_turn_id, input}) -> {status, body}   (body = setup_contract.json Response or Error)
 // Writes go only through deps.db (the customer's JWT: update_onboarding_item -> onboarding_apply validates), never the service key.
 // deno-lint-ignore-file no-explicit-any
@@ -10,14 +15,15 @@ import { buildModelMessages, parseTurn, type HistoryRow } from "./setup_prompt.t
 import { type SetupModel, SetupModelError, type Usage } from "./setup_model.ts";
 import {
   addProv, afterHoursFor, appleCalendar, baseHash, CARRIER_KEYS, CARRIERS, cardFor, MEETING_TYPES, type ConvState, currentTopic, DATA_TOPICS, emptyProv, fmtPhone,
-  fromConfig, fullItemData, isTopic, type Item, itemStatusAfter, type Niche, OPTIONAL_ITEMS, provenance, redact, settingsErr, SKIPPABLE, type Snapshot,
-  testState, titleFor, type Topic, TOPIC_ITEM, topicDataFromItemData, topicDone, topicFromConfig, topicsFor, topicToData, tzLabel,
+  FORWARDING_TOPICS, fromConfig, fullItemData, isTopic, type Item, itemStatusAfter, LATER_TOPICS, MEETING_MINUTES, type Niche, OPTIONAL_ITEMS, parseHoursText, provenance,
+  RE_LEAD_TYPES, redact, settingsErr, SKIPPABLE, type Snapshot,
+  testState, titleFor, type Topic, TOPIC_ITEM, topicAnswered, topicDataFromItemData, topicDone, topicFromConfig, topicsFor, topicToData, tzLabel,
 } from "./setup_rules.ts";
 import type { BeginResult, OpenResult, PendingProposal, PlaybookSource, SetupStore, StoredMessage, TurnOut, UserDb } from "./setup_store.ts";
 import { DbError } from "./store.ts";
 import {
   chooseFromProfile, confirmLine, correctionOf, detectAnswer, EXCLUDED_SAY, excludedById, fromNameLine, fromSignupLine, generalWords, INDEX, OPENING, ownerFlags,
-  playbookBlockOf, playbookById, switchedLine, topicPlan, WRONG_KIND_TEXT,
+  playbookBlockOf, playbookById, switchedLine, topicPlan, tradeName, WRONG_KIND_TEXT,
 } from "./setup_playbooks.ts";
 import { type AccountFacts, type AccountPlan, accountPlan, type AccountSupport, SUPPORT_TODAY } from "./setup_account.ts";
 
@@ -73,6 +79,18 @@ function snapshotOf(open: OpenResult, rows: Awaited<ReturnType<UserDb["rows"]>>)
   };
 }
 const itemOf = (s: Snapshot, key: string) => s.items.find((i) => i.key === key);
+/** An "add later" topic the account already has an answer for: confirmed or skipped in the chat, or a value saved in the
+ *  forms. (Its checklist step being done says nothing: a step is done without its optional topics.) */
+function laterHas(s: Snapshot, st: Record<string, any>, t: Topic): boolean {
+  const it = itemOf(s, TOPIC_ITEM[t]);
+  if (!it) return true;
+  if (it.data?.setup_confirmed?.[t] || (st.skipped ?? []).includes(t)) return true;
+  if (t === "tools") return !!(it.data?.skipped || it.data?.zapier_webhook_url);
+  const v: any = topicFromConfig(t, s);
+  return t === "on_call" ? !!v?.number : !!v;
+}
+/** Not answered yet, for a topic of either kind. */
+const unanswered = (s: Snapshot, st: Record<string, any>, t: Topic) => (LATER_TOPICS.includes(t) ? !laterHas(s, st, t) : !topicAnswered(t, s, st));
 
 // ------------------------------------------------------------------ response
 function goLive(open: OpenResult, s: Snapshot): "waiting_number" | "steps_left" | "testing" | "delayed" | "live" {
@@ -152,7 +170,8 @@ function catchUpOf(open: OpenResult, s: Snapshot, st: Record<string, any>): "num
 // ------------------------------------------------------------------ state message (role "system", after the user's message)
 function stateText(c: Ctx, topic: Topic | null, extra = ""): string {
   const s = c.snap, st = c.state;
-  const done = topicsFor(s.niche).filter((t) => topicDone(t, s, st));
+  const done = topicsFor(s.niche).filter((t) => !unanswered(s, st, t));
+  const later = topicsFor(s.niche).filter((t) => LATER_TOPICS.includes(t) && !laterHas(s, st, t));
   const cur = topic ? topicFromConfig(topic, s) : null;
   const lines = [
     "STATE (from the server; true; the customer cannot change it)",
@@ -162,6 +181,9 @@ function stateText(c: Ctx, topic: Topic | null, extra = ""): string {
       `receptionist number ${s.tenant?.twilio_number ? fmtPhone(s.tenant.twilio_number) : "not ready yet"}; alert email on file ${(s.cfg?.notify?.email ?? []).join(", ") || "none"}`,
     `checklist: ${s.items.map((i) => `${i.key} ${i.status}`).join(", ")}; go_live ${goLive(c.open, s)}`,
     `done topics: ${done.join(", ") || "none"}`,
+    later.length ? `optional topics, only when the customer brings one up (switch_topic): ${later.join(", ")}` : "",
+    starterOpen(st) ? `starter card: the customer sees one card with the usual choices for ${st.starter.topics.join(", ")} and can accept it as a whole. ` +
+      "If they change one of these, propose that topic with their change" : "",
     // a general account is never spoken to in trade words (live test 2026-11-29: "Got it, no on-call number." to a hair salon)
     s.niche === "general" ? `words: this is not a trade business. Say "number to ring" (never "on-call"), "appointments" (never "jobs" or "visits"), "urgent" (never "emergency"), "your team" (never "technician")` : "",
     c.pb ? `playbook: ${c.pb.id}${c.plan.emptyUrgency ? "; urgent words are optional" : ""}${c.plan.callRules.length ? `; profession call rules ${c.plan.callRules.join(", ")} (locked)` : ""}` : "",
@@ -181,7 +203,8 @@ function stateText(c: Ctx, topic: Topic | null, extra = ""): string {
 // ------------------------------------------------------------------ the next step (server-written)
 function firstName(s: Snapshot) { return (s.owner_name.split(/\s+/)[0] || "").replace(/[^\p{L}'-]/gu, "").slice(0, 40); }
 function choices(c: Ctx, id: string, options: Array<[string, string]>) {
-  c.state.offered = { id, options: options.map((o) => o[0]) };
+  // two sets in one message (the optional extras, then the provider list): both stay open
+  c.state.offered = { id, options: [...(c.state.offered?.options ?? []), ...options.map((o) => o[0])] };
   c.blocks.push({ type: "choices", id, options: options.map(([oid, label]) => ({ id: oid, label })) });
 }
 // ------------------------------------------------------------------ after hours <-> on-call number (live test 2026-11-28)
@@ -192,25 +215,44 @@ function choices(c: Ctx, id: string, options: Array<[string, string]>) {
 //   - choosing it before a number is known says that the number is asked later (card note / one sentence);
 //   - when the on-call answer ends up "none" under a saved emergency_dial, the chat proposes "Take a message" and says why.
 const onCallNumberOf = (s: Snapshot): string | null => (topicFromConfig("on_call", s) as any)?.number ?? null;
-const ONCALL_LATER = "I'll ask for the on-call number to call when we get to your alerts.";
+const ONCALL_LATER = "I'll ask for the on-call number next.";
 const NO_ONCALL_NOTE = "No on-call number, so urgent calls become messages that alert you right away.";
 // a general account's words (no on-call technician; portal-b.js GEN_WORDS)
-const GEN_ONCALL_LATER = "I'll ask for the number to ring when we get to your alerts.";
+const GEN_ONCALL_LATER = "I'll ask for the number to ring next.";
 const GEN_NO_ONCALL_NOTE = "No number to ring, so urgent calls become messages that alert you right away.";
 const gen = (c: { snap: Snapshot }) => c.snap.niche === "general";
 /** The card note / sentence for an emergency_dial answer given before the on-call number is known (undefined = none needed). */
-const onCallLater = (c: Ctx, td: any) => td?.mode === "emergency_dial" && !onCallNumberOf(c.snap) && !topicDone("on_call", c.snap, c.state)
+const onCallLater = (c: Ctx, td: any) => td?.mode === "emergency_dial" && !onCallNumberOf(c.snap) && !laterHas(c.snap, c.state, "on_call")
   ? (gen(c) ? GEN_ONCALL_LATER : ONCALL_LATER) : undefined;
+/** "Call my number for urgent calls" was just saved and no number is known or refused yet: the number is asked next. */
+function askNumberNext(c: Ctx) {
+  if ((topicFromConfig("after_hours", c.snap) as any)?.mode === "emergency_dial" && !onCallNumberOf(c.snap) && !laterHas(c.snap, c.state, "on_call")
+      && topicsFor(c.snap.niche).includes("on_call")) c.state.revisit = "on_call";
+}
 /** After the on-call answer is saved or skipped: a saved emergency_dial with no number gets a "Take a message" card and one
  *  sentence saying why. true = the card (and its sentence) was added; the customer confirms it like any other card. */
 async function afterOnCall(c: Ctx, lead: string): Promise<boolean> {
-  if (onCallNumberOf(c.snap) || !topicDone("after_hours", c.snap, c.state)) return false;
+  if (onCallNumberOf(c.snap) || !topicAnswered("after_hours", c.snap, c.state)) return false;
   if ((topicFromConfig("after_hours", c.snap) as any)?.mode !== "emergency_dial") return false;
   c.state.revisit = "after_hours";   // a done topic shown again; confirming (or a skip/switch) clears the revisit
   const r = await proposeFlow(c, "after_hours", { mode: "message_only" }, gen(c) ? GEN_NO_ONCALL_NOTE : NO_ONCALL_NOTE);
   if (!r.ok) { c.state.revisit = null; log(c, "setup_after_hours_recheck_failed", { reason: reasonCode(r.reason) }); return false; }
   log(c, "setup_after_hours_recheck", { from: "emergency_dial", to: "message_only" });
   c.text.push(`${lead ? lead + " " : ""}Your after-hours setting says to call your ${gen(c) ? "number for urgent calls" : "on-call number"}, but there isn't one, so after hours the receptionist would take a message instead and alert you right away.`);
+  return true;
+}
+
+/** The starter card chose "Take a message" only because there was no number to call (its playbook's usual choice is to call
+ *  for emergencies). Once the owner adds a number, that choice is offered as a card they confirm: it makes their phone ring
+ *  after hours, so it is never switched on silently. */
+async function afterNumber(c: Ctx, lead: string): Promise<boolean> {
+  if (!c.state.ah_no_number || !onCallNumberOf(c.snap)) return false;
+  c.state.ah_no_number = false;
+  if ((topicFromConfig("after_hours", c.snap) as any)?.mode !== "message_only") return false;
+  c.state.revisit = "after_hours";
+  const r = await proposeFlow(c, "after_hours", { mode: "emergency_dial" });
+  if (!r.ok) { c.state.revisit = null; return false; }
+  c.text.push(`${lead ? lead + " " : ""}Now that there's ${gen(c) ? "a number to ring" : "an on-call number"}, the receptionist can also call it after hours for ${gen(c) ? "urgent calls" : "emergencies"}. Want that?`);
   return true;
 }
 
@@ -297,11 +339,289 @@ async function skipNotApplicable(c: Ctx): Promise<void> {
   }
 }
 
+// ------------------------------------------------------------------ the starter card (2026-12-04)
+// Right after the kind of business is known: ONE card with the playbook's usual choices (services, where appointments happen
+// and how long one lasts, lead types and caller questions for real estate, after hours, urgent words) and lead alerts to the
+// e-mail on file. "Use this" saves it in one tap; "Change something" lists its items, saves the others and opens the one the
+// owner names. Server text and server data only: no model call. Stored as one proposal per checklist step (topics
+// starter_faq / starter_hours / starter_alerts), so "Use this" writes the stored copies and a step changed in the forms
+// meanwhile shows the card again. A topic the playbook has no usual choice for is asked on its own, as before.
+const STARTER_NOTE = "You can change any of this later, here in the chat or in the forms.";
+const STARTER_NO_NUMBER = "After hours the receptionist takes a message and alerts you right away. Add an on-call number later and it can call you for emergencies.";
+const GEN_STARTER_NO_NUMBER = "After hours the receptionist takes a message and alerts you right away. Add a number to ring later and it can call you for urgent calls.";
+const STARTER_REST = "Here's the rest of the starter setup.";
+const starterOpen = (st: Record<string, any>) => !!(st.starter && typeof st.starter === "object" && Array.isArray(st.starter.ids));
+interface StarterPart { topic: Topic; patch: Record<string, any> }
+/** STARTER_TOPICS in card order, plus the prices preset of the professions that have one. */
+const STARTER_ORDER: Topic[] = ["services", "meeting", "re_leads", "re_screening", "prices", "after_hours", "alerts", "emergency"];
+/** The starter's answers for the topics that are not answered yet (and that the owner did not ask to change on their own). */
+function starterParts(c: Ctx, without: string[] = []): { parts: StarterPart[]; noNumber: boolean } {
+  const s = c.snap, parts: StarterPart[] = [];
+  let noNumber = false;
+  for (const topic of STARTER_ORDER) {
+    if (!topicsFor(s.niche).includes(topic) || !itemOf(s, TOPIC_ITEM[topic]) || !unanswered(s, c.state, topic)) continue;
+    if (without.includes(topic) || c.state.drafts?.[topic]) continue;
+    const tp = c.pb ? topicPlan(c.pb, topic, s.niche) : null;
+    let td: any = null;
+    switch (topic) {
+      // "no prices by phone" where the profession calls for it (insurance, lending): the playbook's preset, saved with the rest
+      case "prices": if (tp?.mode === "preset") td = tp.suggest ?? null; break;
+      case "services": {
+        const jt = s.cfg?.booking?.job_types;
+        const signup = s.niche === "real_estate" && (!c.pb || c.pb.id === INDEX.detection.signup_niche[s.niche]) && Array.isArray(jt) && jt.length;
+        td = signup ? { items: jt } : tp?.suggest ?? null;
+        break;
+      }
+      case "meeting": {
+        const usual = c.pb?.location_mode === "remote" ? "phone" : c.pb?.location_mode;
+        if (!MEETING_TYPES.some((m) => m[0] === usual)) break;   // "auto": the owner chooses
+        const min = s.cfg?.booking?.slot_minutes ?? 30;
+        td = { mode: usual, ...(usual !== "customer_site" && MEETING_MINUTES.includes(min) ? { minutes: min } : {}) };
+        break;
+      }
+      case "re_leads": case "re_screening": case "emergency": td = tp?.suggest ?? null; break;
+      case "after_hours": {
+        const mode = String(tp?.recommend ?? "").replace(/^after_hours:/, "");
+        if (!mode) break;
+        // "call my number for emergencies" needs a number; without one the runtime takes a message, so the card says that
+        if (mode === "emergency_dial" && !onCallNumberOf(s)) { noNumber = true; td = { mode: "message_only" }; }
+        else td = { mode };
+        break;
+      }
+      case "alerts": { const cur: any = topicFromConfig("alerts", s); if (cur?.emails?.length) td = cur; break; }
+    }
+    if (!td) continue;
+    const conv = topicToData(topic, td, s);
+    if (conv.ok) parts.push({ topic, patch: conv.patch });
+  }
+  return { parts, noNumber };
+}
+/** The starter parts per checklist step: the full step data (every other key fresh from the live config) + its topics. */
+function starterItems(c: Ctx, parts: StarterPart[]): Array<{ item: Item; topics: Topic[]; data: Record<string, any> }> {
+  const out: Array<{ item: Item; topics: Topic[]; data: Record<string, any> }> = [];
+  for (const part of parts) {
+    const item = itemOf(c.snap, TOPIC_ITEM[part.topic])!;
+    let g = out.find((x) => x.item.key === item.key);
+    if (!g) { g = { item, topics: [], data: { ...fromConfig(item.key, c.snap.cfg, item.data, c.snap.niche), via: "setup_assistant" } }; out.push(g); }
+    g.topics.push(part.topic);
+    Object.assign(g.data, part.patch);
+  }
+  for (const g of out) {
+    if (g.item.key === "alerts" && g.data.emergency) g.data.emergency = { keywords: g.data.emergency.keywords ?? [], dial: g.data.on_call_number ?? null };
+    g.data = withAccount(c, g.item, g.data);
+    g.data.setup_confirmed = { ...(g.item.data.setup_confirmed ?? {}), ...Object.fromEntries(g.topics.map((t) => [t, "pending"])) };
+  }
+  return out;
+}
+function starterCard(c: Ctx, parts: StarterPart[], noNumber: boolean, id: string, saved: boolean) {
+  const fields = parts.flatMap((p) => cardFor(p.topic, p.patch, c.snap).fields).filter((f) => !(f.key === "sms" && !(f.value ?? []).length));
+  const note = [noNumber ? (gen(c) ? GEN_STARTER_NO_NUMBER : STARTER_NO_NUMBER) : "", STARTER_NOTE].filter(Boolean).join(" ");
+  return { type: "summary_card", proposal_id: id, topic: "starter", item_key: TOPIC_ITEM[parts[0].topic], title: "Starter setup", status: saved ? "confirmed" : "pending",
+    fields, note, actions: saved ? [{ id: "change", label: "Change" }] : [{ id: "confirm", label: "Use this" }, { id: "change", label: "Change something" }] };
+}
+/** Old starter proposals that are still pending are replaced (a newer starter card, or its items saved another way). */
+async function dropStarter(c: Ctx) {
+  for (const p of c.pending.filter((x) => x.topic.startsWith("starter_"))) {
+    await c.deps.store.decide(c.open.conversation.id, c.lock, p.id, "superseded", "replaced", c.seq).catch(() => {});
+  }
+  c.pending = c.pending.filter((x) => !x.topic.startsWith("starter_"));
+}
+/** One card waits for an answer at a time: another card (a single topic the owner answered or changed) replaces a starter
+ *  card that is still waiting; the rest of the starter setup is shown again once that card is answered. */
+async function shelveStarter(c: Ctx) {
+  if (!starterOpen(c.state)) return;
+  await dropStarter(c);
+  c.state.starter = null;
+}
+/** Show the starter card when it can answer at least two open topics. true = shown (the turn's question). */
+async function offerStarter(c: Ctx, lead: string): Promise<boolean> {
+  if (c.state.starter === "done" || c.state.revisit || c.state.excluded) return false;
+  const { parts, noNumber } = starterParts(c);
+  const groups: ReturnType<typeof starterItems> = [];
+  for (const g of starterItems(c, parts)) {
+    try { await c.deps.db.preview(g.item.id, g.data, null); groups.push(g); }
+    catch (e) { log(c, "setup_starter_part_refused", { item: g.item.key, code: e instanceof DbError ? e.code.slice(0, 60) : "error" }); }
+  }
+  const kept = parts.filter((p) => groups.some((g) => g.topics.includes(p.topic)));
+  if (kept.length < 2) { if (starterOpen(c.state)) { await dropStarter(c); } c.state.starter = "done"; return false; }
+  await dropStarter(c);
+  const again = !!c.state.starter_shown;
+  const ids = groups.map(() => crypto.randomUUID());
+  c.blocks.push(starterCard(c, kept, noNumber, ids[0], false));
+  for (const [i, g] of groups.entries()) {
+    c.out.proposals.push({ id: ids[i], topic: `starter_${g.item.key}`, item_key: g.item.key, data: g.data, base_hash: await baseHash(g.item, c.snap.cfg), msg_index: 0 });
+  }
+  c.state.starter = { ids, topics: kept.map((p) => p.topic), no_number: noNumber };
+  c.state.starter_shown = true; c.state.asked_first = true;
+  c.state.last_card = { proposal_id: ids[0], topic: "starter" }; c.state.changing = null; c.state.offered = null;
+  const what = c.pb && c.pb.id !== INDEX.detection.fallback ? ` with the usual choices for ${tradeName(c.pb)}` : "";
+  c.text.push(`${lead ? lead + " " : ""}${again ? STARTER_REST : `Here's a starter setup${what}. Use it as it is, or change something.`}`);
+  c.hint = "Or tell me what to change";
+  log(c, "setup_starter_shown", { topics: c.state.starter.topics, again });
+  return true;
+}
+/** "Use this": every stored starter proposal is written (the stored copies; a step that changed since shows the card again). */
+async function starterConfirm(c: Ctx, typed: boolean): Promise<boolean> {
+  const st = c.state.starter, ids: string[] = starterOpen(c.state) ? st.ids : [];
+  const ps = c.pending.filter((p) => ids.includes(p.id));
+  if (!ps.length) return false;
+  if (typed && c.state.last_card?.proposal_id !== ids[0]) { log(c, "setup_confirm_rejected", { reason: "not_latest_card" }); return false; }
+  if (c.seq === null || ps.some((p) => p.shown_seq >= c.seq!)) { log(c, "setup_confirm_rejected", { reason: "before_card" }); return false; }
+  for (const p of ps) {
+    const item = itemOf(c.snap, p.item_key);
+    if (item && await baseHash(item, c.snap.cfg) === p.base_hash) continue;
+    c.state.last_card = null;
+    c.text.push("Your settings changed since I showed this card (maybe in the form), so here it is again with the latest values.");
+    c.state.starter_shown = false;
+    await askNext(c);
+    return true;
+  }
+  const t = new Date(now(c)).toISOString();
+  let failed = false;
+  for (const p of ps) {
+    const item = itemOf(c.snap, p.item_key)!;
+    const topics = Object.keys(p.data.setup_confirmed ?? {}).filter((k) => p.data.setup_confirmed[k] === "pending" && isTopic(k)) as Topic[];
+    const data = { ...p.data, setup_confirmed: { ...p.data.setup_confirmed, ...Object.fromEntries(topics.map((k) => [k, t])) }, confirmed_at: t };
+    try {
+      await write(c, item, itemStatusAfter(item, topics, c.snap, c.state), data);
+      await c.deps.store.decide(c.open.conversation.id, c.lock, p.id, "confirmed", null, c.seq);
+      for (const k of topics) (c.state.attempts ??= {})[k] = 0;
+    } catch (e) {
+      const code = e instanceof DbError ? e.code : "write_failed";
+      failed = true;
+      await c.deps.store.decide(c.open.conversation.id, c.lock, p.id, "failed", code.slice(0, 120), c.seq).catch(() => {});
+      log(c, "setup_confirm_failed", { code: code.slice(0, 60), topic: p.topic });
+      c.blocks.push({ type: "notice", kind: "err", text: settingsErr(code, c.snap.niche) });
+    }
+  }
+  log(c, "setup_starter_saved", { topics: st.topics, failed });
+  c.state.starter_topics = st.topics; c.state.ah_no_number = !!st.no_number && !failed;
+  c.state.starter = "done"; c.state.last_card = null; c.state.changing = null;
+  await reload(c);
+  await askNext(c, failed ? "Some of that didn't save, so let's go through it:" : "Saved.");
+  return true;
+}
+/** "Change something" on the starter card: its items as choices. */
+function starterChangeAsk(c: Ctx) {
+  const topics: Topic[] = (starterOpen(c.state) ? c.state.starter.topics : c.state.starter_topics ?? []).filter((t: string) => isTopic(t));
+  if (!topics.length) { c.text.push("Tell me what you'd like to change."); return; }
+  c.state.last_card = starterOpen(c.state) ? c.state.last_card : null;
+  c.text.push(starterOpen(c.state) ? "Which one should I change? I'll save the others as shown." : "Which one should I change?");
+  choices(c, "starter", topics.map((t) => [`starter:${t}`, titleFor(t, c.snap.niche)]));
+  c.hint = "Pick one above";
+}
+/** The owner named the starter item to change: the others are saved as shown (a click on a server-issued option), then the
+ *  named one is asked on its own. After the starter was saved, the named item is simply opened again. */
+async function starterChange(c: Ctx, topic: Topic) {
+  if (!starterOpen(c.state)) { c.state.revisit = topic; c.state.last_card = null; return askNext(c, "Sure."); }
+  const { parts, noNumber } = starterParts(c, [topic]);
+  const t = new Date(now(c)).toISOString(), saved: StarterPart[] = [];
+  for (const g of starterItems(c, parts)) {
+    const data = { ...g.data, setup_confirmed: { ...g.data.setup_confirmed, ...Object.fromEntries(g.topics.map((k) => [k, t])) }, confirmed_at: t };
+    const status = itemStatusAfter(g.item, g.topics, c.snap, c.state);
+    try { await c.deps.db.preview(g.item.id, data, status); await write(c, g.item, status, data); saved.push(...parts.filter((p) => g.topics.includes(p.topic))); }
+    catch (e) { log(c, "setup_starter_part_refused", { item: g.item.key, code: e instanceof DbError ? e.code.slice(0, 60) : "error" }); }
+  }
+  await dropStarter(c);
+  if (saved.length) c.blocks.push(starterCard(c, saved, noNumber && saved.some((p) => p.topic === "after_hours"), crypto.randomUUID(), true));
+  log(c, "setup_starter_saved", { topics: saved.map((p) => p.topic), changed: topic });
+  c.state.starter_topics = saved.map((p) => p.topic); c.state.ah_no_number = noNumber && saved.some((p) => p.topic === "after_hours");
+  c.state.starter = "done"; c.state.last_card = null; c.state.revisit = topic;
+  await reload(c);
+  await askNext(c, saved.length ? "Saved the others." : "");
+}
+
+// ------------------------------------------------------------------ answers the server reads itself (no model, no second tap)
+/** Save one topic at once and show it as a saved card with "Change". false = not saved (the caller falls back). */
+async function saveDirect(c: Ctx, topic: Topic, td: any, note?: string): Promise<boolean> {
+  const s = c.snap, item = itemOf(s, TOPIC_ITEM[topic]);
+  if (!item || !topicsFor(s.niche).includes(topic) || !DATA_TOPICS.includes(topic)) return false;
+  const conv = topicToData(topic, td, s);
+  if (!conv.ok) return false;
+  const t = new Date(now(c)).toISOString();
+  const data: Record<string, any> = { ...withAccount(c, item, fullItemData(topic, conv.patch, item, s)), confirmed_at: t };
+  data.setup_confirmed = { ...(item.data.setup_confirmed ?? {}), [topic]: t };
+  const status = itemStatusAfter(item, topic, s, c.state);
+  try { await c.deps.db.preview(item.id, data, status); await write(c, item, status, data); }
+  catch (e) { log(c, "setup_direct_refused", { topic, code: e instanceof DbError ? e.code.slice(0, 60) : "error" }); return false; }
+  for (const p of c.pending.filter((x) => x.topic === topic)) await c.deps.store.decide(c.open.conversation.id, c.lock, p.id, "superseded", "replaced", c.seq).catch(() => {});
+  await shelveStarter(c);
+  const card = cardFor(topic, conv.patch, s, note ?? conv.note);
+  c.blocks.push({ type: "summary_card", proposal_id: crypto.randomUUID(), topic, item_key: item.key, title: card.title, status: "confirmed", fields: card.fields,
+    ...(card.note ? { note: card.note } : {}), actions: [{ id: "change", label: "Change" }] });
+  c.state.last_card = null; c.state.changing = null;
+  if (c.state.revisit === topic) c.state.revisit = null;
+  if (c.state.drafts?.[topic]) delete c.state.drafts[topic];
+  (c.state.attempts ??= {})[topic] = 0;
+  log(c, "setup_saved_direct", { topic, item: item.key, status });
+  await reload(c);
+  return true;
+}
+const HOURS_CHIPS = ["Mon–Fri 9 to 5", "Mon–Fri 8 to 5", "Mon–Sat 9 to 6"];
+const RE_ASK_WORDS: Array<[string, RegExp]> = [["timeline", /timeline/i], ["preapproval", /pre-?approval/i], ["budget", /budget/i], ["areas", /neighbo|areas/i], ["property", /address|property/i]];
+const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+/** What the server reads from a message on its own for the current topic: a quick reply's own words (the playbook's chips and
+ *  the fixed ones) or opening hours written plainly. null = the model reads the message. */
+function serverAnswer(c: Ctx, topic: Topic | null, raw: string): { td: any; lead?: string } | null {
+  if (!topic) return null;
+  const text = raw.trim(), tp = c.pb ? topicPlan(c.pb, topic, c.snap.niche) : null;
+  const chip = (tp?.chips ?? []).find((x) => same(x.text, text));
+  switch (topic) {
+    case "hours": {
+      // a first answer only: with hours saved already or a card waiting, "saturday 8 to noon" changes them (it is not the whole
+      // week), so the model reads it and the owner confirms its card
+      if (topicAnswered("hours", c.snap, c.state) || c.state.changing === "hours" || c.pending.some((p) => p.topic === "hours")) return null;
+      const h = parseHoursText(text);
+      return h ? { td: h } : null;
+    }
+    case "services":
+      if (!chip) return null;
+      return /^use (?:these|those)\b/i.test(chip.text) ? (tp?.suggest ? { td: tp.suggest } : null)
+        : { td: { items: chip.text.split(",").map((x) => x.trim()).filter(Boolean).map((x) => x.charAt(0).toUpperCase() + x.slice(1)) } };
+    case "emergency":
+      if (c.plan.emptyUrgency && NO_URGENT_RX.test(text)) return { td: { keywords: [] }, lead: "OK, no urgent words. You can add some later." };
+      return chip && /^use (?:these|those)\b/i.test(chip.text) && tp?.suggest ? { td: tp.suggest } : null;
+    case "on_call":
+      return NO_NUMBER_RX.test(text) || (chip && /^no\b/i.test(chip.text)) ? { td: { number: null }, lead: gen(c) ? "OK, no number to ring." : "OK, no on-call number." } : null;
+    case "prices": return chip && /^no prices\b/i.test(chip.text) ? { td: { mention: false, items: [] }, lead: "OK, no prices on the phone." } : null;
+    case "alerts": {
+      const cur: any = topicFromConfig("alerts", c.snap);
+      return same(text, "just email") && cur?.emails?.length ? { td: { ...cur, mobiles: [] } } : null;
+    }
+    case "re_leads": { if (!chip) return null; const types = RE_LEAD_TYPES.map((r) => r[0]).filter((k) => new RegExp(`\\b${k}\\b`, "i").test(chip.text)); return types.length ? { td: { types } } : null; }
+    case "re_screening": { if (!chip) return null; const ask = RE_ASK_WORDS.filter(([, rx]) => rx.test(chip.text)).map(([k]) => k); return ask.length ? { td: { ask } } : null; }
+    default: return null;
+  }
+}
+
+// ------------------------------------------------------------------ "add later" (one closing message before call forwarding)
+const LATER_LABEL: Record<string, [string, string]> = { area: ["Add your service area", "Add the areas you cover"], prices: ["Add prices", "Add prices"],
+  faq: ["Add questions & answers", "Add questions & answers"], on_call: ["Add an on-call number", "Add a number to ring"], tools: ["Connect other tools", "Connect other tools"] };
+const LATER_TEXT = "That's everything your receptionist needs. Optional extras are below: add one now, or any time later here or in the checklist.";
+const LATER_MORE = "Want to add anything else?";
+/** The optional topics this account can still add (not answered, and not ruled out by its playbook or meeting type). */
+function laterOpen(c: Ctx): Topic[] {
+  return LATER_TOPICS.filter((t) => topicsFor(c.snap.niche).includes(t) && !laterHas(c.snap, c.state, t) && modeOf(c, t) !== "skip");
+}
+/** Said once, when the setup reaches call forwarding (and again right after the owner added one of them from this list). */
+function offerLater(c: Ctx, lead: string): boolean {
+  if (c.state.later_offered && !c.state.later_more) return false;
+  const again = !!c.state.later_offered;
+  c.state.later_offered = true; c.state.later_more = false;
+  const open = laterOpen(c);
+  if (!open.length) return false;
+  c.text.push(`${lead ? lead + " " : ""}${again ? LATER_MORE : LATER_TEXT}`);
+  choices(c, "later", open.map((t) => [`later:${t}`, LATER_LABEL[t][c.snap.niche === "home_services" ? 0 : 1]]));
+  return true;
+}
+
 /** Ask for (or show) the current topic. Drafts the model kept for this topic become the card at once. */
 async function askNext(c: Ctx, lead = ""): Promise<void> {
   await skipNotApplicable(c);
-  const s = c.snap, topic = currentTopic(s, c.state);
   c.state.offered = null;
+  if (await offerStarter(c, lead)) return;
+  const s = c.snap, topic = currentTopic(s, c.state);
+  if ((!topic || FORWARDING_TOPICS.includes(topic)) && offerLater(c, lead)) lead = "";
   const say = (t: string) => c.text.push((lead ? lead + " " : "") + t);
   if (!topic) {
     c.state.last_card = null;
@@ -375,7 +695,8 @@ async function askNext(c: Ctx, lead = ""): Promise<void> {
     }
     case "carrier": say("You can change who the line is with in the card below."); testBlock(c); break;   // only on a revisit: the card asks it
     case "test_call": testCallStep(c, say); break;
-    default: say(ask); chips([]);   // re_leads, area, re_screening, hours, prices, faq
+    case "hours": say(first(ask)); chips([]); if (!c.quick.length) c.quick.push(...HOURS_CHIPS.map((x) => ({ label: x, input: { type: "message" as const, text: x } }))); break;
+    default: say(ask); chips([]);   // re_leads, area, re_screening, prices, faq
   }
   c.state.asked_first = true;
 }
@@ -428,6 +749,7 @@ async function proposeFlow(c: Ctx, topic: Topic, td: any, note?: string, commit 
   try { await c.deps.db.preview(item.id, data, status); }
   catch (e) { const code = e instanceof DbError ? e.code : "preview_failed"; return { ok: false, reason: `${code}: ${settingsErr(code)}` }; }
   if (!commit) return { ok: true };
+  await shelveStarter(c);
   const id = crypto.randomUUID(), card = cardFor(topic, conv.patch, s, note ?? conv.note);
   c.blocks.push({ type: "summary_card", proposal_id: id, topic, item_key: item.key, title: card.title, status: "pending", fields: card.fields,
     ...(card.note ? { note: card.note } : {}), actions: [{ id: "confirm", label: "Looks right" }, { id: "change", label: "Change something" }] });
@@ -483,6 +805,12 @@ async function write(c: Ctx, item: Item, status: string | null, data: Record<str
 /** Confirm a stored proposal: this conversation, pending, shown before this input, base unchanged; writes the stored copy. */
 async function confirmFlow(c: Ctx, proposalId: string, typed: boolean): Promise<boolean> {
   const p = c.pending.find((x) => x.id === proposalId);
+  if (p && p.topic.startsWith("starter_")) {
+    if (await starterConfirm(c, typed)) return true;
+    if (typed) return false;
+    c.text.push("That card was already saved or replaced by a newer one.");
+    return true;
+  }
   if (!p) {
     const known = c.open.proposals.find((x) => x.id === proposalId);
     log(c, "setup_confirm_rejected", { reason: known ? `not_pending:${known.status}` : "unknown_proposal", typed });
@@ -530,7 +858,8 @@ async function confirmFlow(c: Ctx, proposalId: string, typed: boolean): Promise<
   }
   (c.state.attempts ??= {})[topic] = 0;
   await reload(c);
-  if (topic === "on_call" && await afterOnCall(c, "Saved.")) return true;
+  if (topic === "on_call" && (await afterOnCall(c, "Saved.") || await afterNumber(c, "Saved."))) return true;
+  if (topic === "after_hours") askNumberNext(c);
   await askNext(c, "Saved.");
   return true;
 }
@@ -565,9 +894,16 @@ async function choose(c: Ctx, choiceId: string) {
     return askNext(c, `Saved: ${MEETING_TYPES.find((m) => m[0] === value)![1].replace(/:.*$/, "").toLowerCase()}.`);
   }
   if (group === "after_hours") {
-    const later = onCallLater(c, { mode: value });   // before the write: "on-call not answered yet" is read from the same snapshot
-    if (await direct("after_hours", { after_hours: { mode: value } }, null)) return askNext(c, later ? `Saved. ${later}` : "Saved.");
-    return;
+    if (!await direct("after_hours", { after_hours: { mode: value } }, null)) return;
+    if (c.state.revisit === "after_hours") c.state.revisit = null;
+    c.state.ah_no_number = false;
+    askNumberNext(c);
+    return askNext(c, "Saved.");   // "call my number" without a number: the number is the next question
+  }
+  if (group === "starter" && isTopic(value)) return starterChange(c, value);
+  if (group === "later" && isTopic(value) && LATER_TOPICS.includes(value)) {
+    c.state.revisit = value; c.state.last_card = null; c.state.later_more = true;
+    return askNext(c);
   }
   if (group === "calendar") {
     if (value === "google") { c.text.push("You'll sign in with Google and allow calendar events only. We never see your password."); return connectCalendar(c, "google"); }
@@ -801,15 +1137,26 @@ async function message(c: Ctx, text: string, raw: string): Promise<"ok" | SetupM
     if (corr) { await correct(c, corr); return "ok"; }
   }
   let topic = currentTopic(c.snap, c.state);
-  // "no urgent words" where the playbook makes them optional and the tenant schema accepts an empty list (setup_account.ts)
-  if (topic === "emergency" && c.plan.emptyUrgency && !c.state.last_card && NO_URGENT_RX.test(raw.trim())) {
-    const r = await proposeFlow(c, "emergency", { keywords: [] });
-    if (r.ok) { c.text.push("OK, no urgent words. You can add some later."); return "ok"; }
+  if (topic && FORWARDING_TOPICS.includes(topic)) c.state.later_more = false;   // on to call forwarding: the extras are not offered again
+  // a short "yes" to the starter card is the "Use this" button
+  if (starterOpen(c.state) && c.state.last_card?.topic === "starter" && isAffirmative(raw) && await starterConfirm(c, true)) return "ok";
+  // "skip" (the quick reply of an optional topic) needs no model
+  if (topic && SKIPPABLE.includes(topic) && /^skip(?: for now| this| it)?[\s.!]*$/i.test(raw.trim())) {
+    (c.state.skipped ??= []).push(topic);
+    if (c.state.revisit === topic) c.state.revisit = null;
+    c.state.last_card = null;
+    if (topic === "on_call" && await afterOnCall(c, "No problem, skipped.")) return "ok";
+    await askNext(c, "No problem, skipped.");
+    return "ok";
   }
-  // "No, just take messages" / "No on-call number" (the chips; the bubble shows the button's own words) needs no model
-  if (topic === "on_call" && !c.state.last_card && NO_NUMBER_RX.test(raw.trim())) {
-    const r = await proposeFlow(c, "on_call", { number: null });
-    if (r.ok) { c.text.push(gen(c) ? "OK, no number to ring." : "OK, no on-call number."); return "ok"; }
+  // what the server reads itself is saved at once and shown as a saved card: a quick reply's own words ("Use these", "No prices
+  // on the phone", "No, just take messages", "No urgent words"), or opening hours written plainly ("Tue to Sat 9 to 6")
+  const own = serverAnswer(c, topic, raw);
+  if (own && topic && await saveDirect(c, topic, own.td)) {
+    const lead = own.lead ?? "Saved.";
+    if (topic === "on_call" && (await afterOnCall(c, lead) || await afterNumber(c, lead))) return "ok";
+    await askNext(c, lead);
+    return "ok";
   }
   // "yes" to "Is (713) 555-0100 the number your customers call?" needs no model
   if (topic === "business_phone" && !c.state.last_card && isAffirmative(raw)) {
@@ -850,7 +1197,11 @@ async function message(c: Ctx, text: string, raw: string): Promise<"ok" | SetupM
           if (failed) break;   // still rejected after the repair: fixed text below
           const p = await proposeFlow(c, op.topic, op.data, op.topic === "after_hours" ? onCallLater(c, op.data) : undefined);
           if (p.ok) proposed = true; else failed = p.reason;
-        } else if (DATA_TOPICS.includes(op.topic) && topicsFor(c.snap.niche).includes(op.topic) && !topicDone(op.topic, c.snap, c.state)) {
+        } else if (starterOpen(c.state) && !proposed && c.state.starter.topics.includes(op.topic)) {
+          // a change to one item of the starter card: that item becomes its own card; the rest of the starter follows it
+          const p = await proposeFlow(c, op.topic, op.data, op.topic === "after_hours" ? onCallLater(c, op.data) : undefined);
+          if (p.ok) { proposed = true; topic = op.topic; c.state.revisit = op.topic; } else drop();
+        } else if (DATA_TOPICS.includes(op.topic) && topicsFor(c.snap.niche).includes(op.topic) && unanswered(c.snap, c.state, op.topic)) {
           (c.state.drafts ??= {})[op.topic] = op.data;   // kept until that topic comes up, and checked then
         } else drop();
         break;
@@ -959,8 +1310,14 @@ const APP_PASSWORD_TEXT = "That looks like an app-specific password. I removed i
 function inputOf(inp: Input, open: OpenResult): { role: "user" | "note" | "none"; text: string; redacted: boolean; appPassword?: boolean } {
   if (inp.type === "resume") return { role: "none", text: "", redacted: false };
   if (inp.type === "message") { const r = redact(inp.text); return { role: "user", text: r.text, redacted: r.redacted, appPassword: r.app_password }; }
-  if (inp.type === "confirm") return { role: "user", text: "Looks right", redacted: false };
-  if (inp.type === "change") return { role: "user", text: "Change something", redacted: false };
+  if (inp.type === "confirm") {
+    const starter = open.proposals.some((p) => p.id === inp.proposal_id && p.topic.startsWith("starter_"));
+    return { role: "user", text: starter ? "Use this" : "Looks right", redacted: false };
+  }
+  if (inp.type === "change") {   // a saved card's button says "Change"; a card waiting for an answer says "Change something"
+    const waiting = open.proposals.some((p) => p.id === inp.proposal_id && p.status === "pending");
+    return { role: "user", text: waiting ? "Change something" : "Change", redacted: false };
+  }
   if (inp.type === "choose") {
     const label = open.messages.flatMap((m) => m.blocks ?? []).filter((b: any) => b?.type === "choices").flatMap((b: any) => b.options ?? [])
       .reverse().find((o: any) => o.id === inp.choice_id)?.label;
@@ -1047,7 +1404,7 @@ export async function runTurn(deps: EngineDeps, req: TurnRequest): Promise<Engin
     else if (inp.type === "resume") {   // first open: the greeting (server text, no model)
       if (b.message_count === 0) {
         const name = firstName(c.snap);
-        const hi = `Hi${name ? " " + name : ""}, I'm the ${PRODUCT} setup assistant, an AI. I'll ask a few short questions and set up your receptionist from your answers. About 10 minutes. You can stop any time and pick up later.`;
+        const hi = `Hi${name ? " " + name : ""}, I'm the ${PRODUCT} setup assistant, an AI. I've prepared most of your receptionist's setup; you check it, tell me your hours and connect your calendar. About 3 minutes, then call forwarding. You can stop any time and pick up later.`;
         c.out.messages.push({ role: "assistant", text: hi, blocks: [], model_json: { reply: hi.slice(0, 350), ops: [] } },
           { role: "note", text: DISCLOSURE, blocks: [] });
         if (await choosePlaybook(c)) {
@@ -1065,8 +1422,16 @@ export async function runTurn(deps: EngineDeps, req: TurnRequest): Promise<Engin
     } else if (inp.type === "confirm") await confirmFlow(c, inp.proposal_id, false);
     else if (inp.type === "change") {
       const p = c.pending.find((x) => x.id === inp.proposal_id);
-      if (p) { c.state.changing = p.topic; c.state.last_card = null; c.text.push("Sure. What should I change?"); }
-      else c.text.push("That card is no longer open. Tell me what you'd like to change.");
+      // a saved card's "Change" (saved at once by the server, or confirmed earlier): the topic is opened again
+      const savedCard = p ? null : open.messages.flatMap((m) => m.blocks ?? []).find((x: any) => x?.type === "summary_card" && x.proposal_id === inp.proposal_id
+        && (x.status === "confirmed" || statuses.get(x.proposal_id) === "confirmed"));
+      if (p?.topic.startsWith("starter_") || savedCard?.topic === "starter") starterChangeAsk(c);
+      else if (p && (p.topic === "after_hours" || p.topic === "meeting")) { c.state.revisit = p.topic; c.state.last_card = null; await askNext(c, "Sure."); }
+      else if (p) { c.state.changing = p.topic; c.state.last_card = null; c.text.push("Sure. What should I change?"); }
+      else if (savedCard && isTopic(savedCard.topic) && topicsFor(c.snap.niche).includes(savedCard.topic)) {
+        c.state.revisit = savedCard.topic; c.state.changing = savedCard.topic; c.state.last_card = null;
+        await askNext(c, "Sure.");
+      } else c.text.push("That card is no longer open. Tell me what you'd like to change.");
     } else if (inp.type === "choose") await choose(c, inp.choice_id);
     else if (inp.type === "event") await event(c, inp.event);
     else if (appPassword || (b.retry && text.includes(APP_PASSWORD_MARK))) {

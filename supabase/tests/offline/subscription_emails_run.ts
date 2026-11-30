@@ -90,7 +90,7 @@ const [t, at, p, ap, ac] = rows.map(render);
 // the sign-up mails' next step follows brand.json setup_agent.enabled (the setup assistant): checked for the shipped state and,
 // rendered from the same database row, for the other one
 const assistantOn = (B as EmailBrand & { setup_agent?: { enabled?: boolean } }).setup_agent?.enabled === true;
-const nextStep = (on: boolean) => on ? "finish setup in your portal. Our AI setup assistant asks a few short questions" : "finish the setup checklist";
+const nextStep = (on: boolean) => on ? "finish setup in your portal. Our AI setup assistant has a starter setup ready (about 3 minutes)" : "finish the setup checklist";
 const other = TEMPLATES[rows[0].template].render(rows[0].ctx, { brand: { ...structuredClone(B), setup_agent: { enabled: !assistantOn } } as EmailBrand, now, payload: rows[0].payload });
 check(other.text.includes(nextStep(!assistantOn)) && !other.text.includes(nextStep(assistantOn)),
   `e2e: trial_welcome with the setup assistant ${assistantOn ? "off" : "on"} (the state brand.json is not in) names that next step`);

@@ -336,7 +336,8 @@ check('public: the switch changes only the links, the sitemap, the tile and the 
 
 on = pages_with_brand(lambda b: b['setup_agent'].update(enabled=True))
 ov = vis(on['business/index.html'])
-check('flag on: /business/ hero says set up by chat', 'Set up by chat in about 10 minutes.' in ov)
+check('flag on: /business/ hero says set up by chat', 'Set up by chat in about 3 minutes.' in ov)
+check('flag on: /business/ How it works says 3 min, and no page says 10 minutes of setup', '>3 min</span><h3>Set up by chat</h3>' in on['business/index.html'].replace('\n', '') and 'about 10 minutes' not in ov)
 check('flag on: /business/ How it works has the chat step', '>Set up by chat</h3>' in on['business/index.html'] and 'Setup checklist</h3>' not in on['business/index.html'])
 check('flag off: /business/ How it works = the shared steps (checklist)', 'Setup checklist</h3>' in off['business/index.html'] and '>Set up by chat</h3>' not in off['business/index.html'])
 for rel in on:
