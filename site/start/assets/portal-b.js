@@ -355,6 +355,24 @@
         '<summary><span class="obstep__n" aria-hidden="true">' + (i + 1) + '</span><span class="obstep__t">' + esc(stepTitle(it, d)) + '</span>' + (it.key === 'forward_calls' && window.Forwarding ? window.Forwarding.pillHtml(it) : pill(it.status, OB_STATUS[it.status] || it.status)) + '</summary>' +
         '<div class="obstep__b">' + (noVideo ? '' : videoSlot(it)) + stepBody(it, d) + helpBox(it) + '</div></details></li>').join('') + '</ol>';
   }
+  // Home-service trades: the service area is an optional extra since the short setup (setup_rules.ts LATER_TOPICS). While it
+  // is empty the receptionist takes calls from anywhere (runtime brain.py: "no ZIP restriction"), so one quiet reminder sits
+  // above the steps. It never holds up go-live: the server does not wait for it (try_go_live, runtime golive.py).
+  const AREA_REMINDER = 'Add your service area so the receptionist knows where you work. Until then it takes calls from anywhere. This never holds up going live.';
+  function areaReminder(d) {
+    if (!isPlan(d) || nicheOf(d) !== 'home_services' || messageMode(d)) return '';
+    const b = (((d.tenant || {}).config || {}).business) || {}, faq = (d.ob || []).find(o => o.key === 'faq');
+    if (!faq || (b.service_area_zips || []).length || (b.service_area_places || []).length || String((faq.data || {}).service_area || '').trim()) return '';
+    return '<div class="notice notice--info" role="status" id="areaReminder">' + esc(AREA_REMINDER) + ' <button type="button" class="linkbtn" id="areaReminderGo">Add it now</button></div>';
+  }
+  // its button opens the step with the area field: in the checklist, or (setup assistant's chat) the same step as a form
+  document.addEventListener('click', e => {
+    const b = e.target && e.target.closest ? e.target.closest('#areaReminderGo') : null; if (!b) return;
+    const det = S.$('#ob-faq');
+    if (det) { state.open = 'faq'; det.open = true; det.scrollIntoView({ block: 'start' }); }
+    else if (window.PortalSetupChat && window.PortalSetupChat.openStep) window.PortalSetupChat.openStep('faq');
+    const f = S.$('#ob_area'); if (f) f.focus();
+  });
   // plan clients: no "Request go-live" and no final payment; the server goes live after the automatic test calls
   function autoGoLiveHtml(d) {
     if (!isPlan(d)) return '';
@@ -370,7 +388,7 @@
     else if (left) text = 'Go-live is automatic: finish the ' + left + ' step' + (left === 1 ? '' : 's') + ' left (sending your calls to your receptionist is the last one), then we run test calls against your settings and switch you live. No extra payment.';
     else if (sim.status === 'delayed') text = 'Our final checks found something to fix. We’re looking at it and will email you shortly.';
     else text = 'All steps done. We’re running automatic test calls against your settings now; you’ll be live within minutes and get an email.';
-    return '<div class="golive golive--auto" id="autoGoLive">' + S.msgHtml(text, kind) + fwdNote + '</div>';
+    return '<div class="golive golive--auto" id="autoGoLive">' + S.msgHtml(text, kind) + fwdNote + areaReminder(d) + '</div>';
   }
   function helpBox(it) {
     const sent = it.status === 'need_help' && it.data && it.data.help_message;

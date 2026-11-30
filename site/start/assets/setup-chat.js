@@ -194,7 +194,7 @@
     const input = turn.input, prevDone = st.progress ? st.progress.done : null, prevLive = st.progress ? st.progress.go_live : null;
     const known = {}, seqs = {};
     st.msgs.forEach(m => { known[m.id] = 1; if (m.seq) seqs[m.seq] = 1; });
-    const hadPending = cards().some(c => c.status === 'pending');
+    const pendingBefore = cards().filter(c => c.status === 'pending').map(c => c.proposal_id), hadPending = pendingBefore.length > 0;
     const added = [];
     if (input.type === 'resume') { st.msgs = res.messages.slice(); st.local = st.local.filter(m => m.role === 'note' && m.keep); }
     else {
@@ -242,7 +242,9 @@
     if (input.type === 'message' && hadPending && !opts.refresh) setTimeout(() => reread(0), 0);
     // a save that leaves the step counts as they were (a correction, an optional extra, a change after go-live) still changes
     // what the forms show: the page's data is read again whenever this turn saved something
-    const savedNow = input.type === 'confirm' || input.type === 'choose' || input.type !== 'resume' && added.some(m => m.role !== 'user' && (m.blocks || []).some(b => b && b.type === 'summary_card' && b.status === 'confirmed'));
+    // (a typed "yes" is seen as a save on the silent re-read after it: a card that was waiting is confirmed now)
+    const savedNow = input.type === 'confirm' || input.type === 'choose' || input.type !== 'resume' && added.some(m => m.role !== 'user' && (m.blocks || []).some(b => b && b.type === 'summary_card' && b.status === 'confirmed')) ||
+      cards().some(c => c.status === 'confirmed' && pendingBefore.indexOf(c.proposal_id) !== -1);
     if (!changed && !savedNow && !(input.type === 'event' && input.event !== 'back_online')) { refreshHead(); return; }
     // a step was saved or go-live moved: the header counts, the go-live line and the tabs come from fresh data
     const d = st.d, was = d.client && d.client.status, log = S.$('#saLog');
@@ -775,5 +777,5 @@
     });
   }
 
-  window.PortalSetupChat = { on, html, bind, _state: () => st };
+  window.PortalSetupChat = { on, html, bind, openStep: key => switchView('manual', key), _state: () => st };
 })();

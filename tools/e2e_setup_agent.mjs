@@ -326,6 +326,14 @@ async function journey() {
     ok(await extras() === 'Add your service area|Add prices|Add questions & answers|Add an on-call number|Connect other tools', 'the optional extras [' + await extras() + ']');
     ok(/4 of 5 steps done/.test(await page.textContent('#obCount')), 'every required step but call forwarding is done: 4 of 5 [' + await page.textContent('#obCount') + ']');
     await shot(page, 'extras', '#saLog .sa-chips.sa-live');
+    ok(/^Add your service area so the receptionist knows where you work\. Until then it takes calls from anywhere\. This never holds up going live\./.test(await page.textContent('#saHead #areaReminder')),
+      'no service area yet: the reminder above the chat (an optional extra, never a step)');
+    await page.click('#areaReminderGo');
+    ok(await page.waitForFunction(() => { const f = document.querySelector('#ob-faq'); return f && f.open && document.activeElement && document.activeElement.id === 'ob_area'; }, null, { timeout: 5000 }).then(() => true, () => false),
+      '"Add it now" in the chat view: the form with the area field, focused');
+    await page.click('#saHead [data-saview="chat"]');
+    await page.waitForFunction(() => document.querySelector('#saLog .sa-chips.sa-live'), null, { timeout: 5000 });
+    ok(await extras() === 'Add your service area|Add prices|Add questions & answers|Add an on-call number|Connect other tools', 'back to the chat: the extras are still there');
     // area: typed "yes" confirms the card just shown
     await press(page, '#saLog .sa-chips.sa-live .chip:nth-child(1)');
     ok(/Where do you work/.test(await lastText(page)), 'extra: area');
@@ -334,6 +342,7 @@ async function journey() {
     await say(page, 'yes');
     t = await tenant(page);
     ok(t.config.business.service_area_zips.join() === '77005,77401' && t.config.business.service_area_places.join() === 'Houston,Bellaire', 'typed "yes" right after the card saves it');
+    ok(await page.waitForFunction(() => !document.querySelector('#areaReminder'), null, { timeout: 5000 }).then(() => true, () => false), 'service area saved: the reminder is gone');
     ok(/Saved\. Want to add anything else\?/.test(await lastText(page)) && await extras() === 'Add prices|Add questions & answers|Add an on-call number|Connect other tools', 'the remaining extras are offered again [' + await extras() + ']');
     // prices, FAQ
     await press(page, '#saLog .sa-chips.sa-live .chip:nth-child(1)');

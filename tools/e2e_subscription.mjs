@@ -145,6 +145,12 @@ async function main() {
     ok(/Go-live is automatic: finish the 5 steps left/.test(await body(page)), 'automatic go-live panel');
     ok(await page.$('#ob-sms') === null && (await page.$$('.obstep')).length === 6, 'texting off: no texting registration step (6 steps shown)');
     ok(/^0 of 5 steps done\. Optional: “Connect other tools”\./.test(await page.$eval('#obCount', e => e.innerText)), 'checklist count = the home count (required steps), optional step named');
+    // a home-service trade with no service area yet (an optional extra since the short setup): one quiet reminder, never a step
+    const AREA_REMINDER = 'Add your service area so the receptionist knows where you work. Until then it takes calls from anywhere. This never holds up going live.';
+    ok((await page.$eval('#autoGoLive #areaReminder', e => e.firstChild.textContent.trim())) === AREA_REMINDER && /Go-live is automatic: finish the 5 steps left/.test(await body(page)),
+      'service area empty: the reminder, and go-live still counts 5 steps (the area is not one of them)');
+    await page.$eval('#areaReminderGo', b => b.click()); await sleep(150);
+    ok((await page.$eval('#ob-faq', e => e.open)) && (await page.evaluate(() => document.activeElement && document.activeElement.id)) === 'ob_area', '"Add it now" opens the step with the area field, focused');
 
     // ---------------------------------------------------------------- checklist saves -> live config
     console.log('checklist');
@@ -165,6 +171,7 @@ async function main() {
     ok(t.config.pricing.mode === 'listed' && t.config.pricing.items.length === 2 && t.config.pricing.items[1].price_usd === 79.99 && t.config.pricing.items[1].note === 'per unit',
        'fixed prices parsed into pricing.items, straight into the live config');
     ok(t.config.business.service_area_zips.join() === '77005,77006' && t.config.business.service_area_places.join() === 'Bellaire,Harris County', 'ZIPs + cities/counties kept');
+    ok(await page.$('#areaReminder') === null, 'service area saved: the reminder is gone');
     ok(t.config.booking.job_types.join() === 'AC repair,Furnace repair' && t.config.faq[0].a === 'Yes, all major brands.', 'services + FAQ merged (no owner merge click)');
     await openStep(page, 'alerts');
     await setVal(page, '#ob_kw', 'gas smell, flooding');

@@ -378,6 +378,10 @@ begin
   select * into it from public.onboarding_items where id = idd;
   if it.status <> 'done' or private.forwarding_state(it.status::text, it.data) <> 'connected' or (select status from public.clients where id = cd) <> 'live' then
     raise exception 'FAIL connected -> live: % %', it.status, (select status from public.clients where id = cd); end if; c := c + 1;
+  -- the service area is an optional extra (the short setup): this home-service account went live without one
+  if (select coalesce(jsonb_array_length(t.config #> '{business,service_area_zips}'), 0) + coalesce(jsonb_array_length(t.config #> '{business,service_area_places}'), 0)
+        from public.tenants t where t.id = td) <> 0 or (select t.config #>> '{business,niche}' from public.tenants t where t.id = td) is distinct from 'home_services' then
+    raise exception 'FAIL expected a home-service account with no service area'; end if; c := c + 1;
 
   raise exception 'FORWARDING_FAST_PATH_TESTS_PASSED (% checks)', c;
 end $$;
