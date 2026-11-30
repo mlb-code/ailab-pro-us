@@ -38,7 +38,7 @@
   const DAY_LABEL = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' };
   // a typed "yes" confirms the latest card only when the WHOLE message is a short yes ("yes but change Friday" is a correction)
   const YES = /^(y(es|ep|eah|up)?|ok(ay)?|correct|right|looks (good|right)|sounds good|perfect|great|sure|yes please|that'?s right|all good|👍|✅)$/i;
-  const EVENT_TEXT = { calendar_returned: 'Back from the calendar sign-in.', test_started: 'Test call started.', test_changed: 'Checked the test call.',
+  const EVENT_TEXT = { calendar_returned: 'Back from the calendar sign-in.', test_started: 'Forwarding check started.', test_changed: 'Checked call forwarding.',
     forms_saved: 'Back from the forms.', back_online: 'Back online.' };
   const NOPE = /^(no|nope|none|nah|skip|skip (it|this|for now)|n\/a|not now|no thanks|i don.?t know|not sure|nothing)\b/i;
 

@@ -48,8 +48,8 @@ const SLA = (BRAND as any).quote_sla_text ?? "within 1 business day";
 /** A short, complete "yes" (design 2.6): a correction such as "yes but Friday until 4" does not match. */
 export const AFFIRMATIVE = /^(?:(?:y(?:es|ep|eah|up)?|ok(?:ay)?|correct|right|perfect|great|sure|looks (?:good|right|great)|that'?s (?:right|correct|it)|sounds good|👍|✅)[\s.!,]*){1,3}(?:thanks?|thank you)?[\s.!]*$/iu;
 export const isAffirmative = (t: string) => t.trim().length <= 40 && AFFIRMATIVE.test(t.trim());
-const EVENT_TEXT: Record<string, string> = { calendar_returned: "Back from the calendar sign-in.", test_started: "Test call started.",
-  test_changed: "Checked the test call.", forms_saved: "Back from the forms.", back_online: "Back online." };
+const EVENT_TEXT: Record<string, string> = { calendar_returned: "Back from the calendar sign-in.", test_started: "Forwarding check started.",
+  test_changed: "Checked call forwarding.", forms_saved: "Back from the forms.", back_online: "Back online." };
 const LIVE_TEXT = "You're live. Calls forwarded from your business line are answered.";
 const FIXED_REPHRASE = "I couldn't fit that into the settings. Could you say it more briefly?";
 
@@ -628,7 +628,7 @@ async function askNext(c: Ctx, lead = ""): Promise<void> {
     const gl = goLive(c.open, s);
     if (gl === "live") c.state.said_live = true;
     say(gl === "live" ? LIVE_TEXT
-      : gl === "waiting_number" ? "That's everything I can set up for now. Your receptionist's number is on its way; we'll email you, then come back here for the test call."
+      : gl === "waiting_number" ? "That's everything I can set up for now. Your receptionist's number is on its way; we'll email you, then come back here to send your calls to it."
       : "All required steps are done. We're running automatic test calls against your settings now; you'll be live within minutes and get an email.");
     return;
   }
