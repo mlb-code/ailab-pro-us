@@ -25,6 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from schema_lite import validate  # noqa: E402
 import apple_flag  # noqa: E402
 import asset_version  # noqa: E402
+import paddle_gate  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FILES = ['brand.json', 'pricebook.json']
@@ -68,6 +69,7 @@ def validate_config():
         if claude.get(key) and len(prices.get(claude[key]) or []) != 4:
             errs.append(f'brand: claude.price_usd_per_mtok needs [in, out, cache_read, cache_write] for claude.{key}')
     errs += ['brand: ' + e for e in paypal_errors(brand)]
+    errs += ['brand: ' + e for e in paddle_gate.shape_errors(brand)]   # Paddle: public values only, ids well formed (the publish rule: tools/paddle_gate.py)
     setup = brand.get('setup_agent')   # public flag for the portal's setup chat; a missing section = chat off
     if setup is not None and not (isinstance(setup, dict) and isinstance(setup.get('enabled'), bool)):
         errs.append('brand: setup_agent.enabled must be true or false')

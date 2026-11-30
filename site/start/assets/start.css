@@ -291,6 +291,7 @@ fieldset.field .hint{margin-top:-4px;margin-bottom:6px}
 .su-tz b{white-space:nowrap}
 .su-tz .linkbtn{min-height:32px;margin-left:6px}
 .su-sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:6px 0 16px;padding:14px 16px;border-radius:var(--radius-sm);background:var(--wd-blue-soft)}
+.su-promise{margin:-6px 0 14px;font-weight:600;color:var(--wd-ink)}   /* the bill promise under the sign-up summary (2026-11-29) */
 .su-sum div{min-width:0}
 .su-sum dt{font-size:.78rem;color:var(--fg-3);font-weight:600}
 .su-sum dd{margin:2px 0 0;font-weight:600;color:var(--fg);overflow-wrap:anywhere}

@@ -8,7 +8,9 @@ Voice: one short fixed greeting with the call notice, one speech turn for name +
 said over it are not heard: when the turn comes back empty, the caller is asked once more (RETRY, can be talked over),
 and a second empty turn ends with NO_MESSAGE, never with "We've passed your message on". The message goes to the owner as a normal lead
 alert (e-mail; SMS once texting is live). SMS and the website chat get one fixed reply and the same owner alert.
-Quote clients (no `config.plan`) never enter this mode: a paused quote tenant behaves as before.
+Quote clients (no `config.plan`) enter this mode only for the daily Twilio cost cap (`app.cost_caps`, reason
+`twilio_budget`, every tenant); otherwise a paused quote tenant behaves as before. Message-mode calls are capped per tenant
+per day (MESSAGE_MODE_CALLS_PER_DAY): past the cap a call is rejected (busy) and the admin gets one alert that day.
 """
 from __future__ import annotations
 
@@ -18,7 +20,7 @@ from typing import Any
 
 from twilio.twiml.voice_response import VoiceResponse
 
-from . import guard
+from . import cost_caps, guard
 from . import plans as plans_mod
 
 log = logging.getLogger("rt.message_mode")
@@ -28,7 +30,8 @@ THANKS = "Thank you. We've passed your message on, and someone will call you bac
 RETRY = "Sorry, I didn't catch that. Please say your name, your phone number and what you need."
 NO_MESSAGE = "Sorry, we didn't get a message. Please call again when you're ready. Goodbye."
 TEXT_REPLY = "Thanks for your message. We've passed it on, and someone from our team will get back to you soon."
-REASONS = ("trial_ended", "canceled", "past_due", "paused", "trial_minutes_used", "plan_minutes_used", "message_only")
+REASONS = ("trial_ended", "canceled", "past_due", "paused", "trial_minutes_used", "plan_minutes_used", "message_only",
+           cost_caps.REASON)
 
 
 def greeting(name: str, sms: bool = False) -> str:
@@ -37,8 +40,11 @@ def greeting(name: str, sms: bool = False) -> str:
             "Please say your name, your phone number and what you need, and someone will call you back.")
 
 
-def reason(tenant: Any, usage: Any, now: datetime) -> str:
-    """Why this tenant is in message-only mode right now ('' = full service). Plan tenants only."""
+def reason(tenant: Any, usage: Any, now: datetime, caps: cost_caps.Caps | None = None) -> str:
+    """Why this tenant is in message-only mode right now ('' = full service). The plan reasons are for plan tenants only;
+    the daily Twilio cap (`twilio_budget`) applies to every tenant. `caps` = settings.cost_caps (default: environment)."""
+    if cost_caps.twilio_reason(getattr(usage, "state", None), tenant, now, caps or cost_caps.from_env()):
+        return cost_caps.REASON
     t = plans_mod.terms(tenant.config)
     if t is None:
         return ""
@@ -125,8 +131,12 @@ class MessageMode:
         flag = f"callusage:{tenant.id}:{call_sid}"
         if duration_s > 0 and not self.rt.state.get(flag):
             self.rt.state.put(flag, True, tenant.id)
+            minutes = -(-int(duration_s) // 60)
+            # the Twilio estimate of the call log (billable minutes x calllog.rates()), so the daily caps see these calls too
+            from .notify import calllog
+            calllog._add_cost(self.rt.state, tenant, round(minutes * calllog.rates()["voice_per_min"], 4), now)
             actions: list[dict] = []
-            self.rt.engine._usage(tenant, ts, "voice", -(-int(duration_s) // 60), now, actions)
+            self.rt.engine._usage(tenant, ts, "voice", minutes, now, actions)
             self.rt.deliver(tenant, actions, f"usage:{now:%Y-%m}")
 
     def alert(self, tenant: Any, contact: str, channel: str, summary: str, ref: str) -> None:

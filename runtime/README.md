@@ -28,7 +28,7 @@ run against the real iCloud service yet. Calendly was retired on 2026-11-29: `ca
 
 Env: `RUNTIME_MODE` (prod|sim), `STORE_BACKEND` (json|supabase), `DATA_DIR`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (a Supabase
 **secret key**, `sb_secret_…`, made by `tools/us_setup.py --only supabase-keys`; the variable name is historical, the legacy service_role JWT is no longer used),
-`TWILIO_AUTH_TOKEN`, `PUBLIC_BASE_URL`, `OAUTH_BASE_URL` (optional: calendar OAuth connect link + redirect URI on our own domain, e.g. `https://rt.ailabpro.co`, needed for Google verification; empty = `PUBLIC_BASE_URL`), `CRED_KEY` (base64 32 bytes), `BRAIN_MODE` (mock|replay|record|live), `GLOBAL_DAILY_BUDGET_USD`,
+`TWILIO_AUTH_TOKEN`, `PUBLIC_BASE_URL`, `OAUTH_BASE_URL` (optional: calendar OAuth connect link + redirect URI on our own domain, e.g. `https://rt.ailabpro.co`, needed for Google verification; empty = `PUBLIC_BASE_URL`), `CRED_KEY` (base64 32 bytes), `BRAIN_MODE` (mock|replay|record|live), `GLOBAL_DAILY_BUDGET_USD`, `TWILIO_DAILY_CAP_USD_TENANT`, `TWILIO_DAILY_CAP_USD_GLOBAL`, `MESSAGE_MODE_CALLS_PER_DAY`,
 `VOICE_MODE` (stream = ConversationRelay, production default | gather = turn-based fallback), `VOICE_SILENCE_SECONDS` (7),
 `VOICE_TTS_WPS` (2.5), `TWILIO_ACCOUNT_SID` (outbound SMS + Lookup), `RUNTIME_ADMIN_TOKEN` (Bearer for the single cron `POST /jobs/tick`: SMS jobs + delivery queue + reports; `JOBS_TOKEN` accepted as alias), `JOBS_LOOP_SECONDS` (optional in-process SMS jobs, 0 = off), `SMS_ENABLED` (master switch, **off by default in production**, on in the simulator: off = no outbound SMS at all, no texting-consent question or text promise on calls, owner alerts by e-mail only, inbound texts logged + opt-outs recorded but never answered; `/health` shows `sms_enabled`), `SMS_BOOKING_REPLIES` (0 = off until 10DLC: booking texts ask for C/R/X replies, see `app/appointments.py`), `WEEKLY_REPORT` (0 = off: weekly results e-mail to owners), `VOICE_RELAY_GRACE_SECONDS` (20).
 
@@ -82,8 +82,11 @@ trial cap and features (Spanish, website chat, dispatch, CRM) come from the pric
 period (`usage:<tenant>:p<period start>:voice_minutes`); 80%/100% e-mails go to the customer with the upgrade link + a Hebrew note to
 Meir (not gated by `CLIENT_EMAILS_ENABLED`). Message mode (`/voice/message-mode`; SMS/chat one fixed reply; owner gets each message as
 a lead alert; no AI, no booking): trial ended unpaid, cancelled, past due beyond grace, paused, and `USAGE_CAP_MODE=message` (default;
-`keep` = full answering past 100%) once the trial's 100 minutes or the plan's minutes are used (until the trial ends / the plan starts,
-or the next billing period / an upgrade). Calls record Twilio `ForwardedFrom` in `calls.forwarded_from` (forwarding test).
+`keep` = full answering past 100%) once the trial's minutes (price book `rules.subscription.trial_minutes`) or the plan's minutes are used (until the trial ends / the plan starts,
+or the next billing period / an upgrade). Cost caps (`app/cost_caps.py`, 2026-11-29): `TWILIO_DAILY_CAP_USD_TENANT` (default 15) and
+`TWILIO_DAILY_CAP_USD_GLOBAL` (default 75), the call log's Twilio estimate per day, put any tenant (quote clients too) into message mode
+(reason `twilio_budget`) with one admin alert per cap per day; `MESSAGE_MODE_CALLS_PER_DAY` (default 40) caps answered message-mode
+calls per tenant per day, later ones are rejected (busy) with one admin alert; 0 = a cap is off. Calls record Twilio `ForwardedFrom` in `calls.forwarded_from` (forwarding test).
 `POST /jobs/tick` also runs `provisioning_jobs`: `number` = buy a US local number near the client's area code with the 4 webhooks
 (**only with `TWILIO_PROVISION_LIVE=1`**; unset = dry run: sim/`TWILIO_PROVISION_DRY_WRITE=1` writes a fictional 555-01xx number,
 production holds the job and e-mails Meir), `golive_sim` = the go-live simulator checks on the real config (mock model, temp store).

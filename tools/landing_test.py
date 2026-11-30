@@ -102,7 +102,7 @@ check('/ hero button leads to /firstring/', re.search(r'<section class="hero her
 check('/firstring/ plan buttons keep the home-services niche', 'href="/start/?plan=FR_PRO&amp;niche=home_services" data-ev="trial_start" data-plan="FR_PRO"' in fr)
 check('/firstring/ keeps the demo widget', 'data-demo-data' in fr)
 _hero = re.search(r'<section class="hero hero--house">.*?</section>', house, re.S).group(0)
-check('/ yellow FirstRing tile: "From $149/mo" + "Start free trial" to the plans on the page',
+check('/ yellow FirstRing tile: "From <lowest>/mo" + "Start free trial" to the plans on the page',
       re.search(r'<article class="t t--sun feat.*?From <b class="num">' + re.escape(ctx.tokens['from_price']) + r'</b>/mo.*?href="#pricing">Start free trial</a>', _hero, re.S) is not None)
 check('/ above the fold: "Meet FirstRing" button only once', _hero.count('>Meet FirstRing</a>') == 1)
 # Audiences (2026-11-28): the yellow FirstRing tile names who it is for, trades first, each a link to its own page
@@ -142,7 +142,7 @@ for rel in ('home-services/index.html', 'real-estate/index.html'):
     check(f'{rel}: no texting promise to callers (text-back / text alerts)', not re.search(r'(?i)text-back|text alerts|once business texting is live', vis(h)))
 check('/real-estate/: never says "receptionist"', 'receptionist' not in vis(pages['real-estate/index.html']).lower())
 
-# FirstRing monthly plans (owner decision 2026-11-25): three packages from the price book on every FirstRing page, Pro
+# FirstRing monthly plans (owner decision 2026-11-25; four since 2026-11-29): the price book's packages on every FirstRing page, Pro
 # highlighted, one "Start free trial" button per package to /start/?plan=<CODE> with the trial_start event, the trial/cancel
 # line and the refund-policy link under them; no setup-fee, deposit, quote or founding wording; JSON-LD offers = plans.
 plans = pb['plans']
@@ -158,7 +158,12 @@ for rel, niche in NICHE_OF.items():
         continue
     b = blk.group(0)
     cards = re.findall(r'<li class="plan( plan--pop)?" id="plan-[a-z-]+">(.*?</a>)\n</li>', b, re.S)
-    check(f'{rel}: exactly three plan cards ({len(cards)})', len(cards) == len(plans) == 3)
+    check(f'{rel}: one card per plan of the price book ({len(cards)})', len(cards) == len(plans) == len(sub_['plan_codes']) == 4)
+    check(f'{rel}: heading counts the plans ("{bl.count_word(len(plans))} plans.")', f'<h2>{bl.count_word(len(plans))} plans.' in b)
+    check(f'{rel}: the bill promise right under the plans', f'<p class="plans__promise">{bl.esc(sub_["texts"]["bill_promise"])}</p>' in b)
+    check(f'{rel}: Plus = Starter with more minutes', 'Everything in Starter, with more minutes</li>' in b)
+    check(f'{rel}: no yearly-billing copy while rules.subscription.annual is off',
+          sub_['annual']['enabled'] or (bl.esc(sub_['annual']['text']) not in h and '12 months for the price of 10' not in h))
     for (pop, body), p in zip(cards, plans):
         check(f'{rel}: {p["code"]} card shows {p["name"]} at {bl.money(p["monthly_cents"])}/mo with {p["included_usage"]["voice_minutes"]:,} minutes',
               f'>{p["name"]}</h3>' in body and f'<b class="num">{bl.money(p["monthly_cents"])}</b><span>/mo</span>' in body
@@ -184,7 +189,7 @@ for rel, niche in NICHE_OF.items():
         check(f'{rel}: Business plan lists on-call dispatch', bl.esc(pf['dispatch']['label']) in b)
     ld = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', h, re.S).group(1))
     offers = [o for x in ld['@graph'] if x.get('@type') == 'Service' for o in x.get('offers', [])]
-    check(f'{rel}: JSON-LD offers = the three monthly plans', sorted(float(o['price']) for o in offers) == sorted(p['monthly_cents'] / 100 for p in plans)
+    check(f'{rel}: JSON-LD offers = the monthly plans', sorted(float(o['price']) for o in offers) == sorted(p['monthly_cents'] / 100 for p in plans)
           and all(o['priceSpecification']['referenceQuantity']['unitCode'] == 'MON' for o in offers))
 for rel in ('index.html', 'firstring/index.html', 'home-services/index.html', 'real-estate/index.html', 'business/index.html', 'demo/index.html'):
     v = vis(pages[rel])
@@ -241,7 +246,7 @@ check('/business/ canonical + og:url', f'<link rel="canonical" href="{ctx.site_u
 check('/business/ OG image exists', 'content="' + ctx.site_url + '/assets/og/business.png"' in gen and os.path.exists(os.path.join(bl.SITE, 'assets', 'og', 'business.png')))
 check('/business/ in tools/urls-landing.txt (overflow gate)', 'http://localhost:8787/business/' in open(os.path.join(bl.ROOT, 'tools', 'urls-landing.txt')).read().split())
 _starts = re.findall(r'href="(/start/\?[^"]*)"', gen)
-check(f'/business/ every sign-up link carries niche=general ({len(_starts)})', len(_starts) == 3 and all('&amp;niche=general' in u for u in _starts))
+check(f'/business/ every sign-up link carries niche=general ({len(_starts)})', len(_starts) == len(plans) and all('&amp;niche=general' in u for u in _starts))
 check('/business/ main buttons lead to the plans on the page', re.search(r'<section class="hero">.*?class="btn btn--primary" href="#pricing">Start free trial</a>', gen, re.S) is not None)
 check('/business/ keeps the demo widget', 'data-demo-data' in gen and 'data-niche="general"' in gen)
 check('/business/ no trade framing (technician, dispatch, on-call, service call, job site)',
@@ -323,7 +328,7 @@ _phero = re.search(r'<section class="hero hero--house">.*?</section>', pub['inde
 _pfor = re.findall(r'href="([^"]+)"', re.search(r'<p class="feat__for small">(.*?)</p>', _phero, re.S).group(1))
 check(f'public: / FirstRing tile links the three audience pages, home services first ({_pfor})', _pfor == ['/home-services/', '/real-estate/', '/business/'])
 check('public: every page\'s footer links /business/', all('<li><a href="/business/">For other businesses</a></li>' in h for rel, h in pub.items() if rel.endswith('.html')))
-check('public: /business/ sign-up links carry niche=general', len(re.findall(r'href="/start/\?[^"]*&amp;niche=general"', pg)) == 3)
+check('public: /business/ sign-up links carry niche=general', len(re.findall(r'href="/start/\?[^"]*&amp;niche=general"', pg)) == len(plans))
 _strip = lambda h: h.replace('<li><a href="/business/">For other businesses</a></li>', '').replace('<meta name="robots" content="index, follow, max-image-preview:large">', '<meta name="robots" content="noindex, nofollow">')
 check('public: the switch changes only the links, the sitemap, the tile and the robots line',
       all(_strip(pub[rel]) == _strip(dark[rel]) for rel in dark if rel.endswith('.html') and rel != 'index.html')

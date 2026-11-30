@@ -114,7 +114,8 @@ async function run(browser, width) {
   // (/start/?offer=RCP) now opens the plan sign-up. The quote journey below is the LEGACY one: a quote client whose FirstRing
   // questionnaire was sent before 2026-11-25 (stored through the API, as the old form saved it) keeps quote, deposit, checklist.
   const trials = await page.$$eval('a[data-ev="trial_start"]', as => as.map(a => a.getAttribute('href')));
-  ok(trials.length === 3 && trials.every(h => /^\/start\/\?plan=FR_(STARTER|PRO|BUSINESS)&niche=home_services$/.test(h)), 'FirstRing "Start free trial" buttons → /start/?plan=FR_*&niche=home_services (' + trials.join(' ') + ')');
+  ok(trials.length === pb.rules.subscription.plan_codes.length && trials.every(h => /^\/start\/\?plan=FR_[A-Z]+&niche=home_services$/.test(h)) &&
+    trials.map(h => h.split('plan=')[1].split('&')[0]).join() === pb.rules.subscription.plan_codes.join(), 'FirstRing "Start free trial" buttons → /start/?plan=FR_*&niche=home_services (' + trials.join(' ') + ')');
   await goto('/start/?offer=RCP&niche=home_services');
   ok(await page.evaluate(() => window.Backend && window.Backend.mode) === 'mock', '/start/ runs on the mock backend');
   await page.waitForSelector('#email');
@@ -123,7 +124,7 @@ async function run(browser, width) {
   ok(!!(await page.$eval('#mockLink', a => a.href).catch(() => '')), 'sign-in: magic link in the mock inbox');
   await page.type('#code', (await page.$eval('#mockCode', e => e.textContent)).trim());
   await page.waitForSelector('#suForm', { timeout: 10000 }).catch(() => null);
-  ok(!!(await page.$('#suForm')) && !page.url().includes('/start/q/') && (await page.$$('input[name=su_plan]')).length === 3, 'old FirstRing quote link → the plan sign-up (plan choice), not a questionnaire');
+  ok(!!(await page.$('#suForm')) && !page.url().includes('/start/q/') && (await page.$$('input[name=su_plan]')).length === pb.rules.subscription.plan_codes.length, 'old FirstRing quote link → the plan sign-up (plan choice), not a questionnaire');
   ok(await page.$eval('input[name=su_niche][value=home_services]', i => i.checked).catch(() => false), 'old link: the niche is kept');
   ok(!((await db()).questionnaires || []).length, 'old link: no questionnaire created');
   await noOverflow('old link → sign-up');

@@ -203,7 +203,9 @@
       // FirstRing monthly plans (migration *_us_subscriptions.sql)
       async getBilling() { return must(await sb.rpc('client_billing')); },
       async trialEligible(phone) { return must(await sb.rpc('billing_trial_eligible', { p_business_phone: phone || null })); },
-      async mockCheckout(plan, trialDays, phone) { return must(await sb.rpc('billing_mock_checkout', { p_plan_code: plan, p_trial_days: trialDays == null ? 14 : trialDays, p_business_phone: phone || null })); },
+      async mockCheckout(plan, trialDays, phone) {   // no trialDays = the database default (the price book's trial, one for every plan)
+        return must(await sb.rpc('billing_mock_checkout', Object.assign({ p_plan_code: plan, p_business_phone: phone || null }, trialDays == null ? {} : { p_trial_days: trialDays })));
+      },
       async changePlan(plan, startNow) { return must(await sb.rpc('billing_change_plan', { p_plan_code: plan, p_start_now: !!startNow })); },
       async cancelPlan() { return must(await sb.rpc('billing_cancel')); },
       async resumePlan() { return must(await sb.rpc('billing_resume')); },

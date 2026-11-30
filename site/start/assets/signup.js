@@ -1,9 +1,9 @@
 /* /start/?plan=FR_PRO&niche=home_services — monthly-plan sign-up (2026-11-26). Two short screens after sign-in:
      1. Your business: the plan (switchable), name, business name, business phone (US), type of business, time zone only when
-        the browser's zone isn't a US one, and the Terms / Service Agreement consent. "Start 14-day free trial", or, when the
+        the browser's zone isn't a US one, and the Terms / Service Agreement consent. "Start <trial_days>-day free trial", or, when the
         business phone already had a trial, "Start paid plan" (Backend.trialEligible + checkoutStart decide; the server checks again).
      2. Your card: Paddle's inline checkout (Paddle.js loaded only here; brand.json payments.paddle: env, client-side token,
-        price ids). customData carries only the checkout ref (+ user id and phone for Paddle's dashboard); the webhook
+        price ids; env sandbox = the sandbox block). customData carries only the checkout ref (+ user id and phone for Paddle's dashboard); the webhook
         trusts the ref row. On success: a short wait until the webhook has made the subscription (polling client_billing),
         then the portal home with the setup checklist already running. Failure / close: stay on the screen.
    Paddle off (default) = a clearly marked demo card box that calls Backend.mockCheckout (mock backend, tests, staging with
@@ -15,12 +15,25 @@
   const plans = () => { const codes = subRules().plan_codes || []; return (S.PB.plans || []).filter(p => codes.indexOf(p.code) !== -1 && p.availability !== 'retired'); };
   const planOf = code => plans().find(p => p.code === code) || null;
   const mins = p => Number((p.included_usage || {}).voice_minutes || 0).toLocaleString('en-US');
-  const trialDays = p => (p && p.trial_days) || subRules().trial_days || 14;
-  const trialMinutes = p => (p && p.trial_minutes) || subRules().trial_minutes || 0;
-  const pad = () => ((S.BRAND.payments || {}).paddle) || {};
+  // one trial for every plan (price book rules.subscription.trial_days / trial_minutes, 2026-11-29); `p` is ignored
+  const trialDays = () => Number(subRules().trial_days) || 0;
+  const trialMinutes = () => Number(subRules().trial_minutes) || 0;
+  /** brand.json payments.paddle as the env uses it: production = client_token + prices, sandbox = the sandbox block */
+  function pad() {
+    const c = ((S.BRAND.payments || {}).paddle) || {};
+    const b = c.env === 'sandbox' && c.sandbox && typeof c.sandbox === 'object' ? c.sandbox : c;
+    return { enabled: c.enabled, env: c.env, client_token: b.client_token || '', prices: b.prices || {} };
+  }
+  const PRICE_RX = /^pri_[a-z0-9]{10,40}$/;
+  /** Paddle may sell this plan: both ids set AND made for the price book's numbers (monthly_cents, trial_days). A stale id
+      (an older price) never charges a new amount. Same rule as tools/paddle_gate.py and paddle.ts paddleReady(). */
+  function paddlePlanReady(p) {
+    const e = (pad().prices || {})[p.code];
+    return !!e && PRICE_RX.test(e.trial || '') && PRICE_RX.test(e.paid || '') && e.monthly_cents === p.monthly_cents && e.trial_days === trialDays();
+  }
   function paddleOn() {
     const c = pad();
-    return c.enabled === true && !!c.client_token && plans().every(p => c.prices && c.prices[p.code] && c.prices[p.code].trial && c.prices[p.code].paid);
+    return c.enabled === true && !!c.client_token && plans().length > 0 && plans().every(paddlePlanReady);
   }
   const usE164 = v => { const d = String(v || '').replace(/\D/g, ''); return /^1?[2-9]\d{2}[2-9]\d{6}$/.test(d) ? '+1' + d.slice(-10) : null; };
   const fmtPhone = e => e ? '(' + e.slice(2, 5) + ') ' + e.slice(5, 8) + '-' + e.slice(8) : '';
@@ -145,6 +158,7 @@
       '</div>' +
       '<div id="suTrialNote">' + (st.trial ? '' : S.msgHtml('This business phone already had a free trial, so the plan starts today. You can cancel anytime.', 'info')) + '</div>' +
       '<div id="suSumBox">' + summaryHtml() + '</div>' +
+      (subRules().texts && subRules().texts.bill_promise ? '<p class="small su-promise">' + S.esc(subRules().texts.bill_promise) + '</p>' : '') +
       '<div id="suConsentBox">' + consentHtml() + '</div>' +
       '<div id="suMsg">' + (keepMsg || '') + '</div>' +
       '<div class="navbtns"><button type="submit" class="btn btn--primary" id="suGo">' + S.esc(goLabel()) + '</button></div>' +

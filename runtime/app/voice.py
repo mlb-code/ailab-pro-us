@@ -50,6 +50,7 @@ from twilio.twiml.voice_response import VoiceResponse
 from . import _stubs_b56 as hooks
 from . import guard
 from .conversation import Convo
+from . import cost_caps
 from .message_mode import MessageMode, insert_call, notice_completed, notice_record
 from .message_mode import reason as message_mode_reason
 from .runtime_ctx import Runtime, who
@@ -607,11 +608,23 @@ async def voice_incoming(request: Request) -> Response:
         return _xml(await _safe_voice(rt, form, "incoming"))
     now = rt.now()
     forwarded = _e164(form.get("ForwardedFrom"))
-    # FirstRing plan tenants: trial ended / cancelled / past due / paused / trial minutes used -> short message flow
-    why = await run_in_threadpool(message_mode_reason, tenant, rt.engine.usage, now)
+    # FirstRing plan tenants: trial ended / cancelled / past due / paused / trial or plan minutes used, and every tenant
+    # over the daily Twilio cap (app.cost_caps) -> short message flow, at most MESSAGE_MODE_CALLS_PER_DAY a day
+    caps = cost_caps.of(rt.settings)
+    why = await run_in_threadpool(message_mode_reason, tenant, rt.engine.usage, now, caps)
     if why:
         if caller in tenant.config.guard.blocklist:
             return _xml(twiml_reject())
+        alerts = cost_caps.cap_alert(rt.state, tenant, cost_caps.twilio_reason(rt.state, tenant, now, caps), now, caps) \
+            if why == cost_caps.REASON else []
+        if not await run_in_threadpool(cost_caps.admit_message_call, rt.state, tenant, now, caps):
+            rt.store.for_tenant(tenant.id).log_event("message_mode.call_capped", {"call_sid": call_sid, "reason": why})
+            alerts += cost_caps.cap_alert(rt.state, tenant, "mm_calls", now, caps)
+            if alerts:
+                await run_in_threadpool(rt.deliver, tenant, alerts, f"costcap:{now:%Y-%m-%d}")
+            return _xml(twiml_reject())
+        if alerts:
+            await run_in_threadpool(rt.deliver, tenant, alerts, f"costcap:{now:%Y-%m-%d}")
         return _xml(await run_in_threadpool(MessageMode(rt).voice_incoming, tenant, call_sid, caller, why, now, forwarded))
     if not tenant.active:
         return _xml(twiml_say_hangup(UNAVAILABLE))

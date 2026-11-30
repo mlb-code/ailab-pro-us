@@ -40,12 +40,12 @@ def brand():
 
 
 def allowed_dollars():
-    """Every dollar amount a post may print: price-book setup/monthly values, the founding setup price and the bundle
-    comparison sums (setup and monthly of RCP + WEB, and the savings)."""
+    """Every dollar amount a post may print: the FirstRing plans' monthly prices, price-book setup/monthly values, the
+    founding setup price and the bundle comparison sums (setup and monthly of RCP + WEB, and the savings)."""
     with open(os.path.join(ROOT, 'config', 'pricebook.json'), encoding='utf-8') as fh:
         pb = json.load(fh)
     items = {i['code']: i for i in pb['items']}
-    cents = set()
+    cents = {pl['monthly_cents'] for pl in pb.get('plans', [])}   # the FirstRing monthly plans (2026-11-29: $49 / $99 / $199 / $349)
     for i in items.values():
         for k in ('setup_cents', 'monthly_cents'):
             if i.get(k):

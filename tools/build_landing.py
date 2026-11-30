@@ -108,8 +108,10 @@ class Ctx:
         self.tokens['quote_sla'] = sla
         self.tokens['quote_sla_cap'] = sla[:1].upper() + sla[1:]
         self.tokens['quote_sla_short'] = re.sub(r'^within\s+', '', sla)
-        # FirstRing monthly plans (owner decision 2026-11-25): {price:FR_PRO.monthly}, {minutes:FR_PRO}, {days:FR_BUSINESS},
-        # {from_price}, {trial_days}, {trial_minutes}, the trial / cancel / minutes / go-live lines and the money-back guarantee
+        # FirstRing monthly plans (owner decision 2026-11-25, prices v2.1 2026-11-29): {price:FR_PRO.monthly}, {minutes:FR_PRO},
+        # {days:FR_BUSINESS}, {from_price}, {trial_days}, {trial_minutes}, {plans_count} ("Four"), {plans_prices} (one sentence
+        # with every plan's price and minutes), {bill_promise}, the trial / cancel / minutes / go-live lines, the money-back
+        # guarantee, and {annual_text} (empty while rules.subscription.annual.enabled is false)
         self.plans = self.pb.get('plans', [])
         sub = rules.get('subscription') or {}
         st = sub.get('texts') or {}
@@ -128,6 +130,10 @@ class Ctx:
             'trial_text': st.get('trial', ''), 'cancel_text': st.get('cancel', ''), 'minutes_text': st.get('minutes', ''),
             'go_live_text': st.get('go_live', ''), 'no_setup_text': st.get('no_setup', ''),
             'money_back': mtext, 'money_back_label': mlabel, 'money_back_days': str(ms.get('money_back_days', '')),
+            'plans_count': count_word(len(self.plans)),
+            'plans_prices': plans_prices(self.plans),
+            'bill_promise': st.get('bill_promise', ''),
+            'annual_text': annual_text(sub),
         })
         # usage text: the plans' minutes line (v2.0), else config rules.usage_policy.text, else content fallback
         usage = st.get('minutes') or (rules.get('usage_policy') or {}).get('text') or self.shared['usage_text_fallback']
@@ -154,6 +160,32 @@ class Ctx:
     def plain(self, s):
         """Token-fill, markup stripped (for attributes and meta text)."""
         return EM_RX.sub(r'\1', re.sub(r'\*\*(.+?)\*\*', r'\1', self.t(s)))
+
+
+NUM_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine']
+
+
+def count_word(n):
+    """'Four' for 4 (headings like "Four plans."); digits from 10 on."""
+    return NUM_WORDS[n] if 0 <= n < len(NUM_WORDS) else str(n)
+
+
+def plans_prices(plans):
+    """'Starter is $49 a month with 100 voice minutes, Plus is $99 with 250, ..., and Business is $349 with 1,000.'
+    Every number from the price book (the FAQ answer "What does it cost, exactly?")."""
+    parts = []
+    for i, p in enumerate(plans):
+        mins = f'{p["included_usage"]["voice_minutes"]:,}'
+        parts.append(f'{p["name"]} is {money(p["monthly_cents"])}' + (f' a month with {mins} voice minutes' if i == 0 else f' with {mins}'))
+    if len(parts) > 1:
+        parts[-1] = 'and ' + parts[-1]
+    return ((', ' if len(parts) > 2 else ' ').join(parts) + '.') if parts else ''
+
+
+def annual_text(sub):
+    """The yearly-billing line, only while rules.subscription.annual.enabled is true (committed OFF, 2026-11-29)."""
+    a = sub.get('annual') or {}
+    return a.get('text', '') if a.get('enabled') is True else ''
 
 
 EM_RX = re.compile(r'(?<![*\w])\*([^*\n]+?)\*(?![*\w])')
@@ -816,7 +848,8 @@ def price_card(c, code, cta_href, cta_label, *, featured=True, early=False, n=No
 
 
 # ---------------------------------------------------------------- FirstRing monthly plans (owner decision 2026-11-25)
-# Three packages from pricebook.json plans[] (no setup fee, 14-day free trial, cancel anytime). Every "Start free trial"
+# The packages of pricebook.json plans[] (four since 2026-11-29; no setup fee, one free trial for every plan, cancel
+# anytime). Every "Start free trial"
 # button goes to /start/?plan=<CODE> (plus &niche= on a niche page) and fires TRIAL_EV (brand.json analytics.events).
 TRIAL_EV = 'trial_start'
 TRIAL_CTA = 'Start free trial'
@@ -848,13 +881,17 @@ def go_live_label(days):
 
 def plan_cards(c, niche, link_niche, *, cta_href=None, cta_label=TRIAL_CTA):
     """One card per plan: name (+ badge), monthly price, included minutes, feature checklist ("Everything in <previous>,
-    plus:" from the second plan on), go-live line and one button. The plan with a badge (Pro) is highlighted."""
+    plus:" from the second plan on; "Everything in <previous>, with more minutes" when a plan only adds minutes, like Plus),
+    go-live line and one button. The plan with a badge (Pro) is highlighted; the grid class carries the number of cards."""
     cards, prev, prev_keys = [], None, []
     for p in c.plans:
         keys = plan_feature_keys(c, p, niche)
         new = [k for k in keys if k not in prev_keys]
-        lis = (f'<li class="plan__plus">Everything in {esc(prev["name"])}, plus:</li>' if prev else '') + ''.join(
-            f'<li>{esc(plan_feature_label(c, k, niche))}</li>' for k in new)
+        if prev and not new:
+            lis = f'<li class="plan__plus">Everything in {esc(prev["name"])}, with more minutes</li>'
+        else:
+            lis = (f'<li class="plan__plus">Everything in {esc(prev["name"])}, plus:</li>' if prev else '') + ''.join(
+                f'<li>{esc(plan_feature_label(c, k, niche))}</li>' for k in new)
         pop = bool(p.get('badge'))
         badge = f'<span class="badge plan__badge">{esc(p["badge"])}</span>' if pop else ''
         href = cta_href or plan_href(p['code'], link_niche)
@@ -868,20 +905,23 @@ def plan_cards(c, niche, link_niche, *, cta_href=None, cta_label=TRIAL_CTA):
 <a class="btn{' btn--primary' if pop else ''} btn--block" href="{esc(href)}"{ev}>{esc(cta_label)}</a>
 </li>''')
         prev, prev_keys = p, keys
-    return '<ul class="plans" aria-label="Monthly plans">' + ''.join(cards) + '</ul>'
+    return f'<ul class="plans plans--{len(cards)}" aria-label="Monthly plans">' + ''.join(cards) + '</ul>'
 
 
 def plans_terms(c):
-    """The trial / cancel line under the plans, then the minutes rule and the money-back guarantee with the refund link."""
+    """Under the plan cards: the bill promise (2026-11-29), the trial / cancel chips, then the minutes rule, the yearly
+    option (only while rules.subscription.annual.enabled) and the money-back guarantee with the refund link."""
     t = c.tokens
     chips = [f'{t["trial_days"]}-day free trial', 'Cancel anytime', t['no_setup_text'].rstrip('.'), t['go_live_text'].rstrip('.')]
-    return (f'<ul class="plans__terms" aria-label="Every plan">{"".join(f"<li>{esc(x)}</li>" for x in chips)}</ul>'
-            f'<p class="plans__fine">{esc(t["trial_text"])} {esc(t["cancel_text"])} {esc(t["minutes_text"])} '
+    promise = f'<p class="plans__promise">{esc(t["bill_promise"])}</p>' if t.get('bill_promise') else ''
+    annual = f' {esc(t["annual_text"])}' if t.get('annual_text') else ''
+    return (promise + f'<ul class="plans__terms" aria-label="Every plan">{"".join(f"<li>{esc(x)}</li>" for x in chips)}</ul>'
+            f'<p class="plans__fine">{esc(t["trial_text"])} {esc(t["cancel_text"])} {esc(t["minutes_text"])}{annual} '
             f'<b>{esc(t["money_back_label"])}</b> on your first paid month. <a href="{REFUND_HREF}">Refund policy</a></p>')
 
 
 def section_plans(c, pr, *, niche, link_niche, cta_href=None, cta_label=TRIAL_CTA, after='', product=''):
-    """The pricing block (design 'Workday'): heading, three plan cards (Pro highlighted), the trial/cancel line, then
+    """The pricing block (design 'Workday'): heading, one card per plan (Pro highlighted), the bill promise and the trial/cancel line, then
     `after` (folds, trust, FAQ). `product` = the product name shown in the eyebrow (FirstRing AI Lead Assistant on
     the real-estate page)."""
     eyebrow = c.h(pr['eyebrow']) + (f' · {esc(product)}' if product else '')
@@ -895,14 +935,14 @@ def section_plans(c, pr, *, niche, link_niche, cta_href=None, cta_label=TRIAL_CT
 
 
 def plans_line(c, tag=None):
-    """Hero price line: 'From $149/mo' + a short tag (trial, no setup fee, cancel anytime)."""
+    """Hero price line: 'From <lowest plan>/mo' + a short tag (trial, no setup fee, cancel anytime)."""
     tag = tag or f'{c.tokens["trial_days"]}-day free trial · no setup fee · cancel anytime'
     return (f'<p class="hero__price"><span class="from">From</span> <b class="num">{esc(c.tokens["from_price"])}</b>/mo'
             f'<span class="tag">{esc(tag)}</span></p>')
 
 
 def plans_mbar(c, href, label=TRIAL_CTA, niche_cta=False):
-    """Sticky bottom CTA on phones (<= 760px), plans version: 'From $149/mo · 14-day free trial' + a button to the plans."""
+    """Sticky bottom CTA on phones (<= 760px), plans version: 'From <lowest>/mo · <trial_days>-day free trial' + a button to the plans."""
     nc = ' data-niche-cta' if niche_cta else ''
     return (f'<div class="mbar" data-mbar><p class="mbar__price">From <b class="num">{esc(c.tokens["from_price"])}</b>/mo<br>'
             f'{esc(c.tokens["trial_days"])}-day free trial</p>'
@@ -1240,7 +1280,7 @@ def firstring_page(c, fr, contents, year, *, path='/firstring/'):
     c.page = {k: v for k, v in (n.get('page_tokens') or {}).items()}
     c.page.setdefault('assistant', 'receptionist')
     c.page['tagline'] = c.t(fr['tagline'])
-    cta_href = '#pricing'  # v2.0: the main buttons lead to the three plans; each plan has its own "Start free trial"
+    cta_href = '#pricing'  # v2.0: the main buttons lead to the plans; each plan has its own "Start free trial"
     cta_label = c.t(fr['hero']['cta'])
     faqs = faq_items(c, fr['faq'], sizes=(3,))
     hero, cl, pr, d = fr['hero'], fr['calls'], fr['pricing'], fr['demo']
@@ -1483,7 +1523,7 @@ def house_page(c, h, year, *, signup_href, path='/'):
 <article class="t area">{area_head('operations', 3)}{mini(ar['operations']['items'])}</article>
 </div>
 </div></section>''',
-        # v2.0 (2026-11-25): FirstRing's three monthly plans on the home page too (no niche in the sign-up link)
+        # v2.0 (2026-11-25): FirstRing's monthly plans on the home page too (no niche in the sign-up link)
         section_plans(c, h['pricing'], niche='home_services', link_niche=None, product='FirstRing'),
         f'''<section class="section" id="trust"><div class="wrap">
 <ul class="trust3">{trust}</ul>

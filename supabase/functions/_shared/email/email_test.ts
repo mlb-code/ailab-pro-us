@@ -528,6 +528,10 @@ Deno.test("FirstRing plan mails: trial reminder, message mode, restored, no go-l
   const pro = plans.find((p) => p.code === "FR_PRO");
   const t = render("trial_ending", s.trial_ending.ctx);
   has(t, ["December 9, 2026", "Cancel in your portal", "pay nothing"], "trial_ending");
+  // no end date known: the subject counts the reminder days of the price book (2 days before a 7-day trial ends), never a typed number
+  const remind = (PRICEBOOK.rules as unknown as { subscription: { trial_reminder_days_before: number } }).subscription.trial_reminder_days_before;
+  const t0 = render("trial_ending", { ...s.trial_ending.ctx, subscription: { plan_code: "FR_PRO", status: "trialing", trial_ends_at: null } });
+  eq(t0.subject, `Your free trial ends in ${remind} day${remind === 1 ? "" : "s"}`);
   if (pro) has(t, [pro.name, `${usd(pro.monthly_cents)}/mo`], "trial_ending plan from the price book");
   const mm = render("subscription_message_mode", s.subscription_message_mode.ctx);
   has(mm, ["message mode", "name, number and reason", "does not book visits", "Turn off call forwarding", "Restart my plan"], "message mode");
@@ -576,9 +580,10 @@ Deno.test("admin_provisioning_alert: the setup assistant's alerts (budget / auth
 
 Deno.test("FirstRing sign-up mails: trial / paid welcome to the customer, Hebrew alerts to Meir (new + cancelled)", async () => {
   const s = await samples();
-  const plans = (PRICEBOOK as unknown as { plans: Array<{ code: string; name: string; product: string; monthly_cents: number; trial_minutes: number;
+  const plans = (PRICEBOOK as unknown as { plans: Array<{ code: string; name: string; product: string; monthly_cents: number;
     included_usage: { voice_minutes: number } }> }).plans;
   const pro = plans.find((p) => p.code === "FR_PRO")!;
+  const trialMin = (PRICEBOOK.rules as unknown as { subscription: { trial_minutes: number } }).subscription.trial_minutes;   // one trial for every plan
   const cancelText = (PRICEBOOK.rules as unknown as { subscription: { texts: { cancel: string } } }).subscription.texts.cancel;
   // The next-step wording follows brand.json setup_agent.enabled (setup assistant on = plan clients set up by chat). Both states
   // are checked explicitly, and the shipped brand.json renders exactly like the state it is in, whichever that is.
@@ -591,7 +596,7 @@ Deno.test("FirstRing sign-up mails: trial / paid welcome to the customer, Hebrew
     const rb = (k: string, ctx: EmailCtx) => TEMPLATES[k].render(ctx, { brand, now: NOON_IL });
     const t = rb("trial_welcome", s.trial_welcome.ctx);
     eq(t.subject, `Your free trial of ${pro.product} ${pro.name} has started`);
-    has(t, ["Hi Dani,", "Free trial until: December 10, 2026", `Included in the trial: Up to ${pro.trial_minutes} minutes of calls`,
+    has(t, ["Hi Dani,", "Free trial until: December 10, 2026", `Included in the trial: Up to ${trialMin} minutes of calls`,
       `First charge: ${usd(pro.monthly_cents)} on December 10, 2026, unless you cancel`, ...nextStep(on),
       "goes live on its own", "Cancel anytime in your portal (Billing) before December 10, 2026 and you pay nothing.", "Paddle"], `trial_welcome (${st})`);
     assert(on === !/checklist/i.test(t.text + t.html), `trial_welcome (${st}): the checklist is named only with the assistant off`);

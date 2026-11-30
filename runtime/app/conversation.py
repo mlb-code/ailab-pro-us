@@ -34,7 +34,7 @@ from .speech import TOOL_FILLERS, TOOL_FILLERS_ES, Speaker
 from .store import StateStore, Store, StoreError, TenantStore
 from .tenants import TenantRecord, exact_times, meeting_kind, sms_business_name, visits_customer
 from .usage import UsageMeter
-from . import message_mode
+from . import cost_caps, message_mode
 
 log = logging.getLogger("rt.conversation")
 
@@ -371,10 +371,14 @@ class Engine:
         if kw == "start":
             return done((guard.start_confirmation_es if es(guard.keyword_lang(text) == "es") else guard.start_confirmation)(
                 sms_business_name(cfg)))
-        # FirstRing plan tenants in message-only service (texts + chat; calls are routed in /voice/incoming)
-        mm = message_mode.reason(tenant, self.usage, now) if typed else ""
+        # FirstRing plan tenants in message-only service, and any tenant over the daily Twilio cap (texts + chat; calls are
+        # routed in /voice/incoming)
+        caps = cost_caps.of(self.settings)
+        mm = message_mode.reason(tenant, self.usage, now, caps) if typed else ""
         if mm:
             notes.append(f"message_mode:{mm}")
+            if mm == cost_caps.REASON:
+                actions.extend(cost_caps.cap_alert(self.state, tenant, cost_caps.twilio_reason(self.state, tenant, now, caps), now, caps))
             if text.strip():
                 c.ever_spoke = True
                 c.transcript.append({"who": "customer", "text": text})

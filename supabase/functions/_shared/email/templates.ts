@@ -77,16 +77,17 @@ const depositPct = () => Number((PRICEBOOK.rules as Record<string, unknown>).dep
 const isReceptionist = (ctx: EmailCtx) => (ctx.client?.products ?? ["RCP"]).some((p) => p === "RCP" || p === "BNDL");
 /** FirstRing monthly plan client (no quote, no final payment; go-live is automatic) */
 const isPlan = (ctx: EmailCtx) => ctx.client?.billing_mode === "subscription";
-type PlanRow = { code: string; name: string; product?: string; monthly_cents: number; trial_minutes?: number; included_usage?: { voice_minutes?: number } };
+type PlanRow = { code: string; name: string; product?: string; monthly_cents: number; included_usage?: { voice_minutes?: number } };
 const planOf = (code?: string | null): PlanRow | undefined =>
   ((PRICEBOOK as unknown as { plans?: PlanRow[] }).plans ?? []).find((p) => p.code === code);
 const planName = (code?: string | null) => planOf(code)?.name ?? code ?? "";
-/** price-book rules.subscription (trial minutes, the approved cancel sentence) */
+/** price-book rules.subscription (one trial for every plan: days, minutes, reminder; the approved sentences) */
 const SUB_RULES = () => ((PRICEBOOK.rules as unknown as Record<string, unknown>).subscription ?? {}) as
-  { trial_minutes?: number; texts?: Record<string, string> };
+  { trial_days?: number; trial_minutes?: number; trial_reminder_days_before?: number; texts?: Record<string, string> };
 /** "FirstRing Pro" (product + plan name from the price book) */
 const planLabel = (code?: string | null) => { const p = planOf(code); return p ? `${p.product ?? ""} ${p.name}`.trim() : code ?? ""; };
-const trialMinutes = (p?: PlanRow) => Number(p?.trial_minutes ?? SUB_RULES().trial_minutes ?? 0);
+const trialMinutes = (_p?: PlanRow) => Number(SUB_RULES().trial_minutes ?? 0);
+const inDays = (n?: number) => (n ? `in ${n} day${n === 1 ? "" : "s"}` : "soon");
 const minutesOf = (n?: number | null) => (n ? `${Number(n).toLocaleString("en-US")} minutes` : "");
 /** what message mode does, in the words of the terms (owner decision 2026-11-25) */
 const MESSAGE_MODE = "Your line still answers every call, in message mode: it takes the caller's name, number and reason and e-mails them to you. It does not book visits or answer other questions.";
@@ -604,7 +605,7 @@ export const TEMPLATES: Record<string, TemplateDef> = {
     const p = planOf(sub?.plan_code);
     const ends = fmtDate(sub?.trial_ends_at);
     return {
-      subject: `Your free trial ends ${ends || "in 3 days"}`,
+      subject: `Your free trial ends ${ends || inDays(SUB_RULES().trial_reminder_days_before)}`,
       preheader: p ? `Then ${p.name} starts at ${usd(p.monthly_cents)}/mo on the card you gave. Cancel any time before that and you pay nothing.` : "Cancel any time before it ends and you pay nothing.",
       heading: "Your free trial ends soon",
       blocks: [

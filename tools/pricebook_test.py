@@ -211,10 +211,11 @@ def main():
               f'{code}: costs less than its parts')
     check('Appointment manager' in md and any(s.startswith('Appointment manager') for s in items['RCP']['includes']), 'appointment manager is part of RCP (no code, no fee)')
 
-    # 3c. FirstRing monthly plans (owner decision 2026-11-25): 3 plans, no setup fee, 14-day trial (100 min), cancel anytime
+    # 3c. FirstRing monthly plans (owner decision 2026-11-25; prices v2.1 2026-11-29): 4 plans, no setup fee, one 7-day trial
+    # (50 min) for every plan, cancel anytime
     plans = {p['code']: p for p in pb.get('plans', [])}
     S = R.get('subscription') or {}
-    check(list(plans) == ['FR_STARTER', 'FR_PRO', 'FR_BUSINESS'] == S.get('plan_codes'), 'plans: FR_STARTER, FR_PRO, FR_BUSINESS (rules.subscription.plan_codes)')
+    check(list(plans) == ['FR_STARTER', 'FR_PLUS', 'FR_PRO', 'FR_BUSINESS'] == S.get('plan_codes'), 'plans: FR_STARTER, FR_PLUS, FR_PRO, FR_BUSINESS (rules.subscription.plan_codes)')
     rows = []
     lines = md.splitlines()
     for n, line in enumerate(lines):
@@ -234,23 +235,53 @@ def main():
         check(p['name'] == r[1] and p['monthly_cents'] == mv, f'{code}: name {r[1]!r} + monthly {r[2]} equal the table')
         check(p['included_usage']['voice_minutes'] == int(r[3].replace(',', '')), f'{code}: {r[3]} voice minutes')
         check(p['go_live_business_days'] == num(r'(\d+) business day', r[4]), f'{code}: go-live {r[4]}')
-    want = {'FR_STARTER': 14900, 'FR_PRO': 24900, 'FR_BUSINESS': 39900}
-    check({c: p['monthly_cents'] for c, p in plans.items()} == want, 'plans: $149 / $249 / $399 a month (approved 2026-11-25)')
-    check([p['included_usage']['voice_minutes'] for p in plans.values()] == [200, 500, 1000], 'plans: 200 / 500 / 1,000 voice minutes')
+    want = {'FR_STARTER': 4900, 'FR_PLUS': 9900, 'FR_PRO': 19900, 'FR_BUSINESS': 34900}
+    check({c: p['monthly_cents'] for c, p in plans.items()} == want, 'plans: $49 / $99 / $199 / $349 a month (approved 2026-11-29)')
+    check([p['included_usage']['voice_minutes'] for p in plans.values()] == [100, 250, 500, 1000], 'plans: 100 / 250 / 500 / 1,000 voice minutes')
+    check(S.get('trial_days') == 7 and S.get('trial_minutes') == 50, 'subscription: 7-day trial capped at 50 minutes (one value for every plan)')
     for c, p in plans.items():
-        check(p['setup_cents'] == 0 and p['trial_days'] == S.get('trial_days') == 14 and p['trial_minutes'] == S.get('trial_minutes') == 100,
-              f'{c}: no setup fee, 14-day trial capped at 100 minutes')
+        check(p['setup_cents'] == 0, f'{c}: no setup fee')
+        check('trial_days' not in p and 'trial_minutes' not in p, f'{c}: no per-plan trial values (single source: rules.subscription)')
         check(all(f in pb.get('plan_features', {}) for f in p['features']), f'{c}: every feature key has a label in plan_features')
     pl = list(plans.values())
     for a, b in zip(pl, pl[1:]):
-        check(set(a['features']) < set(b['features']) and a.get('upgrade_to') == b['code'], f'{b["code"]}: everything in {a["code"]} plus more; {a["code"]} upgrades to it')
-    check(plans['FR_PRO'].get('badge') == 'Most popular' and not plans['FR_STARTER'].get('badge') and not plans['FR_BUSINESS'].get('badge'), 'plans: only Pro has the "Most popular" badge')
-    check([p['go_live_business_days'] for p in pl] == [1, 1, 5], 'plans: live in 1 business day (Business: 5)')
+        # each plan has everything of the one before; Plus = Starter's features with more minutes (owner decision 2026-11-29)
+        more = b['included_usage']['voice_minutes'] > a['included_usage']['voice_minutes'] and b['monthly_cents'] > a['monthly_cents']
+        check(set(a['features']) <= set(b['features']) and more and a.get('upgrade_to') == b['code'],
+              f'{b["code"]}: everything in {a["code"]}, more minutes for more money; {a["code"]} upgrades to it')
+    check(pl[-1].get('upgrade_to') is None, f'{pl[-1]["code"]}: the top plan upgrades to nothing')
+    check(plans['FR_PLUS']['features'] == plans['FR_STARTER']['features'], 'FR_PLUS: the Starter features with more minutes')
+    check('spanish' not in plans['FR_PLUS']['features'] and all('spanish' in plans[c]['features'] for c in ('FR_PRO', 'FR_BUSINESS')),
+          'Spanish on Pro and Business only')
+    check(plans['FR_PRO'].get('badge') == 'Most popular' and all(not p.get('badge') for c, p in plans.items() if c != 'FR_PRO'), 'plans: only Pro has the "Most popular" badge')
+    check([p['go_live_business_days'] for p in pl] == [1, 1, 1, 5], 'plans: live in 1 business day (Business: 5)')
     PF = pb.get('plan_features', {})
+    check(not any('sms' in f or 'text' in f for f in PF) and not re.search(r'\b(sms|text(s|ing)?)\b', json.dumps(PF), re.I),
+          'plan features: no texting promise (SMS is off at launch)')
     check(PF.get('dispatch', {}).get('niches') == ['home_services'], 'plan feature dispatch: home services only (no on-call dispatch for real estate)')
     check(S.get('setup_cents') == 0 and S.get('first_charge') == 'trial_end' and S.get('trial_card_required') is True, 'subscription: card at sign-up, first charge when the trial ends')
     check(S.get('partial_month_refunds') is False and S.get('minutes_roll_over') is False and S.get('per_minute_billing') is False
           and S.get('usage_alert_pct') == [80, 100], 'subscription: no partial-month refunds, no roll-over, never per minute, alerts at 80/100')
+    # one value each for the trial reminder and the number hold, mirrored by the database defaults (pricing migration)
+    H = S.get('number_hold_days') or {}
+    check(H.get('unpaid_trial') == 14 and H.get('paid') == 30, 'number hold: 14 days after a trial that never paid, 30 after a paid plan')
+    check(0 < (S.get('trial_reminder_days_before') or 0) < S.get('trial_days', 0), 'trial reminder: inside the trial')
+    mig = os.path.join(ROOT, 'supabase', 'migrations')
+    sql = ''.join(open(os.path.join(mig, f), encoding='utf-8').read() for f in sorted(os.listdir(mig)) if f.endswith('.sql'))
+    for col, want_v in (('number_release_days', H.get('paid')), ('number_release_unpaid_trial_days', H.get('unpaid_trial')),
+                        ('trial_reminder_days_before', S.get('trial_reminder_days_before'))):
+        defaults = re.findall(rf'{col} int not null default (\d+)', sql) + re.findall(rf'alter column {col} set default (\d+)', sql)
+        check(bool(defaults) and int(defaults[-1]) == want_v, f'database default private.settings.{col} = {want_v} (last migration: {defaults[-1:] or "none"})')
+    mock = re.findall(r'function public\.billing_mock_checkout\(p_plan_code text, p_trial_days int default (\d+)', sql)
+    check(bool(mock) and int(mock[-1]) == S.get('trial_days'), f'database: billing_mock_checkout trial default = {S.get("trial_days")} days ({mock[-1:]})')
+    T = S.get('texts', {})
+    check('never changes without your approval' in T.get('bill_promise', '') and all(w in T.get('bill_promise', '') for w in ('upgrade', 'overage', 'contract')),
+          'subscription: the bill promise (no automatic upgrades, no overage charges, no contract)')
+    A = S.get('annual') or {}
+    check(A.get('enabled') is False, 'annual billing is OFF (rules.subscription.annual.enabled = false) until the yearly Paddle prices exist')
+    for c, p in plans.items():
+        check(p.get('annual_cents') == p['monthly_cents'] * A.get('months_paid', 0), f'{c}: annual_cents = {A.get("months_paid")} x monthly')
+    check(A.get('months_paid') == 10 and A.get('months_covered') == 12 and '12 months for the price of 10' in A.get('label', ''), 'annual: 12 months for the price of 10')
     for f, meta in PF.items():
         if meta.get('replaces'):
             rc = meta['replaces']
@@ -259,12 +290,15 @@ def main():
         check(code in items and bool(items[code].get('retired')) and code in S.get('retired_codes', []), f'{code}: kept for old quotes, retired for FirstRing')
     check(items['WEB'].get('retired') is None, 'WEB is not retired (website keeps setup + monthly)')
     RS = RR.get('subscription') or {}
-    check(RS.get('codes') == list(plans) and RS.get('partial_months_refunded') is False, 'refund: subscription rule covers the three plans, no partial months')
+    check(RS.get('codes') == list(plans) and RS.get('partial_months_refunded') is False, 'refund: subscription rule covers every plan, no partial months')
     for k in ('label', 'text', 'legal'):
         nums = {int(x) for x in re.findall(r'(\d+)[- ]day', RS.get(k, ''))}
         check(nums <= {RS.get('money_back_days')}, f'refund: subscription {k} uses {RS.get("money_back_days")} days only ({sorted(nums)})')
-    check(str(S.get('trial_days')) + '-day free trial' in S.get('texts', {}).get('trial', ''), 'subscription: trial text carries trial_days')
-    check('Live in 1 business day' in md and '14-day free trial' in md, 'PRICEBOOK.md: trial + go-live rule written down')
+    tr = T.get('trial', '')
+    check(f'{S.get("trial_days")}-day free trial' in tr and f'up to {S.get("trial_minutes")} minutes' in tr
+          and not set(map(int, re.findall(r'(\d+)', tr))) - {S.get('trial_days'), S.get('trial_minutes')},
+          'subscription: trial text carries trial_days and trial_minutes, no other number')
+    check('Live in 1 business day' in md and f'{S.get("trial_days")}-day free trial' in md, 'PRICEBOOK.md: trial + go-live rule written down')
 
     # 4. semantics
     for it in pb['items']:

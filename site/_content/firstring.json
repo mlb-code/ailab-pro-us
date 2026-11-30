@@ -1,5 +1,5 @@
 {
-  "$comment": "FirstRing product page (/firstring/). FirstRing by {brand} = the AI phone receptionist, sold since 2026-11-25 as 3 monthly plans (price book plans[]: FR_STARTER, FR_PRO, FR_BUSINESS; no setup fee, free trial). Blocks: hero (from-price tile, trial button, demo line, call thread), three kinds of calls, the scripted demo, the three plans with 3 FAQs under them, closing band. The full detail page stays at /home-services/. Tokens: see _shared.json. Never type a price here. No texting claims: business texting is not live.",
+  "$comment": "FirstRing product page (/firstring/). FirstRing by {brand} = the AI phone receptionist, sold since 2026-11-25 as monthly plans (price book plans[]: FR_STARTER, FR_PLUS, FR_PRO, FR_BUSINESS since 2026-11-29; no setup fee, free trial). Blocks: hero (from-price tile, trial button, demo line, call thread), three kinds of calls, the scripted demo, the plans with 3 FAQs under them, closing band. The full detail page stays at /home-services/. Tokens: see _shared.json. Never type a price here. No texting claims: business texting is not live.",
   "key": "firstring",
   "based_on": "home_services",
   "product": "FirstRing",
@@ -84,7 +84,7 @@
   },
   "pricing": {
     "eyebrow": "Pricing",
-    "title": "Three plans. *No setup fee*.",
+    "title": "{plans_count} plans. *No setup fee*.",
     "full_page_link": "Every detail: what every plan includes, the tools it connects to and how setup works."
   },
   "faq": [

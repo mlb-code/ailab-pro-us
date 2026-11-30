@@ -2,7 +2,7 @@ description: FirstRing trial with every trial minute used (TRIAL_CAP_MODE defaul
 kind: flow
 channel: voice
 patch: {config: {plan: {code: FR_STARTER, status: trialing, period_start: "2026-10-10", trial_ends_at: "2026-10-24T00:00:00+00:00", period_end: "2026-10-24T00:00:00+00:00"}}}
-setup: {voice_minutes_used: 100}
+setup: {voice_minutes_used: 50}
 steps:
   - call: {}
     expect: {reply_contains: ["can't take your call live"]}

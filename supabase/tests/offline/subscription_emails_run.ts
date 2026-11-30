@@ -80,8 +80,9 @@ const B = BRAND as EmailBrand;
 const SITE = B.site_url.replace(/\/$/, "");
 const now = new Date("2026-11-26T16:00:00Z");
 const render = (r: Row) => TEMPLATES[r.template].render(r.ctx, { brand: B, now, payload: r.payload });
-const plan = (code: string) => (PRICEBOOK as unknown as { plans: Array<{ code: string; name: string; product: string; monthly_cents: number; trial_minutes: number;
+const plan = (code: string) => (PRICEBOOK as unknown as { plans: Array<{ code: string; name: string; product: string; monthly_cents: number;
   included_usage: { voice_minutes: number } }> }).plans.find((p) => p.code === code)!;
+const trialMinutes = (PRICEBOOK.rules as unknown as { subscription: { trial_minutes: number } }).subscription.trial_minutes;   // one trial for every plan
 const pro = plan("FR_PRO"), starter = plan("FR_STARTER");
 const usd = (c: number) => "$" + (c / 100).toLocaleString("en-US");
 for (const r of rows) check(!("skip" in r.ctx) && TEMPLATES[r.template].audience === r.audience, `e2e: ${r.template} audience ${r.audience}, not skipped`);
@@ -94,7 +95,7 @@ const other = TEMPLATES[rows[0].template].render(rows[0].ctx, { brand: { ...stru
 check(other.text.includes(nextStep(!assistantOn)) && !other.text.includes(nextStep(assistantOn)),
   `e2e: trial_welcome with the setup assistant ${assistantOn ? "off" : "on"} (the state brand.json is not in) names that next step`);
 check(t.subject === `Your free trial of ${pro.product} ${pro.name} has started` && t.text.includes("December 10, 2026") &&
-  t.text.includes(`Up to ${pro.trial_minutes} minutes of calls`) && t.text.includes(`${usd(pro.monthly_cents)} on December 10, 2026, unless you cancel`) &&
+  t.text.includes(`Up to ${trialMinutes} minutes of calls`) && t.text.includes(`${usd(pro.monthly_cents)} on December 10, 2026, unless you cancel`) &&
   t.text.includes(nextStep(assistantOn)) && t.text.includes("goes live on its own") && t.text.includes("Cancel anytime in your portal (Billing) before December 10, 2026") &&
   t.html.includes(`href="${SITE}/start/#onboarding"`) && t.text.includes("Paddle") && t.text.includes("Hi Dana,"),
   "e2e: trial_welcome rendered from the database row (plan, trial end, minutes, first charge, next step, portal link)");

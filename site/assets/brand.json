@@ -195,23 +195,131 @@
       "client_id": ""
     },
     "paddle": {
-      "$comment": "FirstRing monthly plans through Paddle Billing (merchant of record). PUBLIC values only, all PLACEHOLDERS until Meir fills them in from his Paddle account: client_token = Paddle > Developer tools > Authentication > client-side token (test_... in sandbox, live_... in production; Paddle.js only, never an API key). prices = 6 price IDs (pri_...): per plan one 'trial' price (monthly, 14-day trial, card required) for sign-up, and one 'paid' price (same monthly amount, NO trial) for 'Start paid plan' (trial already used) and for plan changes. Secrets are ONLY Edge Function secrets, typed by Meir in Supabase: PADDLE_API_KEY, PADDLE_WEBHOOK_SECRET, PADDLE_ENV (sandbox|production). enabled=false (default), an empty client_token or any empty price = the Paddle checkout is off and the mock / demo path stays (local, tests).",
+      "$comment": "FirstRing plans through Paddle Billing (merchant of record). PUBLIC values only: client_token = Paddle > Developer tools > Authentication > client-side token (live_... in production, test_... in sandbox; Paddle.js only, never an API key). env picks the block: production = client_token + prices here, sandbox = the sandbox block (its own token and prices). prices = per plan of the price book: 'trial' (monthly, with the price book's free trial, card required) for sign-up, 'paid' (same monthly amount, NO trial) for 'Start paid plan' and plan changes, and 'annual' (yearly, only while rules.subscription.annual.enabled). Each block also says what the Paddle price charges: monthly_cents, trial_days (and annual_cents). A plan is sold through Paddle only when both ids are set AND those numbers equal the price book; otherwise the site shows 'Card sign-up opens very soon' and tools/paddle_gate.py (the Pages deploy gate) fails with the list of prices to create. legacy_prices = ids of earlier Paddle prices (2026-11-25: $149 / $249 / $399, 14-day trial): never offered again, kept so webhooks of subscriptions made on them still map to their plan. Secrets are ONLY Edge Function secrets: PADDLE_API_KEY, PADDLE_WEBHOOK_SECRET, PADDLE_ENV (sandbox|production). enabled=false or an empty client_token = Paddle off (mock / demo path).",
       "enabled": true,
       "env": "production",
       "client_token": "live_c784483852b4d7c68ba3f8212ec",
       "prices": {
         "FR_STARTER": {
-          "trial": "pri_01m8cj1w041e34nj7m29evjvpn",
-          "paid": "pri_01m8cj2f56pj9z6rax6dn12526"
+          "monthly_cents": 4900,
+          "trial_days": 7,
+          "trial": "",
+          "paid": "",
+          "annual_cents": 49000,
+          "annual": ""
+        },
+        "FR_PLUS": {
+          "monthly_cents": 9900,
+          "trial_days": 7,
+          "trial": "",
+          "paid": "",
+          "annual_cents": 99000,
+          "annual": ""
         },
         "FR_PRO": {
-          "trial": "pri_01m8cj2zt6hwpfbvyzdyhncktf",
-          "paid": "pri_01m8cj3b0v74hcgtenrgpdv5pg"
+          "monthly_cents": 19900,
+          "trial_days": 7,
+          "trial": "",
+          "paid": "",
+          "annual_cents": 199000,
+          "annual": ""
         },
         "FR_BUSINESS": {
-          "trial": "pri_01m8cj3nrqae3qc121exmmpm60",
-          "paid": "pri_01m8cj3xm2cs9a8fqsydp2a32f"
+          "monthly_cents": 34900,
+          "trial_days": 7,
+          "trial": "",
+          "paid": "",
+          "annual_cents": 349000,
+          "annual": ""
         }
+      },
+      "legacy_prices": [
+        {
+          "id": "pri_01m8cj1w041e34nj7m29evjvpn",
+          "plan": "FR_STARTER",
+          "kind": "trial",
+          "monthly_cents": 14900,
+          "trial_days": 14,
+          "since": "2026-11-26"
+        },
+        {
+          "id": "pri_01m8cj2f56pj9z6rax6dn12526",
+          "plan": "FR_STARTER",
+          "kind": "paid",
+          "monthly_cents": 14900,
+          "trial_days": 0,
+          "since": "2026-11-26"
+        },
+        {
+          "id": "pri_01m8cj2zt6hwpfbvyzdyhncktf",
+          "plan": "FR_PRO",
+          "kind": "trial",
+          "monthly_cents": 24900,
+          "trial_days": 14,
+          "since": "2026-11-26"
+        },
+        {
+          "id": "pri_01m8cj3b0v74hcgtenrgpdv5pg",
+          "plan": "FR_PRO",
+          "kind": "paid",
+          "monthly_cents": 24900,
+          "trial_days": 0,
+          "since": "2026-11-26"
+        },
+        {
+          "id": "pri_01m8cj3nrqae3qc121exmmpm60",
+          "plan": "FR_BUSINESS",
+          "kind": "trial",
+          "monthly_cents": 39900,
+          "trial_days": 14,
+          "since": "2026-11-26"
+        },
+        {
+          "id": "pri_01m8cj3xm2cs9a8fqsydp2a32f",
+          "plan": "FR_BUSINESS",
+          "kind": "paid",
+          "monthly_cents": 39900,
+          "trial_days": 0,
+          "since": "2026-11-26"
+        }
+      ],
+      "sandbox": {
+        "client_token": "",
+        "prices": {
+          "FR_STARTER": {
+            "monthly_cents": 4900,
+            "trial_days": 7,
+            "trial": "",
+            "paid": "",
+            "annual_cents": 49000,
+            "annual": ""
+          },
+          "FR_PLUS": {
+            "monthly_cents": 9900,
+            "trial_days": 7,
+            "trial": "",
+            "paid": "",
+            "annual_cents": 99000,
+            "annual": ""
+          },
+          "FR_PRO": {
+            "monthly_cents": 19900,
+            "trial_days": 7,
+            "trial": "",
+            "paid": "",
+            "annual_cents": 199000,
+            "annual": ""
+          },
+          "FR_BUSINESS": {
+            "monthly_cents": 34900,
+            "trial_days": 7,
+            "trial": "",
+            "paid": "",
+            "annual_cents": 349000,
+            "annual": ""
+          }
+        },
+        "legacy_prices": []
       }
     }
   }
