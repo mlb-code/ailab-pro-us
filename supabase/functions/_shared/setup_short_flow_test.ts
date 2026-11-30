@@ -66,12 +66,23 @@ function atForwarding(t: T, r: any) {
   const cfg = t.cfg();
   assert(cfg.booking.job_types.length >= 1 && Object.values(cfg.hours).some((v) => Array.isArray(v)) && cfg.notify.email.length >= 1, "bookable settings");
 }
-/** The forwarding step as it is (not counted): the number, the provider, the test call. Ends with every required step done. */
+/** The forwarding step (not counted): "yes" to the business number, then ONE card, the portal's forwarding step
+ *  (forwarding.js asks who the line is with, saves the line and "Only calls I miss" / "Every call" itself, and runs the
+ *  automatic check call). The chat asks no phone-company question and says the result by what was proven. Ends with every
+ *  required step done. */
 async function forwarding(t: T, o: ReturnType<typeof owner>) {
-  await o.system({ type: "message", text: "yes" });
-  await o.system({ type: "choose", choice_id: "carrier:verizon" });
+  let r = await o.system({ type: "message", text: "yes" });
+  eq(blocks(r, "action").map((b: any) => [b.action, b.state]), [["test_call", "ready"]], "the forwarding card, and only it");
+  eq(blocks(r, "choices").length, 0, "no phone-company question; the extras are not offered again");
+  assert(/Now let's send your calls to your receptionist at .+\. The card below takes about a minute, and we check it for you\./.test(lastText(r)), lastText(r));
+  // inside the card (forwarding.js -> update_onboarding_item): the line and the choice, then the automatic check call
+  Object.assign(t.item("forward_calls").data, { carrier: "verizon", mode: "missed", test_started_at: new Date(ms).toISOString() });
+  r = await o.system({ type: "event", event: "test_changed" });
+  eq(r.body.messages.filter((m: any) => m.role === "assistant").length, 0, "the card shows every step itself: the chat says nothing while it is open");
   Object.assign(t.item("forward_calls"), { status: "done" });
-  const r = await o.system({ type: "event", event: "test_changed" });
+  Object.assign(t.item("forward_calls").data, { verified: "probe" });   // the check call reached the receptionist
+  r = await o.system({ type: "event", event: "test_changed" });
+  assert(/Connected\. A call to your business number reached your receptionist\./.test(r.body.messages.map((m: any) => m.text ?? "").join(" ")), lastText(r));
   eq([r.body.status, r.body.progress.done, r.body.progress.total, r.body.progress.go_live], ["complete", 5, 5, "testing"], "ready for the automatic go-live check");
   return r;
 }
@@ -154,6 +165,7 @@ Deno.test("short setup, every playbook: an owner who accepts the usual choices s
     assert(o.log.length <= MAX_INTERACTIONS, `${pb.id}: ${o.log.length} interactions ${JSON.stringify(o.log.map((x) => x.what))}`);
     assert(seconds(o.log) <= CLAIM_SECONDS + SLACK_SECONDS, `${pb.id}: ${seconds(o.log)} s`);
     worst.push([pb.id, o.log.length]);
+    await forwarding(t, o);   // the hand-over to the forwarding card holds for every playbook (not counted)
   }
   // the whole table, so a change shows where it added a step
   eq(Object.fromEntries(worst), {

@@ -97,7 +97,7 @@ async function salon() {
   assert(/words: this is not a trade business\. Say "number to ring" \(never "on-call"\)/.test(stateMsg(model.requests[model.requests.length - 1])), "the model is told the account's words");
   r = await confirm(t, model, r);
   r = await send(t, model, msg("yes"));
-  r = await send(t, model, { type: "choose", choice_id: "carrier:verizon" });
+  eq(blocks(r, "action").map((b: any) => b.action), ["test_call"], "the forwarding card asks who the line is with; the chat does not");
   eq(r.body.progress.topic, "test_call", "everything is done; only the forwarding test is left");
   eq([r.body.progress.done, r.body.progress.total], [4, 5]);
   eq(model.left(), 0, "every scripted model turn was used");
@@ -117,7 +117,7 @@ async function insurance() {
   r = await send(t, model, msg("weekdays 8:30 to 5"));
   r = await send(t, model, { type: "choose", choice_id: "calendar:messages_only" });
   r = await send(t, model, msg("yes"));
-  r = await send(t, model, { type: "choose", choice_id: "carrier:att" });
+  eq(blocks(r, "action").map((b: any) => b.action), ["test_call"], "the forwarding card asks who the line is with; the chat does not");
   eq(r.body.progress.topic, "test_call");
   eq(model.requests.length, 0, "the happy path of a regulated profession: no model call");
   return t;
