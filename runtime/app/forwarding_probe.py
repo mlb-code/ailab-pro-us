@@ -28,7 +28,9 @@ SAFETY
     `manual`. FORWARDING_PROBE_DRY=drive (simulator, tests) keeps a dry probe "ringing" so the webhooks can be driven by hand.
   * Only US local numbers are dialled: +1, an area code of a US state or DC (app.area_codes), a normal exchange. Never
     toll-free, premium (900 / 976), N11 (911, 411, ...), Canada, the Caribbean, or any other country.
-  * Rate limit per tenant here as well as in the database: a gap between checks and a cap per hour and per day.
+  * Rate limit per tenant here as well as in the database: a gap between checks and a cap per hour and per day. Each placed
+    check adds PROBE_USD_ESTIMATE to the runtime-wide Twilio estimate (app.cost_caps); once TWILIO_DAILY_CAP_USD_GLOBAL is
+    reached, no check call is placed that day (the result is `manual`).
   * The inbound leg is rejected (busy) before any call row, conversation or usage is created: the probe never reaches the
     AI and never counts against the customer's minutes. A call from the probe number with no check running is rejected too.
   * A ringing check is never started by the system on its own: silent re-checks are only for "every call" accounts
@@ -62,6 +64,10 @@ TWILIO_API = "https://api.twilio.com"
 LOOKUP_API = "https://lookups.twilio.com"
 _ON = ("1", "true", "yes", "on")
 _US = re.compile(r"^\+1([2-9]\d{2})([2-9]\d{2})\d{4}$")
+SPECIAL_EXCHANGES = ("976", "950", "958", "959")
+# One placed check at most: an outbound US minute (billed only when something answers; TimeLimit 20 s). Added to the
+# runtime-wide Twilio estimate of app.cost_caps, so checks count against the daily Twilio cap and never against minutes.
+PROBE_USD_ESTIMATE = 0.02
 OUTCOMES = ("forwarded", "answered_elsewhere", "no_answer", "busy", "failed", "blocked_number", "manual")
 DEFAULTS = {"probe": {"ring_seconds_missed": 40, "ring_seconds_all": 12, "window_seconds": 75, "min_gap_seconds": 20,
                       "max_per_hour": 10, "max_per_day": 25, "answering_machine_detection": False,
@@ -97,7 +103,9 @@ def dialable(number: str) -> tuple[bool, str]:
     area, exchange = m.group(1), m.group(2)
     if state_for_area(area) is None:   # toll-free, premium 900, Canada, the Caribbean, territories, unassigned
         return False, "area_not_us_local"
-    if exchange[1:] == "11" or exchange == "976":   # N11 service codes, 976 premium
+    if exchange[1:] == "11" or exchange in SPECIAL_EXCHANGES:   # N11 service codes, 976 premium, carrier access and test codes
+        return False, "special_exchange"
+    if exchange == "555" and number.endswith("1212"):   # directory assistance (billed per call)
         return False, "special_exchange"
     return True, ""
 
@@ -184,6 +192,22 @@ class Prober:
         self.state.put(key, times + [now.isoformat()], tenant_id)
         return True
 
+    def _over_global_cap(self, now: datetime) -> bool:
+        from . import cost_caps
+        try:
+            caps = cost_caps.of(self.settings)
+            spent = float(self.state.get(cost_caps.global_key(cost_caps.utc_day(now)), 0) or 0)
+        except Exception:  # noqa: BLE001 - the cap limits cost; an unreadable state does not block a check
+            return False
+        return caps.global_usd > 0 and spent >= caps.global_usd
+
+    def _add_cost(self, now: datetime) -> None:
+        from . import cost_caps
+        try:
+            self.state.incr(cost_caps.global_key(cost_caps.utc_day(now)), PROBE_USD_ESTIMATE)
+        except Exception:  # noqa: BLE001
+            log.warning("forwarding probe: cost estimate not recorded")
+
     def _result(self, rec: dict[str, Any], outcome: str, detail: dict[str, Any] | None = None) -> None:
         try:
             self.store.forwarding_result(rec["tenant_id"], rec["probe_id"], outcome, detail or {})
@@ -229,6 +253,11 @@ class Prober:
         cur = self._get(tenant_id)
         if self._ringing(cur, now) or not self._allowed(tenant_id, now):
             return {"mode": "limited"}
+        if self.live() and self._over_global_cap(now):   # the runtime-wide daily Twilio cap: no new check calls today
+            rec["status"] = "done"
+            self._put(rec)
+            self._result(rec, "manual", {"reason": "cost_cap"})
+            return {"mode": "manual"}
         p = self.cfg["probe"]
         ring_s = int(p["ring_seconds_all"] if mode == "all" else p["ring_seconds_missed"])
         base = str(getattr(self.settings, "public_base_url", "") or "").rstrip("/")
@@ -242,6 +271,8 @@ class Prober:
             self._put(rec)
             self._result(rec, "failed", {"reason": "place_error"})
             return {"mode": "auto", "placed": False}
+        if self.live():
+            self._add_cost(now)
         rec.update(status="ringing", sid=sid, ring_s=ring_s)
         self._put(rec)
         self.state.put(f"fwdprobe:sid:{sid}", tenant_id, tenant_id)

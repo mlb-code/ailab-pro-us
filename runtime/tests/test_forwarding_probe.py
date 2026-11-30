@@ -79,6 +79,9 @@ def results(store):
     ("+17879111234", False),                               # territory
     ("+17139111234", False), ("+17134111234", False),      # N11 exchange
     ("+17139761234", False),                               # 976 premium
+    ("+17139501234", False), ("+17139581234", False), ("+17139591234", False),   # carrier access / test exchanges
+    ("+17135551212", False),                               # directory assistance (billed)
+    ("+19115551234", False), ("+12115551234", False),      # N11 is never an area code
     ("+442079460000", False), ("+972501234567", False), ("911", False), ("", False), ("+1713555010", False),
 ])
 def test_only_us_local_numbers_are_dialable(number, ok):
@@ -224,6 +227,28 @@ def test_rate_limit_per_tenant(store):
         p.status({"CallSid": "CA" + "a" * 32, "CallStatus": "no-answer"}, t + timedelta(seconds=1))
     assert p.start(row(store), PID, "missed", t + timedelta(minutes=2)) == {"mode": "limited"}
     assert len(calls.created) == 10
+
+
+def test_each_placed_check_counts_against_the_runtime_wide_twilio_cap_and_none_is_placed_past_it(store, monkeypatch):
+    from app import cost_caps
+    monkeypatch.setenv("TWILIO_DAILY_CAP_USD_GLOBAL", "1")
+    calls, state = FakeCalls(), StateStore(store)
+    p = fp.Prober(store, state, Settings(), env=LIVE, calls=calls)
+    key = cost_caps.global_key(cost_caps.utc_day(T0))
+    assert p.start(row(store), PID, "missed", T0)["mode"] == "auto"
+    assert float(state.get(key)) == pytest.approx(fp.PROBE_USD_ESTIMATE)
+    state.put(key, 1.0)                                                       # the day's cap is reached (calls, texts)
+    p.status({"CallSid": "CA" + "a" * 32, "CallStatus": "no-answer"}, T0 + timedelta(seconds=40))
+    out = p.start(row(store), "2" + PID[1:], "missed", T0 + timedelta(minutes=5))
+    assert out == {"mode": "manual"} and len(calls.created) == 1
+    assert results(store)[-1][0] == "manual" and results(store)[-1][1]["reason"] == "cost_cap"
+
+
+def test_dry_mode_adds_no_cost(store):
+    state = StateStore(store)
+    fp.Prober(store, state, Settings(), env={}, calls=FakeCalls()).start(row(store), PID, "missed", T0)
+    from app import cost_caps
+    assert not state.get(cost_caps.global_key(cost_caps.utc_day(T0)))
 
 
 def test_a_check_whose_callback_never_came_ends_as_failed(store):
