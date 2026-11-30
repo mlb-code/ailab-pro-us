@@ -70,7 +70,7 @@ SPECIAL_EXCHANGES = ("976", "950", "958", "959")
 PROBE_USD_ESTIMATE = 0.02
 OUTCOMES = ("forwarded", "answered_elsewhere", "no_answer", "busy", "failed", "blocked_number", "manual")
 DEFAULTS = {"probe": {"ring_seconds_missed": 40, "ring_seconds_all": 12, "window_seconds": 75, "min_gap_seconds": 20,
-                      "max_per_hour": 10, "max_per_day": 25, "answering_machine_detection": False,
+                      "max_per_hour": 10, "max_per_day": 10, "answering_machine_detection": False,
                       "announcement": "This is an automatic check from {product}. No action is needed. Goodbye."},
             "lookup": {"enabled": False, "cache_days": 30}}
 

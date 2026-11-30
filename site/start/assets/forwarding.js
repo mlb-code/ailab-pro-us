@@ -14,7 +14,7 @@
    Customer words: never "conditional forwarding", never "provider". A code that is not certain says "Try this code". */
 (function () {
   // content-hash versions, filled in by tools/asset_version.py
-  const AV = /*asset-v*/{"/assets/carriers.json":"5823191731","/assets/forwarding.json":"fb0355d035","/assets/forwarding_steps.mjs":"8a26062901"}/*/asset-v*/;
+  const AV = /*asset-v*/{"/assets/carriers.json":"5823191731","/assets/forwarding.json":"0d7e9feb57","/assets/forwarding_steps.mjs":"8a26062901"}/*/asset-v*/;
   const S = window.Start, B = window.Backend;
   const esc = s => S.esc(s);
   const v = u => u + (AV[u] ? '?v=' + AV[u] : '');
@@ -271,7 +271,7 @@
 
   // ------------------------------------------------------------------ actions
   const ERR = {
-    check_too_soon: 'Please wait a few seconds, then check again.', check_limit: 'That’s a lot of checks in a short time. Please try again in an hour, or tap “Do it with me”.',
+    check_too_soon: 'Please wait a few seconds, then check again.', check_limit: 'That’s the most checks we can make in a day. Please try again tomorrow, or tap “Do it with me”.',
     own_number: 'Your receptionist’s number is your business number, so there is nothing to check.', no_business_number: 'Add your business number first.',
     no_forwarding_number: 'Your receptionist’s number isn’t ready yet. We’ll email you when it is.', check_first: 'Tap “Check it now” first.',
     email_limit: 'We already sent these steps several times today. Please check your inbox.', bad_email: 'That doesn’t look like an email address.',

@@ -149,6 +149,24 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', ua, 'role', 'authenticated')::text, true);
   begin perform public.forwarding_check_begin(ia); raise exception 'FAIL eleventh check in an hour';
   exception when sqlstate 'P0001' then if sqlerrm <> 'check_limit' then raise; end if; end; c := c + 1;
+  -- the cap per day: 10 checks (20261204100200, was 25), even when no hour reaches its own cap
+  perform set_config('role', 'postgres', true); perform set_config('request.jwt.claims', '', true);
+  if (select forwarding_probe_max_per_day from private.settings where id = 1) <> 10 then raise exception 'FAIL daily cap is not 10'; end if; c := c + 1;
+  select data into ctx from public.onboarding_items where id = ia;
+  update public.onboarding_items set data = data || jsonb_build_object('probe_log', (select jsonb_agg(now() - make_interval(hours => g)) from generate_series(2, 10) g)) where id = ia;
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claims', json_build_object('sub', ua, 'role', 'authenticated')::text, true);
+  perform public.forwarding_check_begin(ia);   -- nine earlier today, none in the last hour: the tenth is allowed
+  perform set_config('role', 'postgres', true); perform set_config('request.jwt.claims', '', true);
+  update public.onboarding_items set data = data || jsonb_build_object('probe_log', (select jsonb_agg(now() - make_interval(hours => g)) from generate_series(2, 11) g)) where id = ia;
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claims', json_build_object('sub', ua, 'role', 'authenticated')::text, true);
+  begin perform public.forwarding_check_begin(ia); raise exception 'FAIL an eleventh check in a day';
+  exception when sqlstate 'P0001' then if sqlerrm <> 'check_limit' then raise; end if; end; c := c + 1;
+  perform set_config('role', 'postgres', true); perform set_config('request.jwt.claims', '', true);
+  update public.onboarding_items set data = ctx where id = ia;   -- as the hourly test left it
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claims', json_build_object('sub', ua, 'role', 'authenticated')::text, true);
 
   -- ================================================================ B: our number is the business number
   perform set_config('request.jwt.claims', json_build_object('sub', ub, 'role', 'authenticated')::text, true);

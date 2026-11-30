@@ -229,6 +229,21 @@ def test_rate_limit_per_tenant(store):
     assert len(calls.created) == 10
 
 
+def test_rate_limit_per_tenant_per_day_is_ten(store):
+    """Owner decision 2026-11-30: at most 10 checks a day per account (was 25), even when no hour reaches its own cap."""
+    assert fp.config()["probe"]["max_per_day"] == 10 and fp.DEFAULTS["probe"]["max_per_day"] == 10
+    calls = FakeCalls()
+    p = prober(store, calls=calls)
+    t = T0
+    for i in range(10):                                                                                   # one every 2 hours
+        assert p.start(row(store), f"{i}{PID[1:]}", "missed", t)["mode"] == "auto", i
+        p.status({"CallSid": "CA" + "a" * 32, "CallStatus": "no-answer"}, t + timedelta(seconds=1))
+        t += timedelta(hours=2)
+    assert p.start(row(store), PID, "missed", t) == {"mode": "limited"}                                  # the 11th within 24 h
+    assert p.start(row(store), PID, "missed", T0 + timedelta(hours=24, minutes=1))["mode"] == "auto"     # the first one aged out
+    assert len(calls.created) == 11
+
+
 def test_each_placed_check_counts_against_the_runtime_wide_twilio_cap_and_none_is_placed_past_it(store, monkeypatch):
     from app import cost_caps
     monkeypatch.setenv("TWILIO_DAILY_CAP_USD_GLOBAL", "1")

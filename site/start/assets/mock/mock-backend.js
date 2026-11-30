@@ -1113,7 +1113,8 @@
           const log = ((it.data || {}).probe_log || []).filter(ts => Date.parse(ts) > Date.now() - 86400000);
           const gap = +(ss.get('start_mock_probe_gap') || 0);   // seconds; the server's default is 20 (0 here so demos are not slowed down)
           if (log.length && Date.parse(log[log.length - 1]) > Date.now() - gap * 1000) throw err('check_too_soon');
-          if (log.filter(ts => Date.parse(ts) > Date.now() - 3600000).length >= 10 || log.length >= 25) throw err('check_limit');
+          const cap = (window.Forwarding && window.Forwarding.settings && window.Forwarding.settings.probe) || {};   // config/forwarding.json (10 an hour, 10 a day)
+          if (log.filter(ts => Date.parse(ts) > Date.now() - 3600000).length >= (cap.max_per_hour || 10) || log.length >= (cap.max_per_day || 10)) throw err('check_limit');
           const pid = uuid(), mode = (it.data || {}).mode === 'all' ? 'all' : 'missed', want = ss.get('start_mock_probe') || 'forwarded';
           fwdWrite(x.db, it, null, { probe: { id: pid, status: 'requested', started_at: now(), mode }, probe_log: log.concat([now()]), check_attempts: ((it.data || {}).check_attempts || 0) + 1,
             test_started_at: now(), test_number: t.twilio_number }, ['test_unverified_at', 'test_mismatch_at', 'test_mismatch_from', 'test_direct']);

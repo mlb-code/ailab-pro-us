@@ -1,4 +1,5 @@
-// Offline runner for supabase/tests/forwarding_fast_path_test.sql (20261204100100_us_forwarding_fast_path.sql):
+// Offline runner for supabase/tests/forwarding_fast_path_test.sql (20261204100100_us_forwarding_fast_path.sql,
+// 20261204100200_us_forwarding_daily_cap.sql):
 // shim + all migrations in PGlite, the test, then mutation self-tests (each breaks one rule; the test must fail).
 //   deno run -A --node-modules-dir=none supabase/tests/offline/forwarding_fast_path_run.ts      exit 0 = pass
 import { PGlite } from "npm:@electric-sql/pglite@0.5.8";
@@ -60,6 +61,7 @@ const MUTATIONS: Array<[string, string]> = [
   ["silent re-check of a missed-calls account", patch("runtime_forwarding_due", "and o.data ->> 'mode' = 'all'", "")],
   ["no mail after a failed silent re-check", patch("runtime_forwarding_result", "perform private.enqueue_email_safe('forwarding_quiet',", "perform private.enqueue_email_safe('forwarding_x',")],
   ["the account owner's mail goes to the signed-in owner", patch("email_context", "too := coalesce(nullif(btrim(o.payload ->> 'to_email'), ''), ", "too := coalesce(", "private")],
+  ["the daily cap back at 25", "update private.settings set forwarding_probe_max_per_day = 25 where id = 1;"],
   ["the admin read loses the state", patch("admin_subscriptions_extra", "'state', private.forwarding_state(o.status::text, o.data),", "'state', 'connected',")],
 ];
 for (const [name, sql] of MUTATIONS) {
