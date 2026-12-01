@@ -209,7 +209,7 @@ async function journey() {
     ok((await page.$$eval('[role=tab]', t => t.map(x => x.textContent))).join() === 'Home,Setup,Requests,Quotes,Billing', 'plan client with the flag on: the tab is "Setup"');
     const home = await page.textContent('#panel');
     ok(/Setup: 0 of 5 steps done/.test(home) && (await page.textContent('#goOnboarding')) === 'Continue setup with the assistant', 'home: "Setup: 0 of 5" and "Continue setup with the assistant"');
-    ok((await page.$$eval('.stepper li', l => l.map(x => x.textContent))).slice(1).join() === 'Setup,Test call,Live', 'home stepper: Setup → Test call → Live');
+    ok((await page.$$eval('.stepper li', l => l.map(x => x.textContent))).slice(1).join() === 'Setup,Final checks,Live', 'home stepper: Setup → Final checks → Live');
     await page.evaluate(() => { window.__sa = []; });
     await page.click('#goOnboarding');
     await page.waitForSelector('#saLog'); await page.waitForFunction(() => document.querySelectorAll('#saLog .bubble--in').length >= 2);

@@ -286,10 +286,11 @@
     const left = pr.total - pr.done, plan = (t && t.plan && t.plan.name) || 'Your plan';
     const trial = t && t.trial ? ' Free trial until ' + S.fmtDate(t.sub.trial_ends_at) + '.' : '';
     const rl = window.PortalB.numberRelease && window.PortalB.numberRelease(d);   // the number is kept until a date (plan ended)
-    // plan steps (no questionnaire / quote / deposit): Plan started (trial until X) -> Setup checklist -> Test call -> Live
+    // plan steps (no questionnaire / quote / deposit): Plan started (trial until X) -> Setup checklist -> Final checks -> Live
+    // ("Final checks" = our automatic test calls; the owner makes no test call: copy review 2026-12-01)
     // with the setup assistant (setup-chat.js) the step is "Setup", done by chatting; otherwise the checklist wording, as before
     const chat = !!(window.PortalSetupChat && window.PortalSetupChat.on(d));
-    const stages = [t && t.trial ? 'Plan started · trial until ' + S.fmtDate(t.sub.trial_ends_at) : 'Plan started', chat ? 'Setup' : 'Setup checklist', 'Test call', 'Live'];
+    const stages = [t && t.trial ? 'Plan started · trial until ' + S.fmtDate(t.sub.trial_ends_at) : 'Plan started', chat ? 'Setup' : 'Setup checklist', 'Final checks', 'Live'];
     const r = planStageOf(d, t, pr, left, plan, trial, rl, chat);
     return Object.assign(r, { stages });
   }

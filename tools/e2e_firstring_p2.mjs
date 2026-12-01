@@ -171,8 +171,8 @@ async function main() {
     // plan client: the home steps are the plan's (no Questionnaire / Quote / Deposit)
     await portal(page);
     const stepsTxt = await page.$$eval('.stepper li', li => li.map(x => x.textContent.trim()));
-    ok(stepsTxt.length === 4 && /^Plan started · trial until \w{3} \d{1,2}, \d{4}$/.test(stepsTxt[0]) && stepsTxt.slice(1).join() === 'Setup checklist,Test call,Live',
-      'plan home steps: Plan started (trial until …) → Setup checklist → Test call → Live (' + stepsTxt.join(' | ') + ')');
+    ok(stepsTxt.length === 4 && /^Plan started · trial until \w{3} \d{1,2}, \d{4}$/.test(stepsTxt[0]) && stepsTxt.slice(1).join() === 'Setup checklist,Final checks,Live',
+      'plan home steps: Plan started (trial until …) → Setup checklist → Final checks → Live (' + stepsTxt.join(' | ') + ')');
     ok((await page.$eval('.stepper [aria-current=step]', e => e.textContent)).includes('Live') && !/Questionnaire|Quote|Deposit/.test(await page.$eval('.stepper', e => e.textContent)), 'plan home: current = Live, no quote-era steps');
     ok((await overflow(page)).length === 0, 'plan home steps: no overflow');
     await shot(page, 'p3-portal-home-plan-steps', '.status');
