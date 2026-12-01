@@ -604,6 +604,21 @@ Deno.test("admin_provisioning_alert: each step has a human label; self-confirmed
     "forwarding_self_confirmed: human subject, no raw step key");
 });
 
+Deno.test("admin_provisioning_alert: number_approval lists every reason and links to the client in the admin (no open action URL)", async () => {
+  const s = await samples();
+  const ctx = s.admin_provisioning_alert.ctx;
+  const cid = "0b7c2f4e-9d1a-4c3b-8e5f-123456789abc";
+  const m = render("admin_provisioning_alert", ctx, { step: "number_approval", reasons: ["payment_failed", "daily_cap"], cap: 3, client_id: cid });
+  has(m, ["A payment on this subscription failed before the number was bought.",
+    "Daily limit reached: 3 phone numbers were already bought automatically today (UTC).", "Nothing was bought yet.",
+    "'Approve number'", "If it looks like fraud, do nothing.", "/start/admin/#subscriptions/" + cid], "number_approval");
+  assert(m.subject.startsWith("⚠️ Approve a phone number:"), "number_approval subject");
+  assert(!/approve_number|token=|[?&]approve/i.test(m.html), "number_approval: the link opens the admin page only, it approves nothing by itself");
+  const one = render("admin_provisioning_alert", ctx, { step: "number_approval", reasons: ["daily_cap"], cap: 5, client_id: cid + "'<x>" });
+  has(one, ["Daily limit reached: 5 phone numbers"], "number_approval daily cap only");
+  assert(!one.text.includes("payment on this subscription failed") && !one.html.includes("<x>"), "only the reasons given; the id is sanitised");
+});
+
 Deno.test("admin_provisioning_alert: the setup assistant's alerts (budget / auth / down) are labelled and say what to check", async () => {
   const s = await samples();
   const ctx = s.admin_provisioning_alert.ctx;

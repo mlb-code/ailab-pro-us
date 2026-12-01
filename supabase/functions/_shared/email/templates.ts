@@ -691,7 +691,29 @@ export const TEMPLATES: Record<string, TemplateDef> = {
       forwarding_self_confirmed: "Call forwarding confirmed by the client, not verified",
       // the setup assistant (setup-agent function, public.setup_agent_alert): one e-mail per kind per day
       setup_agent_budget: "Setup assistant: spend limit or daily budget reached", setup_agent_auth: "Setup assistant: API key refused",
-      setup_agent_down: "Setup assistant: AI provider not answering", setup_agent_request: "Setup assistant: the AI provider refused our request" };
+      setup_agent_down: "Setup assistant: AI provider not answering", setup_agent_request: "Setup assistant: the AI provider refused our request",
+      // 20261204100500_us_number_guards.sql: a phone number that waits for the owner (daily limit / failed payment)
+      number_approval: "Phone number waiting for your approval" };
+    // why the number waits (payload.reasons from private.number_guard_reasons), one sentence each
+    const reasons = Array.isArray(payload?.reasons) ? (payload.reasons as unknown[]).map(String) : [];
+    const why: Record<string, string> = {
+      daily_cap: `Daily limit reached: ${Number(payload?.cap ?? 0)} phone numbers were already bought automatically today (UTC).`,
+      payment_failed: "A payment on this subscription failed before the number was bought.",
+    };
+    if (step === "number_approval") {
+      return {
+        subject: `⚠️ Approve a phone number: ${biz(ctx)}`,
+        preheader: label.number_approval,
+        heading: "A phone number is waiting for your approval",
+        blocks: [
+          { facts: [["Client", biz(ctx)], ["Why it waits", reasons.map((r) => why[r] ?? r).join(" ")],
+            ["Plan", ctx.subscription?.plan_code ?? ""], ["Subscription status", ctx.subscription?.status ?? ""]] },
+          { p: "Nothing was bought yet. The client sees that their number is taking longer than usual. To buy it, open the client "
+            + "in the Subscriptions tab and press 'Approve number'. If it looks like fraud, do nothing." },
+        ],
+        cta: { label: "Review and approve", url: admin(brand, "subscriptions/" + String(payload?.client_id ?? "").replace(/[^0-9a-f-]/gi, "")) },
+      };
+    }
     const next: Record<string, string> = {
       duplicate_trial: "This business phone already had a free trial. No number was bought. If that's OK: 'Retry: setup' in the Subscriptions tab.",
       forwarding_self_confirmed: "The client confirmed call forwarding themselves, without a verified test call: the test call reached the "
