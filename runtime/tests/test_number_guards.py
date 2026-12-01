@@ -59,6 +59,46 @@ def test_a_claim_held_by_the_database_buys_nothing(gstore):
     assert gstore.select("tenants", id="t-new")[0]["twilio_number"] is None
 
 
+# ------------------------------------------------------------------ the number on demand (20261204100700_us_number_on_demand.sql)
+class DeferredGuard(JsonStore):
+    """What PostgREST answers when the BEFORE trigger provisioning_jobs_deferred_guard refused the claim of a deferred job."""
+
+    def update_if(self, table, row_id, expect, patch):
+        rows = self.select(table, id=row_id)
+        if table == "provisioning_jobs" and rows and rows[0].get("status") == "deferred" and patch.get("status") == "running":
+            return rows[0]
+        return super().update_if(table, row_id, expect, patch)
+
+
+def test_a_deferred_number_job_is_never_due_and_never_bought(gstore, tmp_path):
+    rest = FakeTwilioRest()
+    j = job(gstore, status="deferred")
+    p, alerts = prov(gstore, env={"TWILIO_PROVISION_LIVE": "1"}, rest=rest)
+    assert not Provisioner.is_due(j, NOW) and p.due(NOW) == []
+    assert p.run_one(j["id"], NOW) == "not_due"  # a kick for it (there is none) would buy nothing
+    assert p.run_due(NOW) == {"done": 0, "held": 0, "failed": 0, "retry": 0}
+    assert rest.reqs == [] and alerts == []
+    assert gstore.select("tenants", id="t-new")[0]["twilio_number"] is None
+    # even a runner that tried to claim it: the database keeps it deferred, the runtime buys nothing
+    d = DeferredGuard(tmp_path / "d")
+    d.insert("tenants", gstore.select("tenants", id="t-new")[0])
+    jd = job(d, status="deferred")
+    pd, alerts = prov(d, env={"TWILIO_PROVISION_LIVE": "1"}, rest=rest)
+    assert pd.run(dict(jd), NOW) == "skipped" and rest.reqs == [] and alerts == []
+    assert d.select("provisioning_jobs", id=jd["id"])[0]["status"] == "deferred"
+
+
+def test_a_requested_number_is_bought_once_by_a_kick_and_the_tick(gstore, tmp_path):
+    rest, s = FakeTwilioRest(), JsonStore(tmp_path / "plain")
+    s.insert("tenants", gstore.select("tenants", id="t-new")[0])
+    j = job(s, status="deferred")
+    s.update("provisioning_jobs", j["id"], {"status": "pending"})  # public.request_my_number
+    p, _ = prov(s, env={"TWILIO_PROVISION_LIVE": "1"}, rest=rest)
+    assert p.run_one(j["id"], NOW) == "done"
+    assert p.run_due(NOW)["done"] == 0 and p.run_one(j["id"], NOW) == "not_due"
+    assert len([r for r in rest.reqs if r.method == "POST"]) == 1
+
+
 # ------------------------------------------------------------------ 3. early release of a never-paid trial number
 def _trial(**kw):
     base = {"client_id": "c1", "plan_code": "FR_STARTER", "status": "past_due", "created_at": iso(NOW - timedelta(days=5)),
