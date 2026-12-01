@@ -1,6 +1,6 @@
 {
   "$schema": "./pricebook.schema.json",
-  "$comment": "Machine source of truth for prices (built from docs/PRICEBOOK.md). Claude never invents a price: it picks codes, code computes totals. Change = PRICEBOOK.md + this file, approved by Meir; tools/pricebook_test.py diffs the two. v2.0 (2026-11-25): FirstRing is sold only as a monthly plan (plans[], rules.subscription); v2.1 (2026-11-29): four plans (Starter, Plus, Pro, Business) at new prices, a 7-day trial capped at 50 minutes, annual billing prepared behind rules.subscription.annual.enabled = false; v2.1 (2026-11-29): four plans (Starter, Plus, Pro, Business) at new prices, a 7-day trial capped at 50 minutes, annual billing prepared behind rules.subscription.annual.enabled = false; the setup-fee items RCP / BNDL and the FirstRing add-ons stay below for existing quotes and are marked retired.",
+  "$comment": "Machine source of truth for prices (built from docs/PRICEBOOK.md). Claude never invents a price: it picks codes, code computes totals. Change = PRICEBOOK.md + this file, approved by Meir; tools/pricebook_test.py diffs the two. v2.0 (2026-11-25): FirstRing is sold only as a monthly plan (plans[], rules.subscription); v2.1 (2026-11-29): four plans (Starter, Plus, Pro, Business) at new prices, a 7-day trial capped at 50 minutes, annual billing prepared behind rules.subscription.annual.enabled = false; the setup-fee items RCP / BNDL and the FirstRing add-ons stay below for existing quotes and are marked retired.",
   "version": "2.1",
   "updated": "2026-11-29",
   "currency": "USD",

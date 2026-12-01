@@ -249,8 +249,12 @@ def change_pct(now_v: float, before: float) -> int | None:
 
 
 def results_data(store: Store, state: StateStore, tenant: TenantRecord, month: str) -> dict[str, Any]:
-    """The portal "Results" panel and the weekly e-mail: this month's numbers, the previous month, the change in
-    percent, the estimated value and the calls worth calling back."""
+    """A calendar month's numbers, the previous month, the change in percent, the estimated value and the calls worth
+    calling back in that month. Not read by the portal or by any e-mail (the weekly e-mail uses weekly_data): the portal's
+    Results tab is public.client_results in the database, whose "Worth calling back" list covers the last 30 days since
+    20261204100600_us_callback_rolling_window.sql. So the note "Same numbers as runtime/app/reports.py results_data" in
+    20261023100100_us_appointments.sql no longer holds for that list (applied migrations are never edited; this is the
+    correction). The month counters still match private.results_month."""
     r = monthly_roi_data(store, state, tenant, month)
     start, end = month_bounds(tenant, month)
     prev_month = (start - timedelta(days=1)).strftime("%Y-%m")

@@ -8,7 +8,7 @@
 
   // content-hash versions, filled in by tools/asset_version.py (a new config = a new URL, so no browser or CDN copy of the
   // old file is used after a deploy)
-  const AV = /*asset-v*/{"/assets/brand.json":"4a22d02e38","/assets/pricebook.json":"bb40c85c66"}/*/asset-v*/;
+  const AV = /*asset-v*/{"/assets/brand.json":"4a22d02e38","/assets/pricebook.json":"c3a63a254b"}/*/asset-v*/;
   const vurl = u => u + (AV[u] ? '?v=' + AV[u] : '');
   let BRAND = {}, PB = {}, cfgOk = false;
   const pause = ms => new Promise(r => setTimeout(r, ms));
