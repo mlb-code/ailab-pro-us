@@ -313,3 +313,136 @@ def test_jobs_tick_runs_provisioning_and_sim_run_needs_the_admin_token(tmp_path)
     assert r.status_code == 200 and r.json()["passed"] is True
     assert s.client.post("/admin/sim-run/nope", headers={"Authorization": f"Bearer {SIM_ADMIN_TOKEN}"}).status_code == 404
     assert s.store.select("bookings") == []  # the checks never touch the real store
+
+
+# ---------------------------------------------------------------- the kick (POST /jobs/provision, 2026-12-01)
+# The database kicks the runtime as soon as a number job is queued; the cron tick stays the fallback. A kick and a tick (or
+# two kicks) can read the same pending row at the same moment: the claim (Store.update_if on status + attempts) lets exactly
+# one of them buy. Without it, both pass the "owned by FriendlyName?" check before either has bought, and both buy.
+
+class SlowTwilio(FakeTwilioRest):
+    """Every search takes a moment, so two runners that both got past the claim would both reach the purchase."""
+
+    def __call__(self, req):
+        if req.url.path.endswith("/AvailablePhoneNumbers/US/Local.json"):
+            import time
+            time.sleep(0.3)
+        return super().__call__(req)
+
+
+def test_kick_and_tick_at_the_same_moment_buy_one_number(store):
+    import threading
+    rest = SlowTwilio()
+    j = job(store)
+    kick, _ = prov(store, env={"TWILIO_PROVISION_LIVE": "1"}, rest=rest)
+    tick, _ = prov(store, env={"TWILIO_PROVISION_LIVE": "1"}, rest=rest)
+    gate, out = threading.Barrier(2), {}
+
+    def go(name, fn):
+        gate.wait()
+        out[name] = fn()
+    threads = [threading.Thread(target=go, args=("kick", lambda: kick.run_one(j["id"], NOW))),
+               threading.Thread(target=go, args=("tick", lambda: tick.run_due(NOW)))]
+    [t.start() for t in threads]
+    [t.join(10) for t in threads]
+    assert len(rest.buys()) == 1, rest.buys()
+    row = store.select("provisioning_jobs", id=j["id"])[0]
+    assert (row["status"], row["attempts"], tenant(store)["twilio_number"]) == ("done", 1, "+17135551234")
+    results = [out["kick"]] + [k for k, n in out["tick"].items() if n]
+    # exactly one runner bought; the other lost the claim (skipped), found it running (not_due) or no longer saw it
+    assert results.count("done") == 1 and set(results) <= {"done", "skipped", "not_due"}, out
+
+
+def test_two_kicks_at_once_buy_one_number(store):
+    import threading
+    rest = SlowTwilio()
+    j = job(store)
+    runners = [prov(store, env={"TWILIO_PROVISION_LIVE": "1"}, rest=rest)[0] for _ in range(4)]
+    gate, out = threading.Barrier(len(runners)), []
+    threads = [threading.Thread(target=lambda p=p: (gate.wait(), out.append(p.run_one(j["id"], NOW)))) for p in runners]
+    [t.start() for t in threads]
+    [t.join(10) for t in threads]
+    assert len(rest.buys()) == 1 and out.count("done") == 1, (rest.buys(), out)
+    assert set(out) <= {"done", "skipped", "not_due"}
+    assert store.select("provisioning_jobs", id=j["id"])[0]["attempts"] == 1
+
+
+def test_a_stale_copy_of_the_job_is_never_run_again(store):
+    rest = FakeTwilioRest()
+    j = job(store)
+    p, _ = prov(store, env={"TWILIO_PROVISION_LIVE": "1"}, rest=rest)
+    stale = dict(store.select("provisioning_jobs", id=j["id"])[0])  # what a slower runner read before the first one ran
+    assert p.run_one(j["id"], NOW) == "done"
+    n = len(rest.reqs)
+    assert p.run(stale, NOW) == "skipped" and len(rest.reqs) == n  # claim lost: not one more request to Twilio
+    assert store.select("provisioning_jobs", id=j["id"])[0]["status"] == "done"
+
+
+def test_run_one_only_runs_a_due_job(store):
+    p, alerts = prov(store, env={})
+    assert p.run_one("nope", NOW) == "missing"
+    held = job(store, status="held")
+    later = job(store, next_attempt_at=(NOW + timedelta(minutes=5)).isoformat())
+    busy = job(store, status="running", updated_at=NOW.isoformat())
+    done = job(store, status="done")
+    assert [p.run_one(x["id"], NOW) for x in (held, later, busy, done)] == ["not_due"] * 4
+    assert alerts == [] and all(r["attempts"] == 0 for r in store.select("provisioning_jobs"))
+    # the same guards as the tick: production without TWILIO_PROVISION_LIVE holds the job and tells Meir, buys nothing
+    rest = FakeTwilioRest()
+    p2, alerts2 = prov(store, env={}, rest=rest)
+    fresh = job(store)
+    assert p2.run_one(fresh["id"], NOW) == "held" and rest.reqs == [] and tenant(store)["twilio_number"] is None
+    assert [a[0] for a in alerts2] == ["number_dry_run"]
+    assert p2.run_one(fresh["id"], NOW) == "not_due" and len(alerts2) == 1  # a second kick changes nothing
+
+
+def test_claim_error_never_runs_the_job(store):
+    from app.store import StoreError
+
+    class Flaky(JsonStore):
+        def update_if(self, *a, **kw):
+            raise StoreError("supabase PATCH /provisioning_jobs -> 503")
+    s = Flaky(store.dir)
+    rest = FakeTwilioRest()
+    j = job(s)
+    p, _ = prov(s, env={"TWILIO_PROVISION_LIVE": "1"}, rest=rest)
+    assert p.run_one(j["id"], NOW) == "skipped" and rest.reqs == []
+    assert s.select("provisioning_jobs", id=j["id"])[0]["status"] == "pending"  # the tick tries again
+
+
+def test_supabase_claim_is_one_conditional_patch():
+    from app.store import SupabaseStore
+    seen: list[httpx.Request] = []
+
+    def api(req: httpx.Request) -> httpx.Response:
+        seen.append(req)
+        return httpx.Response(200, json=[])  # nothing matched: another runner changed the row first
+    s = SupabaseStore("https://db.example.test", "service-key", transport=httpx.MockTransport(api))
+    assert s.update_if("provisioning_jobs", "j1", {"status": "pending", "attempts": 0}, {"status": "running", "attempts": 1}) is None
+    [req] = seen
+    q = dict(parse_qsl(req.url.query.decode()))
+    assert req.method == "PATCH" and q == {"status": "eq.pending", "attempts": "eq.0", "id": "eq.j1"}
+    assert json.loads(req.content) == {"status": "running", "attempts": 1}
+    assert req.headers["Prefer"] == "return=representation"
+
+
+def test_jobs_provision_route(tmp_path):
+    s = harness.build(tmp_path)
+    t = s.tenant("demo-hvac")
+    s.store.update("tenants", t.id, {"twilio_number": None})
+    j = s.store.insert("provisioning_jobs", {"tenant_id": t.id, "client_id": "c", "kind": "number", "status": "pending",
+                                             "attempts": 0, "next_attempt_at": None})
+    auth = {"Authorization": f"Bearer {SIM_ADMIN_TOKEN}"}
+    assert s.client.post("/jobs/provision", json={"job_id": j["id"]}).status_code == 401
+    assert s.client.post("/jobs/provision", json={"job_id": j["id"]}, headers={"Authorization": "Bearer nope"}).status_code == 401
+    assert s.client.post("/jobs/provision", json={}, headers=auth).status_code == 400
+    assert s.client.post("/jobs/provision", content=b"not json", headers=auth).status_code == 400
+    assert s.client.post("/jobs/provision", json={"job_id": "x' or 1=1"}, headers=auth).status_code == 400
+    r = s.client.post("/jobs/provision", json={"job_id": j["id"]}, headers=auth)
+    assert r.status_code == 200 and r.json() == {"job_id": j["id"], "result": "done"}
+    num = s.store.select("tenants", id=t.id)[0]["twilio_number"]
+    assert num and "55501" in num  # simulator: the fictional 555-01xx number, nothing reaches Twilio
+    again = s.client.post("/jobs/provision", json={"job_id": j["id"]}, headers=auth).json()
+    assert again["result"] == "not_due" and s.store.select("tenants", id=t.id)[0]["twilio_number"] == num
+    assert s.tick().json()["provisioning"] == {"done": 0, "held": 0, "failed": 0, "retry": 0}  # the tick finds nothing left
+    assert s.client.post("/jobs/provision", json={"job_id": "00000000-0000-0000-0000-000000000000"}, headers=auth).json()["result"] == "missing"

@@ -1,5 +1,9 @@
 """Automatic provisioning jobs (table `provisioning_jobs`, created by the database when a FirstRing subscription starts
 and when the client finishes the setup checklist). Run by the cron `POST /jobs/tick`; retried from the admin.
+A new `number` job is also kicked by the database right away (trigger -> Edge Function events-dispatch task "provision" ->
+`POST /jobs/provision`, 2026-12-01: the first real customer reached the forwarding step before the 10-minute tick bought the
+number). The tick stays the fallback and the retry. Every runner claims a job atomically (Store.update_if on status +
+attempts) before touching Twilio, so a kick plus a tick, or two kicks, never buy two numbers.
 
 Kinds:
   number      buy a US local number near the client's area code and point its four webhooks at this runtime
@@ -226,27 +230,56 @@ class Provisioner:
         self.golive = golive
 
     # --- the queue -----------------------------------------------------------------------------------
+    @staticmethod
+    def is_due(j: dict[str, Any], now: datetime) -> bool:
+        st = j.get("status")
+        if st == "pending":
+            at = _iso(j.get("next_attempt_at"))
+            return at is None or at <= now
+        # a crashed worker left it running: pick it up again
+        return st == "running" and (_iso(j.get("updated_at")) or now) < now - STALE_RUNNING
+
     def due(self, now: datetime) -> list[dict[str, Any]]:
-        out = []
-        for j in self.store.select("provisioning_jobs"):
-            st = j.get("status")
-            if st == "pending":
-                at = _iso(j.get("next_attempt_at"))
-                if at is None or at <= now:
-                    out.append(j)
-            elif st == "running" and (_iso(j.get("updated_at")) or now) < now - STALE_RUNNING:
-                out.append(j)  # a crashed worker left it running: pick it up again
+        out = [j for j in self.store.select("provisioning_jobs") if self.is_due(j, now)]
         return sorted(out, key=lambda j: str(j.get("created_at") or ""))
 
     def run_due(self, now: datetime, limit: int = 20) -> dict[str, int]:
         rep = {"done": 0, "held": 0, "failed": 0, "retry": 0}
         for job in self.due(now)[:limit]:
-            rep[self.run(job, now)] += 1
+            out = self.run(job, now)
+            rep[out] = rep.get(out, 0) + 1  # "skipped" (another runner claimed it first) only appears when it happened
         return rep
+
+    def run_one(self, job_id: str, now: datetime) -> str:
+        """One job right away (POST /jobs/provision: the database's kick when a number job is queued, so the number is
+        bought seconds after the subscription starts instead of at the next cron tick). Same rules as the tick: only a
+        due job runs, and the claim in run() makes a kick and a tick (or two kicks) run it once."""
+        rows = self.store.select("provisioning_jobs", id=job_id)
+        if not rows:
+            return "missing"
+        if not self.is_due(rows[0], now):
+            return "not_due"  # done / held / failed / running / waiting for its retry time: the tick handles it
+        return self.run(rows[0], now)
+
+    def _claim(self, job: dict[str, Any], patch: dict[str, Any]) -> bool:
+        """Mark the job running only if no other runner did since we read it (same status and attempt count). A kick and
+        the cron, or two kicks, can read the same pending row; exactly one of them gets it."""
+        try:
+            row = self.store.update_if("provisioning_jobs", job["id"],
+                                       {"status": job.get("status"), "attempts": job.get("attempts")}, patch)
+        except StoreError:
+            log.exception("could not claim provisioning job %s", job.get("id"))
+            return False  # never run a job we could not claim; the next tick tries again
+        if row is None:
+            return False
+        job.update(patch)
+        return True
 
     def run(self, job: dict[str, Any], now: datetime) -> str:
         attempts = int(job.get("attempts") or 0) + 1
-        self._update(job, {"status": "running", "attempts": attempts, "updated_at": now.isoformat()})
+        if not self._claim(job, {"status": "running", "attempts": attempts, "updated_at": now.isoformat()}):
+            log.info("provisioning job %s already taken by another runner", job.get("id"))
+            return "skipped"
         tenant = (self.store.select("tenants", id=job.get("tenant_id")) or [None])[0]
         try:
             if tenant is None:

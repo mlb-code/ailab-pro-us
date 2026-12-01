@@ -91,6 +91,10 @@ calls per tenant per day, later ones are rejected (busy) with one admin alert; 0
 (**only with `TWILIO_PROVISION_LIVE=1`**; unset = dry run: sim/`TWILIO_PROVISION_DRY_WRITE=1` writes a fictional 555-01xx number,
 production holds the job and e-mails Meir), `golive_sim` = the go-live simulator checks on the real config (mock model, temp store).
 `POST /admin/sim-run/{slug}` (Bearer) runs the same checks on demand. Failures: 3 tries, then `failed` + Hebrew e-mail to Meir.
+`POST /jobs/provision` (Bearer, `{"job_id"}`, 2026-12-01) runs one due job right away: the database kicks it when a `number` job is
+queued (trigger `provisioning_jobs_kick` -> `private.call_edge_function('events-dispatch', {task: 'provision'})` -> this route with
+`RUNTIME_URL` + `RUNTIME_ADMIN_TOKEN`), so the number exists seconds after the subscription starts; the cron tick stays the fallback
+and the retry. Every runner claims a job atomically (`Store.update_if` on status + attempts), so a kick plus a tick never buy twice.
 FirstRing phase 2 (2026-11-25; `supabase/migrations/*_us_firstring_p2.sql`, tests `tests/test_firstring_p2.py`):
 - Number release: the database schedules `number_releases` (service ended = cancelled after the paid month, or the trial ended
   unpaid; release 30 days later, warning 7 days before; a resubscribe cancels). `POST /jobs/tick` sends the customer's 7-day

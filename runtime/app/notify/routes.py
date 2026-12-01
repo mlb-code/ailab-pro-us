@@ -6,6 +6,7 @@ Public:
 Admin / portal backend / cron (Authorization: Bearer RUNTIME_ADMIN_TOKEN, or JOBS_TOKEN as the same
 secret; 503 when neither is configured):
     POST /jobs/tick                       THE cron endpoint: SMS jobs + delivery queue + reports (every 5-15 min)
+    POST /jobs/provision                  {"job_id"}: one provisioning job now (the database's kick via events-dispatch)
     GET  /reports/{slug}/daily?date=YYYY-MM-DD
     GET  /reports/{slug}/monthly?month=YYYY-MM
     PUT  /reports/{slug}/settings         {"avg_job_value_usd": 350}
@@ -23,11 +24,13 @@ from __future__ import annotations
 import hmac
 import logging
 import os
+import re
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from typing import Any
 
 from fastapi import APIRouter, FastAPI, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
 from ..calendar import CalendarHub, build_hub
@@ -198,6 +201,35 @@ def jobs_tick(request: Request):
         from ..forwarding_probe import tick as forwarding_tick
         out["forwarding"] = forwarding_tick(rt)
     return out
+
+
+_JOB_ID = re.compile(r"^[0-9A-Za-z][0-9A-Za-z-]{0,63}$")
+
+
+@router.post("/jobs/provision")
+async def jobs_provision(request: Request):
+    """One provisioning job now: {"job_id": "<uuid>"}. Called by the Edge Function events-dispatch (task "provision"),
+    which the database kicks when a `number` job is queued, so the receptionist number is bought seconds after the
+    subscription starts. Same guards as the tick (TWILIO_PROVISION_LIVE, dry run, simulator); the job claim makes a kick
+    and the tick run it once. A job that is not due (done, held, running, waiting for its retry) is left to the tick."""
+    if (denied := require_admin(request)) is not None:
+        return denied
+    try:
+        body = await request.json()
+    except ValueError:
+        body = None
+    job_id = str(body.get("job_id") or "") if isinstance(body, dict) else ""
+    if not _JOB_ID.match(job_id):
+        return JSONResponse({"error": "job_id required"}, status_code=400)
+    svc = services(request.app)
+    rt = getattr(request.app.state, "rt", None)
+    now = rt.now() if rt is not None else datetime.now(timezone.utc)
+    try:
+        out = await run_in_threadpool(provisioner(svc, rt).run_one, job_id, now)
+    except Exception:  # noqa: BLE001 - the tick retries; the caller only needs to know it did not run
+        log.exception("provisioning kick failed")
+        return JSONResponse({"job_id": job_id, "result": "error"}, status_code=500)
+    return {"job_id": job_id, "result": out}
 
 
 def provisioner(svc: Services, rt: Any = None):

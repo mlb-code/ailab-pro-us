@@ -90,6 +90,15 @@ class Store(ABC):
         which every reader treats as "not connected"."""
         self.put_credential(tenant_id, provider, "", None)
 
+    def update_if(self, table: str, row_id: str, expect: dict[str, Any], patch: dict[str, Any]) -> dict[str, Any] | None:
+        """Compare-and-set: apply `patch` only while the row still has every value in `expect`; returns the updated row,
+        or None when another worker changed it first (a job claim: two runners never both get the same row). Adapters do
+        this in one atomic step; this fallback (select, compare, update) is for test doubles only."""
+        rows = self.select(table, id=row_id)
+        if not rows or any(rows[0].get(k) != v for k, v in expect.items()):
+            return None
+        return self.update(table, row_id, patch)
+
     # --- helpers shared by all adapters -----------------------------------------
     def _check_table(self, table: str) -> None:
         if table not in TABLES:
@@ -198,6 +207,18 @@ class JsonStore(Store):
                     return r
             return None
 
+    def update_if(self, table, row_id, expect, patch):
+        with self._lock:  # compare and write under the one lock: atomic for every thread of this process
+            rows = self._read(table)
+            for r in rows:
+                if r.get("id") == row_id:
+                    if any(r.get(k) != v for k, v in expect.items()):
+                        return None
+                    r.update(patch)
+                    self._write(table, rows)
+                    return r
+            return None
+
     def select(self, table, **eq):
         with self._lock:
             return [r for r in self._read(table) if all(r.get(k) == v for k, v in eq.items())]
@@ -274,6 +295,15 @@ class SupabaseStore(Store):
     def update(self, table, row_id, patch):
         self._check_table(table)
         resp = self._ok(self._client.patch(f"/{table}", params={"id": f"eq.{row_id}"}, json=patch,
+                                           headers={"Prefer": "return=representation"}))
+        data = resp.json()
+        return data[0] if data else None
+
+    def update_if(self, table, row_id, expect, patch):
+        # one PATCH with the expected values as filters: Postgres locks the row, a second writer re-checks the filters
+        # after the first one commits and matches nothing (empty answer = someone else got it)
+        self._check_table(table)
+        resp = self._ok(self._client.patch(f"/{table}", params={**self._filters(expect), "id": f"eq.{row_id}"}, json=patch,
                                            headers={"Prefer": "return=representation"}))
         data = resp.json()
         return data[0] if data else None
