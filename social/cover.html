@@ -1,13 +1,28 @@
-<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Noto+Serif:ital,wght@0,700;1,700&family=Noto+Sans:wght@400;600&display=swap" rel="stylesheet"><style>
-html,body{margin:0;width:1640px;height:624px;background:#0B0B12;overflow:hidden;font-family:'Noto Sans',sans-serif;color:#F2EEF9}
-.bg{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:56px 56px}
-.glow{position:absolute;left:-200px;top:-300px;width:1200px;height:900px;background:radial-gradient(closest-side,rgba(124,92,255,.35),transparent 70%)}
-.wrap{position:absolute;left:120px;top:0;height:624px;display:flex;align-items:center;gap:56px}
-.wrap img{width:170px;height:170px;object-fit:contain;filter:drop-shadow(0 20px 40px rgba(124,92,255,.35))}
-h1{font-family:'Noto Serif',serif;font-weight:700;font-size:92px;line-height:1.02;margin:0 0 16px;letter-spacing:-1px}
-h1 em{font-style:italic;color:#C9B8FF}
-p{font-size:30px;margin:0;color:#B9B3CC}
-.url{position:absolute;right:120px;bottom:60px;font-size:28px;color:#F5B64A;font-weight:600;letter-spacing:.5px}
-</style></head><body><div class="bg"></div><div class="glow"></div>
-<div class="wrap"><img src="file:///Users/meirlb/Desktop/ailab-pro-us/site/assets/gem.png"><div><h1>Every missed call,<br>answered and <em>booked</em>.</h1><p>AI receptionists and websites for home-service businesses. Fixed prices, everything in writing.</p></div></div>
-<div class="url">ailabpro.co</div></body></html>
+<!doctype html>
+<!-- Facebook page cover, 1640x624 (Facebook shows 820x312 on desktop and crops the sides on phones: everything that matters
+     sits in the middle 1200px). Design "Workday" (2026-11-25), the site's palette and fonts (config/brand.json landing_theme,
+     fonts.landing_css): off-white page, cobalt blue headline tile, yellow tile, near-black brand tile with the gem.
+     No price on purpose: a cover stays up for months. Render: python3 social/bank/render.py --page-art -> social/fb-cover.png.
+     Upload by hand on the page (Edit cover photo). -->
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Inter:wght@400..700&display=swap"><style>
+*{margin:0;box-sizing:border-box}
+html,body{width:1640px;height:624px;overflow:hidden}
+body{background:#F7F6F2;font-family:'Inter',sans-serif;padding:40px 220px;display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:20px}
+.t{border-radius:36px}
+.main{background:#1D3BFF;color:#FFFFFF;padding:46px 52px;display:flex;flex-direction:column;justify-content:space-between}
+.k{font-size:22px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.88)}
+h1{font-family:'Bricolage Grotesque',sans-serif;font-size:96px;line-height:.98;font-weight:800;letter-spacing:-.03em}
+h1 em{font-style:normal;color:#FFB21A}
+.side{display:grid;grid-template-rows:1fr 1fr;gap:20px}
+.p{background:#FFB21A;color:#11131A;padding:30px 34px;display:flex;flex-direction:column;justify-content:flex-end}
+.p b{font-family:'Bricolage Grotesque',sans-serif;font-size:46px;font-weight:800;letter-spacing:-.04em;line-height:1}
+.p span{font-size:22px;font-weight:600;margin-top:8px}
+.b{background:#11131A;color:#FFFFFF;padding:28px 34px;display:flex;align-items:center;gap:18px}
+.b img{width:72px;height:72px}
+.b p{font-family:'Bricolage Grotesque',sans-serif;font-size:36px;font-weight:800;letter-spacing:-.03em;line-height:1}
+.b small{display:block;margin-top:8px;font-family:'Inter',sans-serif;font-size:20px;font-weight:600;letter-spacing:.01em;color:#FFB21A}
+</style></head><body>
+<div class="t main"><div class="k">FirstRing by AI Lab Pro · AI receptionist</div><h1>Can’t pick up?<br><em>FirstRing</em> will.</h1></div>
+<div class="side"><div class="t p"><b>No setup fee</b><span>7-day free trial<br>Cancel anytime</span></div>
+<div class="t b"><img src="../site/assets/gem-128.png" alt=""><p>AI Lab Pro<small>ailabpro.co</small></p></div></div>
+</body></html>
