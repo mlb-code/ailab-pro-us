@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Post the next Facebook post from social/bank/posts.json to the US page, one every ~2 days. Stdlib only.
+"""Post the next Facebook post from social/bank/posts.json to the US page, two a day at most. Stdlib only.
 
 usage:
   python3 social/fb_post.py              post the next unposted slot if the newest page post is older than 9 h
@@ -10,8 +10,13 @@ usage:
 
 Env: META_ACCESS_TOKEN (system-user token; local fallback: META_ACCESS_TOKEN in
 "~/Desktop/Pyton1/pyton corus 1/meta-ads/.env"), META_PRO_PAGE_ID (fallback below), SOCIAL_FB_DRY_RUN=1 = --dry-run.
-How "posted" is decided: the first 60 characters (whitespace collapsed) of each bank message are compared with the last
-60 page posts. So editing the opening of a post that is already live makes it look unposted: don't.
+How "posted" is decided: the first 60 characters (whitespace collapsed) of each bank message are compared with the page's
+posts, read page by page (100 a page) back to the first post of the page, up to FEED_MAX posts. So editing the opening of a
+post that is already live makes it look unposted: don't (render.py --check refuses an opening that equals a retired post).
+Until 2026-12-01 only the newest 60 page posts were read, so once more than 60 posts were on the page the oldest bank posts
+looked unposted and a second round began. Now every bank post on the page counts as posted, and when every slot is posted
+(or held) nothing is posted: the bank never repeats. If the page has more than FEED_MAX posts, the feed can't be read to its
+start and the poster posts nothing (reason feed_over_limit) rather than risk a repeat; raise FEED_MAX then.
 Photo posts upload the PNG bytes (multipart "source"). Exit 0 = posted or nothing to do, 1 = bad input, 2 = API error.
 The token is never printed.
 """
@@ -33,7 +38,8 @@ GRAPH = 'https://graph.facebook.com/v21.0'
 DEFAULT_PAGE_ID = '1405415849316418'
 LOCAL_ENV = os.path.expanduser('~/Desktop/Pyton1/pyton corus 1/meta-ads/.env')
 MIN_GAP_HOURS = 9
-FEED_LIMIT = 60
+FEED_PAGE = 100     # posts per Graph API page (the API's maximum for /posts)
+FEED_MAX = 1000     # read at most this many page posts (10 API calls); about 500 days at two posts a day
 KEY_LEN = 60
 
 
@@ -131,6 +137,24 @@ def key(s):
     return norm(s)[:KEY_LEN]
 
 
+def fetch_feed(page_id, ptoken, user_token, max_posts=None):
+    """The page's posts, newest first, following the paging cursors until the first post of the page or max_posts.
+    Returns (posts, complete): complete = the feed was read to its start."""
+    max_posts = FEED_MAX if max_posts is None else max_posts
+    posts, params = [], {'fields': 'id,message,created_time', 'limit': FEED_PAGE}
+    while True:
+        res = call('GET', f'/{page_id}/posts', ptoken, params, secrets=(user_token,))
+        data = res.get('data', [])
+        posts.extend(data)
+        paging = res.get('paging', {})
+        after = paging.get('cursors', {}).get('after')
+        if not data or not after or not paging.get('next'):
+            return posts, True
+        if len(posts) >= max_posts:
+            return posts, False
+        params = dict(params, after=after)
+
+
 def parse_time(s):
     # Graph returns e.g. 2026-10-12T09:15:03+0000
     return dt.datetime.strptime(s, '%Y-%m-%dT%H:%M:%S%z')
@@ -207,8 +231,7 @@ def main(argv=None):
 
     try:
         ptoken, page_name = page_token(token, page_id)
-        feed = call('GET', f'/{page_id}/posts', ptoken, {'fields': 'id,message,created_time', 'limit': FEED_LIMIT},
-                    secrets=(token,)).get('data', [])
+        feed, complete = fetch_feed(page_id, ptoken, token)
     except ApiError as e:
         log(f'error=api {e}')
         return 2
@@ -220,7 +243,8 @@ def main(argv=None):
     age_h = (now - latest).total_seconds() / 3600 if latest else None
 
     if a.status:
-        print(f'Page: {page_name} ({page_id}) · feed read: {len(feed)} posts')
+        print(f'Page: {page_name} ({page_id}) · feed read: {len(feed)} posts'
+              f'{"" if complete else f" (stopped at FEED_MAX={FEED_MAX}: older posts not read)"}')
         print_status(bank, posted, latest)
         if not dry and a.slot is None and not a.force:
             return 0  # --status alone is read-only
@@ -244,6 +268,12 @@ def main(argv=None):
             log(f'action=none reason=bank_empty posted={len(posted)}/{len(bank)}')
             return 0
         post = todo[0]
+
+    # posts older than the part of the feed we read would look unposted: post nothing rather than repeat one
+    if not complete and not a.force:
+        log(f'action=none reason=feed_over_limit read={len(feed)} (FEED_MAX={FEED_MAX}; raise it in social/fb_post.py) '
+            f'next_slot={post["slot"]}')
+        return 0
 
     if age_h is not None and age_h < MIN_GAP_HOURS and not a.force:
         log(f'action=wait reason=last_post_{age_h:.1f}h_ago (< {MIN_GAP_HOURS}h) next_slot={post["slot"]} '
