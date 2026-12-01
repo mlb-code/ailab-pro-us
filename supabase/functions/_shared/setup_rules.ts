@@ -715,7 +715,7 @@ export function settingsErr(code: string, niche?: string): string {
       : /^notify\.sms/.test(p) ? "Text-alert number" + num + " (a US mobile number, up to 5)"
       : /^notify\.email/.test(p) ? "Alert email" + num + " (up to 5)"
       : /^notify\.daily/.test(p) ? "Daily summary time" : /^notify/.test(p) ? "Alerts (add at least one mobile number or email)"
-      : /^booking\.slot_minutes/.test(p) ? "Appointment length (15 to 240 minutes)" : /^booking\.max_parallel/.test(p) ? "Appointments at the same time (1 to 20)"
+      : /^booking\.slot_minutes/.test(p) ? "Appointment length (15 minutes to 2 hours)" : /^booking\.max_parallel/.test(p) ? "Appointments at the same time (1 to 20)"
       : /^after_hours/.test(p) ? "After-hours choice" : /^on_call/.test(p) ? `${general ? "Number to ring" : "On-call number"} (a US phone number)` : p;
     return what + " wasn’t accepted. Please check it and save again.";
   }
