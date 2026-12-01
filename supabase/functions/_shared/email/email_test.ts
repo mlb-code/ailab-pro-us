@@ -512,6 +512,43 @@ Deno.test("events-dispatch: any configured server key is accepted (named secret 
   eq((await post({ authorization: "Bearer " })).status, 403);
 });
 
+Deno.test("events-dispatch: task provision kicks the runtime with the admin token and only the job id", async () => {
+  const JOB = "0b7c2f4e-9d1a-4c3b-8e5f-123456789abc";
+  const calls: Array<{ url: string; init: RequestInit }> = [];
+  let answer: () => Promise<Response> = () => Promise.resolve(new Response(JSON.stringify({ job_id: JOB, result: "done" }), { status: 200 }));
+  const fetchFn = ((url: string, init: RequestInit) => { calls.push({ url: String(url), init }); return answer(); }) as unknown as typeof fetch;
+  let rtUrl = "https://runtime.example.test/", rtTok = "rt-admin";
+  const h = dispatchHandler({ db: () => { throw new Error("no database for a kick"); }, mailer: () => new FakeMailer(), supabaseUrl: () => "https://ref.supabase.co",
+    serviceKey: () => "svc-key", now: () => NOON_IL, fetchFn, runtimeUrl: () => rtUrl, runtimeToken: () => rtTok });
+  const post = (body: unknown, auth = "Bearer svc-key") => h(new Request("http://x/", { method: "POST", body: JSON.stringify(body), headers: { authorization: auth } }));
+  // only our server key may kick
+  eq((await post({ task: "provision", job_id: JOB }, "Bearer nope")).status, 403);
+  eq(calls.length, 0);
+  const r = await post({ task: "provision", job_id: JOB });
+  eq([r.status, await r.json()], [200, { result: "done", runtime_status: 200 }]);
+  eq(calls.length, 1);
+  eq(calls[0].url, "https://runtime.example.test/jobs/provision");
+  eq(calls[0].init.method, "POST");
+  eq((calls[0].init.headers as Record<string, string>).Authorization, "Bearer rt-admin");
+  eq(JSON.parse(String(calls[0].init.body)), { job_id: JOB });
+  // a job id that is not a uuid never reaches the runtime
+  for (const bad of [undefined, "", "x' or 1=1", JOB + "0", 42]) eq((await post({ task: "provision", job_id: bad })).status, 400);
+  eq(calls.length, 1);
+  // runtime errors are reported, never thrown (pg_net does not retry; the cron tick buys the number)
+  answer = () => Promise.resolve(new Response(JSON.stringify({ result: "error" }), { status: 500 }));
+  const e = await post({ task: "provision", job_id: JOB });
+  eq([e.status, await e.json()], [502, { result: "error", runtime_status: 500 }]);
+  answer = () => Promise.reject(new TypeError("connection refused"));
+  const d = await post({ task: "provision", job_id: JOB });
+  eq([d.status, await d.json()], [502, { error: "runtime_unreachable" }]);
+  // not configured: 503 and no call at all
+  rtUrl = ""; const n = calls.length;
+  eq((await post({ task: "provision", job_id: JOB })).status, 503);
+  rtUrl = "https://runtime.example.test"; rtTok = "";
+  eq((await post({ task: "provision", job_id: JOB })).status, 503);
+  eq(calls.length, n);
+});
+
 Deno.test("email-unsubscribe: valid token opts out; any token gets the same plain-text answer", async () => {
   const db = new MemDb();
   await db.recipient("dani@example.com");
