@@ -147,7 +147,7 @@ Deno.test(`[${WIRE}] journey (home services): starter card, hours, calendar, for
   eq(blocks(r, "choices").length, 0, "on to call forwarding: the extras are not offered again, and the chat asks no phone-company question");
   // call forwarding: ONE card (the portal's forwarding step) and no question about the phone company in the chat
   eq(blocks(r, "action").map((b: any) => [b.action, b.state]), [["test_call", "ready"]]);
-  assert(/Now let's send your calls to your receptionist at \(346\) 555-0199\. The card below takes about a minute, and we check it for you\./.test(lastText(r)), lastText(r));
+  assert(/Now let's send your calls to your receptionist at \(346\) 555-0199\. The card below takes about a minute, and then we help you check it\./.test(lastText(r)), lastText(r));
   assert(!/provider|conditional/i.test(lastText(r)), "plain words");
   // inside the card the owner picks the line and the choice (forwarding.js -> update_onboarding_item), then the check starts
   Object.assign(t.item("forward_calls").data, { carrier: "verizon", mode: "missed", test_started_at: new Date().toISOString() });
@@ -627,6 +627,20 @@ Deno.test(`[${WIRE}] the number on demand: asked for when the setup reaches call
   const r2 = await send(t2, model, { type: "event", event: "calendar_returned" });
   eq([r2.status, r2.body.progress.topic], [200, "business_phone"]);
   eq(model.requests.length, 0, "no model call");
+  // the number on its way: seconds normally, sometimes our approval first (never "a few minutes")
+  const r3 = await send(t, model, { type: "event", event: "test_started" });
+  assert(/Your receptionist's number isn't ready yet\. It usually takes a few seconds; sometimes it waits for our approval\./.test(lastText(r3)), lastText(r3));
+  // a plan that is not running (cancelled / paused) keeps the job deferred after asking: nothing is on its way, said so
+  const t3 = world({ twilio: null });
+  t3.w.numberJobs.set(t3.clientId, "deferred");
+  (t3.db as any).requestNumber = () => Promise.resolve({ status: "deferred", requested: false });
+  await send(t3, model, { type: "resume" });
+  for (const k of ["faq", "hours", "alerts", "tools"]) t3.item(k).status = "done";
+  Object.assign(t3.item("calendar"), { status: "done", data: { provider: "google" } });
+  await send(t3, model, { type: "event", event: "calendar_returned" });
+  const r4 = await send(t3, model, { type: "event", event: "test_started" });
+  assert(/Your receptionist's number is set up once your plan is active again\./.test(lastText(r4)) && !/isn't ready yet/.test(lastText(r4)), lastText(r4));
+  eq(blocks(r4, "action").pop().state, "no_number");
 });
 Deno.test(`[${WIRE}] go-live: check job failed or held -> "delayed"; the line goes live -> said once on the next resume`, async () => {
   const t = world();

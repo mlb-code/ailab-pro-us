@@ -131,12 +131,25 @@ async function main() {
     ok(/Bought when the client reaches call forwarding/.test(card0) && /Buy now/.test(card0), 'admin: the deferred number and "Buy now"');
     await page.$eval('.sub--sel [data-retry="number"]', b => b.click()); await sleep(400);
     ok((await db(page)).provisioning_jobs.find(j => j.client_id === c0b && j.kind === 'number').status === 'pending', 'admin "Buy now": queued');
+    // a plan that is not running (paused here) before any number was bought: opening call forwarding asks, nothing is bought,
+    // and the step says so truthfully (not "taking longer than usual", no spinner); the go-live line says the same
+    const c0p = await signUp(page, 'pia@zero.test', 'Zero Paused Air', '(713) 555-0106', false);
+    await page.evaluate(() => window.StartMock.admin.billing({ status: 'paused' }));
+    await portal(page); await sleep(400);
+    const OFF = 'Your receptionist’s number is set up once your plan is active again.';
+    ok((await page.$eval('#fw_numwait', e => e.dataset.wait + '|' + e.innerText.trim()).catch(() => '')) === 'inactive|' + OFF && !(await page.$('#fw_numwait .fw-spin')) &&
+       !/taking longer than usual/.test(await page.$eval('#fw', e => e.innerText)), 'paused plan: the forwarding step says the number comes once the plan is active again');
+    ok(!/getting your receptionist’s phone number|taking longer/i.test(await page.$eval('#autoGoLive', e => e.innerText)), 'paused plan: the go-live line promises no number');
+    await page.evaluate(() => window.StartMock.admin.runtimeTick());   // (buys the "Buy now" one above, never this one)
+    const dp = await db(page);
+    ok(dp.provisioning_jobs.find(j => j.client_id === c0p && j.kind === 'number').status === 'deferred' && !dp.tenants.find(t => t.client_id === c0p).twilio_number,
+       'paused plan: still deferred, nothing bought');
     // the kill switch: off = the number is queued at sign-up again (bought by the next tick / kick)
     await page.evaluate(() => window.StartMock.admin.numberGuards({ number_on_demand: false }));
     const c0c = await signUp(page, 'xia@zero.test', 'Zero Three Air', '(713) 555-0107', false);
     ok((await db(page)).provisioning_jobs.find(j => j.client_id === c0c && j.kind === 'number').status === 'pending', 'switch off: queued at sign-up, as before');
     await page.evaluate(() => window.StartMock.admin.numberGuards({ number_on_demand: true }));
-    await page.evaluate(() => window.StartMock.admin.runtimeTick());   // (the two queued above: today's count is 3 now)
+    await page.evaluate(() => window.StartMock.admin.runtimeTick());   // (the ones queued above: today's count is 3 now)
     ok(errors.length === 0, 'no console errors (number on demand)' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
     await page.evaluate(() => window.StartMock.admin.reset());
 

@@ -143,7 +143,7 @@
       {
         "num": "{days:FR_STARTER} day",
         "title": "Live",
-        "text": "Turn on call forwarding and make one test call. We switch you live automatically, within {days:FR_STARTER} business day (Business plan: {days:FR_BUSINESS} business days)."
+        "text": "Turn on call forwarding and check that it works. We switch you live automatically, within {days:FR_STARTER} business day (Business plan: {days:FR_BUSINESS} business days)."
       }
     ]
   },

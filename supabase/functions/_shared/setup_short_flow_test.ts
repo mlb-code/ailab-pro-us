@@ -74,7 +74,7 @@ async function forwarding(t: T, o: ReturnType<typeof owner>) {
   let r = await o.system({ type: "message", text: "yes" });
   eq(blocks(r, "action").map((b: any) => [b.action, b.state]), [["test_call", "ready"]], "the forwarding card, and only it");
   eq(blocks(r, "choices").length, 0, "no phone-company question; the extras are not offered again");
-  assert(/Now let's send your calls to your receptionist at .+\. The card below takes about a minute, and we check it for you\./.test(lastText(r)), lastText(r));
+  assert(/Now let's send your calls to your receptionist at .+\. The card below takes about a minute, and then we help you check it\./.test(lastText(r)), lastText(r));
   // inside the card (forwarding.js -> update_onboarding_item): the line and the choice, then the automatic check call
   Object.assign(t.item("forward_calls").data, { carrier: "verizon", mode: "missed", test_started_at: new Date(ms).toISOString() });
   r = await o.system({ type: "event", event: "test_changed" });

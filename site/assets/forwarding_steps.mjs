@@ -118,10 +118,11 @@ export function emailParts(data, key, mode, number, urls, opts) {
     every ? `After this, every call to your business number is answered by your receptionist at ${fmt}.` : `After this, your phone still rings first. Calls you don’t answer go to your receptionist at ${fmt}.`,
   ];
   if (switched) intro[1] = `${switched} These steps send every call to your receptionist at ${fmt}.`;
-  const check = `Open your portal and tap **Check it now**. We call your business number to make sure it works. ${every ? "It takes a few seconds." : "Don’t answer. Let it ring."}`;
+  // true with and without the automatic check call (FORWARDING_PROBE_LIVE): the portal says which check it is
+  const check = `Open your portal and tap **Check it now** to make sure it works. ${every ? "It takes a few seconds." : "Don’t answer. Let it ring."}`;
   let steps = [], code = "", link = null;
   if (!p || p.kind === "none" || p.needsHelp) {
-    steps = ["Open your portal.", "Open **Send calls to your receptionist**.", "Tap **Do it with me**. We set it up together, in writing or on a call."];
+    steps = ["Open your portal.", "Open **Forward your missed calls**.", "Tap **Do it with me**. We set it up together, in writing or on a call."];
   } else if (p.kind === "code") {
     code = p.code.dial;
     steps = [

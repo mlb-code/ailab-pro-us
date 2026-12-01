@@ -64,6 +64,9 @@ interface Ctx {
   pbMode: "legacy" | "pending" | "chosen"; pb: any | null; pbSource: string | null; plan: AccountPlan; hint: string | null;
   /** this turn asked for the receptionist number already (requestNumber) */
   numberAsked?: boolean;
+  /** what that request answered (request_my_number: working | done | delayed | deferred | none); "deferred" after asking =
+   *  the plan is not running (cancelled or paused), so nothing is being bought */
+  numberStatus?: string;
 }
 const now = (c: { deps: EngineDeps }) => (c.deps.now ?? Date.now)();
 const log = (c: { deps: EngineDeps }, ev: string, f: Record<string, unknown>) => (c.deps.log ?? ((e, x) => console.log(JSON.stringify({ ev: e, ...x }))))(ev, f);
@@ -623,7 +626,7 @@ function offerLater(c: Ctx, lead: string): boolean {
 async function requestNumber(c: Ctx): Promise<void> {
   if (c.snap.tenant?.twilio_number || !c.deps.db.requestNumber || c.numberAsked) return;
   c.numberAsked = true;
-  try { await c.deps.db.requestNumber(); }
+  try { c.numberStatus = String((await c.deps.db.requestNumber())?.status ?? ""); }
   catch (e) { log(c, "setup_number_request_failed", { error: String((e as Error)?.message ?? e).slice(0, 200) }); }
 }
 
@@ -728,7 +731,7 @@ function forwardingPassedText(c: Ctx): string {
   const d = itemOf(c.snap, "forward_calls")?.data ?? {};
   return d.verified === "own_number" ? "Done: your receptionist's number is your business number, so every call to it is answered."
     : d.verified === "probe" || d.verified === "forwarded_from" ? "Connected. A call to your business number reached your receptionist."
-    : "Saved. It isn't confirmed yet: tap Check it now in the forwarding step when you can, and we'll call to make sure.";
+    : "Saved. It isn't confirmed yet: when you can, tap Check it now in the forwarding step.";
 }
 /** passed / no_number / skipped / open: the states the chat says something about (the card itself shows every detail) */
 function forwardingPhase(c: Ctx): string {
@@ -736,12 +739,19 @@ function forwardingPhase(c: Ctx): string {
   if (st === "passed" || st === "no_number") return st;
   return itemOf(c.snap, "forward_calls")?.data?.skipped_at ? "skipped" : "open";
 }
+/** the same sentence as the portal's forwarding step (forwarding.js NUMBER_PLAN_OFF) */
+const NUMBER_PLAN_OFF = "Your receptionist's number is set up once your plan is active again.";
 function testCallStep(c: Ctx, say: (t: string) => void) {
   const num = c.snap.tenant?.twilio_number;
-  if (!num) { say("Your receptionist's number isn't ready yet (usually a few minutes). We'll email you; then come back here to send your calls to it."); testBlock(c); c.state.last_test = "no_number"; return; }
+  if (!num) {
+    // a plan that is not running (cancelled / paused) keeps its number job deferred: nothing is on its way (NUMBER_PLAN_OFF)
+    say(c.numberStatus === "deferred" ? NUMBER_PLAN_OFF
+      : "Your receptionist's number isn't ready yet. It usually takes a few seconds; sometimes it waits for our approval. We'll email you; then come back here to send your calls to it.");
+    testBlock(c); c.state.last_test = "no_number"; return;
+  }
   const phase = forwardingPhase(c);
   say(phase === "skipped" ? "Skipped for now. Your calls won't reach your receptionist until this is done; the card below stays ready."
-    : `Now let's send your calls to your receptionist at ${fmtPhone(num)}. The card below takes about a minute, and we check it for you.`);
+    : `Now let's send your calls to your receptionist at ${fmtPhone(num)}. The card below takes about a minute, and then we help you check it.`);
   testBlock(c);
   c.state.last_test = phase;
 }

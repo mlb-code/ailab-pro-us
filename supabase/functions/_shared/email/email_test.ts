@@ -582,6 +582,7 @@ Deno.test("FirstRing plan mails: trial reminder, message mode, restored, no go-l
   has(render("subscription_restored", s.subscription_restored.ctx), ["back to full answering", "active again"], "restored");
   const ready = render("ready_to_test", { ...s.ready_to_test.ctx, client: { ...s.ready_to_test.ctx.client!, billing_mode: "subscription" } });
   assert(!ready.text.includes("Request go-live") && ready.text.includes("goes live on its own"), "plan ready_to_test is automatic");
+  assert(ready.text.includes("is complete, call forwarding included.") && !/test call came through/.test(ready.text), "plan ready_to_test: no test-call claim");
   const live = render("went_live", { ...s.went_live.ctx, client: { ...s.went_live.ctx.client!, billing_mode: "subscription" },
     subscription: { plan_code: "FR_PRO", status: "active" } });
   assert(!/Monthly/.test(live.text) && (!pro || live.text.includes(pro.name)), "plan went_live shows the plan, not a quote fee");
@@ -655,6 +656,9 @@ Deno.test("FirstRing sign-up mails: trial / paid welcome to the customer, Hebrew
       `First charge: ${usd(pro.monthly_cents)} on December 10, 2026, unless you cancel`, ...nextStep(on),
       "goes live on its own", "Cancel anytime in your portal (Billing) before December 10, 2026 and you pay nothing.", "Paddle"], `trial_welcome (${st})`);
     assert(on === !/checklist/i.test(t.text + t.html), `trial_welcome (${st}): the checklist is named only with the assistant off`);
+    // copy review 2026-12-01: go-live follows call forwarding (the system checks it), not "a test call"
+    assert(!/test call/i.test(t.text) && t.text.includes(on ? "Once forwarding is on, your receptionist goes live on its own."
+      : "Once call forwarding is set up (the last step), our automatic checks run and your receptionist goes live on its own."), `trial_welcome (${st}): go-live sentence`);
     assert(t.html.includes(`href="${SITE}/start/#onboarding"`) && t.html.includes(">Finish my setup</a>"), `trial_welcome (${st}): one button, the Setup tab`);
     // "short": under 170 words in both states (the house rule; the assistant wording was trimmed from 179 to 169 words on 2026-11-28)
     const words = t.text.split(/\s+/).length;
@@ -690,6 +694,8 @@ Deno.test("FirstRing sign-up mails: trial / paid welcome to the customer, Hebrew
   // 20261204100700_us_number_on_demand.sql: the number is not bought at sign-up any more; the mail does not say it is
   assert(a.text.includes("The phone number is bought when the client reaches call forwarding") && !a.text.includes("checklist and number"),
     "admin_new_subscription: when the number is bought");
+  assert(a.text.includes("The client goes live on their own once every checklist step is done (call forwarding last) and the automatic checks pass.") && !/test call/.test(a.text),
+    "admin_new_subscription: the real go-live condition");
   const a2 = render("admin_new_subscription", { ...s.admin_new_subscription.ctx, subscription: { ...s.admin_new_subscription.ctx.subscription!,
     status: "active", current_period_start: "2026-11-26T15:00:00Z", returning: true, trial_duplicate: true } });
   assert(a2.subject.endsWith("· paid") && a2.text.includes("Paid from ") && a2.text.includes("Returning client: Yes") && a2.text.includes("already had a free trial"),

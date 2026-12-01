@@ -420,17 +420,19 @@
     const d = (item(env, 'forward_calls') || {}).data || {};
     return d.verified === 'own_number' ? 'Done: your receptionist’s number is your business number, so every call to it is answered. '
       : d.verified === 'probe' || d.verified === 'forwarded_from' ? 'Connected. A call to your business number reached your receptionist. '
-      : 'Saved. It isn’t confirmed yet: tap Check it now in the forwarding step when you can, and we’ll call to make sure. ';
+      : 'Saved. It isn’t confirmed yet: when you can, tap Check it now in the forwarding step. ';
   }
   // ONE card: the portal's forwarding step (who the line is with, the code with Copy, the automatic check call)
   function testQuestion(env, c) {
     const it = item(env, 'forward_calls'), num = env.tenant && env.tenant.twilio_number;
-    if (!num && env.requestNumber) env.requestNumber();
+    // the engine's requestNumber: "deferred" after asking = the plan is not running (cancelled / paused), nothing is on its way
+    const asked = !num && env.requestNumber ? env.requestNumber() : null;
     const tc = { type: 'action', action: 'test_call', item_id: it ? it.id : null, number: num || null, state: testState(env) };
     c.state.last_test = forwardingPhase(env);
-    if (!num) return { text: 'Your receptionist’s phone number isn’t ready yet (usually a few minutes). Everything else is saved. Come back when we email you, and we’ll send your calls to it.', blocks: [tc] };
+    if (!num) return { text: asked && asked.status === 'deferred' ? 'Your receptionist’s number is set up once your plan is active again.'
+      : 'Your receptionist’s phone number isn’t ready yet. It usually takes a few seconds; sometimes it waits for our approval. Everything else is saved. Come back when we email you, and we’ll send your calls to it.', blocks: [tc] };
     if (c.state.last_test === 'skipped') return { text: 'Skipped for now. Your calls won’t reach your receptionist until this is done; the card below stays ready.', blocks: [tc] };
-    return { text: 'Now let’s send your calls to your receptionist at ' + fmtPhone(num) + '. The card below takes about a minute, and we check it for you.', blocks: [tc] };
+    return { text: 'Now let’s send your calls to your receptionist at ' + fmtPhone(num) + '. The card below takes about a minute, and then we help you check it.', blocks: [tc] };
   }
 
   // ------------------------------------------------------------ cards (proposals) and saves

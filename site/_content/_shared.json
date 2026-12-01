@@ -41,7 +41,7 @@
       {
         "num": "1 day",
         "title": "Live",
-        "text": "Finish your checklist, turn on call forwarding and make one test call. We switch you live automatically, within 1 business day (Business plan: {days:FR_BUSINESS} business days)."
+        "text": "Finish your checklist, turn on call forwarding and check that it works. We switch you live automatically, within 1 business day (Business plan: {days:FR_BUSINESS} business days)."
       }
     ]
   },
@@ -130,12 +130,12 @@
       {
         "num": "+1 day",
         "title": "Built and tested",
-        "text": "We set it up and test it. You get a test number and call it yourself. Business plan: {days:FR_BUSINESS} business days."
+        "text": "We set it up and test it against your settings. You get the new number at the call forwarding step and can call it yourself. Business plan: {days:FR_BUSINESS} business days."
       },
       {
         "num": "Go-live",
         "title": "You approve, it goes live",
-        "text": "Turn on call forwarding and make one test call. We switch you live automatically."
+        "text": "Turn on call forwarding and check that it works. We switch you live automatically."
       },
       {
         "num": "Day {trial_days}",

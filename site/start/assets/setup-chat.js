@@ -497,10 +497,12 @@
   // like every other live control.
   function testEl(b, live, s, head) {
     const d = st.d || {}, it = fwdItem();
-    head('Send your calls to your receptionist');
+    head('Forward your missed calls');   // the step's name in the checklist, the e-mails and Edit manually
     if (!it || !window.Forwarding) { s.appendChild(el('p', null, 'Open “Forward your missed calls” in Edit manually to finish this step.')); return s; }
     if (b.state === 'no_number' && !(d.tenant && d.tenant.twilio_number)) {
-      const x = el('div'); x.innerHTML = S.msgHtml('Your receptionist’s number is being set up (usually a few minutes). This card opens when it’s ready; we’ll also email you. You can do the other steps first.', 'info');
+      const x = el('div'), F = window.Forwarding;
+      x.innerHTML = S.msgHtml(F.planStopped && F.planStopped(d) ? F.NUMBER_PLAN_OFF
+        : 'Your receptionist’s number is being set up. It usually takes a few seconds; sometimes it waits for our approval. This card opens when it’s ready; we’ll also email you. You can do the other steps first.', 'info');
       s.appendChild(x); return s;
     }
     const box = el('div', 'sa-live sa-fwd');

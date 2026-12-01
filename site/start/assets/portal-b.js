@@ -386,7 +386,12 @@
     if (st === 'live') { text = fwd ? 'You’re live. Your receptionist answers every call that reaches it.' : 'You’re live. Calls to your business number are answered by your receptionist.'; kind = 'ok'; }
     // the number is bought when the owner reaches call forwarding (20261204100700_us_number_on_demand.sql): until then
     // ('deferred') nothing is being got, so the line says what is left, as it does once the number is there
-    else if (!(d.tenant && d.tenant.twilio_number) && (num.status !== 'deferred' || !left)) text = num.status === 'delayed' ? 'Getting your receptionist’s phone number is taking longer than usual. We’re on it and will email you.' : 'We’re getting your receptionist’s phone number (usually a few minutes). You can fill in the other steps now.';
+    else if (!(d.tenant && d.tenant.twilio_number) && (num.status !== 'deferred' || !left)) {
+      // a plan that is not running keeps the number job deferred (forwarding.js marks it 'inactive' after asking): nothing is on its way
+      const stopped = num.status === 'inactive' || (num.status === 'deferred' && window.Forwarding && window.Forwarding.planStopped(d));
+      text = stopped ? window.Forwarding.NUMBER_PLAN_OFF : num.status === 'delayed' ? 'Getting your receptionist’s phone number is taking longer than usual. We’re on it and will email you.'
+        : 'We’re getting your receptionist’s phone number. It usually takes a few seconds. You can fill in the other steps now.';
+    }
     else if (left) text = 'Go-live is automatic: finish the ' + left + ' step' + (left === 1 ? '' : 's') + ' left (sending your calls to your receptionist is the last one), then we run test calls against your settings and switch you live. No extra payment.';
     else if (sim.status === 'delayed') text = 'Our final checks found something to fix. We’re looking at it and will email you shortly.';
     else text = 'All steps done. We’re running automatic test calls against your settings now; you’ll be live within minutes and get an email.';

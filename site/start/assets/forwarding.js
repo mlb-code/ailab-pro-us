@@ -14,7 +14,7 @@
    Customer words: never "conditional forwarding", never "provider". A code that is not certain says "Try this code". */
 (function () {
   // content-hash versions, filled in by tools/asset_version.py
-  const AV = /*asset-v*/{"/assets/carriers.json":"5823191731","/assets/forwarding.json":"0d7e9feb57","/assets/forwarding_steps.mjs":"8a26062901"}/*/asset-v*/;
+  const AV = /*asset-v*/{"/assets/carriers.json":"5823191731","/assets/forwarding.json":"0d7e9feb57","/assets/forwarding_steps.mjs":"5a2d66395c"}/*/asset-v*/;
   const S = window.Start, B = window.Backend;
   const esc = s => S.esc(s);
   const v = u => u + (AV[u] ? '?v=' + AV[u] : '');
@@ -43,6 +43,9 @@
   /** the number job as client_billing shows it: working | done | delayed (held / failed) | deferred (not asked for yet:
    *  20261204100700_us_number_on_demand.sql); {} when unknown */
   const numberJob = d => ((d.billing || {}).setup || []).find(j => j.kind === 'number') || {};
+  /** the plan is not running (cancelled, paused, ended): request_my_number keeps a deferred number job deferred, nothing is bought */
+  const planStopped = d => { const s = ((d.billing || {}).subscription || {}).status; return !!s && ['trialing', 'active', 'past_due'].indexOf(s) === -1; };
+  const NUMBER_PLAN_OFF = 'Your receptionist’s number is set up once your plan is active again.';
 
   // ------------------------------------------------------------------ status (checklist pill, home line, admin)
   /** connected | unconfirmed | not_connected (never throws; before the module is loaded the same rule is applied here) */
@@ -72,7 +75,8 @@
   // ------------------------------------------------------------------ the step
   /** The step body. The inside of #fw is painted by bind() once the data is loaded. */
   function stepHtml(it, d) {
-    return '<p>Send your calls to your receptionist. It takes about a minute, and we check it for you.</p>' +
+    // true with and without the automatic check call (FORWARDING_PROBE_LIVE): which check it is shows when it is started
+    return '<p>Send your calls to your receptionist. It takes about a minute, and then we help you check it.</p>' +
       '<div class="fw" id="fw" data-item="' + esc(it.id) + '">' + (ready() ? inner(it, d) : '<p class="muted">Loading your steps…</p>') + '</div>' +
       // Service Agreement section 8, "Your own privacy notice" (legal decisions 2026-11-27, item 5): stays in this step, below the action
       '<p class="notice" role="note" id="ob_privnote">Your privacy notice to your customers (for example on your website) needs to say that you use service providers, including AI providers, to answer, transcribe and record calls and messages for your business. You may use this sentence: <i>“We use service providers, including AI assistants, to answer, transcribe and record calls and messages on our behalf.”</i></p>';
@@ -252,7 +256,10 @@
   // the number by hand, as before.
   function noNumberHtml(d) {
     if (!isPlan(d)) return S.msgHtml('Your receptionist’s number appears here when your receptionist is ready. We’ll email you. You can do the other steps first.', 'info');
-    if (numberJob(d).status === 'delayed') {
+    const js = numberJob(d).status;
+    // asked, and still deferred (askNumber marks it 'inactive'), or a deferred job on a plan that is not running: nothing is on its way
+    if (js === 'inactive' || (js === 'deferred' && planStopped(d))) return '<div id="fw_numwait" data-wait="inactive">' + S.msgHtml(NUMBER_PLAN_OFF, 'info') + '</div>';
+    if (js === 'delayed') {
       return '<div id="fw_numwait" data-wait="delayed">' + S.msgHtml('Getting your receptionist’s phone number is taking longer than usual. We’re on it and will email you.', 'info') + '</div>';
     }
     return '<div class="fw-wait" id="fw_numwait" data-wait="working" role="status"><span class="fw-spin" aria-hidden="true"></span><div>' +
@@ -276,8 +283,8 @@
     let r = null;
     try { r = await B.requestNumber('portal'); } catch (e) { asked = ''; return; }   // tried again the next time the step opens
     const job = numberJob(d);
-    // still deferred after asking = the plan is not running (cancelled / paused): the "taking longer" line, never a spinner
-    if (job.kind && r && r.status && r.status !== 'none') job.status = r.status === 'deferred' ? 'delayed' : r.status;
+    // still deferred after asking = the plan is not running (cancelled / paused): said so (NUMBER_PLAN_OFF), never a spinner
+    if (job.kind && r && r.status && r.status !== 'none') job.status = r.status === 'deferred' ? 'inactive' : r.status;
     if (!ctx || ctx.d !== d) return;
     repaint();
     const gl = document.getElementById('autoGoLive');
@@ -490,5 +497,5 @@
   const label = key => (ready() && key ? (F.carrierOf(DATA, key) || {}).label || '' : '');
   /** tests and the mock backend: the same mapping the Edge Function does */
   async function lookupAnswer(lineType, name) { await load(); const key = F.carrierFromLookup(DATA, name, lineType); return { found: !!key, carrier: key || null, label: key ? F.carrierOf(DATA, key).label : null, line_type: lineType, options: F.shortList(DATA, key, lineType) }; }
-  window.Forwarding = { load, stepHtml, bind, statusOf, pillHtml, reminder, label, lookupAnswer, LABEL, get settings() { return CFG; }, _ui: ui };
+  window.Forwarding = { load, stepHtml, bind, statusOf, pillHtml, reminder, label, lookupAnswer, LABEL, planStopped, NUMBER_PLAN_OFF, get settings() { return CFG; }, _ui: ui };
 })();

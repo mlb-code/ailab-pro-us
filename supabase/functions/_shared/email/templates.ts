@@ -104,8 +104,8 @@ const chatSetup = (ctx: EmailCtx, b: EmailBrand) => isPlan(ctx) && (b as { setup
 const setupStep = (ctx: EmailCtx, b: EmailBrand): Block[] => ctx.client?.status === "live"
   ? [{ p: "Your receptionist is already live. Nothing to do." }]
   : chatSetup(ctx, b)
-  ? [{ p: "**Next step:** finish setup in your portal. Our AI setup assistant has a starter setup ready (about 3 minutes); prefer forms? They're one tap away. After your test call, your receptionist goes live on its own." }]
-  : [{ p: "**Next step:** finish the setup checklist in your portal. After your test call, our automatic checks run and your receptionist goes live on its own." }];
+  ? [{ p: "**Next step:** finish setup in your portal. Our AI setup assistant has a starter setup ready (about 3 minutes); prefer forms? They're one tap away. Once forwarding is on, your receptionist goes live on its own." }]
+  : [{ p: "**Next step:** finish the setup checklist in your portal. Once call forwarding is set up (the last step), our automatic checks run and your receptionist goes live on its own." }];
 /** where the customer finds their phone provider's forwarding steps: the checklist, or Setup when the assistant is on */
 const howWhere = (ctx: EmailCtx, b: EmailBrand) => chatSetup(ctx, b) ? "Setup in your portal shows how" : "the setup checklist in your portal shows how";
 const startedCta = (ctx: EmailCtx, b: EmailBrand) =>
@@ -553,7 +553,7 @@ export const TEMPLATES: Record<string, TemplateDef> = {
         preheader: "We're testing your receptionist with your settings. You'll get an email the moment it's live.",
         heading: "Setup done",
         blocks: [
-          { p: `${hi(ctx)} thanks, your setup${chatSetup(ctx, brand) ? "" : " checklist"} is complete and your test call came through.` },
+          { p: `${hi(ctx)} thanks, your setup${chatSetup(ctx, brand) ? "" : " checklist"} is complete, call forwarding included.` },
           ...(num ? [{ facts: [["Your receptionist's number", num]] } as Block] : []),
           { p: "We're now running automatic test calls against your exact settings (hours, services, FAQ, alerts, calendar). This usually takes minutes. You don't need to do anything." },
           { p: "As soon as the checks pass, it goes live on its own and we email you." },
@@ -820,7 +820,7 @@ export const TEMPLATES: Record<string, TemplateDef> = {
         { p: failed
           ? `${hi(ctx)} we checked ${biz || "your business number"} and the call did not reach your receptionist. Something may have switched it off, for example a new phone or a phone update.`
           : `${hi(ctx)} no calls reached your receptionist${since ? ` since ${since}` : " for a few days"}. It may just be quiet. It can also mean calls stopped coming through, for example after a new phone or a phone update.` },
-        { steps: ["Open your portal with the button below.", "Tap **Check it now**. We call your business number to make sure it works.",
+        { steps: ["Open your portal with the button below.", "Tap **Check it now** to make sure it works.",
           "If it says Not connected, follow the steps on the screen. They take about a minute."] },
         { small: "Need a hand? Tap **Do it with me** on the same screen, or reply to this email." },
       ],
@@ -851,7 +851,7 @@ export const TEMPLATES: Record<string, TemplateDef> = {
           ? [{ p: "⚠️ This business phone already had a free trial, so no number was bought and the client got no welcome email. Details are in the separate setup email." } as Block]
           : []),
         // 20261204100700_us_number_on_demand.sql: the number is bought at call forwarding (at sign-up when number_on_demand is off)
-        { small: "Setup is automatic: client card, tenant and checklist. The phone number is bought when the client reaches call forwarding (at sign-up if number_on_demand is off). The client goes live on their own after the test call." },
+        { small: "Setup is automatic: client card, tenant and checklist. The phone number is bought when the client reaches call forwarding (at sign-up if number_on_demand is off). The client goes live on their own once every checklist step is done (call forwarding last) and the automatic checks pass." },
       ],
       cta: { label: "Open the Subscriptions tab", url: admin(brand, "subscriptions") },
     };
