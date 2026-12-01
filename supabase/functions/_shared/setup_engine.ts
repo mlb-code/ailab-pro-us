@@ -62,6 +62,8 @@ interface Ctx {
   modelOps: any[]; wrote: boolean; t0: number;
   /** the conversation's playbook: "legacy" = before playbooks (today's wording), "pending" = not chosen yet, else chosen */
   pbMode: "legacy" | "pending" | "chosen"; pb: any | null; pbSource: string | null; plan: AccountPlan; hint: string | null;
+  /** this turn asked for the receptionist number already (requestNumber) */
+  numberAsked?: boolean;
 }
 const now = (c: { deps: EngineDeps }) => (c.deps.now ?? Date.now)();
 const log = (c: { deps: EngineDeps }, ev: string, f: Record<string, unknown>) => (c.deps.log ?? ((e, x) => console.log(JSON.stringify({ ev: e, ...x }))))(ev, f);
@@ -615,12 +617,23 @@ function offerLater(c: Ctx, lead: string): boolean {
   return true;
 }
 
+/** The receptionist number is bought when the setup reaches call forwarding, not at sign-up (20261204100700_us_number_on_demand.sql):
+ *  ask for it as the customer (public.request_my_number: idempotent, the database kicks the purchase), so "on its way" is true
+ *  by the time the forwarding card says so. Never in the way of the turn. */
+async function requestNumber(c: Ctx): Promise<void> {
+  if (c.snap.tenant?.twilio_number || !c.deps.db.requestNumber || c.numberAsked) return;
+  c.numberAsked = true;
+  try { await c.deps.db.requestNumber(); }
+  catch (e) { log(c, "setup_number_request_failed", { error: String((e as Error)?.message ?? e).slice(0, 200) }); }
+}
+
 /** Ask for (or show) the current topic. Drafts the model kept for this topic become the card at once. */
 async function askNext(c: Ctx, lead = ""): Promise<void> {
   await skipNotApplicable(c);
   c.state.offered = null;
   if (await offerStarter(c, lead)) return;
   const s = c.snap, topic = currentTopic(s, c.state);
+  if (!topic || FORWARDING_TOPICS.includes(topic)) await requestNumber(c);
   if ((!topic || FORWARDING_TOPICS.includes(topic)) && offerLater(c, lead)) lead = "";
   const say = (t: string) => c.text.push((lead ? lead + " " : "") + t);
   if (!topic) {
@@ -942,6 +955,7 @@ async function event(c: Ctx, ev: string) {
     return askNext(c);
   }
   if (ev === "test_started" || ev === "test_changed") {
+    await requestNumber(c);   // the forwarding card is on screen (a conversation from before the number on demand, too)
     const st = forwardingPhase(c);
     if (ev === "test_changed" && st === c.state.last_test) return;   // the card shows every step itself: nothing new to say
     if (st === "passed") { c.state.last_test = st; return askNext(c, forwardingPassedText(c)); }

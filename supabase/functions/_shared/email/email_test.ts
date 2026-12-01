@@ -687,6 +687,9 @@ Deno.test("FirstRing sign-up mails: trial / paid welcome to the customer, Hebrew
   // owner dates: en-US in the owner timezone, labeled with the zone name (brand.json owner.timezone)
   assert(/Type: Free trial until [A-Z][a-z]+ \d{1,2}, \d{4} \([A-Za-z ]+ time\)/.test(a.text), "admin_new_subscription: en-US date + timezone label");
   assert(!a.text.includes("Returning client") && !a.text.includes("⚠️"), "admin_new_subscription: no returning / duplicate lines by default");
+  // 20261204100700_us_number_on_demand.sql: the number is not bought at sign-up any more; the mail does not say it is
+  assert(a.text.includes("The phone number is bought when the client reaches call forwarding") && !a.text.includes("checklist and number"),
+    "admin_new_subscription: when the number is bought");
   const a2 = render("admin_new_subscription", { ...s.admin_new_subscription.ctx, subscription: { ...s.admin_new_subscription.ctx.subscription!,
     status: "active", current_period_start: "2026-11-26T15:00:00Z", returning: true, trial_duplicate: true } });
   assert(a2.subject.endsWith("· paid") && a2.text.includes("Paid from ") && a2.text.includes("Returning client: Yes") && a2.text.includes("already had a free trial"),

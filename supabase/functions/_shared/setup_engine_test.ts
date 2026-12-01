@@ -603,6 +603,31 @@ Deno.test(`[${WIRE}] no receptionist number yet: test_call state no_number, the 
   eq(r4.body.messages.length, r3.body.messages.length, "said once: the next resume is the stored thread only");
   eq(model.requests.length, 0, "no model call for any of this");
 });
+Deno.test(`[${WIRE}] the number on demand: asked for when the setup reaches call forwarding, not before; a failed ask never breaks a turn`, async () => {
+  const t = world({ twilio: null });
+  t.w.numberJobs.set(t.clientId, "deferred");   // 20261204100700_us_number_on_demand.sql: nothing bought at sign-up
+  const model = scriptedSetupModel([]);
+  await send(t, model, { type: "resume" });
+  eq(t.w.numberRequests, [], "the greeting and the first questions do not ask for the number");
+  for (const k of ["faq", "hours", "alerts", "tools"]) t.item(k).status = "done";
+  await send(t, model, { type: "event", event: "back_online" });
+  eq(t.w.numberRequests, [], "not before call forwarding");
+  Object.assign(t.item("calendar"), { status: "done", data: { provider: "google" } });   // the last step before forwarding
+  const r = await send(t, model, { type: "event", event: "calendar_returned" });
+  assert(r.body.progress.topic === "business_phone", `on call forwarding: ${r.body.progress.topic}`);
+  eq([t.w.numberRequests, t.w.numberJobs.get(t.clientId)], [[t.clientId], "pending"], "asked once, as the customer: the job is queued");
+  const r1 = await send(t, model, { type: "event", event: "test_started" });   // the card: asked again, nothing changes
+  eq([blocks(r1, "action").pop().state, t.w.numberJobs.get(t.clientId)], ["no_number", "pending"]);
+  // the request failing (network, database) never fails the turn
+  const t2 = world({ twilio: null });
+  (t2.db as any).requestNumber = () => Promise.reject(new Error("http_503"));
+  await send(t2, model, { type: "resume" });
+  for (const k of ["faq", "hours", "alerts", "tools"]) t2.item(k).status = "done";
+  Object.assign(t2.item("calendar"), { status: "done", data: { provider: "google" } });
+  const r2 = await send(t2, model, { type: "event", event: "calendar_returned" });
+  eq([r2.status, r2.body.progress.topic], [200, "business_phone"]);
+  eq(model.requests.length, 0, "no model call");
+});
 Deno.test(`[${WIRE}] go-live: check job failed or held -> "delayed"; the line goes live -> said once on the next resume`, async () => {
   const t = world();
   const model = scriptedSetupModel([]);
