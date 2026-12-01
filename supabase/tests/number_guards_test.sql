@@ -28,11 +28,13 @@ begin
     raise exception 'FAIL defaults'; end if; c := c + 1;
   delete from net._calls;
 
-  -- four Paddle sign-ups (1..4); their number jobs are queued (and kicked)
+  -- four Paddle sign-ups (1..4); their customers ask for the number: the jobs are queued (and kicked)
   for i in 1..4 loop
     r := public.billing_upsert_subscription('paddle', 'sub_guard_' || i, 'trialing', 'FR_STARTER', u[i], 'ctm_' || i, now() + interval '7 days');
     cl := cl || (r ->> 'client_id')::uuid; tn := tn || (r ->> 'tenant_id')::uuid;
     jb := jb || (select x.id from public.provisioning_jobs x where x.tenant_id = (r ->> 'tenant_id')::uuid and x.kind = 'number');
+    -- the number is bought when the customer opens call forwarding (20261204100700_us_number_on_demand.sql): the request
+    perform private.request_number(cl[i], 'portal');
   end loop;
 
   -- ---------------------------------------------------------------- 1. daily limit (2 here): the third claim of the day waits
@@ -99,6 +101,7 @@ begin
   r := public.billing_upsert_subscription('paddle', 'sub_guard_5', 'trialing', 'FR_STARTER', u[5], 'ctm_5', now() + interval '7 days');
   cl := cl || (r ->> 'client_id')::uuid; tn := tn || (r ->> 'tenant_id')::uuid;
   jb := jb || (select x.id from public.provisioning_jobs x where x.tenant_id = tn[5] and x.kind = 'number');
+  perform private.request_number(cl[5], 'portal');
   perform public.billing_paddle_transaction('txn_guard_5', 'sub_guard_5', 'payment_failed', 'subscription_charge', 39900, 'USD', now(), now());
   update public.provisioning_jobs set status = 'running', attempts = 1 where id = jb[5];
   select * into j from public.provisioning_jobs where id = jb[5];

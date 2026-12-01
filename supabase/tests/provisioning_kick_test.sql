@@ -19,9 +19,11 @@ begin
   update public.profiles set is_admin = true where id = ad;
   delete from net._calls;
 
-  -- ---------------------------------------------------------------- sign-up (Paddle webhook): one kick, the job id only
+  -- ---------------------------------------------------------------- sign-up (Paddle webhook) + the request: one kick, the job id only
   r := public.billing_upsert_subscription('paddle', 'sub_kick_a', 'trialing', 'FR_STARTER', ua, 'ctm_a', now() + interval '14 days');
   ca := (r ->> 'client_id')::uuid; ta := (r ->> 'tenant_id')::uuid;
+  -- the number is bought when the customer opens call forwarding (20261204100700_us_number_on_demand.sql): the request
+  perform private.request_number(ca, 'portal');
   select * into j from public.provisioning_jobs where tenant_id = ta and kind = 'number';
   if j.status is distinct from 'pending' then raise exception 'FAIL number job %', j.status; end if;
   select count(*) into n from net._calls; if n <> 1 then raise exception 'FAIL kicks after sign-up: %', n; end if;
@@ -75,6 +77,7 @@ begin
     headers jsonb default '{}'::jsonb, timeout_milliseconds int default 5000) returns bigint language plpgsql as $f$
   begin raise exception 'pg_net down'; end $f$;
   r := public.billing_upsert_subscription('paddle', 'sub_kick_d', 'trialing', 'FR_STARTER', ud, 'ctm_d', now() + interval '14 days');
+  perform private.request_number((r ->> 'client_id')::uuid, 'portal');
   if r ->> 'tenant_id' is null or (select status from public.provisioning_jobs where tenant_id = (r ->> 'tenant_id')::uuid and kind = 'number') is distinct from 'pending' then
     raise exception 'FAIL sign-up with pg_net down %', r; end if; c := c + 1;
   -- no Vault secrets (a fresh project): the sign-up works, nothing is sent
@@ -83,6 +86,7 @@ begin
     headers jsonb default '{}'::jsonb, timeout_milliseconds int default 5000) returns bigint language sql as $f$
     insert into net._calls (url, body, headers, timeout_ms) values (url, body, headers, timeout_milliseconds) returning id $f$;
   r := public.billing_upsert_subscription('paddle', 'sub_kick_b', 'trialing', 'FR_STARTER', ub, 'ctm_b', now() + interval '14 days');
+  perform private.request_number((r ->> 'client_id')::uuid, 'portal');
   if (select status from public.provisioning_jobs where tenant_id = (r ->> 'tenant_id')::uuid and kind = 'number') is distinct from 'pending' then
     raise exception 'FAIL sign-up without Vault'; end if;
   select count(*) into n from net._calls; if n <> 3 then raise exception 'FAIL kicked without Vault secrets: %', n; end if; c := c + 1;
