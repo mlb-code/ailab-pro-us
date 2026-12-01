@@ -386,10 +386,11 @@ async function journey() {
     await press(page, '#saQuick .chip:nth-child(1)');   // Yes (a quick reply)
     ok(await page.$('#saLog .acard--test_call') !== null && /being set up/.test(await page.textContent('#saLog .acard--test_call')), 'no number yet: the card says the number is coming');
     ok(await page.$('#saLog .sa-chips.sa-live') === null && !/provider/i.test(await lastText(page)), 'no phone-company question in the chat');
-    await page.evaluate(() => window.StartMock.admin.runtimeTick());
+    await page.evaluate(() => window.StartMock.admin.runtimeTick());   // the number job runs (the kick); the page is NOT reloaded
     t = await tenant(page);
-    await portal(page, 'onboarding');
-    await page.waitForFunction(() => document.querySelector('#saLog #fw [data-fw-car]'));
+    const self = await page.waitForFunction(() => document.querySelector('#saLog #fw [data-fw-car]'), { timeout: 8000 }).then(() => true).catch(() => false);
+    ok(self, 'the number arrives while the chat is open: the forwarding card opens by itself (no reload)');
+    ok(/your receptionist[’']s number is ready/i.test(await page.textContent('#saLog')), 'and the assistant says so');
     await sleep(200);
     const digits = t.twilio_number.slice(2);
     ok(/Who do you pay for this phone line\?/.test(await page.textContent('#saLog #fw')), 'the card asks who the line is with, in plain words');

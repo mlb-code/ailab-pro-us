@@ -22,7 +22,7 @@
   // what the owner is looking at; survives the checklist redrawing itself
   const ui = { panel: '', askOthers: false, askAll: false, picked: '', lookup: null, lookupFor: '', checking: null, note: '', noteText: '',
     dialled: false, sent: '', busy: false, changing: false, hideResult: false };
-  let ctx = null, pollTimer = 0, hintTimer = 0;
+  let ctx = null, pollTimer = 0, hintTimer = 0, numTimer = 0;
 
   function load() {
     loading = loading || Promise.all([
@@ -39,6 +39,9 @@
   const bizOf = (d, it) => (((d.tenant || {}).config || {}).business || {}).main_phone || ((it || {}).data || {}).business_phone || '';
   const fmt = n => (F ? F.fmtPhone(n) : n);
   const modeOf = data => (data.mode === 'all' ? 'all' : data.mode === 'missed' ? 'missed' : '');
+  const isPlan = d => !!(d.client && d.client.billing_mode === 'subscription');
+  /** the number job as client_billing shows it: working | done | delayed (held / failed); {} when unknown */
+  const numberJob = d => ((d.billing || {}).setup || []).find(j => j.kind === 'number') || {};
 
   // ------------------------------------------------------------------ status (checklist pill, home line, admin)
   /** connected | unconfirmed | not_connected (never throws; before the module is loaded the same rule is applied here) */
@@ -242,9 +245,52 @@
     return h + '</div>';
   }
 
+  // No receptionist number yet. Plan clients: the number is bought seconds after the subscription starts (the database kicks
+  // the runtime; the cron tick is the fallback), so the step says it is on its way and fills itself in (waitForNumber).
+  // A held / failed number job says it is taking longer. Quote clients: we assign the number by hand, as before.
+  function noNumberHtml(d) {
+    if (!isPlan(d)) return S.msgHtml('Your receptionist’s number appears here when your receptionist is ready. We’ll email you. You can do the other steps first.', 'info');
+    if (numberJob(d).status === 'delayed') {
+      return '<div id="fw_numwait" data-wait="delayed">' + S.msgHtml('Getting your receptionist’s phone number is taking longer than usual. We’re on it and will email you.', 'info') + '</div>';
+    }
+    return '<div class="fw-wait" id="fw_numwait" data-wait="working" role="status"><span class="fw-spin" aria-hidden="true"></span><div>' +
+      'Your receptionist’s number is on its way and appears here by itself in a moment.</div></div>';
+  }
+  function stopNumberWait() { clearInterval(numTimer); numTimer = 0; }
+  /** While the step waits for the number: read the tenant every few seconds; when the number is there, fill the step in
+   *  place (never a full redraw: the owner may be typing in another step) and update the go-live line above the steps. */
+  function waitForNumber() {
+    if (numTimer || !ctx || numberOf(ctx.d) || !B.getTenant) return;
+    const until = Date.now() + 30 * 60000;
+    let n = 0;
+    numTimer = setInterval(async () => {
+      if (!ctx || !document.getElementById('fw_numwait') || Date.now() > until) { stopNumberWait(); return; }
+      n++;
+      try {
+        const t = await B.getTenant();
+        if (!ctx || !document.getElementById('fw_numwait')) { stopNumberWait(); return; }
+        const d = ctx.d;
+        if (t && t.twilio_number) {
+          stopNumberWait();
+          d.tenant = Object.assign({}, d.tenant || {}, t);
+          const job = numberJob(d); if (job.kind) job.status = 'done';
+          repaint();
+          const gl = document.getElementById('autoGoLive');
+          if (gl && window.PortalB && window.PortalB.autoGoLiveHtml) gl.outerHTML = window.PortalB.autoGoLiveHtml(d);
+          const it = itemOf(d); if (it) lookup(it, d);
+          return;
+        }
+        if (n % 10 === 0 && B.getBilling) {   // now and then: has the job been held or failed (or picked up again)?
+          const was = numberJob(d).status, b = await B.getBilling().catch(() => null);
+          if (b && ctx && ctx.d === d) { d.billing = b; if (numberJob(d).status !== was) repaint(); }
+        }
+      } catch (e) { /* keep waiting */ }
+    }, B.mode === 'mock' ? 300 : 3000);
+  }
+
   function inner(it, d) {
     const data = it.data || {}, num = numberOf(d), st = statusOf(it);
-    if (!num) return S.msgHtml('Your receptionist’s number appears here when your receptionist is ready. We’ll email you. You can do the other steps first.', 'info');
+    if (!num) return noNumberHtml(d);
     let h = stateBox(it, d) + '<p>Your receptionist’s number: <b class="mono bignum" id="ob_fwdnum">' + esc(fmt(num)) + '</b></p>';
     if (data.mode === 'own_number' && st === 'connected') {
       return h + '<p>Put this number on your Google Business Profile, your website and your ads. Call it yourself to hear your receptionist.</p><ul class="fw-links"><li>' + link('I want to keep my old number instead', 'reset') + '</li></ul>';
@@ -283,6 +329,7 @@
     const root = document.getElementById('fw'); if (!root || !ctx || !ready()) return;
     const it = itemOf(ctx.d); if (!it) return;
     root.innerHTML = inner(it, ctx.d);
+    if (document.getElementById('fw_numwait')) waitForNumber(); else stopNumberWait();
   }
   async function refresh(focus) {
     if (!ctx) return;

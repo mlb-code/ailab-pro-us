@@ -32,7 +32,7 @@
   function fresh(cid) {
     return { cid, msgs: [], local: [], progress: null, composer: null, fallback: null, status: null, limits: null, at: 0,
       busy: false, turn: null, failed: null, failures: 0, forced: null, disabled: false, limitedUntil: 0, banner: null, d: null, api: null,
-      testPoll: null, livePoll: null, lastFocus: null };
+      testPoll: null, livePoll: null, numPoll: null, lastFocus: null };
   }
 
   // ------------------------------------------------------------ switches
@@ -656,7 +656,7 @@
   // ------------------------------------------------------------ after a reply: polls, focus, scroll
   function afterRender(added, opts) {
     opts = opts || {};
-    pollTest(); pollLive();
+    pollTest(); pollLive(); pollNumber();
     if (opts.silent && opts.first) { scrollLast(true); return; }
     const newCtl = added && added.length ? (() => {
       const ids = added.map(m => m.id);
@@ -703,6 +703,26 @@
         if (it && key(it) !== base) { clearInterval(st.testPoll); st.testPoll = null; st.d.ob = st.d.ob.map(o => o.id === it.id ? it : o); send({ type: 'event', event: 'test_changed' }, { silent: true }); }
       } catch (e) { /* keep polling */ }
     }, mock() ? 700 : 5000);
+  }
+  // the receptionist number on its way (the "no_number" forwarding card): watch the tenant; when the number is there, read the
+  // conversation again, so the server says so and shows the forwarding card (no reload, no "come back later")
+  function pollNumber() {
+    const b = latestBlock('action', x => x.action === 'test_call' && x.state === 'no_number');
+    if (!b) { clearInterval(st.numPoll); st.numPoll = null; return; }
+    if (st.numPoll) return;
+    const until = Date.now() + 30 * 60000;
+    st.numPoll = setInterval(async () => {
+      if (!S.$('#saLog') || Date.now() > until) { clearInterval(st.numPoll); st.numPoll = null; return; }
+      if (st.busy || st.applying) return;
+      try {
+        const t = await B.getTenant();
+        if (t && t.twilio_number && !st.busy && !st.applying) {
+          clearInterval(st.numPoll); st.numPoll = null;
+          st.d.tenant = Object.assign({}, st.d.tenant || {}, t);
+          send({ type: 'resume' }, { silent: true });
+        }
+      } catch (e) { /* keep polling */ }
+    }, mock() ? 700 : 3000);
   }
   // automatic go-live: while the final checks run, watch the client status, then read the conversation again
   function pollLive() {

@@ -117,9 +117,21 @@ async function main() {
     await page.evaluate(() => window.StartMock.admin.reset());
     await signUp(page, 'dana@coolbreeze.test', 'Cool Breeze HVAC', '(713) 555-0100');
     await portal(page);
-    ok(/Your receptionist’s number appears here/.test(await fwText(page)), 'before the number exists: said plainly, nothing to dial');
+    // before the number exists (2026-12-01: the first customer tapped this step for three minutes): a live waiting state,
+    // nothing to dial, and the step fills itself in when the number arrives, without a reload
+    const WAIT = 'Your receptionist’s number is on its way and appears here by itself in a moment.';
+    ok((await page.$eval('#fw_numwait', e => e.dataset.wait + '|' + e.getAttribute('role') + '|' + e.innerText.trim()).catch(() => '')) === 'working|status|' + WAIT && await has(page, '#fw_numwait .fw-spin'),
+      'before the number exists: "on its way" with a spinner, as a status');
+    ok(!(await has(page, '#fw [data-fw-car]')) && !(await has(page, '#ob_test')) && !(await has(page, '#fw_code')), 'nothing to tap or dial while the number is on its way');
     ok((await page.$eval('#ob-forward_calls summary .pill', e => e.textContent)) === 'Not connected', 'checklist pill: Not connected');
-    await page.evaluate(() => window.StartMock.admin.runtimeTick());
+    // the owner types in another step meanwhile: the number arriving must not wipe it
+    await page.evaluate(() => { const d = document.querySelector('#ob-hours'); if (d) d.open = true; });
+    const typed = await page.evaluate(() => { const i = document.querySelector('#help_hours'); if (!i) return ''; i.value = 'typed while waiting'; i.dataset.e2eTyped = '1'; return i.id; });
+    await page.evaluate(() => window.StartMock.admin.runtimeTick());   // the number job runs (the kick); the page is not reloaded
+    ok(await waitFor(page, () => !!document.querySelector('#ob_fwdnum') && !document.querySelector('#fw_numwait')), 'the number arrives: the step fills itself in (no reload)');
+    ok(await has(page, '#fw [data-fw-car]'), 'and asks who the line is with');
+    ok(/Go-live is automatic/.test(await page.$eval('#autoGoLive', e => e.innerText)) && !/getting your receptionist/i.test(await page.$eval('#autoGoLive', e => e.innerText)), 'the go-live line follows (number ready)');
+    ok(typed === 'help_hours' && (await page.evaluate(() => { const i = document.querySelector('[data-e2e-typed]'); return i ? i.value : ''; })) === 'typed while waiting', 'text typed in another step is kept (' + typed + ')');
     await portal(page);
     const num = (await db(page)).tenants[0].twilio_number, n10 = num.slice(2);
     const fmtNum = `(${n10.slice(0, 3)}) ${n10.slice(3, 6)}-${n10.slice(6)}`;
