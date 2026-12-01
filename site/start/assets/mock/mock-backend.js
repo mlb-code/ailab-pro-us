@@ -1773,12 +1773,35 @@
     db.runtime_state.push({ id: uuid(), key: k, tenant_id: tid, value: minutes, updated_at: now() });
     store(db);
   }
+  // 20261204100500_us_number_guards.sql: private.settings (number guards) and private.number_guard_reasons
+  const GUARD_DEFAULTS = { number_auto_daily_cap: 3, number_hold_on_payment_failure: true, early_release_enabled: true, early_release_days: 3 };
+  const guardSettings = db => Object.assign({}, GUARD_DEFAULTS, db.number_guards || {});
+  function numberGuardReasons(db, j) {
+    const st = guardSettings(db), sub = subOf(db, j.client_id) || {}, out = [];
+    if (st.number_hold_on_payment_failure && sub.last_payment_failed_at && (!sub.first_paid_at || sub.last_payment_failed_at > sub.first_paid_at)) out.push('payment_failed');
+    if (st.number_auto_daily_cap > 0) {
+      const day = new Date().toISOString().slice(0, 10);   // the UTC day
+      const n = db.provisioning_jobs.filter(x => x.kind === 'number' && x.id !== j.id && x.purchase_started_at && String(x.purchase_started_at).slice(0, 10) === day).length;
+      if (n >= st.number_auto_daily_cap) out.push('daily_cap');
+    }
+    return out;
+  }
+  const waitingApproval = j => !!(j && j.status === 'held' && (j.result || {}).needs_approval && !j.approved_at);
   // /jobs/tick: the number (dry run -> fictional 555-01xx number) and the go-live check ('pass' unless opts.golive = 'fail')
   function runtimeTick(opts) {
     const db = load(), out = { done: 0, failed: 0, held: 0 };
     db.provisioning_jobs.filter(j => j.status === 'pending').forEach(j => {
       const t = db.tenants.find(x => x.id === j.tenant_id); if (!t) return;
       j.attempts = (j.attempts || 0) + 1; j.updated_at = now();
+      if (j.kind === 'number' && !j.purchase_started_at && !j.approved_at) {   // private.provisioning_jobs_gate (the claim)
+        const why = numberGuardReasons(db, j);
+        if (why.length) {
+          Object.assign(j, { status: 'held', last_error: 'needs_approval: ' + why.join(', '), result: Object.assign({}, j.result || {}, { needs_approval: true, reasons: why }) });
+          db.outbox.push({ id: uuid(), to: 'owner', template: 'admin_provisioning_alert', subject: 'Approve a phone number', payload: { step: 'number_approval', reasons: why, cap: guardSettings(db).number_auto_daily_cap, client_id: j.client_id }, created_at: now() });
+          out.held++; return;
+        }
+      }
+      if (j.kind === 'number') j.purchase_started_at = j.purchase_started_at || now();
       if (j.kind === 'number') {
         if (!t.twilio_number) {
           const area = String(((t.config || {}).business || {}).main_phone || '+1202').slice(2, 5);
@@ -1837,7 +1860,7 @@
           const s = subOf(db, c.id), t = db.tenants.find(x => x.client_id === c.id) || {}, pl = (t.config || {}).plan || {};
           const per = periodKey(t), val = k => { const r = db.runtime_state.find(x => x.key === 'usage:' + t.id + ':' + per + ':' + k); return r ? r.value : 0; };
           // = client_billing.number_release (20261127100000_us_firstring_p3.sql): own client, only while scheduled, number + date only
-          const rel = (db.number_releases || []).filter(r => r.client_id === c.id && r.tenant_id === t.id && r.status === 'scheduled')
+          const rel = (db.number_releases || []).filter(r => r.client_id === c.id && r.tenant_id === t.id && r.status === 'scheduled' && r.reason !== 'payment_failed')   // an early release is told by e-mail (20261204100500)
             .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
           return { client_id: c.id, client_status: c.status, tenant_id: t.id, number: t.twilio_number || null,
             number_release: rel ? { number: rel.number, release_at: rel.release_at } : null,
@@ -2013,14 +2036,24 @@
           admin(db, u);
           if (['number', 'golive_sim', 'setup'].indexOf(kind) === -1) throw bErr('bad_kind');
           const s = subOf(db, clientId); if (!s) throw bErr('no_subscription');
-          if (kind === 'setup') { s.trial_duplicate = false; const t = provisionClient(db, s); const j = db.provisioning_jobs.find(x => x.tenant_id === t.id && x.kind === 'number'); if (j && j.status === 'held') j.status = 'pending'; syncClient(db, clientId); }
+          if (kind === 'setup') { s.trial_duplicate = false; const t = provisionClient(db, s); const j = db.provisioning_jobs.find(x => x.tenant_id === t.id && x.kind === 'number'); if (j && j.status === 'held' && !waitingApproval(j)) j.status = 'pending'; syncClient(db, clientId); }
           else {
             const t = db.tenants.find(x => x.client_id === clientId); if (!t) throw bErr('no_tenant');
             let j = db.provisioning_jobs.find(x => x.tenant_id === t.id && x.kind === kind);
             if (!j) { j = { id: uuid(), tenant_id: t.id, client_id: clientId, kind, result: {}, created_at: now() }; db.provisioning_jobs.push(j); }
-            Object.assign(j, { status: 'pending', attempts: 0, last_error: null, updated_at: now() });
+            if (!waitingApproval(j)) Object.assign(j, { status: 'pending', attempts: 0, last_error: null, updated_at: now() });   // only "Approve number" buys it
           }
           return { ok: true, kind };
+        });
+      },
+      adminApproveNumber(clientId) {   // public.admin_approve_number
+        return run((db, u) => {
+          admin(db, u);
+          const t = db.tenants.find(x => x.client_id === clientId), j = t && db.provisioning_jobs.find(x => x.tenant_id === t.id && x.kind === 'number');
+          if (!waitingApproval(j)) throw bErr('nothing_to_approve');
+          const res = Object.assign({}, j.result || {}, { approved: true }); delete res.needs_approval;
+          Object.assign(j, { approved_at: now(), approved_by: u.id, status: 'pending', attempts: 0, next_attempt_at: null, last_error: null, result: res, updated_at: now() });
+          return { ok: true };
         });
       },
       adminForceGolive(clientId) {
@@ -2069,21 +2102,30 @@
   function p2SetSpanish(t, on) {
     t.config = Object.assign({}, t.config || {}, { voice: Object.assign({}, (t.config || {}).voice || {}, { spanish_off: !on, languages: on ? ['en', 'es'] : ['en'] }) });
   }
-  function p2Window(sub, at) {   // private.number_release_window
+  function p2Window(sub, at, dbIn) {   // private.number_release_window
     if (!sub) return { eligible: false };
     const [service, reason] = subService(sub, at);
-    if (service !== 'message_only' || ['canceled', 'trial_ended'].indexOf(reason) === -1) return { eligible: false, reason: '' };
+    if (service !== 'message_only' || ['canceled', 'trial_ended'].indexOf(reason) === -1) {
+      // 20261204100500_us_number_guards.sql: a never-paid trial with a failed payment and no calls (early release)
+      const db = dbIn || load(), st = guardSettings(db), t = db.tenants.find(x => x.client_id === sub.client_id);
+      if (st.early_release_enabled && !sub.first_paid_at && sub.last_payment_failed_at && ['trialing', 'past_due', 'paused'].indexOf(sub.status) !== -1
+          && !(db.calls || []).some(c => t && c.tenant_id === t.id)) {
+        return { eligible: Date.parse(sub.last_payment_failed_at) <= (at || Date.now()), reason: 'payment_failed', ended_at: sub.last_payment_failed_at };
+      }
+      return { eligible: false, reason: '' };
+    }
     const ended = reason === 'trial_ended' ? sub.trial_ends_at : sub.status === 'canceled' ? (sub.ends_at || sub.canceled_at) : sub.current_period_end;
     return { eligible: !!ended && Date.parse(ended) <= (at || Date.now()), reason, ended_at: ended };
   }
   function p2ReleaseSync(db, cid) {   // private.number_release_sync (every subscription write + hourly)
     db.number_releases = db.number_releases || [];
     const t = db.tenants.find(x => x.client_id === cid); if (!t) return;
-    const sub = subOf(db, cid), w = p2Window(sub), r = db.number_releases.find(x => x.tenant_id === t.id);
+    const sub = subOf(db, cid), w = p2Window(sub, null, db), r = db.number_releases.find(x => x.tenant_id === t.id);
     if (w.eligible && t.twilio_number) {
-      const rel = Date.parse(w.ended_at) + 30 * 86400000;
+      const early = w.reason === 'payment_failed';
+      const rel = early ? Math.max(Date.parse(w.ended_at) + guardSettings(db).early_release_days * 86400000, Date.now() + 86400000) : Date.parse(w.ended_at) + 30 * 86400000;
       const fresh = { subscription_id: sub.id, number: t.twilio_number, reason: w.reason, status: 'scheduled', service_ended_at: w.ended_at,
-        warn_at: iso(rel - 7 * 86400000), release_at: iso(rel), warned_at: null, released_at: null, canceled_at: null, cancel_reason: null,
+        warn_at: iso(early ? Date.now() : rel - 7 * 86400000), release_at: iso(rel), warned_at: null, released_at: null, canceled_at: null, cancel_reason: null,
         force: false, postponed_count: 0, attempts: 0, last_error: null, dry_run: false, result: {}, updated_at: now() };
       if (!r) db.number_releases.push(Object.assign({ id: uuid(), tenant_id: t.id, client_id: cid, created_at: now() }, fresh));
       else if (r.status === 'canceled' || (r.status === 'released' && r.number !== t.twilio_number)) Object.assign(r, fresh);
@@ -2091,7 +2133,8 @@
     }
     if (r && ['scheduled', 'held', 'failed'].indexOf(r.status) !== -1) {
       Object.assign(r, { status: 'canceled', canceled_at: now(), updated_at: now(),
-        cancel_reason: sub && ['active', 'trialing'].indexOf(sub.status) !== -1 && !w.reason ? 'resubscribed' : 'service_not_ended' });
+        cancel_reason: r.reason === 'payment_failed' && sub && sub.first_paid_at ? 'paid' : r.reason === 'payment_failed' && (db.calls || []).some(c => c.tenant_id === t.id) ? 'had_calls'
+          : sub && ['active', 'trialing'].indexOf(sub.status) !== -1 && !w.reason ? 'resubscribed' : 'service_not_ended' });
     }
   }
   // what /jobs/tick does for releases (runtime/app/provisioning.py, TWILIO_RELEASE_LIVE off = dry run) + the AI check result
@@ -2100,10 +2143,11 @@
     db.number_releases = db.number_releases || [];
     [...new Set(db.subscriptions.map(s => s.client_id))].forEach(cid => p2ReleaseSync(db, cid));
     db.number_releases.filter(r => r.status === 'scheduled').forEach(r => {
-      if (!p2Window(subOf(db, r.client_id)).eligible) { Object.assign(r, { status: 'canceled', cancel_reason: 'service_not_ended' }); out.canceled++; return; }
+      if (!p2Window(subOf(db, r.client_id), null, db).eligible) { Object.assign(r, { status: 'canceled', cancel_reason: 'service_not_ended' }); out.canceled++; return; }
       if (!r.warned_at && !r.force && (Date.parse(r.warn_at) <= Date.now() || Date.parse(r.release_at) <= Date.now())) {
-        r.warned_at = now(); if (Date.parse(r.release_at) < Date.now() + 7 * 86400000 - 3600000) r.release_at = iso(Date.now() + 7 * 86400000);
-        db.outbox.push({ id: uuid(), to: 'owner', template: 'number_release_warning', subject: 'Your receptionist’s number will be released', created_at: now() });
+        const notice = (r.reason === 'payment_failed' ? 1 : 7) * 86400000;   // an early release: at least a day (runtime EARLY_NOTICE)
+        r.warned_at = now(); if (Date.parse(r.release_at) < Date.now() + notice - 3600000) r.release_at = iso(Date.now() + notice);
+        db.outbox.push({ id: uuid(), to: 'owner', template: r.reason === 'payment_failed' ? 'number_release_warning_payment' : 'number_release_warning', subject: 'Your receptionist’s number will be released', created_at: now() });
         out.warned++; return;
       }
       if (Date.parse(r.release_at) <= Date.now()) { Object.assign(r, { status: 'held', dry_run: true, result: { would_release: r.number, dry_run: true } }); out.held++; }
@@ -2166,7 +2210,7 @@
         return run((db, u) => {
           admin(db, u);
           const r = open(relOf(db, clientId));
-          if (!p2Window(subOf(db, clientId)).eligible) throw bErr('subscription_not_ended');
+          if (!p2Window(subOf(db, clientId), null, db).eligible) throw bErr('subscription_not_ended');
           Object.assign(r, { release_at: now(), warn_at: iso(Math.min(Date.parse(r.warn_at), Date.now())), status: 'scheduled', force: true, attempts: 0, last_error: null, updated_at: now() });
           return { ok: true, release_at: r.release_at };
         });
@@ -2212,6 +2256,11 @@
       runtimeTick: opts => runtimeTick(opts),   // FirstRing: what /jobs/tick does (dry-run number, go-live check {golive: 'pass'|'fail'})
       billing: (patch, opts) => billingTravel(patch, opts),   // FirstRing: change the signed-in client's subscription + hourly sync
       paddleWebhook: opts => paddleWebhook(opts),             // sign-up with Paddle: what paddle-webhook does for subscription.created (by ref)
+      // number guards (20261204100500): private.settings overrides {number_auto_daily_cap, number_hold_on_payment_failure,
+      // early_release_enabled, early_release_days}; a failed payment on the signed-in client's subscription (days ago)
+      numberGuards: patch => { const db = load(); db.number_guards = Object.assign({}, db.number_guards || {}, patch || {}); store(db); return guardSettings(db); },
+      paddlePaymentFailed: (daysAgo) => { const db = load(), u = me(db), c = db.clients.find(x => x.user_id === (u || {}).id && x.billing_mode === 'subscription'), s = c && subOf(db, c.id);
+        if (!s) throw new Error('no_subscription'); s.last_payment_failed_at = iso(Date.now() - (daysAgo || 0) * 86400000); store(db); return clone(s); },
       paddleFirstCharge: (daysAgo) => { const db = load(), u = me(db), c = db.clients.find(x => x.user_id === (u || {}).id && x.billing_mode === 'subscription'), s = c && subOf(db, c.id);
         if (!s) throw new Error('no_subscription'); s.first_paid_at = iso(Date.now() - (daysAgo || 0) * 86400000); s.first_paid_transaction_id = 'txn_mock' + rnd(12); store(db); return clone(s); },
       setUsage: (tid, minutes) => setUsage(tid, minutes),     // FirstRing: this period's voice minutes

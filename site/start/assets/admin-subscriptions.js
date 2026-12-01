@@ -9,7 +9,11 @@
    (admin_release_number_now, asks first), and the go-live live AI check (status, problems, cost estimate, transcript).
    2026-11-27: extra.forwarding.unverified (the client self-confirmed the forwarding test) shows a "Forwarding unverified" badge.
    2026-11-29 (20261204100100_us_forwarding_fast_path.sql): extra.forwarding.state is what the owner sees too: connected (with what
-   proved it), unconfirmed (the owner's word only) or not_connected (with the last check's result, a lost connection or a skip). */
+   proved it), unconfirmed (the owner's word only) or not_connected (with the last check's result, a lost connection or a skip).
+   2026-12-01 (20261204100500_us_number_guards.sql): a number held for the owner's approval (daily limit of automatic purchases,
+   or a failed payment) shows why and "Approve number" (admin_approve_number). The approval e-mail links to #subscriptions/<client>,
+   which scrolls to that client and focuses the button (the link itself changes nothing). An early release (reason
+   payment_failed: a never-paid trial with a failed payment and no calls) is labelled as such. */
 (function () {
   let C = null, rows = [], loadErr = null;
   const SUB_ST = { trialing: 'Free trial', active: 'Active', past_due: 'Payment failed', paused: 'Paused', canceled: 'Canceled' };
@@ -17,10 +21,15 @@
   const JOB = { number: 'Phone number', golive_sim: 'Go-live check' };
   const JOB_ST = { pending: 'Waiting to run', running: 'Running now', done: 'Done', failed: 'Failed', held: 'Held' };
   const JOB_PILL = { pending: 'todo', running: 'todo', done: 'live', failed: 'need_help', held: 'need_help' };
+  // a number waiting for the owner: last_error "needs_approval: daily_cap, payment_failed" (private.provisioning_jobs_gate)
+  const APPROVE_WHY = { daily_cap: 'the daily limit of automatic number purchases was reached', payment_failed: 'a payment failed before the number was bought' };
+  const needsApproval = j => j.kind === 'number' && j.status === 'held' && String(j.last_error || '').indexOf('needs_approval:') === 0;
+  const approveWhy = j => String(j.last_error || '').slice('needs_approval:'.length).split(',').map(x => x.trim()).filter(Boolean).map(k => APPROVE_WHY[k] || k);
   const WHY = { trial_ended: 'trial ended without payment', canceled: 'canceled', past_due: 'payment failed (after the grace period)', paused: 'paused', '': '' };
   const E = { not_admin: 'You do not have admin access.', no_number: 'This client has no phone number yet.', no_tenant: 'This client has no tenant.',
     no_subscription: 'This client has no subscription.', money_back_already_used: 'The money-back refund was already used for this business.',
     money_back_window_closed: 'More than 30 days since the first charge: no automatic refund. If you still refund, do it in Paddle.',
+    nothing_to_approve: 'No phone number is waiting for approval for this client.',
     paddle_off: 'Paddle is not connected on the server (PADDLE_API_KEY missing).', not_paddle: 'This subscription is not in Paddle.', paddle_error: 'Paddle refused the action. Check the Paddle dashboard.' };
   // Paddle (2026-11-26): ids + dashboard links; within 30 days of the first paid charge, a full refund through Paddle
   // (AB.adminPaddleRefund = paddle-billing money_back: refund + the plan ends; asks first; once per business)
@@ -36,8 +45,9 @@
   let extra = {};
   const REL_ST = { scheduled: 'Scheduled', held: 'Held (dry run)', released: 'Released', canceled: 'Canceled', failed: 'Failed' };
   const REL_PILL = { scheduled: 'todo', held: 'need_help', released: 'paused', canceled: 'live', failed: 'need_help' };
-  const REL_WHY = { canceled: 'Subscription canceled', trial_ended: 'Trial ended without payment' };
-  const CANCEL_WHY = { resubscribed: 'Client restarted the plan', number_changed: 'The number changed', service_not_ended: 'Service did not end' };
+  const REL_WHY = { canceled: 'Subscription canceled', trial_ended: 'Trial ended without payment', payment_failed: 'Early release: trial payment failed, no calls' };
+  const CANCEL_WHY = { resubscribed: 'Client restarted the plan', number_changed: 'The number changed', service_not_ended: 'Service did not end',
+    paid: 'The client paid', had_calls: 'The number got calls' };
   const AI_ST = { passed: 'Passed', failed: 'Failed', error: 'Did not run: needs manual approval' };
   // English text for the live AI check problem codes (runtime golive.py); unknown codes fall back to the backend's text
   const PROBLEM = { greeting: 'Greeting does not include the business name', details: 'Agent did not ask for the key details (ZIP / address / name / phone)',
@@ -116,6 +126,12 @@
 
   function jobHtml(r, j) {
     const esc = C.esc;
+    if (needsApproval(j)) {
+      return '<li class="sjob" data-needs-approval><span class="grow"><b>' + esc(JOB[j.kind] || j.kind) + '</b> <span class="pill pill--need_help">Waiting for your approval</span>' +
+        '<br><span class="small">Not bought because ' + esc(approveWhy(j).join(', and ')) + '.</span>' +
+        '<br><span class="muted small">The client sees that the number is taking longer than usual · updated ' + esc(d8(j.updated_at)) + '</span></span>' +
+        '<button type="button" class="btn btn--primary btn--sm" data-approve="' + esc(r.client_id) + '">Approve number</button></li>';
+    }
     return '<li class="sjob"><span class="grow"><b>' + esc(JOB[j.kind] || j.kind) + '</b> <span class="pill pill--' + (JOB_PILL[j.status] || 'todo') + '">' + esc(JOB_ST[j.status] || j.status) + '</span>' +
       (j.dry_run ? ' <span class="pill pill--todo">Dry run</span>' : '') +
       (j.number ? ' <bdi dir="ltr" class="mono">' + esc(j.number) + '</bdi>' : '') +
@@ -162,13 +178,15 @@
     }).join('') + '</ul>';
     const say = (cid, text, ok) => { const el = C.$('#smsg-' + cid); if (el) el.innerHTML = '<div class="notice ' + (ok ? 'notice--ok' : 'notice--err') + '" role="' + (ok ? 'status' : 'alert') + '"><div>' + C.esc(text) + '</div></div>'; };
     const act = (sel, fn, okText, ask) => C.$$(sel, box).forEach(b => b.addEventListener('click', async () => {
-      const cid = b.dataset.client || b.dataset.golive || b.dataset.moneyback || b.dataset.postpone || b.dataset.relnow || b.dataset.paddlerefund;
+      const cid = b.dataset.client || b.dataset.golive || b.dataset.moneyback || b.dataset.postpone || b.dataset.relnow || b.dataset.paddlerefund || b.dataset.approve;
       if (ask && !confirm(typeof ask === 'function' ? ask(b) : ask)) return;
       b.disabled = true;
       try { await fn(b); C.toast(okText); await load(); draw(); } catch (e) { b.disabled = false; say(cid, err(e)); }
     }));
     act('[data-retry]', b => C.AB.adminRetryProvisioning(b.dataset.client, b.dataset.retry), 'Sent again. The runtime picks it up on its next pass (up to 10 minutes).');
     act('[data-golive]', b => C.AB.adminForceGolive(b.dataset.golive), 'The client is live.', 'Go live without waiting for the automatic check?');
+    act('[data-approve]', b => C.AB.adminApproveNumber(b.dataset.approve), 'Approved. The number is bought in a few seconds (a dry run while TWILIO_PROVISION_LIVE is off).',
+      'Buy a phone number for this client now?');
     act('[data-paddlerefund]', b => C.AB.adminPaddleRefund(b.dataset.paddlerefund), 'Refund sent to Paddle and the plan has ended. Paddle approves refunds shortly.',
       'Refund the full first charge to the client through Paddle and end the plan now?\n(Once per business, up to 30 days after the first charge. This cannot be undone.)');
     act('[data-moneyback]', b => C.AB.adminMarkMoneyBack(b.dataset.moneyback), 'Recorded: money-back used.', 'Record that the client got the 30-day refund? (The refund itself is done in the payment provider.)');
@@ -176,6 +194,13 @@
     act('[data-relnow]', b => C.AB.adminReleaseNumberNow(b.dataset.relnow), 'Sent for release. The runtime releases it on its next pass (dry run: only recorded, and you get an email).',
       b => 'Release the number ' + b.dataset.number + ' now?\nThe client will not be able to get calls on this number, and it cannot be brought back.\n(While TWILIO_RELEASE_LIVE is off: only recorded, nothing is released.)');
     C.$$('[data-tenant]', box).forEach(b => b.addEventListener('click', () => C.go('tenants', b.dataset.tenant)));
+    // #subscriptions/<client id> (the approval e-mail): that client, its "Approve number" button focused
+    const card = C.sel && C.$$('[data-sub]', box).find(li => li.dataset.sub === C.sel);
+    if (card) {
+      card.classList.add('sub--sel');
+      if (card.scrollIntoView) card.scrollIntoView({ block: 'start' });
+      const b = card.querySelector('[data-approve]'); if (b) b.focus({ preventScroll: true });
+    }
   }
 
   window.AdminSubscriptions = { render };

@@ -153,6 +153,9 @@ async function main() {
     let page = await newPage(browser);
     await page.goto(BASE + '/start/?mock=1', { waitUntil: 'load' });
     await page.evaluate(() => window.StartMock.admin.reset());
+    // this journey signs up more businesses in one day than the daily limit of automatic number purchases (3, number guards
+    // 2026-12-01): the limit itself is tested in tools/e2e_number_guards.mjs, so it is off here
+    await page.evaluate(() => window.StartMock.admin.numberGuards({ number_auto_daily_cap: 0 }));
     console.log('login (plan intent)');
     await page.goto(BASE + '/start/?plan=FR_STARTER&niche=home_services&mock=1', { waitUntil: 'load' });
     await page.waitForSelector('#email');

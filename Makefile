@@ -168,6 +168,7 @@ qa-sql:
 	$(DENO_RUN) supabase/tests/offline/pricing_2026_12_run.ts
 	$(DENO_RUN) supabase/tests/offline/pricing_forwarding_compose_run.ts
 	$(DENO_RUN) supabase/tests/offline/provisioning_kick_run.ts
+	$(DENO_RUN) supabase/tests/offline/number_guards_run.ts
 
 # Call forwarding, the fast path (2026-11-29): the forwarding step on the mock backend. Who pays for the line (short list /
 # detected), "Only calls I miss" / "Every call", the dial button with Copy and a QR code, the automatic check call and each
@@ -177,6 +178,13 @@ qa-sql:
 qa-forwarding:
 	E2E_PORT=$(FREE) $(NODE) tools/e2e_forwarding.mjs
 
+# Number guards (2026-12-01, 20261204100500_us_number_guards.sql): the daily limit of automatic number purchases and a failed
+# payment hold the number for the owner's approval (customer: "taking longer than usual"; admin e-mail link -> the client with
+# "Approve number" focused), and the early release of a never-paid trial number (its own warning, a day of notice, a call
+# cancels it), on the mock backend. The database: qa-sql (number_guards_run.ts); the runtime: qa-runtime (test_number_guards.py).
+qa-number-guards:
+	E2E_PORT=$(FREE) $(NODE) tools/e2e_number_guards.mjs
+
 # Measurement (2026-10-25): no tag loads with empty IDs; with IDs served (mock) GA4 + Meta Pixel load, events fire,
 # GPC/DNT blocks everything, no session replay anywhere (Clarity removed 2026-11-27, even a served clarity_id loads nothing),
 # the pixel maps funnel events and stays off the quote page, first-touch UTM reaches the questionnaire. Nothing reaches
@@ -184,7 +192,7 @@ qa-forwarding:
 qa-measure:
 	E2E_PORT=$(FREE) $(NODE) tools/e2e_measure.mjs
 
-qa: qa-fast qa-deno qa-sql qa-browser qa-demo qa-start qa-signin qa-admin qa-portal-b7 qa-dispatch qa-appointments qa-phase-a qa-paypal qa-measure qa-subscription qa-firstring-p2 qa-signup qa-setup-agent qa-forwarding qa-runtime
+qa: qa-fast qa-deno qa-sql qa-browser qa-demo qa-start qa-signin qa-admin qa-portal-b7 qa-dispatch qa-appointments qa-phase-a qa-paypal qa-measure qa-subscription qa-firstring-p2 qa-signup qa-setup-agent qa-forwarding qa-number-guards qa-runtime
 	@echo "make qa: all checks passed"
 
 # ---------- social (Facebook post bank, social/bank/) ----------

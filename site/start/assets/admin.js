@@ -850,7 +850,7 @@
 
   // ------------------------------------------------------------ Subscriptions (FirstRing monthly plans: admin-subscriptions.js)
   function tSubs(p) {
-    if (window.AdminSubscriptions) { window.AdminSubscriptions.render(p, { AB, PB, $, $$, esc, pill, moneyText, fmtDate, toast, errText, go }); return; }
+    if (window.AdminSubscriptions) { window.AdminSubscriptions.render(p, { AB, PB, $, $$, esc, pill, moneyText, fmtDate, toast, errText, go, sel }); return; }
     p.innerHTML = '<p class="empty">admin-subscriptions.js did not load.</p>';
   }
 

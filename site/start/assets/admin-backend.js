@@ -20,7 +20,7 @@
    General account type (2026-11-28): adminSetCallRules(tenantId, rules) = RPC admin_set_call_rules (admin only; sets guard.rules
      exactly, the one way to remove a profession rule; logged as call_rules_set_by_admin).
    FirstRing plans (Subscriptions tab): adminSubscriptions = RPC admin_subscriptions, adminRetryProvisioning(client, kind) =
-     admin_retry_provisioning (number | golive_sim | setup), adminForceGolive, adminMarkMoneyBack (30-day money-back used). */
+     admin_retry_provisioning (number | golive_sim | setup), adminApproveNumber (a number held for the owner's approval), adminForceGolive, adminMarkMoneyBack (30-day money-back used). */
 (function () {
   const C = window.SITE_CONFIG || {};
   const qs = new URLSearchParams(location.search);
@@ -126,6 +126,7 @@
       async adminTenantUsage(month) { return must(await sb.rpc('admin_tenant_usage', { p_month: month || null })); },
       async adminSubscriptions() { return must(await sb.rpc('admin_subscriptions')); },
       async adminRetryProvisioning(clientId, kind) { return must(await sb.rpc('admin_retry_provisioning', { p_client: clientId, p_kind: kind })); },
+      async adminApproveNumber(clientId) { return must(await sb.rpc('admin_approve_number', { p_client: clientId })); },   // 20261204100500_us_number_guards.sql
       async adminForceGolive(clientId) { return must(await sb.rpc('admin_force_golive', { p_client: clientId })); },
       async adminMarkMoneyBack(clientId) { return must(await sb.rpc('admin_mark_money_back', { p_client: clientId })); },
       // FirstRing phase 2 (runtime agent, *_us_firstring_p2.sql): number release + go-live live AI check in the Subscriptions tab
@@ -162,7 +163,7 @@
     'quoteSend', 'adminGetQuoteReview', 'adminCreateClientFromQuote', 'adminListClients', 'adminSaveClient', 'adminListPayments', 'adminMarkPaid', 'adminRefundPayment',
     'adminListOnboarding', 'adminListTenants', 'adminRuntimeState', 'adminListRequests', 'adminSaveRequest', 'adminListEvents',
     'adminLogEvent', 'adminGetNote', 'adminSaveNote', 'adminOutbox', 'adminTenantUsage', 'adminSaveTenant', 'adminSetCallRules',
-    'adminSubscriptions', 'adminRetryProvisioning', 'adminForceGolive', 'adminMarkMoneyBack', 'adminPaddleRefund',
+    'adminSubscriptions', 'adminRetryProvisioning', 'adminApproveNumber', 'adminForceGolive', 'adminMarkMoneyBack', 'adminPaddleRefund',
     'adminSubscriptionsExtra', 'adminPostponeNumberRelease', 'adminReleaseNumberNow'].forEach(fn => {
     api[fn] = async (...args) => { await readyP; if (!impl) throw new Error('backend_off'); return impl[fn](...args); };
   });

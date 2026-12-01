@@ -173,4 +173,5 @@ details[open]>.digest__head{margin-bottom:12px}
 .sub .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .sub h3{margin:0;font-size:1.05rem;overflow-wrap:anywhere;flex:1 1 180px;min-width:0}
 .sub h4{margin:14px 0 8px;font-size:.95rem}
+.sub--sel{outline:2px solid var(--wd-blue);outline-offset:2px}   /* #subscriptions/<client>: the client the approval e-mail points at */
 .sjobs{padding:0}
