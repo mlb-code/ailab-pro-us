@@ -29,6 +29,27 @@ function serve() {
   });
 }
 const BASE = `http://localhost:${PORT}`;
+// The Results panel counts the tenant's LOCAL MONTH (America/Chicago), and the demo seeds go back up to 30 hours
+// (seedTenant: a call 26 h ago; seedResults: bookings made 20 h / 30 h ago). Run on the real clock in the first ~30 hours
+// of a Chicago month, those rows fall in the previous month and the month numbers / call-back list are legitimately
+// different. So the page clock is pinned (it keeps ticking) to noon of the 15th of the current Chicago month.
+// E2E_NOW=<ISO instant> pins it elsewhere, e.g. E2E_NOW=2026-12-01T10:00:00Z (04:00 Chicago on the 1st).
+function pinnedNow() {
+  if (process.env.E2E_NOW) { const t = Date.parse(process.env.E2E_NOW); if (!Number.isFinite(t)) throw new Error('bad E2E_NOW'); return t; }
+  const p = {}; new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit' }).formatToParts(new Date()).forEach(x => { p[x.type] = x.value; });
+  return Date.parse(`${p.year}-${p.month}-15T18:00:00Z`);   // 12:00 CST / 13:00 CDT
+}
+// installed before any page script: new Date() / Date.now() return the pinned instant + real elapsed time
+async function pinClock(page, offsetMs) {
+  await page.evaluateOnNewDocument(off => {
+    const RealDate = Date;
+    class PinnedDate extends RealDate {
+      constructor(...a) { if (a.length) super(...a); else super(RealDate.now() + off); }
+      static now() { return RealDate.now() + off; }
+    }
+    globalThis.Date = PinnedDate;
+  }, offsetMs);
+}
 let pass = 0, fail = 0;
 function ok(cond, name) { if (cond) pass++; else { fail++; console.log('  FAIL ' + name); } }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -70,6 +91,9 @@ async function main() {
     const page = await browser.newPage();
     await page.setViewport({ width: 390, height: 844 });
     await page.emulateTimezone('America/Chicago');
+    const pinned = pinnedNow();
+    await pinClock(page, pinned - Date.now());
+    console.log('page clock pinned to ' + new Date(pinned).toISOString());
     await page.setRequestInterception(true);
     page.on('request', r => /fonts\.(googleapis|gstatic)\.com/.test(r.url()) ? r.respond({ status: 200, contentType: 'text/css', body: '' }) : r.continue());
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
