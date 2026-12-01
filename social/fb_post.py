@@ -5,7 +5,7 @@ usage:
   python3 social/fb_post.py              post the next unposted slot if the newest page post is older than 9 h
   python3 social/fb_post.py --dry-run    same decision, prints what it would post, never posts
   python3 social/fb_post.py --status     table of posted / unposted slots (read-only; combine with --dry-run)
-  python3 social/fb_post.py --slot N     post slot N (refuses a slot that is already posted unless --force)
+  python3 social/fb_post.py --slot N     post slot N (refuses a slot that is already posted or held with "skip" unless --force)
   python3 social/fb_post.py --force      ignore the 9-hour gap
 
 Env: META_ACCESS_TOKEN (system-user token; local fallback: META_ACCESS_TOKEN in
@@ -233,6 +233,10 @@ def main(argv=None):
         post = cand[0]
         if post['slot'] in posted and not a.force:
             log(f'action=none reason=slot_already_posted slot={post["slot"]} post={posted[post["slot"]][0]}')
+            return 0
+        # a held post ("skip": true, the reason in "skip_note") is never published by a slot number alone (2026-12-01)
+        if post.get('skip') and not a.force:
+            log(f'action=none reason=slot_skipped slot={post["slot"]} (held: {post.get("skip_note") or "no note"}; --force posts it anyway)')
             return 0
     else:
         todo = [p for p in bank if p['slot'] not in posted and not p.get('skip')]

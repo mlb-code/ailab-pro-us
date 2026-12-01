@@ -7,9 +7,9 @@
       "id": "fb-01-stat",
       "slot": 1,
       "kind": "stat",
-      "message": "Three numbers from US consumer surveys we think every service business should know:\n\n• 84% of US consumers have opted in to receive texts from businesses\n• 71% want to be able to text a business back\n• 53% have texted a business and never got a reply\n\nA missed call is usually followed by a text, or by a call to the next company on the list. Sources on our site: https://ailabpro.co",
+      "message": "Three numbers from US consumer surveys we think every service business should know:\n\n\u2022 84% of US consumers have opted in to receive texts from businesses\n\u2022 71% want to be able to text a business back\n\u2022 53% have texted a business and never got a reply\n\nA missed call is usually followed by a text, or by a call to the next company on the list. Sources on our site: https://ailabpro.co",
       "image": "social/fb-cover.png",
-      "notes_he": "פוסט 2 מהקובץ המקורי: שלושה נתוני סקר עם מקורות (הודעות טקסט לעסקים)"
+      "notes_he": "\u05e4\u05d5\u05e1\u05d8 2 \u05de\u05d4\u05e7\u05d5\u05d1\u05e5 \u05d4\u05de\u05e7\u05d5\u05e8\u05d9: \u05e9\u05dc\u05d5\u05e9\u05d4 \u05e0\u05ea\u05d5\u05e0\u05d9 \u05e1\u05e7\u05e8 \u05e2\u05dd \u05de\u05e7\u05d5\u05e8\u05d5\u05ea (\u05d4\u05d5\u05d3\u05e2\u05d5\u05ea \u05d8\u05e7\u05e1\u05d8 \u05dc\u05e2\u05e1\u05e7\u05d9\u05dd)"
     },
     {
       "id": "fb-02-product",
@@ -17,7 +17,9 @@
       "kind": "product",
       "message": "For real estate agents: a Lead Assistant that never misses a buyer or seller call.\n\nInstant text-back, lead screening (buying or selling, area, timeline, pre-approval), booking into your calendar, synced to Follow Up Boss via Zapier.\n\nFixed price. Details: https://ailabpro.co/real-estate/",
       "image": "site/assets/og/real-estate.png",
-      "notes_he": "פוסט 3 מהקובץ המקורי: עוזר לידים לסוכני נדל\"ן"
+      "notes_he": "\u05e4\u05d5\u05e1\u05d8 3 \u05de\u05d4\u05e7\u05d5\u05d1\u05e5 \u05d4\u05de\u05e7\u05d5\u05e8\u05d9: \u05e2\u05d5\u05d6\u05e8 \u05dc\u05d9\u05d3\u05d9\u05dd \u05dc\u05e1\u05d5\u05db\u05e0\u05d9 \u05e0\u05d3\u05dc\"\u05df",
+      "skip": true,
+      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
     },
     {
       "id": "fb-03-website",
@@ -25,7 +27,7 @@
       "kind": "website",
       "message": "A 5-page website for your business, live in 7 business days. We write the text from a 10-minute questionnaire, you approve. Lead form, click-to-call, click-to-text, local SEO basics. The domain and the site are yours.\n\nSee how it looks: https://ailabpro.co/website/",
       "image": "site/assets/og/website.png",
-      "notes_he": "פוסט 4 מהקובץ המקורי: אתר 5 עמודים"
+      "notes_he": "\u05e4\u05d5\u05e1\u05d8 4 \u05de\u05d4\u05e7\u05d5\u05d1\u05e5 \u05d4\u05de\u05e7\u05d5\u05e8\u05d9: \u05d0\u05ea\u05e8 5 \u05e2\u05de\u05d5\u05d3\u05d9\u05dd"
     },
     {
       "id": "fb-04-tip",
@@ -34,11 +36,13 @@
       "message": "Tip for HVAC and plumbing owners: open your call log for last week and count the calls that came in after 6 PM or on the weekend.\n\nThose are often the urgent jobs, a no-heat night or a leaking water heater, and they tend to go to whoever answers first.\n\nIf nobody picks up after hours, decide what should happen instead: a text back, a few questions about the job, and a booking into your next open window. That is what an AI receptionist is for: https://ailabpro.co",
       "image": "social/bank/img/slot-04.png",
       "card": {
-        "kicker": "Tip · After hours",
+        "kicker": "Tip \u00b7 After hours",
         "title": "Count your calls after *6 PM*.",
         "sub": "Last week's call log, five minutes, one number."
       },
-      "notes_he": "טיפ: לספור שיחות אחרי 18:00 ובסופ\"ש — שם העבודות הדחופות"
+      "notes_he": "\u05d8\u05d9\u05e4: \u05dc\u05e1\u05e4\u05d5\u05e8 \u05e9\u05d9\u05d7\u05d5\u05ea \u05d0\u05d7\u05e8\u05d9 18:00 \u05d5\u05d1\u05e1\u05d5\u05e4\"\u05e9 \u2014 \u05e9\u05dd \u05d4\u05e2\u05d1\u05d5\u05d3\u05d5\u05ea \u05d4\u05d3\u05d7\u05d5\u05e4\u05d5\u05ea",
+      "skip": true,
+      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
     },
     {
       "id": "fb-05-how-it-works",
@@ -47,11 +51,13 @@
       "message": "How it works, part 1: the text-back.\n\nSomeone calls, you can't pick up, and they hang up. Within a minute they get one text from your AI receptionist's number: who you are, sorry we missed you, how can we help, and how to opt out.\n\nOne text-back per number per day, and never between 9 PM and 8 AM. If they reply, the AI keeps the conversation going and collects the job details.\n\nTry it as the customer: https://ailabpro.co/demo/",
       "image": "social/bank/img/slot-05.png",
       "card": {
-        "kicker": "How it works · Text-back",
+        "kicker": "How it works \u00b7 Text-back",
         "title": "Hung up? A text within *a minute*.",
         "sub": "One per number per day. Never between 9 PM and 8 AM."
       },
-      "notes_he": "איך זה עובד 1: הודעת חזרה אחרי שיחה שלא נענתה"
+      "notes_he": "\u05d0\u05d9\u05da \u05d6\u05d4 \u05e2\u05d5\u05d1\u05d3 1: \u05d4\u05d5\u05d3\u05e2\u05ea \u05d7\u05d6\u05e8\u05d4 \u05d0\u05d7\u05e8\u05d9 \u05e9\u05d9\u05d7\u05d4 \u05e9\u05dc\u05d0 \u05e0\u05e2\u05e0\u05ea\u05d4",
+      "skip": true,
+      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
     },
     {
       "id": "fb-06-faq",
@@ -64,7 +70,7 @@
         "title": "Do I keep my business *number*?",
         "sub": "Yes. Only the calls you miss are forwarded."
       },
-      "notes_he": "שאלה נפוצה: האם המספר של העסק נשאר? כן, רק הפניית שיחות"
+      "notes_he": "\u05e9\u05d0\u05dc\u05d4 \u05e0\u05e4\u05d5\u05e6\u05d4: \u05d4\u05d0\u05dd \u05d4\u05de\u05e1\u05e4\u05e8 \u05e9\u05dc \u05d4\u05e2\u05e1\u05e7 \u05e0\u05e9\u05d0\u05e8? \u05db\u05df, \u05e8\u05e7 \u05d4\u05e4\u05e0\u05d9\u05d9\u05ea \u05e9\u05d9\u05d7\u05d5\u05ea"
     },
     {
       "id": "fb-07-stat",
@@ -78,7 +84,9 @@
         "title": "texted a business and never got a *reply*.",
         "sub": "Source: Textmagic survey of 1,800 US consumers, Mar 2025"
       },
-      "notes_he": "נתון 53% (Textmagic): שלחו הודעה לעסק ולא קיבלו תשובה"
+      "notes_he": "\u05e0\u05ea\u05d5\u05df 53% (Textmagic): \u05e9\u05dc\u05d7\u05d5 \u05d4\u05d5\u05d3\u05e2\u05d4 \u05dc\u05e2\u05e1\u05e7 \u05d5\u05dc\u05d0 \u05e7\u05d9\u05d1\u05dc\u05d5 \u05ea\u05e9\u05d5\u05d1\u05d4",
+      "skip": true,
+      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
     },
     {
       "id": "fb-08-tip",
@@ -87,10 +95,12 @@
       "message": "Tip: what a good missed-call text looks like.\n\n1. Start with your business name.\n2. Say why you're texting: \"Sorry we missed your call.\"\n3. Ask one simple question: \"What's going on?\"\n4. Say how to stop: \"Reply STOP to opt out.\"\n5. Leave out coupons and sales pitches. A text-back is a reply, not an ad.\n\nShort, polite, useful. See a full example: https://ailabpro.co/demo/",
       "image": "social/bank/img/slot-08.png",
       "card": {
-        "kicker": "Tip · Text-back",
+        "kicker": "Tip \u00b7 Text-back",
         "title": "A good missed-call text is a reply, not an *ad*."
       },
-      "notes_he": "טיפ: איך נראית הודעת חזרה טובה (5 כללים, בלי קופונים)"
+      "notes_he": "\u05d8\u05d9\u05e4: \u05d0\u05d9\u05da \u05e0\u05e8\u05d0\u05d9\u05ea \u05d4\u05d5\u05d3\u05e2\u05ea \u05d7\u05d6\u05e8\u05d4 \u05d8\u05d5\u05d1\u05d4 (5 \u05db\u05dc\u05dc\u05d9\u05dd, \u05d1\u05dc\u05d9 \u05e7\u05d5\u05e4\u05d5\u05e0\u05d9\u05dd)",
+      "skip": true,
+      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
     },
     {
       "id": "fb-09-product",
@@ -99,12 +109,12 @@
       "message": "Founding-client price for our first 3 US clients: $2,450 setup + $300/mo for the FirstRing AI Receptionist. The regular price is $3,500 setup + $300/mo.\n\nIn return, you let us write a short case study about your results once it's running: what changed, in your words.\n\nThe price is fixed and in writing before you pay. No hourly billing, no sales calls. Start with a 6-minute questionnaire: https://ailabpro.co",
       "image": "social/bank/img/slot-09.png",
       "card": {
-        "kicker": "Founding clients · 3 seats",
+        "kicker": "Founding clients \u00b7 3 seats",
         "num": "$2,450",
         "title": "setup for our first *3* clients.",
-        "sub": "+ $300/mo · regular price $3,500 setup"
+        "sub": "+ $300/mo \u00b7 regular price $3,500 setup"
       },
-      "notes_he": "מחיר לקוח מייסד: 2,450$ הקמה ל-3 הלקוחות הראשונים תמורת מקרה בוחן",
+      "notes_he": "\u05de\u05d7\u05d9\u05e8 \u05dc\u05e7\u05d5\u05d7 \u05de\u05d9\u05d9\u05e1\u05d3: 2,450$ \u05d4\u05e7\u05de\u05d4 \u05dc-3 \u05d4\u05dc\u05e7\u05d5\u05d7\u05d5\u05ea \u05d4\u05e8\u05d0\u05e9\u05d5\u05e0\u05d9\u05dd \u05ea\u05de\u05d5\u05e8\u05ea \u05de\u05e7\u05e8\u05d4 \u05d1\u05d5\u05d7\u05df",
       "skip": true,
       "skip_note": "Held 2026-11-29: prints the retired setup-fee prices (RCP / BNDL / founding). FirstRing is sold as monthly plans; a replacement post needs the owner's approval."
     },
@@ -115,10 +125,12 @@
       "message": "How it works, part 2: booking.\n\nThe AI books only into real openings from your Google Calendar or Apple Calendar (iCloud), inside your service area and the time windows you set. First it asks for name, callback number, address or ZIP, job type and urgency, so the tech shows up prepared.\n\nIt offers two windows, the caller picks one, and you get a text and an email with the details.\n\nSee a booking end to end: https://ailabpro.co/demo/",
       "image": "social/bank/img/slot-10.png",
       "card": {
-        "kicker": "How it works · Booking",
+        "kicker": "How it works \u00b7 Booking",
         "title": "Only real *openings*. Only your service area."
       },
-      "notes_he": "איך זה עובד 2: קביעת תור רק בחלונות פנויים ובאזור השירות"
+      "notes_he": "\u05d0\u05d9\u05da \u05d6\u05d4 \u05e2\u05d5\u05d1\u05d3 2: \u05e7\u05d1\u05d9\u05e2\u05ea \u05ea\u05d5\u05e8 \u05e8\u05e7 \u05d1\u05d7\u05dc\u05d5\u05e0\u05d5\u05ea \u05e4\u05e0\u05d5\u05d9\u05d9\u05dd \u05d5\u05d1\u05d0\u05d6\u05d5\u05e8 \u05d4\u05e9\u05d9\u05e8\u05d5\u05ea",
+      "skip": true,
+      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
     },
     {
       "id": "fb-11-faq",
@@ -131,7 +143,9 @@
         "title": "Will callers know it's *AI*?",
         "sub": "Yes. It never claims to be a person."
       },
-      "notes_he": "שאלה נפוצה: האם המתקשרים יודעים שזה AI? כן, וגילוי נאות על הקלטה"
+      "notes_he": "\u05e9\u05d0\u05dc\u05d4 \u05e0\u05e4\u05d5\u05e6\u05d4: \u05d4\u05d0\u05dd \u05d4\u05de\u05ea\u05e7\u05e9\u05e8\u05d9\u05dd \u05d9\u05d5\u05d3\u05e2\u05d9\u05dd \u05e9\u05d6\u05d4 AI? \u05db\u05df, \u05d5\u05d2\u05d9\u05dc\u05d5\u05d9 \u05e0\u05d0\u05d5\u05ea \u05e2\u05dc \u05d4\u05e7\u05dc\u05d8\u05d4",
+      "skip": true,
+      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
     },
     {
       "id": "fb-12-tip",
@@ -140,10 +154,12 @@
       "message": "Tip for real estate agents: sign calls and listing calls come in when you're busy, at a showing or an open house. A buyer who reaches nobody may simply call the next sign.\n\nTwo habits help. Text back every missed call within minutes. And ask the same four questions every time: buying or selling, which area or property, timeline, pre-approval. Then you know who to call back first.\n\nOur Lead Assistant does both for you: https://ailabpro.co/real-estate/",
       "image": "social/bank/img/slot-12.png",
       "card": {
-        "kicker": "Tip · Real estate",
+        "kicker": "Tip \u00b7 Real estate",
         "title": "At a showing? The sign is still *ringing*."
       },
-      "notes_he": "טיפ לסוכני נדל\"ן: לחזור תוך דקות ולשאול 4 שאלות קבועות"
+      "notes_he": "\u05d8\u05d9\u05e4 \u05dc\u05e1\u05d5\u05db\u05e0\u05d9 \u05e0\u05d3\u05dc\"\u05df: \u05dc\u05d7\u05d6\u05d5\u05e8 \u05ea\u05d5\u05da \u05d3\u05e7\u05d5\u05ea \u05d5\u05dc\u05e9\u05d0\u05d5\u05dc 4 \u05e9\u05d0\u05dc\u05d5\u05ea \u05e7\u05d1\u05d5\u05e2\u05d5\u05ea",
+      "skip": true,
+      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
     },
     {
       "id": "fb-13-stat",
@@ -157,7 +173,9 @@
         "title": "have opted in to texts from *businesses*.",
         "sub": "Source: SimpleTexting survey of 1,000 US consumers, Dec 2024"
       },
-      "notes_he": "נתון 84% (SimpleTexting): הסכימו לקבל הודעות מעסקים"
+      "notes_he": "\u05e0\u05ea\u05d5\u05df 84% (SimpleTexting): \u05d4\u05e1\u05db\u05d9\u05de\u05d5 \u05dc\u05e7\u05d1\u05dc \u05d4\u05d5\u05d3\u05e2\u05d5\u05ea \u05de\u05e2\u05e1\u05e7\u05d9\u05dd",
+      "skip": true,
+      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
     },
     {
       "id": "fb-14-website",
@@ -169,9 +187,9 @@
         "kicker": "Websites",
         "num": "5",
         "title": "pages. Each one has a *job*.",
-        "sub": "Home · Services · About · Reviews & FAQ · Contact"
+        "sub": "Home \u00b7 Services \u00b7 About \u00b7 Reviews & FAQ \u00b7 Contact"
       },
-      "notes_he": "אתר: 5 עמודים, לכל עמוד תפקיד אחד — שהטלפון יצלצל"
+      "notes_he": "\u05d0\u05ea\u05e8: 5 \u05e2\u05de\u05d5\u05d3\u05d9\u05dd, \u05dc\u05db\u05dc \u05e2\u05de\u05d5\u05d3 \u05ea\u05e4\u05e7\u05d9\u05d3 \u05d0\u05d7\u05d3 \u2014 \u05e9\u05d4\u05d8\u05dc\u05e4\u05d5\u05df \u05d9\u05e6\u05dc\u05e6\u05dc"
     },
     {
       "id": "fb-15-how-it-works",
@@ -180,25 +198,29 @@
       "message": "How it works, part 3: STOP.\n\nIf anyone replies STOP, QUIT, END, CANCEL, UNSUBSCRIBE, REVOKE or OPT OUT, the AI stops all automated texts to that number. The same goes for a sentence like \"please stop texting me.\"\n\nThis check runs before the AI writes anything, and it covers reminders and confirmations too. If the person later texts START, they're back in.\n\nMore on how it works: https://ailabpro.co",
       "image": "social/bank/img/slot-15.png",
       "card": {
-        "kicker": "How it works · Opt-out",
+        "kicker": "How it works \u00b7 Opt-out",
         "num": "STOP",
         "title": "One word, and the texts *stop*.",
         "sub": "Also QUIT, END, CANCEL, UNSUBSCRIBE, REVOKE, OPT OUT"
       },
-      "notes_he": "איך זה עובד 3: הסרה — STOP ודומיו עוצרים את כל ההודעות האוטומטיות"
+      "notes_he": "\u05d0\u05d9\u05da \u05d6\u05d4 \u05e2\u05d5\u05d1\u05d3 3: \u05d4\u05e1\u05e8\u05d4 \u2014 STOP \u05d5\u05d3\u05d5\u05de\u05d9\u05d5 \u05e2\u05d5\u05e6\u05e8\u05d9\u05dd \u05d0\u05ea \u05db\u05dc \u05d4\u05d4\u05d5\u05d3\u05e2\u05d5\u05ea \u05d4\u05d0\u05d5\u05d8\u05d5\u05de\u05d8\u05d9\u05d5\u05ea",
+      "skip": true,
+      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
     },
     {
       "id": "fb-16-tip",
       "slot": 16,
       "kind": "tip",
-      "message": "Tip: when you book a job by text, offer two specific windows instead of asking \"when works for you?\"\n\n\"Tuesday 8 AM–12 PM or Tuesday 12–4 PM?\" gets a one-word answer. An open question can start a back-and-forth that lasts all evening.\n\nSame with the details: one question per text, starting with the ZIP code, so you know right away whether the job is in your area.\n\nThat's how our AI receptionist books: https://ailabpro.co/demo/",
+      "message": "Tip: when you book a job by text, offer two specific windows instead of asking \"when works for you?\"\n\n\"Tuesday 8 AM\u201312 PM or Tuesday 12\u20134 PM?\" gets a one-word answer. An open question can start a back-and-forth that lasts all evening.\n\nSame with the details: one question per text, starting with the ZIP code, so you know right away whether the job is in your area.\n\nThat's how our AI receptionist books: https://ailabpro.co/demo/",
       "image": "social/bank/img/slot-16.png",
       "card": {
-        "kicker": "Tip · Booking",
+        "kicker": "Tip \u00b7 Booking",
         "title": "Offer two windows, not an open *question*.",
-        "sub": "\"Tuesday 8 AM–12 PM or Tuesday 12–4 PM?\""
+        "sub": "\"Tuesday 8 AM\u201312 PM or Tuesday 12\u20134 PM?\""
       },
-      "notes_he": "טיפ: להציע שני חלונות זמן במקום \"מתי נוח לך?\""
+      "notes_he": "\u05d8\u05d9\u05e4: \u05dc\u05d4\u05e6\u05d9\u05e2 \u05e9\u05e0\u05d9 \u05d7\u05dc\u05d5\u05e0\u05d5\u05ea \u05d6\u05de\u05df \u05d1\u05de\u05e7\u05d5\u05dd \"\u05de\u05ea\u05d9 \u05e0\u05d5\u05d7 \u05dc\u05da?\"",
+      "skip": true,
+      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
     },
     {
       "id": "fb-17-faq",
@@ -211,7 +233,9 @@
         "title": "What about *emergencies*?",
         "sub": "Danger to life: 911 first. Then an URGENT text to you."
       },
-      "notes_he": "שאלה נפוצה: מקרי חירום — 911 קודם, והתראה דחופה לבעל העסק"
+      "notes_he": "\u05e9\u05d0\u05dc\u05d4 \u05e0\u05e4\u05d5\u05e6\u05d4: \u05de\u05e7\u05e8\u05d9 \u05d7\u05d9\u05e8\u05d5\u05dd \u2014 911 \u05e7\u05d5\u05d3\u05dd, \u05d5\u05d4\u05ea\u05e8\u05d0\u05d4 \u05d3\u05d7\u05d5\u05e4\u05d4 \u05dc\u05d1\u05e2\u05dc \u05d4\u05e2\u05e1\u05e7",
+      "skip": true,
+      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
     },
     {
       "id": "fb-18-product",
@@ -225,7 +249,9 @@
         "title": "days after go-live to *decide*.",
         "sub": "Not happy? We refund the receptionist's setup fee."
       },
-      "notes_he": "ערבות שביעות רצון 30 יום על המענה החכם (החזר דמי הקמה)"
+      "notes_he": "\u05e2\u05e8\u05d1\u05d5\u05ea \u05e9\u05d1\u05d9\u05e2\u05d5\u05ea \u05e8\u05e6\u05d5\u05df 30 \u05d9\u05d5\u05dd \u05e2\u05dc \u05d4\u05de\u05e2\u05e0\u05d4 \u05d4\u05d7\u05db\u05dd (\u05d4\u05d7\u05d6\u05e8 \u05d3\u05de\u05d9 \u05d4\u05e7\u05de\u05d4)",
+      "skip": true,
+      "skip_note": "Held 2026-12-01 (copy review): describes the retired setup-fee guarantee (refund of the receptionist's setup fee); FirstRing plans have no setup fee and a 30-day money-back guarantee on the first paid month."
     },
     {
       "id": "fb-19-stat",
@@ -239,7 +265,9 @@
         "title": "want to text a business *back*.",
         "sub": "Source: SimpleTexting survey of 1,000 US consumers, Dec 2024"
       },
-      "notes_he": "נתון 71% (SimpleTexting): רוצים לענות לעסק בהודעה"
+      "notes_he": "\u05e0\u05ea\u05d5\u05df 71% (SimpleTexting): \u05e8\u05d5\u05e6\u05d9\u05dd \u05dc\u05e2\u05e0\u05d5\u05ea \u05dc\u05e2\u05e1\u05e7 \u05d1\u05d4\u05d5\u05d3\u05e2\u05d4",
+      "skip": true,
+      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
     },
     {
       "id": "fb-20-how-it-works",
@@ -248,11 +276,13 @@
       "message": "How it works, part 4: the summary.\n\nFor every lead you get a text and an email: name, callback number, address or ZIP, job type, urgency, and the booking if one was made. Once a day you get a summary email of everything.\n\nEvery call, a written copy of each conversation, and your bookings are in your online account. We keep written copies, never the audio.\n\nSee what a lead looks like: https://ailabpro.co/demo/",
       "image": "social/bank/img/slot-20.png",
       "card": {
-        "kicker": "How it works · Summary",
+        "kicker": "How it works \u00b7 Summary",
         "title": "Every lead, in one *text*.",
         "sub": "Plus an email, and a daily summary."
       },
-      "notes_he": "איך זה עובד 4: סיכום לכל ליד בהודעה ובמייל + סיכום יומי"
+      "notes_he": "\u05d0\u05d9\u05da \u05d6\u05d4 \u05e2\u05d5\u05d1\u05d3 4: \u05e1\u05d9\u05db\u05d5\u05dd \u05dc\u05db\u05dc \u05dc\u05d9\u05d3 \u05d1\u05d4\u05d5\u05d3\u05e2\u05d4 \u05d5\u05d1\u05de\u05d9\u05d9\u05dc + \u05e1\u05d9\u05db\u05d5\u05dd \u05d9\u05d5\u05de\u05d9",
+      "skip": true,
+      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
     },
     {
       "id": "fb-21-tip",
@@ -261,10 +291,10 @@
       "message": "Tip: check what callers hear when you can't pick up.\n\nCall your own business number after hours, from a phone that isn't saved in your contacts. Is the voicemail box full? Is it a generic carrier greeting? Does the message even say your business name?\n\nA caller with a leaking pipe may not wait for a callback. Give them a next step: a text, a question, a time slot.\n\nWhat a better next step looks like: https://ailabpro.co",
       "image": "social/bank/img/slot-21.png",
       "card": {
-        "kicker": "Tip · Two-minute test",
+        "kicker": "Tip \u00b7 Two-minute test",
         "title": "Call your own number *after hours*."
       },
-      "notes_he": "טיפ: להתקשר למספר של העסק אחרי שעות העבודה ולשמוע מה הלקוח שומע"
+      "notes_he": "\u05d8\u05d9\u05e4: \u05dc\u05d4\u05ea\u05e7\u05e9\u05e8 \u05dc\u05de\u05e1\u05e4\u05e8 \u05e9\u05dc \u05d4\u05e2\u05e1\u05e7 \u05d0\u05d7\u05e8\u05d9 \u05e9\u05e2\u05d5\u05ea \u05d4\u05e2\u05d1\u05d5\u05d3\u05d4 \u05d5\u05dc\u05e9\u05de\u05d5\u05e2 \u05de\u05d4 \u05d4\u05dc\u05e7\u05d5\u05d7 \u05e9\u05d5\u05de\u05e2"
     },
     {
       "id": "fb-22-faq",
@@ -277,7 +307,9 @@
         "title": "Why not the built-in *assistant*?",
         "sub": "Ours answers the phone and hands off to a person."
       },
-      "notes_he": "שאלה נפוצה: למה לא העוזר המובנה ב-Jobber/Housecall Pro?"
+      "notes_he": "\u05e9\u05d0\u05dc\u05d4 \u05e0\u05e4\u05d5\u05e6\u05d4: \u05dc\u05de\u05d4 \u05dc\u05d0 \u05d4\u05e2\u05d5\u05d6\u05e8 \u05d4\u05de\u05d5\u05d1\u05e0\u05d4 \u05d1-Jobber/Housecall Pro?",
+      "skip": true,
+      "skip_note": "Held 2026-12-01 (copy review): says a direct Jobber or Housecall Pro link is 'an extra with a fixed price'; the site says a direct Jobber (or HubSpot) link is part of the Business plan, on request."
     },
     {
       "id": "fb-23-website",
@@ -286,10 +318,10 @@
       "message": "Two things to check before you pay anyone for a website:\n\n1. Is the domain registered in your name? With us it is. If you have one, we connect it. If not, you register it and we show you how.\n\n2. What do they promise about Google? We set up the basics so Google can read your site: page titles, your business details in Google's format, a list of your pages, Google's free site tools and a link to your Google Business Profile. We don't promise rankings.\n\nhttps://ailabpro.co/website/",
       "image": "social/bank/img/slot-23.png",
       "card": {
-        "kicker": "Websites · Before you pay",
+        "kicker": "Websites \u00b7 Before you pay",
         "title": "Is the domain in *your* name?"
       },
-      "notes_he": "אתר: שני דברים לבדוק לפני שמשלמים (דומיין על שמך, בלי הבטחות דירוג)"
+      "notes_he": "\u05d0\u05ea\u05e8: \u05e9\u05e0\u05d9 \u05d3\u05d1\u05e8\u05d9\u05dd \u05dc\u05d1\u05d3\u05d5\u05e7 \u05dc\u05e4\u05e0\u05d9 \u05e9\u05de\u05e9\u05dc\u05de\u05d9\u05dd (\u05d3\u05d5\u05de\u05d9\u05d9\u05df \u05e2\u05dc \u05e9\u05de\u05da, \u05d1\u05dc\u05d9 \u05d4\u05d1\u05d8\u05d7\u05d5\u05ea \u05d3\u05d9\u05e8\u05d5\u05d2)"
     },
     {
       "id": "fb-24-how-it-works",
@@ -298,11 +330,13 @@
       "message": "How it works, part 5: quiet hours.\n\nThe missed-call text goes out only between 8 AM and 9 PM. Confirmations and reminders that aren't a direct reply go out between 9 AM and 8 PM, and from noon on Sunday.\n\nBoth windows are checked in your time zone and in the caller's, based on the area code. Outside those hours, it doesn't send automated texts. A reply to someone who just texted is answered right away.\n\nMore: https://ailabpro.co",
       "image": "social/bank/img/slot-24.png",
       "card": {
-        "kicker": "How it works · Quiet hours",
+        "kicker": "How it works \u00b7 Quiet hours",
         "title": "No texts at *midnight*.",
         "sub": "Checked in your time zone and the caller's."
       },
-      "notes_he": "איך זה עובד 5: שעות שקטות — בלי הודעות בלילה, לפי אזור הזמן של העסק ושל המתקשר"
+      "notes_he": "\u05d0\u05d9\u05da \u05d6\u05d4 \u05e2\u05d5\u05d1\u05d3 5: \u05e9\u05e2\u05d5\u05ea \u05e9\u05e7\u05d8\u05d5\u05ea \u2014 \u05d1\u05dc\u05d9 \u05d4\u05d5\u05d3\u05e2\u05d5\u05ea \u05d1\u05dc\u05d9\u05dc\u05d4, \u05dc\u05e4\u05d9 \u05d0\u05d6\u05d5\u05e8 \u05d4\u05d6\u05de\u05df \u05e9\u05dc \u05d4\u05e2\u05e1\u05e7 \u05d5\u05e9\u05dc \u05d4\u05de\u05ea\u05e7\u05e9\u05e8",
+      "skip": true,
+      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
     },
     {
       "id": "fb-25-tip",
@@ -311,12 +345,12 @@
       "message": "Tip: the five things every first call should capture.\n\nName. Callback number. Service address or ZIP. What's going on. How urgent it is.\n\nWith those five, you can price the trip, route the tech and call back the right person first. Without them, the callback starts from zero.\n\nWrite them on a card by the phone, or let an AI receptionist ask them every time, in the same order: https://ailabpro.co",
       "image": "social/bank/img/slot-25.png",
       "card": {
-        "kicker": "Tip · First call",
+        "kicker": "Tip \u00b7 First call",
         "num": "5",
         "title": "things every first call should *capture*.",
-        "sub": "Name · number · ZIP · the problem · urgency"
+        "sub": "Name \u00b7 number \u00b7 ZIP \u00b7 the problem \u00b7 urgency"
       },
-      "notes_he": "טיפ: חמשת הפרטים שכל שיחה ראשונה צריכה לאסוף"
+      "notes_he": "\u05d8\u05d9\u05e4: \u05d7\u05de\u05e9\u05ea \u05d4\u05e4\u05e8\u05d8\u05d9\u05dd \u05e9\u05db\u05dc \u05e9\u05d9\u05d7\u05d4 \u05e8\u05d0\u05e9\u05d5\u05e0\u05d4 \u05e6\u05e8\u05d9\u05db\u05d4 \u05dc\u05d0\u05e1\u05d5\u05e3"
     },
     {
       "id": "fb-26-stat",
@@ -330,7 +364,9 @@
         "title": "business days to honor a text *opt-out*.",
         "sub": "Source: FCC rule 47 CFR 64.1200(a)(10), since Apr 11, 2025"
       },
-      "notes_he": "נתון רגולטורי: 10 ימי עסקים לכבד בקשת הסרה (כלל FCC) — אצלנו מיד"
+      "notes_he": "\u05e0\u05ea\u05d5\u05df \u05e8\u05d2\u05d5\u05dc\u05d8\u05d5\u05e8\u05d9: 10 \u05d9\u05de\u05d9 \u05e2\u05e1\u05e7\u05d9\u05dd \u05dc\u05db\u05d1\u05d3 \u05d1\u05e7\u05e9\u05ea \u05d4\u05e1\u05e8\u05d4 (\u05db\u05dc\u05dc FCC) \u2014 \u05d0\u05e6\u05dc\u05e0\u05d5 \u05de\u05d9\u05d3",
+      "skip": true,
+      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
     },
     {
       "id": "fb-27-faq",
@@ -343,7 +379,9 @@
         "title": "Do I have to get on a *call*?",
         "sub": "No. Questionnaire, written quote, checklist."
       },
-      "notes_he": "שאלה נפוצה: חייבים שיחת מכירה? לא — שאלון, הצעה בכתב, צ'קליסט"
+      "notes_he": "\u05e9\u05d0\u05dc\u05d4 \u05e0\u05e4\u05d5\u05e6\u05d4: \u05d7\u05d9\u05d9\u05d1\u05d9\u05dd \u05e9\u05d9\u05d7\u05ea \u05de\u05db\u05d9\u05e8\u05d4? \u05dc\u05d0 \u2014 \u05e9\u05d0\u05dc\u05d5\u05df, \u05d4\u05e6\u05e2\u05d4 \u05d1\u05db\u05ea\u05d1, \u05e6'\u05e7\u05dc\u05d9\u05e1\u05d8",
+      "skip": true,
+      "skip_note": "Held 2026-12-01 (copy review): describes the old quote flow for FirstRing (questionnaire, written quote within 1 business day); FirstRing sign-up is online in about 3 minutes."
     },
     {
       "id": "fb-28-tip",
@@ -352,11 +390,13 @@
       "message": "Tip: what text consent looks like for a service business.\n\nTell callers in your greeting that you may text them about their call. Ask before you send a booking confirmation: \"OK to text you the details?\" Keep a record of the answer. Keep coupons and offers out of your missed-call text. Honor STOP right away.\n\nOur AI receptionist does each of these by default. General information, not legal advice: https://ailabpro.co",
       "image": "social/bank/img/slot-28.png",
       "card": {
-        "kicker": "Tip · Texting consent",
+        "kicker": "Tip \u00b7 Texting consent",
         "title": "Ask before you *text*.",
         "sub": "Tell them, ask them, log it, honor STOP."
       },
-      "notes_he": "טיפ: איך נראית הסכמה לקבלת הודעות (הודעה בפתיח, שאלה לפני אישור, תיעוד)"
+      "notes_he": "\u05d8\u05d9\u05e4: \u05d0\u05d9\u05da \u05e0\u05e8\u05d0\u05d9\u05ea \u05d4\u05e1\u05db\u05de\u05d4 \u05dc\u05e7\u05d1\u05dc\u05ea \u05d4\u05d5\u05d3\u05e2\u05d5\u05ea (\u05d4\u05d5\u05d3\u05e2\u05d4 \u05d1\u05e4\u05ea\u05d9\u05d7, \u05e9\u05d0\u05dc\u05d4 \u05dc\u05e4\u05e0\u05d9 \u05d0\u05d9\u05e9\u05d5\u05e8, \u05ea\u05d9\u05e2\u05d5\u05d3)",
+      "skip": true,
+      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
     },
     {
       "id": "fb-29-product",
@@ -368,9 +408,9 @@
         "kicker": "The bundle",
         "num": "$4,900",
         "title": "receptionist + website, *one* price.",
-        "sub": "+ $400/mo · saves $500 setup and $29 a month"
+        "sub": "+ $400/mo \u00b7 saves $500 setup and $29 a month"
       },
-      "notes_he": "חבילה: מענה חכם + אתר, 4,900$ הקמה + 400$ לחודש",
+      "notes_he": "\u05d7\u05d1\u05d9\u05dc\u05d4: \u05de\u05e2\u05e0\u05d4 \u05d7\u05db\u05dd + \u05d0\u05ea\u05e8, 4,900$ \u05d4\u05e7\u05de\u05d4 + 400$ \u05dc\u05d7\u05d5\u05d3\u05e9",
       "skip": true,
       "skip_note": "Held 2026-11-29: prints the retired setup-fee prices (RCP / BNDL / founding). FirstRing is sold as monthly plans; a replacement post needs the owner's approval."
     },
@@ -381,10 +421,10 @@
       "message": "Tip: decide who answers on Saturday.\n\nWeekend calls are often the ones that can't wait until Monday: no AC in July, a garage door stuck open, a lockout. If the plan today is \"whoever notices the phone,\" write down a simple rule: who gets the urgent alert, which jobs you take, and what everyone else is told.\n\nAn AI receptionist can follow that rule every weekend: https://ailabpro.co",
       "image": "social/bank/img/slot-30.png",
       "card": {
-        "kicker": "Tip · Weekends",
+        "kicker": "Tip \u00b7 Weekends",
         "title": "Who answers on *Saturday*?"
       },
-      "notes_he": "טיפ: להחליט מי עונה בשבת (כלל כתוב לסופ\"ש)"
+      "notes_he": "\u05d8\u05d9\u05e4: \u05dc\u05d4\u05d7\u05dc\u05d9\u05d8 \u05de\u05d9 \u05e2\u05d5\u05e0\u05d4 \u05d1\u05e9\u05d1\u05ea (\u05db\u05dc\u05dc \u05db\u05ea\u05d5\u05d1 \u05dc\u05e1\u05d5\u05e4\"\u05e9)"
     },
     {
       "id": "fb-31-story",
@@ -394,11 +434,13 @@
       "image": "social/bank/img/slot-31.png",
       "link": "https://ailabpro.co",
       "card": {
-        "kicker": "Picture this · Tuesday, 7 PM",
+        "kicker": "Picture this \u00b7 Tuesday, 7 PM",
         "title": "The AC call you *didn't* hear.",
         "sub": "A made-up example. Same evening, two endings."
       },
-      "notes_he": "סיפור היפותטי: שלישי 19:00, מזגן חם, השיחה שלא נענתה מול מענה חכם שקובע תור"
+      "notes_he": "\u05e1\u05d9\u05e4\u05d5\u05e8 \u05d4\u05d9\u05e4\u05d5\u05ea\u05d8\u05d9: \u05e9\u05dc\u05d9\u05e9\u05d9 19:00, \u05de\u05d6\u05d2\u05df \u05d7\u05dd, \u05d4\u05e9\u05d9\u05d7\u05d4 \u05e9\u05dc\u05d0 \u05e0\u05e2\u05e0\u05ea\u05d4 \u05de\u05d5\u05dc \u05de\u05e2\u05e0\u05d4 \u05d7\u05db\u05dd \u05e9\u05e7\u05d5\u05d1\u05e2 \u05ea\u05d5\u05e8",
+      "skip": true,
+      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
     },
     {
       "id": "fb-32-tip",
@@ -408,11 +450,11 @@
       "image": "social/bank/img/slot-32.png",
       "link": "https://ailabpro.co",
       "card": {
-        "kicker": "Tip · Answering the phone",
+        "kicker": "Tip \u00b7 Answering the phone",
         "title": "Name, your name, *one* question.",
         "sub": "\"Thanks for calling Riverside Heating, this is Sam. What's going on?\""
       },
-      "notes_he": "טיפ: משפט הפתיחה בשיחה — שם העסק, השם שלך ושאלה אחת"
+      "notes_he": "\u05d8\u05d9\u05e4: \u05de\u05e9\u05e4\u05d8 \u05d4\u05e4\u05ea\u05d9\u05d7\u05d4 \u05d1\u05e9\u05d9\u05d7\u05d4 \u2014 \u05e9\u05dd \u05d4\u05e2\u05e1\u05e7, \u05d4\u05e9\u05dd \u05e9\u05dc\u05da \u05d5\u05e9\u05d0\u05dc\u05d4 \u05d0\u05d7\u05ea"
     },
     {
       "id": "fb-33-stat",
@@ -427,7 +469,9 @@
         "title": "of callers never reach a *person*.",
         "sub": "Source: Invoca Lead Conversion Benchmarks Report 2026"
       },
-      "notes_he": "נתון 44% (Invoca 2026, ניתוח 70 מיליון שיחות): מתקשרים לעסקים שלא מגיעים לאדם"
+      "notes_he": "\u05e0\u05ea\u05d5\u05df 44% (Invoca 2026, \u05e0\u05d9\u05ea\u05d5\u05d7 70 \u05de\u05d9\u05dc\u05d9\u05d5\u05df \u05e9\u05d9\u05d7\u05d5\u05ea): \u05de\u05ea\u05e7\u05e9\u05e8\u05d9\u05dd \u05dc\u05e2\u05e1\u05e7\u05d9\u05dd \u05e9\u05dc\u05d0 \u05de\u05d2\u05d9\u05e2\u05d9\u05dd \u05dc\u05d0\u05d3\u05dd",
+      "skip": true,
+      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
     },
     {
       "id": "fb-34-myth",
@@ -441,7 +485,7 @@
         "title": "It never claims to be a *person*.",
         "sub": "Myth: AI receptionists pretend to be human."
       },
-      "notes_he": "מיתוס מול עובדה: \"AI מתחזה לאדם\" — אצלנו מציג את עצמו כעוזר וירטואלי"
+      "notes_he": "\u05de\u05d9\u05ea\u05d5\u05e1 \u05de\u05d5\u05dc \u05e2\u05d5\u05d1\u05d3\u05d4: \"AI \u05de\u05ea\u05d7\u05d6\u05d4 \u05dc\u05d0\u05d3\u05dd\" \u2014 \u05d0\u05e6\u05dc\u05e0\u05d5 \u05de\u05e6\u05d9\u05d2 \u05d0\u05ea \u05e2\u05e6\u05de\u05d5 \u05db\u05e2\u05d5\u05d6\u05e8 \u05d5\u05d9\u05e8\u05d8\u05d5\u05d0\u05dc\u05d9"
     },
     {
       "id": "fb-35-product",
@@ -451,11 +495,11 @@
       "image": "social/bank/img/slot-35.png",
       "link": "https://ailabpro.co",
       "card": {
-        "kicker": "Hear it live · Demo line",
+        "kicker": "Hear it live \u00b7 Demo line",
         "title": "Call *+1 832-307-0813*.",
         "sub": "A made-up Houston HVAC company answers. Standard rates apply."
       },
-      "notes_he": "מוצר: \"תשמע את זה חי\" — מספר הדמו +1 832-307-0813 (חברת הדגמה בדויה ביוסטון)"
+      "notes_he": "\u05de\u05d5\u05e6\u05e8: \"\u05ea\u05e9\u05de\u05e2 \u05d0\u05ea \u05d6\u05d4 \u05d7\u05d9\" \u2014 \u05de\u05e1\u05e4\u05e8 \u05d4\u05d3\u05de\u05d5 +1 832-307-0813 (\u05d7\u05d1\u05e8\u05ea \u05d4\u05d3\u05d2\u05de\u05d4 \u05d1\u05d3\u05d5\u05d9\u05d4 \u05d1\u05d9\u05d5\u05e1\u05d8\u05d5\u05df)"
     },
     {
       "id": "fb-36-story",
@@ -465,11 +509,13 @@
       "image": "social/bank/img/slot-36.png",
       "link": "https://ailabpro.co",
       "card": {
-        "kicker": "Picture this · Saturday, 8:15 AM",
+        "kicker": "Picture this \u00b7 Saturday, 8:15 AM",
         "title": "A leak during the *soccer* game.",
         "sub": "A made-up example of the urgent-call path."
       },
-      "notes_he": "סיפור היפותטי: שבת בבוקר, נזילה, בעל העסק במשחק כדורגל — התראה דחופה ותור"
+      "notes_he": "\u05e1\u05d9\u05e4\u05d5\u05e8 \u05d4\u05d9\u05e4\u05d5\u05ea\u05d8\u05d9: \u05e9\u05d1\u05ea \u05d1\u05d1\u05d5\u05e7\u05e8, \u05e0\u05d6\u05d9\u05dc\u05d4, \u05d1\u05e2\u05dc \u05d4\u05e2\u05e1\u05e7 \u05d1\u05de\u05e9\u05d7\u05e7 \u05db\u05d3\u05d5\u05e8\u05d2\u05dc \u2014 \u05d4\u05ea\u05e8\u05d0\u05d4 \u05d3\u05d7\u05d5\u05e4\u05d4 \u05d5\u05ea\u05d5\u05e8",
+      "skip": true,
+      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
     },
     {
       "id": "fb-37-re",
@@ -479,11 +525,13 @@
       "image": "social/bank/img/slot-37.png",
       "link": "https://ailabpro.co/real-estate/",
       "card": {
-        "kicker": "Real estate · Seller leads",
+        "kicker": "Real estate \u00b7 Seller leads",
         "title": "\"I'm thinking about *selling*.\"",
         "sub": "Answered, screened and booked while you're with buyers."
       },
-      "notes_he": "נדל\"ן: ליד של מוכר בשעה 18:48 — שכונה, לוח זמנים, תיאום שיחת הערכה"
+      "notes_he": "\u05e0\u05d3\u05dc\"\u05df: \u05dc\u05d9\u05d3 \u05e9\u05dc \u05de\u05d5\u05db\u05e8 \u05d1\u05e9\u05e2\u05d4 18:48 \u2014 \u05e9\u05db\u05d5\u05e0\u05d4, \u05dc\u05d5\u05d7 \u05d6\u05de\u05e0\u05d9\u05dd, \u05ea\u05d9\u05d0\u05d5\u05dd \u05e9\u05d9\u05d7\u05ea \u05d4\u05e2\u05e8\u05db\u05d4",
+      "skip": true,
+      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
     },
     {
       "id": "fb-38-tip",
@@ -493,11 +541,13 @@
       "image": "social/bank/img/slot-38.png",
       "link": "https://ailabpro.co/demo/",
       "card": {
-        "kicker": "Tip · Texting customers",
+        "kicker": "Tip \u00b7 Texting customers",
         "title": "Text like a *business*, not a buddy.",
-        "sub": "Name first · plain words · one question per text"
+        "sub": "Name first \u00b7 plain words \u00b7 one question per text"
       },
-      "notes_he": "טיפ: 5 הרגלי הודעות טקסט שגורמים לעסק להיראות מקצועי"
+      "notes_he": "\u05d8\u05d9\u05e4: 5 \u05d4\u05e8\u05d2\u05dc\u05d9 \u05d4\u05d5\u05d3\u05e2\u05d5\u05ea \u05d8\u05e7\u05e1\u05d8 \u05e9\u05d2\u05d5\u05e8\u05de\u05d9\u05dd \u05dc\u05e2\u05e1\u05e7 \u05dc\u05d4\u05d9\u05e8\u05d0\u05d5\u05ea \u05de\u05e7\u05e6\u05d5\u05e2\u05d9",
+      "skip": true,
+      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
     },
     {
       "id": "fb-39-stat",
@@ -512,7 +562,9 @@
         "title": "of people asked for a review left *one*.",
         "sub": "Source: BrightLocal Local Consumer Review Survey 2026"
       },
-      "notes_he": "נתון 83% (BrightLocal 2026): מי שהתבקש לכתוב ביקורת כתב. + תוסף בקשת ביקורת 400$"
+      "notes_he": "\u05e0\u05ea\u05d5\u05df 83% (BrightLocal 2026): \u05de\u05d9 \u05e9\u05d4\u05ea\u05d1\u05e7\u05e9 \u05dc\u05db\u05ea\u05d5\u05d1 \u05d1\u05d9\u05e7\u05d5\u05e8\u05ea \u05db\u05ea\u05d1. + \u05ea\u05d5\u05e1\u05e3 \u05d1\u05e7\u05e9\u05ea \u05d1\u05d9\u05e7\u05d5\u05e8\u05ea 400$",
+      "skip": true,
+      "skip_note": "Held 2026-12-01 (copy review): offers the retired review-request add-on ($400); also it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
     },
     {
       "id": "fb-40-story",
@@ -522,11 +574,11 @@
       "image": "social/bank/img/slot-40.png",
       "link": "https://ailabpro.co",
       "card": {
-        "kicker": "Picture this · 11 AM, on a ladder",
+        "kicker": "Picture this \u00b7 11 AM, on a ladder",
         "title": "Three calls. Both hands *busy*.",
         "sub": "A made-up example: sorted, flagged, booked."
       },
-      "notes_he": "סיפור היפותטי: חשמלאי על סולם, שלוש שיחות בשעה — דחוף, הצעת מחיר, ספאם"
+      "notes_he": "\u05e1\u05d9\u05e4\u05d5\u05e8 \u05d4\u05d9\u05e4\u05d5\u05ea\u05d8\u05d9: \u05d7\u05e9\u05de\u05dc\u05d0\u05d9 \u05e2\u05dc \u05e1\u05d5\u05dc\u05dd, \u05e9\u05dc\u05d5\u05e9 \u05e9\u05d9\u05d7\u05d5\u05ea \u05d1\u05e9\u05e2\u05d4 \u2014 \u05d3\u05d7\u05d5\u05e3, \u05d4\u05e6\u05e2\u05ea \u05de\u05d7\u05d9\u05e8, \u05e1\u05e4\u05d0\u05dd"
     },
     {
       "id": "fb-41-myth",
@@ -540,35 +592,39 @@
         "title": "Built for the *one-truck* shop.",
         "sub": "Myth: AI receptionists are only for big companies."
       },
-      "notes_he": "מיתוס מול עובדה: \"רק לחברות גדולות\" — בנוי לעסק קטן, מחיר קבוע וכמויות כלולות"
+      "notes_he": "\u05de\u05d9\u05ea\u05d5\u05e1 \u05de\u05d5\u05dc \u05e2\u05d5\u05d1\u05d3\u05d4: \"\u05e8\u05e7 \u05dc\u05d7\u05d1\u05e8\u05d5\u05ea \u05d2\u05d3\u05d5\u05dc\u05d5\u05ea\" \u2014 \u05d1\u05e0\u05d5\u05d9 \u05dc\u05e2\u05e1\u05e7 \u05e7\u05d8\u05df, \u05de\u05d7\u05d9\u05e8 \u05e7\u05d1\u05d5\u05e2 \u05d5\u05db\u05de\u05d5\u05d9\u05d5\u05ea \u05db\u05dc\u05d5\u05dc\u05d5\u05ea",
+      "skip": true,
+      "skip_note": "Held 2026-12-01 (copy review): prints the retired price $3,500 setup + $300/mo (and 1,000 texts). FirstRing is sold as monthly plans with no setup fee."
     },
     {
       "id": "fb-42-product",
       "slot": 42,
       "kind": "product",
-      "message": "What's included in the FirstRing AI Receptionist, in plain words:\n\n• A US phone line we set up. You keep your number.\n• It answers missed calls and texts back callers who hang up.\n• It asks name, number, ZIP, job type and urgency.\n• It books into Google Calendar or Apple Calendar (iCloud).\n• A text and an email for every lead, plus a daily summary.\n• An online portal with every call and transcript.\n• We register your texting with the phone carriers, a step US business texting requires.\n\n$3,500 setup + $300/mo: https://ailabpro.co",
+      "message": "What's included in the FirstRing AI Receptionist, in plain words:\n\n\u2022 A US phone line we set up. You keep your number.\n\u2022 It answers missed calls and texts back callers who hang up.\n\u2022 It asks name, number, ZIP, job type and urgency.\n\u2022 It books into Google Calendar or Apple Calendar (iCloud).\n\u2022 A text and an email for every lead, plus a daily summary.\n\u2022 An online portal with every call and transcript.\n\u2022 We register your texting with the phone carriers, a step US business texting requires.\n\n$3,500 setup + $300/mo: https://ailabpro.co",
       "image": "social/bank/img/slot-42.png",
       "link": "https://ailabpro.co",
       "card": {
         "kicker": "What's included",
         "title": "Everything a missed call *needs*.",
-        "sub": "Answer · text back · ask · book · alert you"
+        "sub": "Answer \u00b7 text back \u00b7 ask \u00b7 book \u00b7 alert you"
       },
-      "notes_he": "מוצר: מה כלול במענה החכם, בשפה פשוטה (כולל רישום הודעות מול הספקים)"
+      "notes_he": "\u05de\u05d5\u05e6\u05e8: \u05de\u05d4 \u05db\u05dc\u05d5\u05dc \u05d1\u05de\u05e2\u05e0\u05d4 \u05d4\u05d7\u05db\u05dd, \u05d1\u05e9\u05e4\u05d4 \u05e4\u05e9\u05d5\u05d8\u05d4 (\u05db\u05d5\u05dc\u05dc \u05e8\u05d9\u05e9\u05d5\u05dd \u05d4\u05d5\u05d3\u05e2\u05d5\u05ea \u05de\u05d5\u05dc \u05d4\u05e1\u05e4\u05e7\u05d9\u05dd)",
+      "skip": true,
+      "skip_note": "Held 2026-12-01 (copy review): prints the retired price $3,500 setup + $300/mo; also it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
     },
     {
       "id": "fb-43-tip",
       "slot": 43,
       "kind": "tip",
-      "message": "Tip: set booking windows you can actually keep.\n\n• Use windows, not exact times: 8 AM–12 PM and 12–4 PM.\n• Leave room for drive time between jobs across town.\n• Hold back one slot a day for urgent calls.\n• Close the windows you know you'll miss: Friday afternoons, inspection days.\n\nA customer who was promised 10 AM and sees you at 1 PM remembers it. A customer promised \"between 12 and 4\" and seen at 1 PM is happy.\n\nOur AI books only into the windows you open: https://ailabpro.co",
+      "message": "Tip: set booking windows you can actually keep.\n\n\u2022 Use windows, not exact times: 8 AM\u201312 PM and 12\u20134 PM.\n\u2022 Leave room for drive time between jobs across town.\n\u2022 Hold back one slot a day for urgent calls.\n\u2022 Close the windows you know you'll miss: Friday afternoons, inspection days.\n\nA customer who was promised 10 AM and sees you at 1 PM remembers it. A customer promised \"between 12 and 4\" and seen at 1 PM is happy.\n\nOur AI books only into the windows you open: https://ailabpro.co",
       "image": "social/bank/img/slot-43.png",
       "link": "https://ailabpro.co",
       "card": {
-        "kicker": "Tip · Booking windows",
+        "kicker": "Tip \u00b7 Booking windows",
         "title": "Promise a window you can *keep*.",
         "sub": "Windows, drive time, one urgent slot a day"
       },
-      "notes_he": "טיפ: חלונות תיאום שאפשר לעמוד בהם (חלונות, זמן נסיעה, משבצת לדחופים)"
+      "notes_he": "\u05d8\u05d9\u05e4: \u05d7\u05dc\u05d5\u05e0\u05d5\u05ea \u05ea\u05d9\u05d0\u05d5\u05dd \u05e9\u05d0\u05e4\u05e9\u05e8 \u05dc\u05e2\u05de\u05d5\u05d3 \u05d1\u05d4\u05dd (\u05d7\u05dc\u05d5\u05e0\u05d5\u05ea, \u05d6\u05de\u05df \u05e0\u05e1\u05d9\u05e2\u05d4, \u05de\u05e9\u05d1\u05e6\u05ea \u05dc\u05d3\u05d7\u05d5\u05e4\u05d9\u05dd)"
     },
     {
       "id": "fb-44-story",
@@ -578,11 +634,11 @@
       "image": "social/bank/img/slot-44.png",
       "link": "https://ailabpro.co",
       "card": {
-        "kicker": "Picture this · After the storm",
+        "kicker": "Picture this \u00b7 After the storm",
         "title": "Monday after the *hail*.",
         "sub": "A made-up example: every overflow call answered."
       },
-      "notes_he": "סיפור היפותטי: חברת גגות ביום שני אחרי ברד — כל השיחות העודפות נענות"
+      "notes_he": "\u05e1\u05d9\u05e4\u05d5\u05e8 \u05d4\u05d9\u05e4\u05d5\u05ea\u05d8\u05d9: \u05d7\u05d1\u05e8\u05ea \u05d2\u05d2\u05d5\u05ea \u05d1\u05d9\u05d5\u05dd \u05e9\u05e0\u05d9 \u05d0\u05d7\u05e8\u05d9 \u05d1\u05e8\u05d3 \u2014 \u05db\u05dc \u05d4\u05e9\u05d9\u05d7\u05d5\u05ea \u05d4\u05e2\u05d5\u05d3\u05e4\u05d5\u05ea \u05e0\u05e2\u05e0\u05d5\u05ea"
     },
     {
       "id": "fb-45-stat",
@@ -597,7 +653,7 @@
         "title": "expect owners to *reply* to reviews.",
         "sub": "Source: BrightLocal Local Consumer Review Survey 2026"
       },
-      "notes_he": "נתון 89% (BrightLocal 2026): מצפים שבעל העסק יענה לביקורות; 50% נרתעים מתשובה גנרית"
+      "notes_he": "\u05e0\u05ea\u05d5\u05df 89% (BrightLocal 2026): \u05de\u05e6\u05e4\u05d9\u05dd \u05e9\u05d1\u05e2\u05dc \u05d4\u05e2\u05e1\u05e7 \u05d9\u05e2\u05e0\u05d4 \u05dc\u05d1\u05d9\u05e7\u05d5\u05e8\u05d5\u05ea; 50% \u05e0\u05e8\u05ea\u05e2\u05d9\u05dd \u05de\u05ea\u05e9\u05d5\u05d1\u05d4 \u05d2\u05e0\u05e8\u05d9\u05ea"
     },
     {
       "id": "fb-46-re",
@@ -607,11 +663,13 @@
       "image": "social/bank/img/slot-46.png",
       "link": "https://ailabpro.co/real-estate/",
       "card": {
-        "kicker": "Real estate · Follow Up Boss",
+        "kicker": "Real estate \u00b7 Follow Up Boss",
         "title": "Leads in your CRM, no *retyping*.",
         "sub": "Through Zapier, included. Plus a text and an email."
       },
-      "notes_he": "נדל\"ן: לידים נכנסים ל-Follow Up Boss בלי הקלדה (Zapier מוסבר בשפה פשוטה)"
+      "notes_he": "\u05e0\u05d3\u05dc\"\u05df: \u05dc\u05d9\u05d3\u05d9\u05dd \u05e0\u05db\u05e0\u05e1\u05d9\u05dd \u05dc-Follow Up Boss \u05d1\u05dc\u05d9 \u05d4\u05e7\u05dc\u05d3\u05d4 (Zapier \u05de\u05d5\u05e1\u05d1\u05e8 \u05d1\u05e9\u05e4\u05d4 \u05e4\u05e9\u05d5\u05d8\u05d4)",
+      "skip": true,
+      "skip_note": "Held 2026-12-01 (copy review): prints the retired price $3,500 setup + $300/mo; also it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
     },
     {
       "id": "fb-47-tip",
@@ -621,11 +679,11 @@
       "image": "social/bank/img/slot-47.png",
       "link": "https://ailabpro.co",
       "card": {
-        "kicker": "Tip · After hours",
+        "kicker": "Tip \u00b7 After hours",
         "title": "Three lines for every *night*.",
-        "sub": "Danger: 911 · Urgent: on-call · Everything else: tomorrow"
+        "sub": "Danger: 911 \u00b7 Urgent: on-call \u00b7 Everything else: tomorrow"
       },
-      "notes_he": "טיפ: כללי אחרי שעות העבודה בשלוש שורות (סכנה, דחוף, כל השאר)"
+      "notes_he": "\u05d8\u05d9\u05e4: \u05db\u05dc\u05dc\u05d9 \u05d0\u05d7\u05e8\u05d9 \u05e9\u05e2\u05d5\u05ea \u05d4\u05e2\u05d1\u05d5\u05d3\u05d4 \u05d1\u05e9\u05dc\u05d5\u05e9 \u05e9\u05d5\u05e8\u05d5\u05ea (\u05e1\u05db\u05e0\u05d4, \u05d3\u05d7\u05d5\u05e3, \u05db\u05dc \u05d4\u05e9\u05d0\u05e8)"
     },
     {
       "id": "fb-48-myth",
@@ -639,7 +697,7 @@
         "title": "It answers from *your* facts.",
         "sub": "Myth: the AI will make up prices."
       },
-      "notes_he": "מיתוס מול עובדה: \"AI ימציא מחירים\" — עונה רק מהעובדות שנתת, השאר מועבר אליך"
+      "notes_he": "\u05de\u05d9\u05ea\u05d5\u05e1 \u05de\u05d5\u05dc \u05e2\u05d5\u05d1\u05d3\u05d4: \"AI \u05d9\u05de\u05e6\u05d9\u05d0 \u05de\u05d7\u05d9\u05e8\u05d9\u05dd\" \u2014 \u05e2\u05d5\u05e0\u05d4 \u05e8\u05e7 \u05de\u05d4\u05e2\u05d5\u05d1\u05d3\u05d5\u05ea \u05e9\u05e0\u05ea\u05ea, \u05d4\u05e9\u05d0\u05e8 \u05de\u05d5\u05e2\u05d1\u05e8 \u05d0\u05dc\u05d9\u05da"
     },
     {
       "id": "fb-49-story",
@@ -649,11 +707,11 @@
       "image": "social/bank/img/slot-49.png",
       "link": "https://ailabpro.co",
       "card": {
-        "kicker": "Picture this · A week off",
+        "kicker": "Picture this \u00b7 A week off",
         "title": "A vacation without the *phone*.",
         "sub": "A made-up example: routine calls booked, urgent ones to the tech."
       },
-      "notes_he": "סיפור היפותטי: בעל חברת דלתות מוסך בחופשה — תורים נקבעים, דחופים לטכנאי"
+      "notes_he": "\u05e1\u05d9\u05e4\u05d5\u05e8 \u05d4\u05d9\u05e4\u05d5\u05ea\u05d8\u05d9: \u05d1\u05e2\u05dc \u05d7\u05d1\u05e8\u05ea \u05d3\u05dc\u05ea\u05d5\u05ea \u05de\u05d5\u05e1\u05da \u05d1\u05d7\u05d5\u05e4\u05e9\u05d4 \u2014 \u05ea\u05d5\u05e8\u05d9\u05dd \u05e0\u05e7\u05d1\u05e2\u05d9\u05dd, \u05d3\u05d7\u05d5\u05e4\u05d9\u05dd \u05dc\u05d8\u05db\u05e0\u05d0\u05d9"
     },
     {
       "id": "fb-50-product",
@@ -663,12 +721,12 @@
       "image": "social/bank/img/slot-50.png",
       "link": "https://ailabpro.co",
       "card": {
-        "kicker": "Founding clients · 30 days",
+        "kicker": "Founding clients \u00b7 30 days",
         "num": "$2,450",
         "title": "setup, and 30 days to *decide*.",
-        "sub": "First 3 clients · + $300/mo · regular setup $3,500"
+        "sub": "First 3 clients \u00b7 + $300/mo \u00b7 regular setup $3,500"
       },
-      "notes_he": "מוצר: מחיר מייסד 2,450$ + ערבות שביעות רצון 30 יום (החזר דמי הקמה)",
+      "notes_he": "\u05de\u05d5\u05e6\u05e8: \u05de\u05d7\u05d9\u05e8 \u05de\u05d9\u05d9\u05e1\u05d3 2,450$ + \u05e2\u05e8\u05d1\u05d5\u05ea \u05e9\u05d1\u05d9\u05e2\u05d5\u05ea \u05e8\u05e6\u05d5\u05df 30 \u05d9\u05d5\u05dd (\u05d4\u05d7\u05d6\u05e8 \u05d3\u05de\u05d9 \u05d4\u05e7\u05de\u05d4)",
       "skip": true,
       "skip_note": "Held 2026-11-29: prints the retired setup-fee prices (RCP / BNDL / founding). FirstRing is sold as monthly plans; a replacement post needs the owner's approval."
     },
@@ -685,35 +743,41 @@
         "title": "say slang or emojis look *unprofessional*.",
         "sub": "Source: Textmagic survey of 1,800 US consumers, Mar 2025"
       },
-      "notes_he": "נתון 47% (Textmagic 2025): סלנג ואימוג'י בהודעות עסק נראים לא מקצועיים"
+      "notes_he": "\u05e0\u05ea\u05d5\u05df 47% (Textmagic 2025): \u05e1\u05dc\u05e0\u05d2 \u05d5\u05d0\u05d9\u05de\u05d5\u05d2'\u05d9 \u05d1\u05d4\u05d5\u05d3\u05e2\u05d5\u05ea \u05e2\u05e1\u05e7 \u05e0\u05e8\u05d0\u05d9\u05dd \u05dc\u05d0 \u05de\u05e7\u05e6\u05d5\u05e2\u05d9\u05d9\u05dd",
+      "skip": true,
+      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
     },
     {
       "id": "fb-52-tip",
       "slot": 52,
       "kind": "tip",
-      "message": "Tip: how to ask for a Google review without being pushy.\n\n• Ask the same day, while the job is fresh.\n• Send the direct review link, so it's one tap.\n• Ask every customer, not only the happy ones. Google's review rules don't allow picking who gets asked.\n• Never offer a discount or gift for a review.\n• Ask once. A second reminder is plenty.\n• Reply to every review, good or bad.\n\nWant the ask sent for you after each job? That's our review-request add-on: https://ailabpro.co",
+      "message": "Tip: how to ask for a Google review without being pushy.\n\n\u2022 Ask the same day, while the job is fresh.\n\u2022 Send the direct review link, so it's one tap.\n\u2022 Ask every customer, not only the happy ones. Google's review rules don't allow picking who gets asked.\n\u2022 Never offer a discount or gift for a review.\n\u2022 Ask once. A second reminder is plenty.\n\u2022 Reply to every review, good or bad.\n\nWant the ask sent for you after each job? That's our review-request add-on: https://ailabpro.co",
       "image": "social/bank/img/slot-52.png",
       "link": "https://ailabpro.co",
       "card": {
-        "kicker": "Tip · Reviews",
+        "kicker": "Tip \u00b7 Reviews",
         "title": "Ask every customer, *once*.",
-        "sub": "Same day · direct link · no rewards for reviews"
+        "sub": "Same day \u00b7 direct link \u00b7 no rewards for reviews"
       },
-      "notes_he": "טיפ: לבקש ביקורת בגוגל בלי להציק (לכולם, פעם אחת, בלי הטבה)"
+      "notes_he": "\u05d8\u05d9\u05e4: \u05dc\u05d1\u05e7\u05e9 \u05d1\u05d9\u05e7\u05d5\u05e8\u05ea \u05d1\u05d2\u05d5\u05d2\u05dc \u05d1\u05dc\u05d9 \u05dc\u05d4\u05e6\u05d9\u05e7 (\u05dc\u05db\u05d5\u05dc\u05dd, \u05e4\u05e2\u05dd \u05d0\u05d7\u05ea, \u05d1\u05dc\u05d9 \u05d4\u05d8\u05d1\u05d4)",
+      "skip": true,
+      "skip_note": "Held 2026-12-01 (copy review): offers the retired review-request add-on."
     },
     {
       "id": "fb-53-story",
       "slot": 53,
       "kind": "story-sample",
-      "message": "Picture a customer who'd rather text than call. A made-up example: at 9:40 PM she texts a plumbing company, \"Water heater making a loud banging noise. Can someone come this week?\"\n\nBefore, the text sat unread until morning, and by then she had booked someone else.\n\nWith an AI receptionist, she gets a reply right away, because she texted first. It asks the ZIP code and how old the heater is, and offers Wednesday 8 AM–12 PM or 12–4 PM. The owner sees the booking at breakfast.\n\nhttps://ailabpro.co",
+      "message": "Picture a customer who'd rather text than call. A made-up example: at 9:40 PM she texts a plumbing company, \"Water heater making a loud banging noise. Can someone come this week?\"\n\nBefore, the text sat unread until morning, and by then she had booked someone else.\n\nWith an AI receptionist, she gets a reply right away, because she texted first. It asks the ZIP code and how old the heater is, and offers Wednesday 8 AM\u201312 PM or 12\u20134 PM. The owner sees the booking at breakfast.\n\nhttps://ailabpro.co",
       "image": "social/bank/img/slot-53.png",
       "link": "https://ailabpro.co",
       "card": {
-        "kicker": "Picture this · 9:40 PM text",
+        "kicker": "Picture this \u00b7 9:40 PM text",
         "title": "She texted. Someone *answered*.",
         "sub": "A made-up example: a reply right away, booked by breakfast."
       },
-      "notes_he": "סיפור היפותטי: לקוחה ששולחת הודעה ב-21:40 — מענה מיידי ותור (תשובה למי שכתב ראשון)"
+      "notes_he": "\u05e1\u05d9\u05e4\u05d5\u05e8 \u05d4\u05d9\u05e4\u05d5\u05ea\u05d8\u05d9: \u05dc\u05e7\u05d5\u05d7\u05d4 \u05e9\u05e9\u05d5\u05dc\u05d7\u05ea \u05d4\u05d5\u05d3\u05e2\u05d4 \u05d1-21:40 \u2014 \u05de\u05e2\u05e0\u05d4 \u05de\u05d9\u05d9\u05d3\u05d9 \u05d5\u05ea\u05d5\u05e8 (\u05ea\u05e9\u05d5\u05d1\u05d4 \u05dc\u05de\u05d9 \u05e9\u05db\u05ea\u05d1 \u05e8\u05d0\u05e9\u05d5\u05df)",
+      "skip": true,
+      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
     },
     {
       "id": "fb-54-myth",
@@ -727,7 +791,9 @@
         "title": "Your windows. Your *rules*.",
         "sub": "Myth: AI takes over your calendar."
       },
-      "notes_he": "מיתוס מול עובדה: \"מאבדים שליטה ביומן\" — קובע רק בחלונות ובאזור שבחרת"
+      "notes_he": "\u05de\u05d9\u05ea\u05d5\u05e1 \u05de\u05d5\u05dc \u05e2\u05d5\u05d1\u05d3\u05d4: \"\u05de\u05d0\u05d1\u05d3\u05d9\u05dd \u05e9\u05dc\u05d9\u05d8\u05d4 \u05d1\u05d9\u05d5\u05de\u05df\" \u2014 \u05e7\u05d5\u05d1\u05e2 \u05e8\u05e7 \u05d1\u05d7\u05dc\u05d5\u05e0\u05d5\u05ea \u05d5\u05d1\u05d0\u05d6\u05d5\u05e8 \u05e9\u05d1\u05d7\u05e8\u05ea",
+      "skip": true,
+      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
     },
     {
       "id": "fb-55-re",
@@ -737,11 +803,11 @@
       "image": "social/bank/img/slot-55.png",
       "link": "https://ailabpro.co/real-estate/",
       "card": {
-        "kicker": "Real estate · Listing questions",
+        "kicker": "Real estate \u00b7 Listing questions",
         "title": "Facts it knows. Questions it *passes*.",
         "sub": "No guessing about price, offers or condition."
       },
-      "notes_he": "נדל\"ן: מה העוזר אומר על נכסים — רק עובדות שנתת, שאלות רגישות עוברות לסוכן"
+      "notes_he": "\u05e0\u05d3\u05dc\"\u05df: \u05de\u05d4 \u05d4\u05e2\u05d5\u05d6\u05e8 \u05d0\u05d5\u05de\u05e8 \u05e2\u05dc \u05e0\u05db\u05e1\u05d9\u05dd \u2014 \u05e8\u05e7 \u05e2\u05d5\u05d1\u05d3\u05d5\u05ea \u05e9\u05e0\u05ea\u05ea, \u05e9\u05d0\u05dc\u05d5\u05ea \u05e8\u05d2\u05d9\u05e9\u05d5\u05ea \u05e2\u05d5\u05d1\u05e8\u05d5\u05ea \u05dc\u05e1\u05d5\u05db\u05df"
     },
     {
       "id": "fb-56-website",
@@ -751,12 +817,12 @@
       "image": "social/bank/img/slot-56.png",
       "link": "https://ailabpro.co/website/",
       "card": {
-        "kicker": "Websites · Fixed price",
+        "kicker": "Websites \u00b7 Fixed price",
         "num": "$1,900",
         "title": "for a 5-page site you *approve*.",
         "sub": "+ $129/mo hosting and 1 small edit a month"
       },
-      "notes_he": "מוצר/אתר: אתר 5 עמודים 1,900$ + 129$ לחודש, טיוטה 3 ימי עסקים אחרי התוכן"
+      "notes_he": "\u05de\u05d5\u05e6\u05e8/\u05d0\u05ea\u05e8: \u05d0\u05ea\u05e8 5 \u05e2\u05de\u05d5\u05d3\u05d9\u05dd 1,900$ + 129$ \u05dc\u05d7\u05d5\u05d3\u05e9, \u05d8\u05d9\u05d5\u05d8\u05d4 3 \u05d9\u05de\u05d9 \u05e2\u05e1\u05e7\u05d9\u05dd \u05d0\u05d7\u05e8\u05d9 \u05d4\u05ea\u05d5\u05db\u05df"
     },
     {
       "id": "fb-57-stat",
@@ -771,7 +837,7 @@
         "title": "more likely to visit a *complete* profile.",
         "sub": "Source: Google Business Profile Help, 2026"
       },
-      "notes_he": "נתון 70% (דף העזרה של Google Business Profile, 2026): פרופיל מלא = יותר ביקורים"
+      "notes_he": "\u05e0\u05ea\u05d5\u05df 70% (\u05d3\u05e3 \u05d4\u05e2\u05d6\u05e8\u05d4 \u05e9\u05dc Google Business Profile, 2026): \u05e4\u05e8\u05d5\u05e4\u05d9\u05dc \u05de\u05dc\u05d0 = \u05d9\u05d5\u05ea\u05e8 \u05d1\u05d9\u05e7\u05d5\u05e8\u05d9\u05dd"
     },
     {
       "id": "fb-58-story",
@@ -781,25 +847,25 @@
       "image": "social/bank/img/slot-58.png",
       "link": "https://ailabpro.co",
       "card": {
-        "kicker": "Picture this · 6 PM",
+        "kicker": "Picture this \u00b7 6 PM",
         "title": "The whole day in *one* email.",
         "sub": "A made-up example of the daily summary."
       },
-      "notes_he": "סיפור היפותטי: 18:00, מייל סיכום יומי אחד במקום רשימת שיחות שלא נענו"
+      "notes_he": "\u05e1\u05d9\u05e4\u05d5\u05e8 \u05d4\u05d9\u05e4\u05d5\u05ea\u05d8\u05d9: 18:00, \u05de\u05d9\u05d9\u05dc \u05e1\u05d9\u05db\u05d5\u05dd \u05d9\u05d5\u05de\u05d9 \u05d0\u05d7\u05d3 \u05d1\u05de\u05e7\u05d5\u05dd \u05e8\u05e9\u05d9\u05de\u05ea \u05e9\u05d9\u05d7\u05d5\u05ea \u05e9\u05dc\u05d0 \u05e0\u05e2\u05e0\u05d5"
     },
     {
       "id": "fb-59-tip",
       "slot": 59,
       "kind": "tip",
-      "message": "Tip: keep your phone menu short, or skip it.\n\nSomeone with water on the floor doesn't want \"press 3 for billing.\" If you use a menu:\n\n• Say the business name first.\n• Two choices at most: \"Press 1 if this is an emergency. Press 2 for everything else.\"\n• Skip the hours and the ads at the start.\n• Make sure option 1 reaches someone, every time.\n\nOr skip the menu: with an AI receptionist, the caller just says what's going on.\n\nhttps://ailabpro.co",
+      "message": "Tip: keep your phone menu short, or skip it.\n\nSomeone with water on the floor doesn't want \"press 3 for billing.\" If you use a menu:\n\n\u2022 Say the business name first.\n\u2022 Two choices at most: \"Press 1 if this is an emergency. Press 2 for everything else.\"\n\u2022 Skip the hours and the ads at the start.\n\u2022 Make sure option 1 reaches someone, every time.\n\nOr skip the menu: with an AI receptionist, the caller just says what's going on.\n\nhttps://ailabpro.co",
       "image": "social/bank/img/slot-59.png",
       "link": "https://ailabpro.co",
       "card": {
-        "kicker": "Tip · Phone menus",
+        "kicker": "Tip \u00b7 Phone menus",
         "title": "Two choices *at most*.",
         "sub": "\"Press 1 for an emergency. Press 2 for everything else.\""
       },
-      "notes_he": "טיפ: תפריט טלפוני קצר — לכל היותר שתי אפשרויות, או בלי תפריט"
+      "notes_he": "\u05d8\u05d9\u05e4: \u05ea\u05e4\u05e8\u05d9\u05d8 \u05d8\u05dc\u05e4\u05d5\u05e0\u05d9 \u05e7\u05e6\u05e8 \u2014 \u05dc\u05db\u05dc \u05d4\u05d9\u05d5\u05ea\u05e8 \u05e9\u05ea\u05d9 \u05d0\u05e4\u05e9\u05e8\u05d5\u05d9\u05d5\u05ea, \u05d0\u05d5 \u05d1\u05dc\u05d9 \u05ea\u05e4\u05e8\u05d9\u05d8"
     },
     {
       "id": "fb-60-story",
@@ -809,11 +875,13 @@
       "image": "social/bank/img/slot-60.png",
       "link": "https://ailabpro.co",
       "card": {
-        "kicker": "Picture this · En español",
+        "kicker": "Picture this \u00b7 En espa\u00f1ol",
         "title": "A caller who prefers *Spanish*.",
         "sub": "A made-up example. Summaries to you stay in English."
       },
-      "notes_he": "סיפור היפותטי: מתקשר דובר ספרדית — תוסף ספרדית 750$ + 50$ לחודש, סיכום באנגלית"
+      "notes_he": "\u05e1\u05d9\u05e4\u05d5\u05e8 \u05d4\u05d9\u05e4\u05d5\u05ea\u05d8\u05d9: \u05de\u05ea\u05e7\u05e9\u05e8 \u05d3\u05d5\u05d1\u05e8 \u05e1\u05e4\u05e8\u05d3\u05d9\u05ea \u2014 \u05ea\u05d5\u05e1\u05e3 \u05e1\u05e4\u05e8\u05d3\u05d9\u05ea 750$ + 50$ \u05dc\u05d7\u05d5\u05d3\u05e9, \u05e1\u05d9\u05db\u05d5\u05dd \u05d1\u05d0\u05e0\u05d2\u05dc\u05d9\u05ea",
+      "skip": true,
+      "skip_note": "Held 2026-12-01 (copy review): prints the retired Spanish add-on price ($750 setup + $50/mo; Spanish is now part of Pro and Business); also it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
     }
   ]
 }
