@@ -206,6 +206,8 @@ async function main() {
     await click(page, '#fw [data-fw-car="tmobile"]');
     await click(page, '#fw [data-fw-mode="missed"]'); await sleep(300);
     ok((await page.$eval('#fw_code', e => e.textContent)) === '**61*1' + n10 + '#' && (await page.$eval('#fw_code_dial', e => e.getAttribute('href'))) === 'tel:**61*1' + n10 + '%23', 'T-Mobile: its code, # encoded in the link');
+    // copy review 2026-12-01: T-Mobile's code was seen only in a search snippet of its page: "try this", and T-Mobile does publish one
+    ok(/Try this code\. We check right after whether it worked\./.test(await fwText(page)) && !/T-Mobile doesn’t publish/.test(await fwText(page)), 'T-Mobile: "Try this code", no "doesn’t publish"');
     await probe(page, 'no_answer');
     await click(page, '#ob_test');
     ok(await waitFor(page, () => /didn’t move over to your receptionist/.test(document.querySelector('#fw').innerText)), 'rang out: said plainly');

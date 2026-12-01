@@ -14,7 +14,7 @@
    Customer words: never "conditional forwarding", never "provider". A code that is not certain says "Try this code". */
 (function () {
   // content-hash versions, filled in by tools/asset_version.py
-  const AV = /*asset-v*/{"/assets/carriers.json":"5823191731","/assets/forwarding.json":"0d7e9feb57","/assets/forwarding_steps.mjs":"5a2d66395c"}/*/asset-v*/;
+  const AV = /*asset-v*/{"/assets/carriers.json":"a03958c570","/assets/forwarding.json":"0d7e9feb57","/assets/forwarding_steps.mjs":"56c675b43d"}/*/asset-v*/;
   const S = window.Start, B = window.Backend;
   const esc = s => S.esc(s);
   const v = u => u + (AV[u] ? '?v=' + AV[u] : '');
@@ -211,7 +211,7 @@
       if (!here) h += '<p>Pick up the office phone your customers call, wait for the dial tone, and dial this code.</p><p class="fw-code mono" id="fw_code">' + esc(p.code.dial) + '</p><div class="btn-row">' + btn('Copy', 'id="fw_code_copy" data-fw="copy" data-copy="' + esc(p.code.dial) + '"') + '</div>';
       else {
         h += '<p>' + (p.certain ? (onPhone() ? 'Tap the button. Your phone calls a short code and hangs up by itself.' : 'Dial this code on the phone your customers call. It hangs up by itself.')
-          : esc(p.carrier.key === 'other' ? 'Try this code.' : p.carrier.label + ' doesn’t publish a code for this. Try this one.') + ' We check right after whether it worked.') + '</p>' + codeBlock(p.code, 'fw_code');
+          : esc(p.silent && p.carrier.key !== 'other' ? p.carrier.label + ' doesn’t publish a code for this. Try this one.' : 'Try this code.') + ' We check right after whether it worked.') + '</p>' + codeBlock(p.code, 'fw_code');
         h += '<p class="small fw-hint" id="fw_hint"' + (ui.dialled || platform() === 'ios' ? '' : ' hidden') + '>' + (platform() === 'ios' && !ui.dialled ? 'An iPhone may block the button. If nothing happens, tap Copy, open the Phone app, paste the code and call.'
           : 'Nothing happened? Tap Copy, open your Phone app, paste, and call.') + '</p>' + qrBlock(p.code);
       }

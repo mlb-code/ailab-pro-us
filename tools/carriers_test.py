@@ -2,9 +2,10 @@
 
   - carriers.json validates against config/carriers.schema.json;
   - the main companies are all there, each with sources checked within the 30 days up to the file's date (its last check);
-  - grades and wording agree: a code may be worded as certain only when it was read on the company's own page, or seen in a
-    search snippet of that page; where the company publishes nothing (official_silent) or the grade is unverified, the code
-    is "try this" (certain false) and the flow relies on the automatic check;
+  - grades and wording agree: a code may be worded as certain only when it was read on the company's own page (graded
+    official; copy review 2026-12-01: a search snippet of that page is not enough); anything else, and where the company
+    publishes nothing (official_silent), is "try this" (certain false) and the flow relies on the check;
+  - a company that cannot do "Only calls I miss" never tells the customer to use "Only calls I miss";
   - every code can only be a feature code (starts with * or #): filled with a number it can never be a plain phone number;
   - customer copy never says "conditional" or "provider";
   - the short lists and the lookup names point at real entries.
@@ -99,7 +100,6 @@ def check(doc, schema, fwd):
     for c in doc['carriers']:
         key = c['key']
         hows = {s['how'] for s in c['sources']}
-        official_text = bool(hows & {'official_page_read', 'official_page_via_search_snippet'})
         if any(s['how'] != 'third_party' and not s['url'] for s in c['sources']):
             errs.append(f'{key}: an official source needs its URL')
         for mk in ('missed', 'all'):
@@ -125,10 +125,12 @@ def check(doc, schema, fwd):
                     errs.append(f'{tag}: unverified but worded as certain')
                 if code['verified'] == 'official' and 'official_page_read' not in hows:
                     errs.append(f'{tag}: graded official without a source that was read on the page')
-                if code['certain'] and code['verified'] == 'third_party' and not official_text:
-                    errs.append(f'{tag}: certain needs the official page (read or its snippet) among the sources')
+                if code['certain'] and code['verified'] != 'official':
+                    errs.append(f'{tag}: certain needs the code read on the company\'s own page (graded official)')
                 if m.get('official_silent') and code['certain']:
                     errs.append(f'{tag}: the company publishes no code, so it cannot be worded as certain')
+        if c['missed']['kind'] == 'none' and c['all']['kind'] == 'none' and 'Only calls I miss' in c['all'].get('why', ''):
+            errs.append(f'{key}: "Every call" points to "Only calls I miss", which this company cannot do either')
         if c['missed']['kind'] == 'none' and c['conditional']['value'] and not c.get('needs_help'):
             errs.append(f'{key}: says missed calls can be forwarded but has no way to do it')
         if c['dial_from'] == 'none' and (c['missed']['kind'] == 'code' or c['all']['kind'] == 'code'):
@@ -167,6 +169,8 @@ def self_test(doc, schema, fwd):
     cases = {
         'unverified worded as certain': lambda d: car(d, 'metro')['missed']['code'].update(certain=True),
         'silent company worded as certain': lambda d: car(d, 'att')['missed']['code'].update(certain=True),
+        'snippet-only code worded as certain': lambda d: car(d, 'tmobile')['missed']['code'].update(certain=True),
+        'every call points to a missing option': lambda d: car(d, 'ooma')['all'].update(why='Use Only calls I miss for this phone system.'),
         'official without a read source': lambda d: car(d, 'tmobile')['missed']['code'].update(verified='official'),
         'plain number as a code': lambda d: car(d, 'verizon')['all']['code'].update(dial='1{n}'),
         'banned word': lambda d: car(d, 'ringcentral')['missed']['steps']['lines'].__setitem__(0, 'Ask your provider to do it.'),

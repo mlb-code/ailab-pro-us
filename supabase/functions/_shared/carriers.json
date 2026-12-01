@@ -1,5 +1,5 @@
 {
-  "$comment": "Call-forwarding data per phone company: the ONE source for the portal's forwarding step, the setup chat and the forwarding e-mails. Copies are made by tools/sync_config.py (never edit a copy). Placeholders in codes and steps: {n} = the customer's FirstRing number as 10 digits, {fmt} = the same number formatted like (713) 555-0142. Grades (`verified`): official = read on the company's own support page on the `checked` date; third_party = seen in a search-engine snippet of the official page or in independent guides, not read on the page itself; unverified = neither. `certain: false` = customer copy must say 'try this' and rely on the automatic check. Customer copy never says 'conditional forwarding' or 'provider'. Tests: tools/carriers_test.py.",
+  "$comment": "Call-forwarding data per phone company: the ONE source for the portal's forwarding step, the setup chat and the forwarding e-mails. Copies are made by tools/sync_config.py (never edit a copy). Placeholders in codes and steps: {n} = the customer's FirstRing number as 10 digits, {fmt} = the same number formatted like (713) 555-0142. Grades (`verified`): official = read on the company's own support page on the `checked` date; third_party = seen in a search-engine snippet of the official page or in independent guides, not read on the page itself; unverified = neither. `certain: true` only for a code read on the company's own page (official); anything else is `certain: false` = customer copy must say 'try this' and rely on the check (copy review 2026-12-01). Customer copy never says 'conditional forwarding' or 'provider'. Tests: tools/carriers_test.py.",
   "version": 1,
   "checked": "2026-11-30",
   "main_carriers": [
@@ -150,7 +150,7 @@
           }
         ],
         "hears": {
-          "text": "You’ll hear a few beeps, then the call ends by itself.",
+          "text": "You\u2019ll hear a few beeps, then the call ends by itself.",
           "verified": "official"
         }
       },
@@ -169,7 +169,7 @@
           }
         ],
         "hears": {
-          "text": "You’ll hear a few beeps, then the call ends by itself.",
+          "text": "You\u2019ll hear a few beeps, then the call ends by itself.",
           "verified": "official"
         }
       },
@@ -275,7 +275,7 @@
             "dial": "**67*{n}#",
             "verified": "third_party",
             "certain": false,
-            "label": "When you’re on another call"
+            "label": "When you\u2019re on another call"
           },
           {
             "dial": "**62*{n}#",
@@ -437,7 +437,7 @@
         "code": {
           "dial": "**61*1{n}#",
           "verified": "third_party",
-          "certain": true
+          "certain": false
         },
         "retry": {
           "dial": "**61*1{n}**15#",
@@ -449,13 +449,13 @@
           {
             "dial": "**67*1{n}#",
             "verified": "third_party",
-            "certain": true,
-            "label": "When you’re on another call"
+            "certain": false,
+            "label": "When you\u2019re on another call"
           },
           {
             "dial": "**62*1{n}#",
             "verified": "third_party",
-            "certain": true,
+            "certain": false,
             "label": "When your phone is off or has no signal"
           }
         ],
@@ -463,7 +463,7 @@
           {
             "dial": "##004#",
             "verified": "third_party",
-            "certain": true
+            "certain": false
           }
         ],
         "hears": {
@@ -482,13 +482,13 @@
         "code": {
           "dial": "**21*1{n}#",
           "verified": "third_party",
-          "certain": true
+          "certain": false
         },
         "off": [
           {
             "dial": "##21#",
             "verified": "third_party",
-            "certain": true
+            "certain": false
           }
         ],
         "hears": {
@@ -783,7 +783,7 @@
             "dial": "**67*1{n}#",
             "verified": "unverified",
             "certain": false,
-            "label": "When you’re on another call"
+            "label": "When you\u2019re on another call"
           },
           {
             "dial": "**62*1{n}#",
@@ -875,7 +875,7 @@
         "code": {
           "dial": "**61*1{n}#",
           "verified": "third_party",
-          "certain": true
+          "certain": false
         },
         "retry": {
           "dial": "**61*1{n}**15#",
@@ -887,13 +887,13 @@
           {
             "dial": "**67*1{n}#",
             "verified": "third_party",
-            "certain": true,
-            "label": "When you’re on another call"
+            "certain": false,
+            "label": "When you\u2019re on another call"
           },
           {
             "dial": "**62*1{n}#",
             "verified": "third_party",
-            "certain": true,
+            "certain": false,
             "label": "When your phone is off or has no signal"
           }
         ],
@@ -901,17 +901,17 @@
           {
             "dial": "##61#",
             "verified": "third_party",
-            "certain": true
+            "certain": false
           },
           {
             "dial": "##67#",
             "verified": "third_party",
-            "certain": true
+            "certain": false
           },
           {
             "dial": "##62#",
             "verified": "third_party",
-            "certain": true
+            "certain": false
           }
         ],
         "hears": {
@@ -924,13 +924,13 @@
         "code": {
           "dial": "**21*1{n}#",
           "verified": "third_party",
-          "certain": true
+          "certain": false
         },
         "off": [
           {
             "dial": "##21#",
             "verified": "third_party",
-            "certain": true
+            "certain": false
           }
         ],
         "hears": {
@@ -1004,7 +1004,7 @@
             "dial": "**67*{n}#",
             "verified": "unverified",
             "certain": false,
-            "label": "When you’re on another call"
+            "label": "When you\u2019re on another call"
           },
           {
             "dial": "**62*{n}#",
@@ -1031,7 +1031,8 @@
         "code": {
           "dial": "*21*{n}#",
           "verified": "unverified",
-          "certain": false
+          "certain": false,
+          "note": "Differs from the **21* form in this file for T-Mobile, Metro and Mint, and from Cricket's own **61* / **67* / **62* entries above. Not verified either way and kept as found; shown as \u201cTry this code\u201d, and the automatic check decides. Needs a first-party check."
         },
         "off": [
           {
@@ -1111,11 +1112,11 @@
           {
             "dial": "*73",
             "verified": "third_party",
-            "certain": true
+            "certain": false
           }
         ],
         "hears": {
-          "text": "You’ll hear a few beeps, then the call ends by itself.",
+          "text": "You\u2019ll hear a few beeps, then the call ends by itself.",
           "verified": "unverified"
         }
       },
@@ -1124,17 +1125,17 @@
         "code": {
           "dial": "*72{n}",
           "verified": "third_party",
-          "certain": true
+          "certain": false
         },
         "off": [
           {
             "dial": "*73",
             "verified": "third_party",
-            "certain": true
+            "certain": false
           }
         ],
         "hears": {
-          "text": "You’ll hear a few beeps, then the call ends by itself.",
+          "text": "You\u2019ll hear a few beeps, then the call ends by itself.",
           "verified": "unverified"
         }
       },
@@ -1202,7 +1203,7 @@
           }
         ],
         "hears": {
-          "text": "You’ll hear a few beeps, then the call ends by itself.",
+          "text": "You\u2019ll hear a few beeps, then the call ends by itself.",
           "verified": "unverified"
         },
         "off_text": {
@@ -1225,7 +1226,7 @@
           }
         ],
         "hears": {
-          "text": "You’ll hear a few beeps, then the call ends by itself.",
+          "text": "You\u2019ll hear a few beeps, then the call ends by itself.",
           "verified": "unverified"
         }
       },
@@ -1266,7 +1267,7 @@
       },
       "missed": {
         "kind": "none",
-        "why": "Google Fi can’t send only the calls you miss."
+        "why": "Google Fi can\u2019t send only the calls you miss."
       },
       "all": {
         "kind": "steps",
@@ -1331,7 +1332,7 @@
       },
       "missed": {
         "kind": "none",
-        "why": "Boost can’t reliably send only the calls you miss."
+        "why": "Boost can\u2019t reliably send only the calls you miss."
       },
       "all": {
         "kind": "code",
@@ -1348,7 +1349,7 @@
           }
         ],
         "hears": {
-          "text": "You’ll hear a few beeps, then the call ends by itself.",
+          "text": "You\u2019ll hear a few beeps, then the call ends by itself.",
           "verified": "unverified"
         }
       },
@@ -1485,14 +1486,14 @@
         "code": {
           "dial": "*92{n}",
           "verified": "third_party",
-          "certain": true
+          "certain": false
         },
         "retry": null,
         "more": [
           {
             "dial": "*90{n}",
             "verified": "third_party",
-            "certain": true,
+            "certain": false,
             "label": "When the line is busy"
           }
         ],
@@ -1500,12 +1501,12 @@
           {
             "dial": "*93",
             "verified": "third_party",
-            "certain": true
+            "certain": false
           },
           {
             "dial": "*91",
             "verified": "third_party",
-            "certain": true
+            "certain": false
           }
         ],
         "hears": {
@@ -1518,13 +1519,13 @@
         "code": {
           "dial": "*72{n}",
           "verified": "third_party",
-          "certain": true
+          "certain": false
         },
         "off": [
           {
             "dial": "*73",
             "verified": "third_party",
-            "certain": true
+            "certain": false
           }
         ],
         "hears": {
@@ -1687,7 +1688,7 @@
           "verified": "third_party"
         },
         "off_text": {
-          "text": "Set “If no one answers” back to Send to voicemail.",
+          "text": "Set \u201cIf no one answers\u201d back to Send to voicemail.",
           "verified": "third_party"
         }
       },
@@ -2076,11 +2077,11 @@
       },
       "missed": {
         "kind": "none",
-        "why": "Personal Google Voice rings all your linked phones together and can’t send only missed calls to another number."
+        "why": "Personal Google Voice rings all your linked phones together and can\u2019t send only missed calls to another number."
       },
       "all": {
         "kind": "none",
-        "why": "Use Only calls I miss for this phone system, or ask us to set it up with you."
+        "why": "Google Voice needs a few extra steps for this. Ask us to set it up with you."
       },
       "portal": null,
       "live_voicemail": {
@@ -2125,7 +2126,7 @@
       },
       "all": {
         "kind": "none",
-        "why": "Use Only calls I miss for this phone system, or ask us to set it up with you."
+        "why": "Dialpad support has to switch on forwarding to an outside number first. Ask us to set it up with you."
       },
       "portal": null,
       "live_voicemail": {
@@ -2168,7 +2169,7 @@
       },
       "all": {
         "kind": "none",
-        "why": "Use Only calls I miss for this phone system, or ask us to set it up with you."
+        "why": "Ooma Office forwards to an outside number only on the Pro Plus plan. Ask us to set it up with you."
       },
       "portal": null,
       "live_voicemail": {

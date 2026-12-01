@@ -33,11 +33,23 @@ Deno.test("codes carry the customer's own number; a tel link keeps * and encodes
   eq(offSentence(plan(carriers, "other", "missed", NUM, "")), "To turn it off later: Dial *73. If nothing happens, dial ##004#.");
 });
 Deno.test("certainty follows the grade: official codes are stated, unpublished or unconfirmable ones are 'try this'", () => {
-  for (const [k, sure] of [["verizon", true], ["xfinity_mobile", true], ["tmobile", true], ["mint", true],
-    ["spectrum_mobile", false], ["att", false], ["cricket", false], ["metro", false], ["other", false]] as const) {
+  // copy review 2026-12-01: T-Mobile, Mint and Spectrum Business were seen only in search snippets of their pages: "try this"
+  for (const [k, sure] of [["verizon", true], ["xfinity_mobile", true], ["att_landline", true], ["tmobile", false], ["mint", false],
+    ["spectrum_business", false], ["spectrum_mobile", false], ["att", false], ["cricket", false], ["metro", false], ["other", false]] as const) {
     eq(plan(carriers, k, "missed", NUM, "ios").certain, sure, k);
     const steps = emailParts(carriers, k, "missed", NUM, { check: "u", help: "u" }).steps.join(" ");
     assert(sure ? /Type this code exactly: /.test(steps) : /Try this code: /.test(steps), `${k}: wording`);
+  }
+});
+Deno.test("'doesn't publish a code' only where the company publishes none; Cricket's every-call code is 'try this'", () => {
+  eq(["att", "cricket", "metro"].map((k) => plan(carriers, k, "missed", NUM, "ios").silent), [true, true, true]);
+  eq(["tmobile", "mint", "spectrum_business", "comcast"].map((k) => plan(carriers, k, "missed", NUM, "ios").silent), [false, false, false, false]);
+  const cr = plan(carriers, "cricket", "all", NUM, "ios");
+  eq([cr.code.dial, cr.certain], ["*21*7135550142#", false]);
+  assert(/Try this code: /.test(emailParts(carriers, "cricket", "all", NUM, { check: "u", help: "u" }).steps.join(" ")), "cricket every call: try this");
+  for (const k of ["googlevoice", "dialpad", "ooma"]) {
+    const p = plan(carriers, k, "all", NUM, "ios");
+    assert(p.kind === "none" && !/Only calls I miss/.test(p.why), `${k}: every call does not point to a missing option`);
   }
 });
 Deno.test("AT&T: the iPhone gets the code to try, Android gets AT&T's own menu, every call is the phone's own switch", () => {

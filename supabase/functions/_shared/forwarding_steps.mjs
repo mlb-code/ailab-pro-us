@@ -60,7 +60,9 @@ const codeOut = (c, number) => (c ? { dial: fill(c.dial, number), tel: telHref(f
  * Everything one screen or one e-mail needs for (carrier, mode, number).
  * mode: "missed" | "all". platform: "ios" | "android" | "desktop" | "" (only used to pick AT&T's Android menu steps).
  * -> { carrier: {key, label, group, dial_from}, mode, kind: "code" | "steps" | "none", why, code, retry, more[], off[], offText,
- *      steps[], hears, portal, liveVoicemail, needsHelp, certain }
+ *      steps[], hears, portal, liveVoicemail, needsHelp, certain, silent }
+ * silent: the company publishes no code for this (carriers.json official_silent), so "<company> doesn't publish a code" is true;
+ * a code that is only not confirmed on the company's own page is "try this" without that sentence.
  */
 export function plan(data, key, mode, number, platform) {
   const c = carrierOf(data, key);
@@ -71,6 +73,7 @@ export function plan(data, key, mode, number, platform) {
     kind: m.kind, why: m.why || "", code: null, retry: null, more: [], off: [], offText: "", steps: [], hears: "",
     portal: c.portal ? { url: c.portal.url, label: c.portal.label, who: c.portal.who, path: fill(c.portal.path.text, number) } : null,
     liveVoicemail: mode !== "all" && !!(c.live_voicemail && c.live_voicemail.blocks_missed), needsHelp: c.needs_help === true, certain: true,
+    silent: m.official_silent === true,
   };
   if (m.kind === "code") {
     // AT&T on Android: the phone's own menu is what AT&T documents, so it comes before the unpublished code
