@@ -418,7 +418,7 @@ def calendar_owner(business: str, provider: str, lb: Labels = TRADE_LABELS) -> t
 
 
 # --- admin (Meir, English) -----------------------------------------------------------------------
-ADMIN_KIND = {"calendar_reconnect": "Calendar disconnected", "calendar_error": "Calendar error, callers leave messages", "admin_budget": "Daily budget used up",
+ADMIN_KIND = {"calendar_reconnect": "Calendar disconnected", "calendar_error": "Calendar error, callers leave messages", "admin_budget": "Daily budget used up", "twilio_spend_daily": "Twilio spend today passed the alert level",
               "tenant_config_invalid": "Client config invalid, line in safe mode",
               "zapier_dead_letter": "Zapier failed", "notify_failed": "Alert failed to send",
               "provisioning_failed": "Automatic setup failed", "number_dry_run": "Number purchase in test mode",
@@ -459,6 +459,21 @@ def number_release_warning(business: str, number: str, release_at: Any) -> tuple
              "Want to take the number with you to another provider? Reply to this e-mail before that date and we'll help "
              "you transfer it where the carrier allows (carrier fees apply)."]
     text = "\n\n".join([subject, *lines, f"Portal: {portal_url()}"])
+    return subject, text, _wrap(subject, "".join(f"<p>{esc(x)}</p>" for x in lines), "en", _footer_en())
+
+
+def number_release_warning_payment(business: str, number: str, release_at: Any) -> tuple[str, str, str]:
+    """Early release (20261204100500_us_number_guards.sql): a free trial that never paid, whose payment failed, and whose
+    receptionist number has had no calls. Sent once, at least a day before the release; a payment or any call cancels it."""
+    m = re.match(r"^\+1(\d{3})(\d{3})(\d{4})$", number or "")
+    pretty = f"({m.group(1)}) {m.group(2)}-{m.group(3)}" if m else number
+    when = f"{release_at:%B} {release_at.day}, {release_at.year}" if hasattr(release_at, "strftime") else str(release_at)[:10]
+    subject = f"Your receptionist's number {pretty} will be released on {when}"
+    lines = [f"{business}: the payment for your plan didn't go through, and your receptionist's number {pretty} hasn't "
+             f"received any calls yet. So we'll release the number on {when}, and it will stop working.",
+             f"Want to keep it? Update your payment in your online account before {when}: {portal_url()}",
+             "Already sending calls to this number? Then it stays, and you can ignore this e-mail."]
+    text = "\n\n".join([subject, *lines])
     return subject, text, _wrap(subject, "".join(f"<p>{esc(x)}</p>" for x in lines), "en", _footer_en())
 
 

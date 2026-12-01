@@ -197,6 +197,11 @@ def jobs_tick(request: Request):
     except Exception:  # noqa: BLE001
         log.exception("number release tick failed")
         out["number_releases"] = "error"
+    try:  # one admin e-mail a day when everyone's estimated Twilio spend today passes TWILIO_DAILY_ALERT_USD (default 10)
+        out["twilio_spend_alert"] = twilio_spend_alert(svc, rt, state, now)
+    except Exception:  # noqa: BLE001
+        log.exception("twilio spend alert failed")
+        out["twilio_spend_alert"] = "error"
     if rt is not None:  # call forwarding: silent re-checks for "every call" accounts (nothing is dialled unless FORWARDING_PROBE_LIVE=1)
         from ..forwarding_probe import tick as forwarding_tick
         out["forwarding"] = forwarding_tick(rt)
@@ -230,6 +235,19 @@ async def jobs_provision(request: Request):
         log.exception("provisioning kick failed")
         return JSONResponse({"job_id": job_id, "result": "error"}, status_code=500)
     return {"job_id": job_id, "result": out}
+
+
+def twilio_spend_alert(svc: Services, rt: Any, state: Any, now: datetime) -> bool:
+    from .. import cost_caps
+    from ..provisioning import admin_alert_via
+    caps = cost_caps.of(svc.settings)
+    spent = cost_caps.spend_alert_due(state, now, caps)
+    if spent is None:
+        return False
+    clock = (lambda: rt.now()) if rt is not None else (lambda: datetime.now(timezone.utc))
+    admin_alert_via(svc.notifier, clock)("twilio_spend_daily", "All clients", "all", cost_caps.spend_alert_text(spent, caps),
+                                         f"twilio_spend_daily:{cost_caps.utc_day(now)}")
+    return True
 
 
 def provisioner(svc: Services, rt: Any = None):

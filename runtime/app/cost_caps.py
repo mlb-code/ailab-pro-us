@@ -12,6 +12,9 @@
 2. Message-mode calls answered per tenant per day (any reason: plan minutes used up, trial over, cancelled, past due,
    paused, the Twilio cap). Past the cap the call is rejected (busy, no Twilio minutes) and the admin gets one alert a
    day. MESSAGE_MODE_CALLS_PER_DAY default 40, 0 = off.
+3. Spend alert (owner decision 2026-12-01, launch period): one admin e-mail per UTC day when everyone's estimated Twilio
+   spend today passes TWILIO_DAILY_ALERT_USD (default 10; 0 = off). Nothing is switched off by it; the caps above do that.
+   Checked by the cron POST /jobs/tick (every 10 minutes), so the e-mail comes at most one tick after the crossing.
 A missing or unreadable state store never blocks a call (fail open): these caps limit cost, they must not silence a line.
 """
 from __future__ import annotations
@@ -28,6 +31,7 @@ log = logging.getLogger("rt.cost_caps")
 DEFAULT_TENANT_USD = 15.0
 DEFAULT_GLOBAL_USD = 75.0
 DEFAULT_MM_CALLS = 40
+DEFAULT_ALERT_USD = 10.0
 REASON = "twilio_budget"
 
 
@@ -36,6 +40,7 @@ class Caps:
     tenant_usd: float = DEFAULT_TENANT_USD
     global_usd: float = DEFAULT_GLOBAL_USD
     mm_calls_per_day: int = DEFAULT_MM_CALLS
+    alert_usd: float = DEFAULT_ALERT_USD
 
 
 def _num(v: Any, default: float, lo: float = 0.0, hi: float = 10_000.0) -> float:
@@ -50,7 +55,8 @@ def from_env(env: dict[str, str] | None = None) -> Caps:
     e = os.environ if env is None else env
     return Caps(tenant_usd=_num(e.get("TWILIO_DAILY_CAP_USD_TENANT", DEFAULT_TENANT_USD), DEFAULT_TENANT_USD),
                 global_usd=_num(e.get("TWILIO_DAILY_CAP_USD_GLOBAL", DEFAULT_GLOBAL_USD), DEFAULT_GLOBAL_USD),
-                mm_calls_per_day=int(_num(e.get("MESSAGE_MODE_CALLS_PER_DAY", DEFAULT_MM_CALLS), DEFAULT_MM_CALLS, 0, 100_000)))
+                mm_calls_per_day=int(_num(e.get("MESSAGE_MODE_CALLS_PER_DAY", DEFAULT_MM_CALLS), DEFAULT_MM_CALLS, 0, 100_000)),
+                alert_usd=_num(e.get("TWILIO_DAILY_ALERT_USD", DEFAULT_ALERT_USD), DEFAULT_ALERT_USD))
 
 
 def of(settings: Any = None) -> Caps:
@@ -137,3 +143,33 @@ def admit_message_call(state: Any, tenant: Any, now: datetime, caps: Caps) -> bo
     except Exception:  # noqa: BLE001
         log.warning("message-mode call cap: state not writable, answering")
         return True
+
+
+def spend_alert_due(state: Any, now: datetime, caps: Caps) -> float | None:
+    """Everyone's estimated Twilio spend today (UTC) when it has passed caps.alert_usd and today's alert was not sent yet
+    (the flag is set here, so the caller sends exactly one e-mail a day); None otherwise. Never raises."""
+    if caps.alert_usd <= 0 or state is None:
+        return None
+    try:
+        day = utc_day(now)
+        spent = float(state.get(global_key(day), 0) or 0)
+        flag = f"admin_twilio_spend_alert:{day}"
+        if spent < caps.alert_usd or state.get(flag):
+            return None
+        state.put(flag, True, None)
+        return spent
+    except Exception:  # noqa: BLE001 - an alert must never break the tick
+        log.warning("twilio spend alert: state not readable")
+        return None
+
+
+def spend_alert_text(spent: float, caps: Caps) -> str:
+    caps_line = []
+    if caps.tenant_usd > 0:
+        caps_line.append(f"${caps.tenant_usd:,.2f} per client")
+    if caps.global_usd > 0:
+        caps_line.append(f"${caps.global_usd:,.2f} for everyone")
+    return (f"Estimated Twilio spend today (UTC) is ${spent:,.2f}, past the alert level of ${caps.alert_usd:,.2f}. "
+            "Nothing was switched off by this e-mail. "
+            + (f"The daily caps that switch calls to message mode are {' and '.join(caps_line)}. " if caps_line else "The daily caps are off. ")
+            + "Check today's calls in the admin.")

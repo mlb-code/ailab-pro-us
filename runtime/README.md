@@ -95,6 +95,12 @@ production holds the job and e-mails Meir), `golive_sim` = the go-live simulator
 queued (trigger `provisioning_jobs_kick` -> `private.call_edge_function('events-dispatch', {task: 'provision'})` -> this route with
 `RUNTIME_URL` + `RUNTIME_ADMIN_TOKEN`), so the number exists seconds after the subscription starts; the cron tick stays the fallback
 and the retry. Every runner claims a job atomically (`Store.update_if` on status + attempts), so a kick plus a tick never buy twice.
+Number guards (2026-12-01, `supabase/migrations/20261204100500_us_number_guards.sql`, tests `tests/test_number_guards.py`): the
+database's guard on the claim can answer `held` instead of `running` (daily limit of automatic purchases, `private.settings.
+number_auto_daily_cap` default 3 per UTC day; a failed payment before the number) and the runtime then buys nothing; the owner
+approves in the admin. Early release (reason `payment_failed`): a never-paid trial with a failed payment and no calls; its own
+warning e-mail, at least 1 day of notice (not 7), re-checked at release (a payment or any call cancels). `TWILIO_DAILY_ALERT_USD`
+(default 10, 0 = off): one admin e-mail per UTC day from `POST /jobs/tick` when everyone's estimated Twilio spend today passes it.
 FirstRing phase 2 (2026-11-25; `supabase/migrations/*_us_firstring_p2.sql`, tests `tests/test_firstring_p2.py`):
 - Number release: the database schedules `number_releases` (service ended = cancelled after the paid month, or the trial ended
   unpaid; release 30 days later, warning 7 days before; a resubscribe cancels). `POST /jobs/tick` sends the customer's 7-day

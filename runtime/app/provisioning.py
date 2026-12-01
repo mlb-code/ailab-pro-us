@@ -96,6 +96,28 @@ def release_eligible(sub: dict[str, Any] | None, plan: dict[str, Any] | None, no
     return False, f"subscription {st}"
 
 
+EARLY_NOTICE = timedelta(days=1)  # an early release (never-paid trial, failed payment, no calls): at least a day after the warning
+
+
+def early_release_eligible(sub: dict[str, Any] | None, calls: int | None, now: datetime) -> tuple[bool, str]:
+    """The runtime's own last check before an early release (reason 'payment_failed', scheduled by the database's
+    20261204100500_us_number_guards.sql): the subscription never paid, a payment failed, it is still trialing / past due /
+    paused, and the tenant has had no call at all. A successful payment or any call -> not eligible (the row is canceled)."""
+    if not sub:
+        return False, "no subscription"
+    if sub.get("first_paid_at"):
+        return False, "paid"
+    if not sub.get("last_payment_failed_at"):
+        return False, "no failed payment"
+    if sub.get("status") not in ("trialing", "past_due", "paused"):
+        return False, f"subscription {sub.get('status')}"
+    if calls is None:
+        return False, "calls unreadable"
+    if calls > 0:
+        return False, "had calls"
+    return True, "trial payment failed, no calls"
+
+
 def dry_write(settings: Any, env: dict[str, str] | None = None) -> bool:
     e = os.environ if env is None else env
     return bool(getattr(settings, "is_sim", False)) or (e.get("TWILIO_PROVISION_DRY_WRITE") or "").strip().lower() in _ON
@@ -272,6 +294,12 @@ class Provisioner:
             return False  # never run a job we could not claim; the next tick tries again
         if row is None:
             return False
+        if row.get("status") != patch.get("status"):
+            # the database's guard (20261204100500_us_number_guards.sql) kept it waiting for the owner's approval:
+            # daily limit of automatic purchases, or a failed payment. Nothing reaches Twilio; the owner got an e-mail.
+            log.info("provisioning job %s held by the database guard: %s", job.get("id"), row.get("last_error"))
+            job.update({k: row.get(k) for k in ("status", "last_error", "result") if k in row})
+            return False
         job.update(patch)
         return True
 
@@ -426,7 +454,15 @@ class Provisioner:
             return self._release_retry(row, tenant, now, f"subscriptions unreadable: {exc}"[:300])
         sub = max(subs, key=lambda s: str(s.get("created_at") or ""), default=None)
         plan = (((tenant or {}).get("config") or {}).get("plan")) or {}
-        ok, why = release_eligible(sub, plan, now)
+        early = row.get("reason") == "payment_failed"
+        if early:
+            try:
+                calls = len(self.store.select("calls", tenant_id=row.get("tenant_id"))) if tenant is not None else 0
+            except StoreError as exc:  # cannot verify -> never release; try again next tick
+                return self._release_retry(row, tenant, now, f"calls unreadable: {exc}"[:300])
+            ok, why = early_release_eligible(sub, calls, now)
+        else:
+            ok, why = release_eligible(sub, plan, now)
         if tenant is None or not number or tenant.get("twilio_number") != number or not ok:
             why = "tenant not found" if tenant is None else "number changed" if tenant.get("twilio_number") != number else why
             self._update_release(row, {"status": "canceled", "canceled_at": now.isoformat(), "cancel_reason": why[:200],
@@ -434,13 +470,13 @@ class Provisioner:
             log.info("number release for %s canceled: %s", (tenant or {}).get("slug"), why)
             return "canceled"
         release_at = _iso(row.get("release_at")) or now
+        notice = EARLY_NOTICE if early else timedelta(days=WARN_DAYS)
         if not row.get("warned_at") and not row.get("force"):
-            sent = self._warn_owner(tenant, row, release_at if release_at > now + timedelta(days=WARN_DAYS) - timedelta(hours=1)
-                                    else now + timedelta(days=WARN_DAYS))
+            sent = self._warn_owner(tenant, row, release_at if release_at > now + notice - timedelta(hours=1) else now + notice)
             patch: dict[str, Any] = {"warned_at": now.isoformat(), "updated_at": now.isoformat(),
                                      "result": {**(row.get("result") or {}), "warning_sent": bool(sent)}}
-            if release_at < now + timedelta(days=WARN_DAYS) - timedelta(hours=1):  # the customer always gets 7 days
-                patch["release_at"] = (now + timedelta(days=WARN_DAYS)).isoformat()
+            if release_at < now + notice - timedelta(hours=1):  # the customer always gets 7 days (an early release: 1 day)
+                patch["release_at"] = (now + notice).isoformat()
             self._update_release(row, patch)
             if not sent:  # no address at all (alerts + account) / e-mail error: Meir tells the customer himself
                 self._alert("number_release_warn_failed", tenant, {"id": row.get("id"), "attempts": 0},
@@ -454,7 +490,8 @@ class Provisioner:
                                        "result": {**(row.get("result") or {}), "would_release": number, "dry_run": True}})
             self._alert("number_release_dry_run", tenant, {"id": row.get("id"), "attempts": 0},
                         f"Number release in test mode (TWILIO_RELEASE_LIVE is off), the number was not released. The number that would have been released: {number}. "
-                        f"The service ended on {str(row.get('service_ended_at') or '')[:10]} ({why}). "
+                        + (f"Early release: the trial payment failed on {str(row.get('service_ended_at') or '')[:10]} and the number had no calls. "
+                         if early else f"The service ended on {str(row.get('service_ended_at') or '')[:10]} ({why}). ") +
                         "To turn it on: TWILIO_RELEASE_LIVE=1 in Railway, then 'Release now' in the admin, or 'Postpone' to keep the number.", now)
             return "held"
         try:
@@ -500,7 +537,8 @@ class Provisioner:
     def _warn_owner(self, tenant: dict[str, Any], row: dict[str, Any], release_at: datetime) -> bool:
         from .notify import templates as T
         cfg = tenant.get("config") or {}
-        subject, text, html = T.number_release_warning(str((cfg.get("business") or {}).get("name") or ""),
+        warning = T.number_release_warning_payment if row.get("reason") == "payment_failed" else T.number_release_warning
+        subject, text, html = warning(str((cfg.get("business") or {}).get("name") or ""),
                                                        str(row.get("number") or ""), release_at)
         to = self.warning_recipients(tenant, row)
         if not to:
