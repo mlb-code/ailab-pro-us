@@ -1,6 +1,7 @@
 # Facebook auto-poster for the US page (social/fb_post.py + social/bank/posts.json).
-# Runs daily at 15:00 UTC (11:00 ET); the script itself posts only when the newest page post is older than 44 h,
-# so the result is one post every ~2 days. Read-only and dry by default:
+# Runs daily at 15:00 and 01:00 UTC (10 AM and 8 PM Eastern in winter); the script posts only when the newest page post is older than
+# 9 h, so the result is at most two posts a day. It reads the page's whole feed (up to FEED_MAX posts) to know what is already
+# posted: a bank post is never posted twice, and when every slot is posted nothing is posted. Read-only and dry by default:
 #   * scheduled runs do nothing until the repo variable SOCIAL_FB_ENABLED is "true" AND the secret META_ACCESS_TOKEN exists;
 #   * manual runs (Actions -> social-fb -> Run workflow) are dry-run unless "dry_run" is unticked.
 # Pause: set SOCIAL_FB_ENABLED to "false" (or disable this workflow in the Actions tab).
@@ -20,7 +21,7 @@ on:
         type: string
         default: ""
       force:
-        description: "Ignore the 44-hour gap"
+        description: "Ignore the 9-hour gap (and the feed limit)"
         type: boolean
         default: false
 permissions:
@@ -50,6 +51,8 @@ jobs:
           else
             echo "ok=true" >> "$GITHUB_OUTPUT"
           fi
+      - name: Check the post bank (offline lint; a bad bank posts nothing)
+        run: python3 social/bank/render.py --check
       - name: Post (or dry run)
         if: steps.gate.outputs.ok == 'true'
         env:
