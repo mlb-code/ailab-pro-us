@@ -42,8 +42,9 @@ export interface EmailSpec {
   heading: string;
   blocks: Block[];
   cta?: { label: string; url: string };
-  /** transactional = account/quote/billing mail; marketing = reminder (CAN-SPAM: unsubscribe + address); admin = Meir */
-  footer: "transactional" | "marketing" | "admin";
+  /** transactional = account/quote/billing mail; marketing = reminder (CAN-SPAM: unsubscribe + address); account_reminder =
+   *  the same, for an automatic reminder about the customer's own account (call forwarding); admin = Meir */
+  footer: "transactional" | "marketing" | "account_reminder" | "admin";
   unsubUrl?: string;
 }
 export interface Rendered { subject: string; html: string; text: string }
@@ -116,8 +117,9 @@ function footerParts(spec: EmailSpec, brand: EmailBrand): { html: string; text: 
     return { html: esc(t), text: t };
   }
   const line1 = [brand.name, addr, brand.disclaimers?.footer].filter(Boolean).join(" · ");
-  if (spec.footer === "marketing") {
-    const why = `You're getting this reminder because you asked ${brand.name} for a quote or service.`;
+  if (spec.footer === "marketing" || spec.footer === "account_reminder") {
+    const why = spec.footer === "account_reminder" ? `You're getting this reminder about your ${brand.name} account.`
+      : `You're getting this reminder because you asked ${brand.name} for a quote or service.`;
     const unsub = spec.unsubUrl
       ? ` <a class="lnk" href="${esc(spec.unsubUrl)}" style="color:${C.ink2};text-decoration:underline">Unsubscribe from reminders</a>.`
       : "";

@@ -214,6 +214,12 @@ const client = (sender: SenderKind, transactional: boolean, spec: (ctx: EmailCtx
   audience: "client", transactional, sender,
   render: (ctx, env) => renderEmail({ lang: "en", footer: transactional ? "transactional" : "marketing", unsubUrl: env.unsubUrl, ...spec(ctx, env) }, env.brand),
 });
+/** An automatic reminder about the customer's own account (not a quote): unsubscribe as for every reminder, and a footer
+ *  that says why in account words ("about your <brand> account"), like the transactional mails (copy review 2026-12-01). */
+const accountReminder = (sender: SenderKind, spec: (ctx: EmailCtx, env: RenderEnv) => Omit<EmailSpec, "lang" | "footer" | "unsubUrl">): TemplateDef => ({
+  audience: "client", transactional: false, sender,
+  render: (ctx, env) => renderEmail({ lang: "en", footer: "account_reminder", unsubUrl: env.unsubUrl, ...spec(ctx, env) }, env.brand),
+});
 const toMeir = (spec: (ctx: EmailCtx, env: RenderEnv) => Omit<EmailSpec, "lang" | "footer" | "unsubUrl">): TemplateDef => ({
   audience: "admin", transactional: true, sender: "alerts",
   render: (ctx, env) => renderEmail({ lang: "en", footer: "admin", ...spec(ctx, env) }, env.brand),
@@ -807,8 +813,8 @@ export const TEMPLATES: Record<string, TemplateDef> = {
   // the receptionist for a while, or a silent re-check failed. Both are sent automatically, so both follow the client e-mail
   // switch and unsubscribe (transactional false); only the steps the owner asked for are transactional.
   forwarding_steps: client("transactional", true, (ctx, { brand }) => forwardingSteps(ctx, brand, false)),
-  forwarding_reminder: client("transactional", false, (ctx, { brand }) => forwardingSteps(ctx, brand, true)),
-  forwarding_quiet: client("transactional", false, (ctx, { brand }) => {
+  forwarding_reminder: accountReminder("transactional", (ctx, { brand }) => forwardingSteps(ctx, brand, true)),
+  forwarding_quiet: accountReminder("transactional", (ctx, { brand }) => {
     const f = ctx.forwarding, biz = fwdPhone(f?.business_phone ?? ""), url = forwardingUrl(brand);
     const failed = f?.reason === "check_failed";
     const since = f?.since ? fmtDate(f.since) : "";
