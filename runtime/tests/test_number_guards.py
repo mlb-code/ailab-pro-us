@@ -150,6 +150,10 @@ def test_early_release_warns_with_its_own_mail_then_releases_a_day_later(estore)
     assert subject == "Your receptionist's number (713) 555-1234 will be released on November 26, 2026"
     assert "the payment for your plan didn't go through" in text and "Update your payment in your online account" in text
     assert "plan has ended" not in text and "Restart your plan" not in text
+    # the three sentences stay, and the number can be moved to another provider, as in the regular release warning
+    assert "Already sending calls to this number? Then it stays, and you can ignore this e-mail." in text
+    assert ("Want to take the number with you to another provider? Reply to this e-mail before that date and we'll help "
+            "you transfer it where the carrier allows (carrier fees apply).") in text and "another provider" in html
     assert rest.deletes() == []
     assert p.run_releases(NOW + timedelta(hours=12))["warned"] == 0 and rest.deletes() == []  # not due yet
     assert p.run_releases(NOW + timedelta(days=1, minutes=1))["released"] == 1

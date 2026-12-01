@@ -472,7 +472,10 @@ def number_release_warning_payment(business: str, number: str, release_at: Any) 
     lines = [f"{business}: the payment for your plan didn't go through, and your receptionist's number {pretty} hasn't "
              f"received any calls yet. So we'll release the number on {when}, and it will stop working.",
              f"Want to keep it? Update your payment in your online account before {when}: {portal_url()}",
-             "Already sending calls to this number? Then it stays, and you can ignore this e-mail."]
+             "Already sending calls to this number? Then it stays, and you can ignore this e-mail.",
+             # the same offer as the regular release warning above (Terms 6.1 / Service Agreement 4: move it before that date)
+             "Want to take the number with you to another provider? Reply to this e-mail before that date and we'll help "
+             "you transfer it where the carrier allows (carrier fees apply)."]
     text = "\n\n".join([subject, *lines])
     return subject, text, _wrap(subject, "".join(f"<p>{esc(x)}</p>" for x in lines), "en", _footer_en())
 
