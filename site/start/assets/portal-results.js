@@ -2,7 +2,8 @@
    receptionist clients (RCP/BNDL) with a tenant and asks this module for its data, HTML and event handlers.
    Shows this month vs. last month (calls answered, after hours, bookings, messages, customer confirmations, moves,
    cancellations, no-shows), the estimated value (bookings x the average job value the client enters), the calls worth
-   calling back (a message was taken, a job type is known, no booking from that number since) and the booking list
+   calling back (last 30 days, not the calendar month: a message was taken, a job type is known, no booking from that
+   number since) and the booking list
    with statuses and a "No-show" button for visits that have started.
    Data only through window.Backend: getResults (client_results RPC), markNoShow (client_mark_no_show RPC, started
    visits only, undo allowed), setAvgJobValue (client_set_avg_job_value RPC). Client-facing text: US English. */
@@ -65,7 +66,7 @@
     return '<section class="card rs"><h2 class="h-card">' + esc(monthLabel(r.month)) + ' so far</h2><div class="rs__grid">' + stats + '</div>' + value +
       '<form class="rs__avg" id="rsAvgForm" novalidate><label for="rsAvg">Your average job value (USD)</label><div class="rs__row"><input id="rsAvg" class="num" type="number" inputmode="decimal" min="1" max="100000" step="1" value="' + esc(avg) + '">' +
       '<button type="submit" class="btn btn--primary btn--sm">Save</button></div><div id="rsAvgMsg" aria-live="polite"></div></form></section>' +
-      '<h2 class="h-sec">Worth calling back</h2><p class="muted small">Callers this month who left a message about a job and have not booked since.</p>' +
+      '<h2 class="h-sec">Worth calling back</h2><p class="muted small">Callers in the last 30 days who left a message about a job and have not booked since.</p>' +
       (back ? '<ul class="calls" id="rsBack">' + back + '</ul>' : '<div class="empty" id="rsBack">No one to call back right now.</div>') +
       '<h2 class="h-sec">Bookings</h2>' + (bookings ? '<ul class="calls" id="rsBookings">' + bookings + '</ul>' : '<div class="empty">No bookings yet.</div>') +
       '<div id="rsMsg" aria-live="polite"></div>';

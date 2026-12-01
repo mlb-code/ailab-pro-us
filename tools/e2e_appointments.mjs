@@ -1,6 +1,7 @@
 // E2E for the portal "Results" tab (appointment manager, 2026-10-23) against the MOCK backend: tab only for receptionist
 // clients with a tenant, month numbers + "vs. last month", estimated value after entering the average job value
-// (range checked), "Worth calling back" (message + job type, no booking since; one per number), booking statuses
+// (range checked), "Worth calling back" (message + job type, no booking since; one per number; the last 30 days, so on the
+// 1st of a month yesterday's caller is still listed and a 31-day-old one is not), booking statuses
 // (Booked / Moved / Confirmed by customer), No-show only for started visits + undo, other tenants refused, no texting
 // claims in the panel, keyboard reachable controls, overflow 375/390/414/1280, no console errors.
 //   node tools/e2e_appointments.mjs        (own static server on E2E_PORT, default 8962)
@@ -170,6 +171,40 @@ async function main() {
     await page.click('#tab-receptionist'); await sleep(200);
     ok(/Moved/.test(await body(page)), 'My receptionist: booking status shown as "Moved"');
     await page.close();
+
+    // "Worth calling back" covers the last 30 days, not the calendar month (20261204100600_us_callback_rolling_window.sql).
+    // Same data, read on the 1st of the NEXT Chicago month (10:00 UTC = 04:00 CST / 05:00 CDT): a message left on the last
+    // day of the pinned month (04:00 UTC on the 1st = 22:00 / 23:00 the evening before) is still listed, one 31 days old is not;
+    // the month numbers start again from zero.
+    const pp = {}; new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', year: 'numeric', month: 'numeric' }).formatToParts(new Date(pinned)).forEach(x => { pp[x.type] = x.value; });
+    const ny = +pp.month === 12 ? +pp.year + 1 : +pp.year, nm = +pp.month === 12 ? 1 : +pp.month + 1, first = `${ny}-${String(nm).padStart(2, '0')}-01`;
+    const onFirst = Date.parse(first + 'T10:00:00Z'), lastDay = new Date(Date.parse(first + 'T04:00:00Z')).toISOString(), old = new Date(onFirst - 31 * 86400000).toISOString();
+    const p2 = await browser.newPage();
+    await p2.setViewport({ width: 390, height: 844 });
+    await p2.emulateTimezone('America/Chicago');
+    await pinClock(p2, onFirst - Date.now());
+    await p2.setRequestInterception(true);
+    p2.on('request', r => /fonts\.(googleapis|gstatic)\.com/.test(r.url()) ? r.respond({ status: 200, contentType: 'text/css', body: '' }) : r.continue());
+    p2.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    p2.on('pageerror', e => errors.push('uncaught: ' + e.message));
+    p2.on('dialog', d => d.accept());
+    await p2.goto(BASE + '/start/?mock=1', { waitUntil: 'load' });
+    await p2.evaluate((tid, lastDay, old) => {
+      const x = window.StartMock.admin.db();
+      const call = (sid, phone, at, summary) => ({ id: crypto.randomUUID(), tenant_id: tid, call_sid: sid, from_e164: phone, started_at: at, duration_s: 60, outcome: 'message',
+        job_type: 'AC repair', summary, transcript: [], created_at: at });
+      x.calls.push(call('CA-results-last-day', '+18325550194', lastDay, 'Left a message on the last day of the month.'),
+        call('CA-results-old', '+18325550195', old, 'Left a message 31 days ago.'));
+      localStorage.setItem('aplp_mock_db_v1', JSON.stringify(x));
+    }, tenant.id, lastDay, old);
+    await openResults(p2, 3);
+    const back2 = await p2.$$eval('#rsBack a[href^="tel:"]', a => a.map(e => e.getAttribute('href')));
+    ok(back2[0] === 'tel:+18325550194', 'on the 1st: a message from the last day of the previous month is still worth calling back (' + back2.join() + ')');
+    ok(!back2.includes('tel:+18325550195'), 'on the 1st: a message older than 30 days is not listed');
+    ok(!back2.includes('tel:+18325550190'), 'on the 1st: the caller who booked later stays off the list');
+    ok(await p2.$eval('#rsCalls .rs__v', e => e.textContent) === '0', 'on the 1st: the month numbers stay calendar-month (calls answered = 0)');
+    ok(/last 30 days/.test(await p2.$eval('#panel', e => e.innerText)), 'the list says "last 30 days"');
+    await p2.close();
   } finally {
     await browser.close();
     if (server) server.close();

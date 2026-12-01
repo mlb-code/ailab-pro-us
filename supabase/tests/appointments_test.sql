@@ -3,7 +3,7 @@
 do $$
 declare
   ua uuid := gen_random_uuid(); ub uuid := gen_random_uuid(); um uuid := gen_random_uuid();
-  ca uuid; cb uuid; ta uuid; tb uuid; bpast uuid; bfuture uuid; bmoved uuid; bnew uuid; bb uuid;
+  ca uuid; cb uuid; ta uuid; tb uuid; tc uuid; td uuid; bpast uuid; bfuture uuid; bmoved uuid; bnew uuid; bb uuid;
   j jsonb; n int; c int := 0; st text;
   cfg jsonb := '{"business":{"timezone":"America/Chicago"},"hours":{"mon":["08:00","17:00"],"tue":["08:00","17:00"],"wed":["08:00","17:00"],"thu":["08:00","17:00"],"fri":["08:00","17:00"],"sat":null,"sun":null}}';
 begin
@@ -49,6 +49,41 @@ begin
   -- new statuses exist; columns exist
   select count(*) into n from pg_enum e join pg_type t on t.oid = e.enumtypid where t.typname = 'booking_status' and e.enumlabel in ('rescheduled', 'no_show');
   if n <> 2 then raise exception 'FAIL booking_status values (%)', n; end if; c := c + 1;
+
+  -- ---------------------------------------------------------------- call-back list: last 30 days (20261204100600)
+  -- tenant C (client A), fixed dates; the list is read at 04:00 Chicago on Dec 1 2026 (2026-12-01 10:00 UTC)
+  insert into public.tenants (client_id, slug, config) values (ca, 'appt-c', cfg) returning id into tc;
+  insert into public.calls (tenant_id, call_sid, from_e164, started_at, outcome, job_type, summary) values
+    (tc, 'CC1', '+17135550201', '2026-12-01 05:30:00+00', 'message', 'AC repair', 'last day of November'),   -- Nov 30 23:30 local
+    (tc, 'CC2', '+17135550202', '2026-10-31 15:00:00+00', 'message', 'AC repair', 'older than 30 days'),     -- Oct 31 10:00 local
+    (tc, 'CC3', '+17135550203', '2026-11-01 15:00:00+00', 'message', 'Maintenance', 'within 30 days'),       -- Nov 1 09:00 local
+    (tc, 'CC4', '+17135550204', '2026-11-30 16:00:00+00', 'message', 'AC repair', 'booked later'),           -- Nov 30, booked Dec 1
+    (tc, 'CC5', '+17135550205', '2026-11-20 16:00:00+00', 'message', null, 'no job type'),
+    (tc, 'CC6', '+17135550206', '2026-11-25 16:00:00+00', 'handoff', 'AC repair', 'handoff, not a message'),
+    (tc, 'CC7', '+17135550207', '2026-12-01 11:00:00+00', 'message', 'AC repair', 'after the reading time');  -- Dec 1 05:00 local
+  insert into public.bookings (tenant_id, contact_e164, customer_name, start_at, status, created_at) values
+    (tc, '+17135550204', 'Came back', '2026-12-03 15:00:00+00', 'confirmed', '2026-12-01 08:00:00+00');
+  j := private.results_call_back(tc, '2026-12-01 10:00:00+00');
+  if (select array_agg(x ->> 'phone' order by o) from jsonb_array_elements(j) with ordinality a(x, o)) <> array['+17135550201', '+17135550203'] then
+    raise exception 'FAIL rolling call-back list on the 1st %', j; end if; c := c + 1;
+  -- the window is 30 days on the local clock: Nov 1 04:00 local (10:00 UTC) is in, a minute before is out
+  insert into public.calls (tenant_id, call_sid, from_e164, started_at, outcome, job_type, summary) values
+    (tc, 'CC8', '+17135550208', '2026-11-01 10:00:00+00', 'message', 'AC repair', 'exactly 30 days'),
+    (tc, 'CC9', '+17135550209', '2026-11-01 09:59:00+00', 'message', 'AC repair', '30 days and a minute');
+  j := private.results_call_back(tc, '2026-12-01 10:00:00+00');
+  if not (j @> '[{"phone": "+17135550208"}]') or j @> '[{"phone": "+17135550209"}]' or jsonb_array_length(j) <> 3 then
+    raise exception 'FAIL 30-day boundary %', j; end if; c := c + 1;
+  -- a past month (p_month) reads the 30 days before the end of that month
+  j := private.results_call_back(tc, '2026-11-01 05:00:00+00');   -- Nov 1 00:00 local = end of October
+  if (select array_agg(x ->> 'phone') from jsonb_array_elements(j) x) <> array['+17135550202'] then
+    raise exception 'FAIL call-back list at the end of October %', j; end if; c := c + 1;
+  -- tenant D (client A): the same through client_results on the real clock; a message 29 days ago is listed even
+  -- when it falls in the previous month, one 31 days ago is not
+  insert into public.tenants (client_id, slug, config) values (ca, 'appt-d', cfg) returning id into td;
+  insert into public.calls (tenant_id, call_sid, from_e164, started_at, outcome, job_type, summary) values
+    (td, 'CD1', '+17135550301', now() - interval '29 days', 'message', 'AC repair', '29 days ago'),
+    (td, 'CD2', '+17135550302', now() - interval '31 days', 'message', 'AC repair', '31 days ago'),
+    (td, 'CD3', '+17135550303', now() - interval '1 hour', 'message', 'AC repair', 'an hour ago');
 
   -- ---------------------------------------------------------------- client A
   perform set_config('role', 'authenticated', true);
@@ -103,6 +138,18 @@ begin
   exception when insufficient_privilege then null; end; c := c + 1;
   begin perform private.results_month(ta, now(), now()); raise exception 'FAIL client ran private.results_month';
   exception when insufficient_privilege then null; end; c := c + 1;
+  begin perform private.results_call_back(ta, now()); raise exception 'FAIL client ran private.results_call_back';
+  exception when insufficient_privilege then null; end; c := c + 1;
+  -- call-back list through client_results (current month, real clock): last 30 days, across the month boundary
+  j := public.client_results(td, null);
+  if not (j -> 'worth_calling_back' @> '[{"phone": "+17135550301"}]') or not (j -> 'worth_calling_back' @> '[{"phone": "+17135550303"}]')
+     or j -> 'worth_calling_back' @> '[{"phone": "+17135550302"}]' or jsonb_array_length(j -> 'worth_calling_back') <> 2 then
+    raise exception 'FAIL client_results rolling call-back list %', j -> 'worth_calling_back'; end if; c := c + 1;
+  if (j -> 'worth_calling_back' -> 0 ->> 'phone') <> '+17135550303' then raise exception 'FAIL rolling list newest first %', j -> 'worth_calling_back'; end if; c := c + 1;
+  -- the month numbers stay calendar-month: December has only the 05:00 call of Dec 1; Nov 30 23:30 local counts in November
+  j := public.client_results(tc, '2026-12');
+  if (j ->> 'messages')::int <> 1 or (j -> 'previous' ->> 'month') <> '2026-11' or (j -> 'previous' ->> 'messages')::int <> 7 then
+    raise exception 'FAIL month numbers with the rolling list %', j; end if; c := c + 1;
 
   -- ---------------------------------------------------------------- admin: may read any tenant
   perform set_config('request.jwt.claims', json_build_object('sub', um, 'role', 'authenticated')::text, true);

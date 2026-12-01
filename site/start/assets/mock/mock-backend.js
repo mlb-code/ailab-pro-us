@@ -830,6 +830,13 @@
     const p = {}; f.formatToParts(new Date(iso)).forEach(x => { p[x.type] = x.value; });
     return { ym: p.year + '-' + p.month, wd: DAY_KEYS[['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(p.weekday)], hm: p.hour + ':' + p.minute };
   }
+  // local wall clock <-> instant in a time zone (Postgres `timestamp at time zone tz`): offset = wall clock - instant
+  function tzOffsetMs(ms, tz) {
+    const p = {}; new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
+      .formatToParts(new Date(ms)).forEach(x => { p[x.type] = x.value; });
+    return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - Math.floor(ms / 1000) * 1000;
+  }
+  function wallToMs(wall, tz) { let t = wall - tzOffsetMs(wall, tz); const o = tzOffsetMs(t, tz); if (wall - o !== t) t = wall - o; return t; }
   function resultsMonth(db, t, m) {
     const tz = ((t.config || {}).business || {}).timezone || 'UTC', hours = (t.config || {}).hours || {};
     const inM = v => !!v && localOf(v, tz).ym === m;
@@ -856,8 +863,12 @@
     const [y, mo] = m.split('-').map(Number), pm = mo === 1 ? (y - 1) + '-12' : y + '-' + String(mo - 1).padStart(2, '0');
     const cur = resultsMonth(db, t, m), prev = resultsMonth(db, t, pm);
     const avgRow = db.runtime_state.find(r => r.key === 'roi:' + tid + ':avg_job_value_usd'), avg = avgRow ? rsNum(avgRow.value) : null;
+    // worth calling back: the 30 local days before now (current month) or before the end of a past month
+    // (private.results_call_back, 20261204100600_us_callback_rolling_window.sql), not the calendar month
+    const until = Math.min(Date.now(), wallToMs(Date.UTC(y, mo, 1), tz)), since = wallToMs(until + tzOffsetMs(until, tz) - 30 * 86400000, tz);
     const seen = {}, back = [];
-    db.calls.filter(c => c.tenant_id === tid && c.outcome === 'message' && c.job_type && c.from_e164 && localOf(c.started_at, tz).ym === m)
+    db.calls.filter(c => { const at = Date.parse(c.started_at || '');
+      return c.tenant_id === tid && c.outcome === 'message' && c.job_type && c.from_e164 && at >= since && at < until; })
       .sort((a, b) => b.started_at.localeCompare(a.started_at)).forEach(c => {
         if (seen[c.from_e164]) return; seen[c.from_e164] = 1;
         if (db.bookings.some(b => b.tenant_id === tid && b.contact_e164 === c.from_e164 && b.created_at > c.started_at)) return;
