@@ -710,6 +710,9 @@
     const b = latestBlock('action', x => x.action === 'test_call' && x.state === 'no_number');
     if (!b) { clearInterval(st.numPoll); st.numPoll = null; return; }
     if (st.numPoll) return;
+    // the number is bought when the setup reaches call forwarding (20261204100700_us_number_on_demand.sql): the server asked
+    // for it already; a conversation from before that, or a failed ask, is covered here (idempotent)
+    if (B.requestNumber && !st.numAsked) { st.numAsked = true; B.requestNumber('setup_chat').catch(() => { st.numAsked = false; }); }
     const until = Date.now() + 30 * 60000;
     st.numPoll = setInterval(async () => {
       if (!S.$('#saLog') || Date.now() > until) { clearInterval(st.numPoll); st.numPoll = null; return; }

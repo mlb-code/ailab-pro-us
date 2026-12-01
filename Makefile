@@ -183,6 +183,8 @@ qa-forwarding:
 # payment hold the number for the owner's approval (customer: "taking longer than usual"; admin e-mail link -> the client with
 # "Approve number" focused), and the early release of a never-paid trial number (its own warning, a day of notice, a call
 # cancels it), on the mock backend. The database: qa-sql (number_guards_run.ts); the runtime: qa-runtime (test_number_guards.py).
+# The number on demand (20261204100700_us_number_on_demand.sql): no purchasable job at sign-up, opening call forwarding asks once,
+# the admin's "Buy now", the kill switch (qa-sql: number_on_demand_run.ts; qa-deno: setup_engine_test.ts).
 qa-number-guards:
 	E2E_PORT=$(FREE) $(NODE) tools/e2e_number_guards.mjs
 

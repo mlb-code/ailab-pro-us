@@ -40,7 +40,8 @@
   const fmt = n => (F ? F.fmtPhone(n) : n);
   const modeOf = data => (data.mode === 'all' ? 'all' : data.mode === 'missed' ? 'missed' : '');
   const isPlan = d => !!(d.client && d.client.billing_mode === 'subscription');
-  /** the number job as client_billing shows it: working | done | delayed (held / failed); {} when unknown */
+  /** the number job as client_billing shows it: working | done | delayed (held / failed) | deferred (not asked for yet:
+   *  20261204100700_us_number_on_demand.sql); {} when unknown */
   const numberJob = d => ((d.billing || {}).setup || []).find(j => j.kind === 'number') || {};
 
   // ------------------------------------------------------------------ status (checklist pill, home line, admin)
@@ -245,9 +246,10 @@
     return h + '</div>';
   }
 
-  // No receptionist number yet. Plan clients: the number is bought seconds after the subscription starts (the database kicks
-  // the runtime; the cron tick is the fallback), so the step says it is on its way and fills itself in (waitForNumber).
-  // A held / failed number job says it is taking longer. Quote clients: we assign the number by hand, as before.
+  // No receptionist number yet. Plan clients: the number is bought when the owner reaches this step (askNumber, the moment the
+  // step is on screen; the database kicks the runtime, the cron tick is the fallback), a few seconds, so the step says it is on
+  // its way and fills itself in (waitForNumber). A held / failed number job says it is taking longer. Quote clients: we assign
+  // the number by hand, as before.
   function noNumberHtml(d) {
     if (!isPlan(d)) return S.msgHtml('Your receptionist’s number appears here when your receptionist is ready. We’ll email you. You can do the other steps first.', 'info');
     if (numberJob(d).status === 'delayed') {
@@ -257,10 +259,35 @@
       'Your receptionist’s number is on its way and appears here by itself in a moment.</div></div>';
   }
   function stopNumberWait() { clearInterval(numTimer); numTimer = 0; }
+  /** the step is on screen: the setup chat's card, or the checklist's step opened */
+  function shown() {
+    const root = document.getElementById('fw'); if (!root) return false;
+    const det = root.closest('details'); return !det || det.open;
+  }
+  /** The number on demand: ask for it once per page and account when the step is on screen (Backend.requestNumber =
+   *  request_my_number: idempotent, the database buys it once however many tabs ask). Then wait for it as before. */
+  let asked = '';
+  const keyOf = d => (d.client && d.client.id) || 'me';
+  async function askNumber() {
+    if (!ctx || numberOf(ctx.d) || !isPlan(ctx.d) || !B.requestNumber || !shown()) return;
+    const d = ctx.d, key = keyOf(d);
+    if (asked === key) return;
+    asked = key;
+    let r = null;
+    try { r = await B.requestNumber('portal'); } catch (e) { asked = ''; return; }   // tried again the next time the step opens
+    const job = numberJob(d);
+    // still deferred after asking = the plan is not running (cancelled / paused): the "taking longer" line, never a spinner
+    if (job.kind && r && r.status && r.status !== 'none') job.status = r.status === 'deferred' ? 'delayed' : r.status;
+    if (!ctx || ctx.d !== d) return;
+    repaint();
+    const gl = document.getElementById('autoGoLive');
+    if (gl && window.PortalB && window.PortalB.autoGoLiveHtml) gl.outerHTML = window.PortalB.autoGoLiveHtml(d);
+  }
   /** While the step waits for the number: read the tenant every few seconds; when the number is there, fill the step in
    *  place (never a full redraw: the owner may be typing in another step) and update the go-live line above the steps. */
   function waitForNumber() {
     if (numTimer || !ctx || numberOf(ctx.d) || !B.getTenant) return;
+    if (numberJob(ctx.d).status === 'deferred' && asked !== keyOf(ctx.d)) return;   // not asked for yet (a closed step): nothing is on its way
     const until = Date.now() + 30 * 60000;
     let n = 0;
     numTimer = setInterval(async () => {
@@ -329,7 +356,7 @@
     const root = document.getElementById('fw'); if (!root || !ctx || !ready()) return;
     const it = itemOf(ctx.d); if (!it) return;
     root.innerHTML = inner(it, ctx.d);
-    if (document.getElementById('fw_numwait')) waitForNumber(); else stopNumberWait();
+    if (document.getElementById('fw_numwait')) { waitForNumber(); askNumber(); } else stopNumberWait();
   }
   async function refresh(focus) {
     if (!ctx) return;
@@ -450,6 +477,9 @@
     const root = document.getElementById('fw'); if (!root) return;
     ctx = { d, api, onChange: onChangeFn || null };
     if (!root.dataset.bound) { root.dataset.bound = '1'; root.addEventListener('click', onClick); root.addEventListener('change', onChange); }
+    // the checklist's step opened (by the owner, a link, or the reminder's "Open the step"): ask for the number then
+    const det = root.closest('details');
+    if (det && !det.dataset.fwAsk) { det.dataset.fwAsk = '1'; det.addEventListener('toggle', () => { if (det.open) askNumber(); }); }
     try { await load(); } catch (e) { root.innerHTML = S.msgHtml('These steps didn’t load. Check your connection and reload the page.'); return; }
     const it = itemOf(d); if (!it) return;
     // a check that was running when the owner left the tab: its result if it is in, else keep watching for a minute
