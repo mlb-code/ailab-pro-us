@@ -266,5 +266,33 @@ def test_the_legal_documents_carry_the_memo_clauses(doc, sentence):
 def test_no_old_wording_is_left():
     assert "the amounts you paid us" not in _doc("terms") + _doc("service-agreement")
     assert "aggregated or de-identified data." not in _doc("privacy") and "Clarity" not in _doc("privacy")
+    # v2.3 (2026-12-01): the version and the effective date come from config/brand.json (agreement_version,
+    # agreement_effective_date: the ONE place to change the date), stamped into every legal page by tools/build_landing.py
+    brand = json.loads((LEGAL.parents[1] / "config" / "brand.json").read_text(encoding="utf-8"))
+    assert brand["agreement_version"] == "2.3" and re.fullmatch(r"[A-Z][a-z]+ \d{1,2}, 20\d\d", brand["agreement_effective_date"])
     for doc in ("terms", "service-agreement", "privacy", "refund"):
-        assert "Version 2.2 · Effective date: November 27, 2026" in _doc(doc), doc
+        assert (f"Version 2.3 · Effective date: {brand['agreement_effective_date']} · Last updated: December 1, 2026 · "
+                "Previous version 2.2 effective November 27, 2026") in _doc(doc), doc
+
+
+# --- v2.3 (2026-12-01): the copy review ----------------------------------------------------------------------------------
+@pytest.mark.parametrize("doc", ["terms", "service-agreement"])
+def test_v2_3_early_release_and_fair_use(doc):
+    text = _doc(doc)
+    # the normal hold stays as it was, and the early release of a never-paid trial number (20261204100500) is stated
+    assert "days after a free trial that ends without a paid plan. We email you 7 days before we release it." in text
+    assert ("Exception for a free trial that was never paid: if a payment fails before any payment has gone through and the "
+            "number has not received any calls, we email you right away and may release the number 3 days after the failed "
+            "payment, and never less than 1 day after that email. A successful payment or any call to the number before then "
+            "cancels this early release.") in text
+    # the daily cost caps (runtime/app/cost_caps.py) are disclosed, without dollar figures
+    assert ("Fair use: to protect the service, daily safety limits apply: on a day of unusually heavy use (on your line or "
+            "across our service), FirstRing may answer further calls in message mode even if you have minutes left, and after "
+            "many message-mode calls in one day it may not answer new calls until the next day.") in text
+
+
+def test_v2_3_apple_calendar_says_what_the_system_does():
+    text = _doc("privacy")
+    assert "we also add one short test event, dated the day before, and delete it right away" in text   # apple.py _write_check
+    assert "The setup assistant chat never asks for it; if it is typed there, the chat removes it" in text
+    assert "it is never typed into the setup assistant chat" not in text

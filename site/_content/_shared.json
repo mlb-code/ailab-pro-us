@@ -69,7 +69,7 @@
     },
     "cost": {
       "q": "What does it cost, exactly?",
-      "a": "One monthly price, no setup fee. {plans_prices} Pro and Business also answer in Spanish and include a chat box on your website (set up for you on request). Every plan starts with a {trial_days}-day free trial (up to {trial_minutes} minutes): we need a card to start, and the first charge comes when the trial ends. {minutes_text}"
+      "a": "One monthly price, no setup fee. {plans_prices} Pro and Business also answer in Spanish and include a chat box on your website (set up for you on request). Every plan starts with a {trial_days}-day free trial (up to {trial_minutes} minutes): we need a card to start, and the first charge comes when the trial ends. {minutes_text} Daily fair-use limits apply on unusually heavy days (Terms of Service, section 6.1)."
     },
     "ai_disclosure": {
       "q": "Will callers know it's AI?",
