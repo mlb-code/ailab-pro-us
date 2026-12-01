@@ -1,0 +1,235 @@
+{
+  "$comment": "Openings (first 60 characters, whitespace collapsed: the key social/fb_post.py matches the page feed on) of every post that an earlier version of the bank held, or that was posted by hand from social/posts-facebook.md, and that is no longer in posts.json. Any of them may still be on the page, so a new post must not start with the same 60 characters, or the poster would take it as already posted (render.py --check enforces it). Add a line here whenever a post leaves the bank.",
+  "openings": [
+    {
+      "id": "posts-facebook.md #1",
+      "slot": null,
+      "key": "Every missed call, answered and booked. We build AI receptio"
+    },
+    {
+      "id": "fb-01-stat",
+      "slot": 1,
+      "key": "Three numbers from US consumer surveys we think every servic"
+    },
+    {
+      "id": "fb-02-product",
+      "slot": 2,
+      "key": "For real estate agents: a Lead Assistant that never misses a"
+    },
+    {
+      "id": "fb-03-website",
+      "slot": 3,
+      "key": "A 5-page website for your business, live in 7 business days."
+    },
+    {
+      "id": "fb-04-tip",
+      "slot": 4,
+      "key": "Tip for HVAC and plumbing owners: open your call log for las"
+    },
+    {
+      "id": "fb-05-how-it-works",
+      "slot": 5,
+      "key": "How it works, part 1: the text-back. Someone calls, you can'"
+    },
+    {
+      "id": "fb-06-faq",
+      "slot": 6,
+      "key": "A question we get a lot: \"Do I keep my business number?\" Yes"
+    },
+    {
+      "id": "fb-07-stat",
+      "slot": 7,
+      "key": "53% of US consumers say they have texted a business and neve"
+    },
+    {
+      "id": "fb-08-tip",
+      "slot": 8,
+      "key": "Tip: what a good missed-call text looks like. 1. Start with "
+    },
+    {
+      "id": "fb-09-product",
+      "slot": 9,
+      "key": "Founding-client price for our first 3 US clients: $2,450 set"
+    },
+    {
+      "id": "fb-10-how-it-works",
+      "slot": 10,
+      "key": "How it works, part 2: booking. The AI books only into real o"
+    },
+    {
+      "id": "fb-11-faq",
+      "slot": 11,
+      "key": "\"Will callers know it's AI?\" Yes. It introduces itself as yo"
+    },
+    {
+      "id": "fb-12-tip",
+      "slot": 12,
+      "key": "Tip for real estate agents: sign calls and listing calls com"
+    },
+    {
+      "id": "fb-13-stat",
+      "slot": 13,
+      "key": "84% of US consumers have opted in to receive texts from busi"
+    },
+    {
+      "id": "fb-15-how-it-works",
+      "slot": 15,
+      "key": "How it works, part 3: STOP. If anyone replies STOP, QUIT, EN"
+    },
+    {
+      "id": "fb-16-tip",
+      "slot": 16,
+      "key": "Tip: when you book a job by text, offer two specific windows"
+    },
+    {
+      "id": "fb-17-faq",
+      "slot": 17,
+      "key": "\"What about emergencies?\" You choose the emergency keywords:"
+    },
+    {
+      "id": "fb-18-product",
+      "slot": 18,
+      "key": "30-day satisfaction guarantee on the FirstRing AI Receptioni"
+    },
+    {
+      "id": "fb-18-product",
+      "slot": 18,
+      "key": "30-day satisfaction guarantee on the Missed-Call AI Receptio"
+    },
+    {
+      "id": "fb-19-stat",
+      "slot": 19,
+      "key": "71% of consumers want to be able to text a business back (Si"
+    },
+    {
+      "id": "fb-20-how-it-works",
+      "slot": 20,
+      "key": "How it works, part 4: the summary. For every lead you get a "
+    },
+    {
+      "id": "fb-21-tip",
+      "slot": 21,
+      "key": "Tip: check what callers hear when you can't pick up. Call yo"
+    },
+    {
+      "id": "fb-22-faq",
+      "slot": 22,
+      "key": "\"Why not the AI assistant built into Jobber or Housecall Pro"
+    },
+    {
+      "id": "fb-24-how-it-works",
+      "slot": 24,
+      "key": "How it works, part 5: quiet hours. The missed-call text goes"
+    },
+    {
+      "id": "fb-26-stat",
+      "slot": 26,
+      "key": "10 business days: the longest a business may take to honor a"
+    },
+    {
+      "id": "fb-27-faq",
+      "slot": 27,
+      "key": "\"Do I have to get on a call with you?\" No. You fill in a 6-m"
+    },
+    {
+      "id": "fb-28-tip",
+      "slot": 28,
+      "key": "Tip: what text consent looks like for a service business. Te"
+    },
+    {
+      "id": "fb-29-product",
+      "slot": 29,
+      "key": "The bundle: FirstRing AI Receptionist + 5-page website. $4,9"
+    },
+    {
+      "id": "fb-29-product",
+      "slot": 29,
+      "key": "The bundle: Missed-Call AI Receptionist + 5-page website. $4"
+    },
+    {
+      "id": "fb-31-story",
+      "slot": 31,
+      "key": "Picture a Tuesday at 7 PM in July. It's a made-up example, b"
+    },
+    {
+      "id": "fb-33-stat",
+      "slot": 33,
+      "key": "44% of callers to businesses never reach a person. Source: I"
+    },
+    {
+      "id": "fb-34-myth",
+      "slot": 34,
+      "key": "Myth: an AI receptionist pretends to be a human. Fact: ours "
+    },
+    {
+      "id": "fb-36-story",
+      "slot": 36,
+      "key": "Picture a Saturday at 8:15 AM. A made-up example: a homeowne"
+    },
+    {
+      "id": "fb-37-re",
+      "slot": 37,
+      "key": "Real estate agents: picture a seller lead calling at 6:48 PM"
+    },
+    {
+      "id": "fb-38-tip",
+      "slot": 38,
+      "key": "Tip: five texting habits that make a small business look pro"
+    },
+    {
+      "id": "fb-39-stat",
+      "slot": 39,
+      "key": "83% of consumers who were asked to leave a review went on to"
+    },
+    {
+      "id": "fb-41-myth",
+      "slot": 41,
+      "key": "Myth: AI receptionists are only for big companies with call "
+    },
+    {
+      "id": "fb-42-product",
+      "slot": 42,
+      "key": "What's included in the FirstRing AI Receptionist, in plain w"
+    },
+    {
+      "id": "fb-42-product",
+      "slot": 42,
+      "key": "What's included in the Missed-Call AI Receptionist, in plain"
+    },
+    {
+      "id": "fb-46-re",
+      "slot": 46,
+      "key": "For agents who use Follow Up Boss: every new lead from a mis"
+    },
+    {
+      "id": "fb-50-product",
+      "slot": 50,
+      "key": "Two things for our first US clients. Founding price: $2,450 "
+    },
+    {
+      "id": "fb-51-stat",
+      "slot": 51,
+      "key": "47% of US consumers say business texts with slang or emojis "
+    },
+    {
+      "id": "fb-52-tip",
+      "slot": 52,
+      "key": "Tip: how to ask for a Google review without being pushy. • A"
+    },
+    {
+      "id": "fb-53-story",
+      "slot": 53,
+      "key": "Picture a customer who'd rather text than call. A made-up ex"
+    },
+    {
+      "id": "fb-54-myth",
+      "slot": 54,
+      "key": "Myth: with an AI receptionist, you lose control of your cale"
+    },
+    {
+      "id": "fb-60-story",
+      "slot": 60,
+      "key": "Picture a caller who speaks Spanish. A made-up example: a ho"
+    }
+  ]
+}

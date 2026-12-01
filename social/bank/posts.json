@@ -1,181 +1,190 @@
 {
-  "$comment": "Facebook post bank for the US page (AI Lab Pro). social/fb_post.py posts the lowest unposted slot, one every ~2 days. Rules: no reviews/testimonials/client names unless real (reviews.json), stats only with the source named, US spelling, ends with an ailabpro.co link. \"skip\": true holds a post. \"card\" feeds social/bank/render.py.",
-  "version": 1,
+  "$comment": "Facebook post bank for the US page (AI Lab Pro). social/fb_post.py posts the lowest unposted slot, two a day at most (runs 15:00 and 01:00 UTC, 9-hour minimum gap); a slot already on the page is never posted again, and when every slot is posted nothing is posted. Rebuilt 2026-12-01 for FirstRing monthly plans (price book v2.1): the 37 held posts replaced, 4 stale ones rewritten, 1 replaced; ids fb2-* are the new ones. Rules: no reviews/testimonials/client names unless real (reviews.json), stats only with the source named, no texting claims (texting is switched off), prices only from config/pricebook.json, US spelling, ends with an ailabpro.co link that exists in site/. \"skip\": true (with \"skip_note\") holds a post. \"card\" feeds social/bank/render.py. Lint: python3 social/bank/render.py --check.",
+  "version": 2,
   "page": "AI Lab Pro (US)",
   "posts": [
     {
-      "id": "fb-01-stat",
+      "id": "fb2-01-product",
       "slot": 1,
-      "kind": "stat",
-      "message": "Three numbers from US consumer surveys we think every service business should know:\n\n\u2022 84% of US consumers have opted in to receive texts from businesses\n\u2022 71% want to be able to text a business back\n\u2022 53% have texted a business and never got a reply\n\nA missed call is usually followed by a text, or by a call to the next company on the list. Sources on our site: https://ailabpro.co",
-      "image": "social/fb-cover.png",
-      "notes_he": "\u05e4\u05d5\u05e1\u05d8 2 \u05de\u05d4\u05e7\u05d5\u05d1\u05e5 \u05d4\u05de\u05e7\u05d5\u05e8\u05d9: \u05e9\u05dc\u05d5\u05e9\u05d4 \u05e0\u05ea\u05d5\u05e0\u05d9 \u05e1\u05e7\u05e8 \u05e2\u05dd \u05de\u05e7\u05d5\u05e8\u05d5\u05ea (\u05d4\u05d5\u05d3\u05e2\u05d5\u05ea \u05d8\u05e7\u05e1\u05d8 \u05dc\u05e2\u05e1\u05e7\u05d9\u05dd)"
-    },
-    {
-      "id": "fb-02-product",
-      "slot": 2,
       "kind": "product",
-      "message": "For real estate agents: a Lead Assistant that never misses a buyer or seller call.\n\nInstant text-back, lead screening (buying or selling, area, timeline, pre-approval), booking into your calendar, synced to Follow Up Boss via Zapier.\n\nFixed price. Details: https://ailabpro.co/real-estate/",
-      "image": "site/assets/og/real-estate.png",
-      "notes_he": "\u05e4\u05d5\u05e1\u05d8 3 \u05de\u05d4\u05e7\u05d5\u05d1\u05e5 \u05d4\u05de\u05e7\u05d5\u05e8\u05d9: \u05e2\u05d5\u05d6\u05e8 \u05dc\u05d9\u05d3\u05d9\u05dd \u05dc\u05e1\u05d5\u05db\u05e0\u05d9 \u05e0\u05d3\u05dc\"\u05df",
-      "skip": true,
-      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
+      "image": "social/bank/img/slot-01.png",
+      "card": {
+        "kicker": "FirstRing by AI Lab Pro",
+        "num": "$49",
+        "num_label": "a month on Starter",
+        "title": "Can't pick up? *FirstRing* will.",
+        "sub": "An AI receptionist for small businesses."
+      },
+      "message": "Meet FirstRing by AI Lab Pro: an AI receptionist for small businesses.\n\nWhen you can't pick up, FirstRing answers with your business name, tells the caller it's an AI assistant, finds out what they need and books the visit on your Google Calendar or Apple Calendar. You get an email with the details.\n\nFour monthly plans from $49, no setup fee, and a 7-day free trial. You keep your business number.\n\nSee how it works: https://ailabpro.co/firstring/",
+      "notes_he": "היכרות עם FirstRing: עונה כשאתה לא יכול, אומר שהוא AI, קובע תור ביומן ושולח לך מייל. מ-49$ לחודש, בלי דמי הקמה, 7 ימי ניסיון"
     },
     {
-      "id": "fb-03-website",
+      "id": "fb2-02-real-estate",
+      "slot": 2,
+      "kind": "real-estate",
+      "image": "social/bank/img/slot-02.png",
+      "card": {
+        "kicker": "Real estate · FirstRing",
+        "title": "At a showing? Your calls still get *answered*.",
+        "sub": "Buying or selling, area, timeline, pre-approval."
+      },
+      "message": "For real estate agents: FirstRing answers the sign calls and listing calls you can't take.\n\nIt answers with your name or your team's, then asks what you would: buying or selling, which property or area, timeline, pre-approval, already working with an agent. It books showings, listing consults or buyer calls into your calendar, only in the windows you open.\n\nYou get every lead by email, and through Zapier it can go to Follow Up Boss.\n\nhttps://ailabpro.co/real-estate/",
+      "notes_he": "לסוכני נדל\"ן: עונה לשיחות מהשלט ומהמודעה, שואל קונה/מוכר, אזור, לוח זמנים, אישור משכנתא, וקובע פגישה ביומן. ליד במייל ול-Follow Up Boss"
+    },
+    {
+      "id": "fb2-03-website",
       "slot": 3,
       "kind": "website",
-      "message": "A 5-page website for your business, live in 7 business days. We write the text from a 10-minute questionnaire, you approve. Lead form, click-to-call, click-to-text, local SEO basics. The domain and the site are yours.\n\nSee how it looks: https://ailabpro.co/website/",
-      "image": "site/assets/og/website.png",
-      "notes_he": "\u05e4\u05d5\u05e1\u05d8 4 \u05de\u05d4\u05e7\u05d5\u05d1\u05e5 \u05d4\u05de\u05e7\u05d5\u05e8\u05d9: \u05d0\u05ea\u05e8 5 \u05e2\u05de\u05d5\u05d3\u05d9\u05dd"
+      "image": "social/bank/img/slot-03.png",
+      "card": {
+        "kicker": "Websites · 5 pages",
+        "num": "$1,900",
+        "num_label": "setup + $129/mo",
+        "title": "A website that makes the phone *ring*.",
+        "sub": "You approve every page. The domain stays yours."
+      },
+      "message": "Need a website that gets the phone to ring? Ours has 5 pages, built for phones first: Home, Services, About, Reviews & FAQ, Contact.\n\nWe draft the words with AI from your answers, and you approve every page. The first draft is ready 3 business days after we have your content, and the site is live in 7. The domain stays in your name.\n\n$1,900 setup + $129/mo for hosting, an uptime check and 1 small edit a month.\n\nhttps://ailabpro.co/website/",
+      "notes_he": "אתר 5 עמודים: טיוטה תוך 3 ימי עסקים ובאוויר תוך 7 אחרי שיש תוכן, אתה מאשר כל עמוד, הדומיין שלך. 1,900$ + 129$ לחודש (תיקון: \"7 ימים\" נספרים מהתוכן)"
     },
     {
-      "id": "fb-04-tip",
+      "id": "fb2-04-tip",
       "slot": 4,
       "kind": "tip",
-      "message": "Tip for HVAC and plumbing owners: open your call log for last week and count the calls that came in after 6 PM or on the weekend.\n\nThose are often the urgent jobs, a no-heat night or a leaking water heater, and they tend to go to whoever answers first.\n\nIf nobody picks up after hours, decide what should happen instead: a text back, a few questions about the job, and a booking into your next open window. That is what an AI receptionist is for: https://ailabpro.co",
       "image": "social/bank/img/slot-04.png",
       "card": {
-        "kicker": "Tip \u00b7 After hours",
+        "kicker": "Tip · After hours",
         "title": "Count your calls after *6 PM*.",
         "sub": "Last week's call log, five minutes, one number."
       },
-      "notes_he": "\u05d8\u05d9\u05e4: \u05dc\u05e1\u05e4\u05d5\u05e8 \u05e9\u05d9\u05d7\u05d5\u05ea \u05d0\u05d7\u05e8\u05d9 18:00 \u05d5\u05d1\u05e1\u05d5\u05e4\"\u05e9 \u2014 \u05e9\u05dd \u05d4\u05e2\u05d1\u05d5\u05d3\u05d5\u05ea \u05d4\u05d3\u05d7\u05d5\u05e4\u05d5\u05ea",
-      "skip": true,
-      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
+      "message": "Tip for home-service owners: look at last week's call log and count the calls that came in after 6 PM or on the weekend.\n\nThose are often the urgent ones, a no-heat night or a leaking water heater, and they tend to go to whoever answers first.\n\nIf nobody picks up after hours, decide what should happen instead: someone answers, asks a few questions about the job and puts it on the calendar. That is the job of an AI receptionist: https://ailabpro.co/home-services/",
+      "notes_he": "טיפ: לספור כמה שיחות הגיעו אחרי 18:00 ובסוף השבוע, ולהחליט מה קורה כשאף אחד לא עונה (בלי הודעות טקסט)"
     },
     {
-      "id": "fb-05-how-it-works",
+      "id": "fb2-05-how-it-works",
       "slot": 5,
       "kind": "how-it-works",
-      "message": "How it works, part 1: the text-back.\n\nSomeone calls, you can't pick up, and they hang up. Within a minute they get one text from your AI receptionist's number: who you are, sorry we missed you, how can we help, and how to opt out.\n\nOne text-back per number per day, and never between 9 PM and 8 AM. If they reply, the AI keeps the conversation going and collects the job details.\n\nTry it as the customer: https://ailabpro.co/demo/",
       "image": "social/bank/img/slot-05.png",
       "card": {
-        "kicker": "How it works \u00b7 Text-back",
-        "title": "Hung up? A text within *a minute*.",
-        "sub": "One per number per day. Never between 9 PM and 8 AM."
+        "kicker": "How it works · Setup",
+        "num": "3 min",
+        "num_label": "in a chat, then call forwarding",
+        "title": "Set up by *chat*. No phone calls.",
+        "sub": "Check the starter setup, add your hours, connect your calendar."
       },
-      "notes_he": "\u05d0\u05d9\u05da \u05d6\u05d4 \u05e2\u05d5\u05d1\u05d3 1: \u05d4\u05d5\u05d3\u05e2\u05ea \u05d7\u05d6\u05e8\u05d4 \u05d0\u05d7\u05e8\u05d9 \u05e9\u05d9\u05d7\u05d4 \u05e9\u05dc\u05d0 \u05e0\u05e2\u05e0\u05ea\u05d4",
-      "skip": true,
-      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
+      "message": "How it works: setting up FirstRing takes about 3 minutes, in a chat.\n\nAfter you sign up, our AI setup assistant shows you a starter setup for your kind of business. You check it, add your hours and connect your calendar. Prefer forms? They're one tap away, and you can stop and pick up later.\n\nThen you send your calls to FirstRing, which takes about a minute, and we run our final checks before you go live, within 1 business day.\n\nhttps://ailabpro.co/firstring/",
+      "notes_he": "איך זה עובד: הגדרה בצ'אט של כ-3 דקות עם עוזר ההגדרה, ואז הפניית שיחות (כדקה) ובדיקות שלנו; באוויר תוך יום עסקים. תלוי בהפעלת עוזר ההגדרה בהשקה"
     },
     {
-      "id": "fb-06-faq",
+      "id": "fb2-06-faq",
       "slot": 6,
       "kind": "faq",
-      "message": "A question we get a lot: \"Do I keep my business number?\"\n\nYes. The only change on your side is one setting: when you don't answer or the line is busy, your phone sends the call to the new number we set up (call forwarding). Calls you pick up never reach it. Calls you miss do.\n\nOur setup checklist shows how for Verizon, AT&T, T-Mobile, Comcast Business, RingCentral and Google Voice, with a short video for each step.\n\nMore answers: https://ailabpro.co",
       "image": "social/bank/img/slot-06.png",
       "card": {
         "kicker": "FAQ",
         "title": "Do I keep my business *number*?",
-        "sub": "Yes. Only the calls you miss are forwarded."
+        "sub": "Yes. You choose: only the calls you miss, or every call."
       },
-      "notes_he": "\u05e9\u05d0\u05dc\u05d4 \u05e0\u05e4\u05d5\u05e6\u05d4: \u05d4\u05d0\u05dd \u05d4\u05de\u05e1\u05e4\u05e8 \u05e9\u05dc \u05d4\u05e2\u05e1\u05e7 \u05e0\u05e9\u05d0\u05e8? \u05db\u05df, \u05e8\u05e7 \u05d4\u05e4\u05e0\u05d9\u05d9\u05ea \u05e9\u05d9\u05d7\u05d5\u05ea"
+      "message": "Do you have to give up your business number to use FirstRing? No.\n\nYou keep your number and your phone. One setting sends calls to your FirstRing number: only the calls you miss, or every call, your choice. With \"Only calls I miss\", the calls you pick up never reach it.\n\nWe show the steps for your phone company, from Verizon, AT&T and T-Mobile to RingCentral and Google Voice. It takes about a minute, and then we help you check that it works.\n\nhttps://ailabpro.co/firstring/#faq",
+      "notes_he": "שאלה נפוצה: המספר נשאר שלך. בוחרים \"רק שיחות שלא עניתי\" או \"כל השיחות\", הוראות לפי חברת הטלפון, כדקה ואז בדיקה (עודכן: בלי צ'קליסט וסרטונים)"
     },
     {
-      "id": "fb-07-stat",
+      "id": "fb2-07-product",
       "slot": 7,
-      "kind": "stat",
-      "message": "53% of US consumers say they have texted a business and never got a reply (Textmagic survey of 1,800 US consumers, March 2025).\n\nFor a service business, an unanswered text is often a job that went to someone else. The fix is simple to describe: every missed call and every text gets an answer, even when you're on a job.\n\nOur AI receptionist texts back, asks what's going on and books the visit. Source linked on our site: https://ailabpro.co",
+      "kind": "product",
       "image": "social/bank/img/slot-07.png",
       "card": {
-        "kicker": "By the numbers",
-        "num": "53%",
-        "title": "texted a business and never got a *reply*.",
-        "sub": "Source: Textmagic survey of 1,800 US consumers, Mar 2025"
+        "kicker": "FirstRing · Plans",
+        "num": "$49",
+        "num_label": "a month to start · 100 minutes",
+        "title": "Four plans. *No setup fee*.",
+        "sub": "Starter $49 · Plus $99 · Pro $199 · Business $349"
       },
-      "notes_he": "\u05e0\u05ea\u05d5\u05df 53% (Textmagic): \u05e9\u05dc\u05d7\u05d5 \u05d4\u05d5\u05d3\u05e2\u05d4 \u05dc\u05e2\u05e1\u05e7 \u05d5\u05dc\u05d0 \u05e7\u05d9\u05d1\u05dc\u05d5 \u05ea\u05e9\u05d5\u05d1\u05d4",
-      "skip": true,
-      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
+      "message": "FirstRing comes in four monthly plans, and none of them has a setup fee:\n\n• Starter: $49 a month, 100 minutes\n• Plus: $99 a month, 250 minutes\n• Pro: $199 a month, 500 minutes, answers in Spanish too, and a website chat box set up on request\n• Business: $349 a month, 1,000 minutes, plus urgent night calls to your on-call tech and a direct link to HubSpot or Jobber, set up with you\n\nEvery plan starts with a 7-day free trial (up to 50 minutes). No contract, cancel anytime.\n\nhttps://ailabpro.co/firstring/#pricing",
+      "notes_he": "ארבע החבילות: 49$/100 דק', 99$/250, 199$/500 (+ספרדית וצ'אט באתר), 349$/1,000 (+תורן לילה וחיבור CRM). בלי דמי הקמה, 7 ימי ניסיון עד 50 דקות"
     },
     {
-      "id": "fb-08-tip",
+      "id": "fb2-08-tip",
       "slot": 8,
       "kind": "tip",
-      "message": "Tip: what a good missed-call text looks like.\n\n1. Start with your business name.\n2. Say why you're texting: \"Sorry we missed your call.\"\n3. Ask one simple question: \"What's going on?\"\n4. Say how to stop: \"Reply STOP to opt out.\"\n5. Leave out coupons and sales pitches. A text-back is a reply, not an ad.\n\nShort, polite, useful. See a full example: https://ailabpro.co/demo/",
       "image": "social/bank/img/slot-08.png",
       "card": {
-        "kicker": "Tip \u00b7 Text-back",
-        "title": "A good missed-call text is a reply, not an *ad*."
+        "kicker": "Tip · Common questions",
+        "title": "Write down the *ten* questions everyone asks.",
+        "sub": "One page, plain words, your answers."
       },
-      "notes_he": "\u05d8\u05d9\u05e4: \u05d0\u05d9\u05da \u05e0\u05e8\u05d0\u05d9\u05ea \u05d4\u05d5\u05d3\u05e2\u05ea \u05d7\u05d6\u05e8\u05d4 \u05d8\u05d5\u05d1\u05d4 (5 \u05db\u05dc\u05dc\u05d9\u05dd, \u05d1\u05dc\u05d9 \u05e7\u05d5\u05e4\u05d5\u05e0\u05d9\u05dd)",
-      "skip": true,
-      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
+      "message": "Tip: write down the questions callers ask you every week.\n\nDo you serve my ZIP code? Do you charge for an estimate? Are you open Saturday? How soon can someone come?\n\nMost small businesses hear the same ten or so, again and again. Put your answers on one page, in plain words. New staff can learn them in an evening, and your website FAQ almost writes itself.\n\nFirstRing answers from that same list (up to 25 questions) and passes anything else to you: https://ailabpro.co/firstring/",
+      "notes_he": "טיפ: לכתוב את 10 השאלות שכולם שואלים ואת התשובות. FirstRing עונה מהרשימה (עד 25 שאלות) ומעביר אליך כל השאר"
     },
     {
-      "id": "fb-09-product",
+      "id": "fb2-09-product",
       "slot": 9,
       "kind": "product",
-      "message": "Founding-client price for our first 3 US clients: $2,450 setup + $300/mo for the FirstRing AI Receptionist. The regular price is $3,500 setup + $300/mo.\n\nIn return, you let us write a short case study about your results once it's running: what changed, in your words.\n\nThe price is fixed and in writing before you pay. No hourly billing, no sales calls. Start with a 6-minute questionnaire: https://ailabpro.co",
       "image": "social/bank/img/slot-09.png",
       "card": {
-        "kicker": "Founding clients \u00b7 3 seats",
-        "num": "$2,450",
-        "title": "setup for our first *3* clients.",
-        "sub": "+ $300/mo \u00b7 regular price $3,500 setup"
+        "kicker": "FirstRing · Free trial",
+        "num": "7 days",
+        "num_label": "up to 50 minutes of calls",
+        "title": "Try it *free* for a week.",
+        "sub": "Card to start. Cancel before the trial ends and pay nothing."
       },
-      "notes_he": "\u05de\u05d7\u05d9\u05e8 \u05dc\u05e7\u05d5\u05d7 \u05de\u05d9\u05d9\u05e1\u05d3: 2,450$ \u05d4\u05e7\u05de\u05d4 \u05dc-3 \u05d4\u05dc\u05e7\u05d5\u05d7\u05d5\u05ea \u05d4\u05e8\u05d0\u05e9\u05d5\u05e0\u05d9\u05dd \u05ea\u05de\u05d5\u05e8\u05ea \u05de\u05e7\u05e8\u05d4 \u05d1\u05d5\u05d7\u05df",
-      "skip": true,
-      "skip_note": "Held 2026-11-29: prints the retired setup-fee prices (RCP / BNDL / founding). FirstRing is sold as monthly plans; a replacement post needs the owner's approval."
+      "message": "Try FirstRing free for 7 days, with up to 50 minutes of calls.\n\nWe need a card to start, and the first charge comes when the trial ends. Cancel in your online account before then and you pay nothing.\n\nIf you keep it, there's still no setup fee and no contract. And if you're not happy, ask within 30 days of your first payment and we refund that first month in full: our 30-day money-back guarantee.\n\nhttps://ailabpro.co/firstring/#pricing",
+      "notes_he": "ניסיון חינם 7 ימים עד 50 דקות; כרטיס כדי להתחיל, חיוב ראשון בסוף הניסיון; ביטול לפני = 0. ואחר כך: החזר מלא על החודש הראשון בתוך 30 יום"
     },
     {
-      "id": "fb-10-how-it-works",
+      "id": "fb2-10-how-it-works",
       "slot": 10,
       "kind": "how-it-works",
-      "message": "How it works, part 2: booking.\n\nThe AI books only into real openings from your Google Calendar or Apple Calendar (iCloud), inside your service area and the time windows you set. First it asks for name, callback number, address or ZIP, job type and urgency, so the tech shows up prepared.\n\nIt offers two windows, the caller picks one, and you get a text and an email with the details.\n\nSee a booking end to end: https://ailabpro.co/demo/",
       "image": "social/bank/img/slot-10.png",
       "card": {
-        "kicker": "How it works \u00b7 Booking",
-        "title": "Only real *openings*. Only your service area."
+        "kicker": "How it works · Booking",
+        "title": "Only real *openings*. Only your area.",
+        "sub": "Google Calendar or Apple Calendar (iCloud)."
       },
-      "notes_he": "\u05d0\u05d9\u05da \u05d6\u05d4 \u05e2\u05d5\u05d1\u05d3 2: \u05e7\u05d1\u05d9\u05e2\u05ea \u05ea\u05d5\u05e8 \u05e8\u05e7 \u05d1\u05d7\u05dc\u05d5\u05e0\u05d5\u05ea \u05e4\u05e0\u05d5\u05d9\u05d9\u05dd \u05d5\u05d1\u05d0\u05d6\u05d5\u05e8 \u05d4\u05e9\u05d9\u05e8\u05d5\u05ea",
-      "skip": true,
-      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
+      "message": "How it works: booking a visit.\n\nFirstRing books into your Google Calendar or Apple Calendar (iCloud), and only into open times, inside your hours and the areas you serve. You set how long an appointment takes, from 15 minutes to 2 hours.\n\nIt asks the caller what's going on and where, then offers two times, like \"Tuesday 8 AM–12 PM or 12–4 PM?\" The visit lands on your calendar, and the details land in your email.\n\nTry a booking as the customer: https://ailabpro.co/demo/",
+      "notes_he": "איך זה עובד: קביעת תור רק בזמנים פנויים ביומן גוגל/אפל, בשעות ובאזורים שלך, אורך תור 15 דק' עד שעתיים; שתי אפשרויות למתקשר; פרטים במייל"
     },
     {
-      "id": "fb-11-faq",
+      "id": "fb2-11-faq",
       "slot": 11,
       "kind": "faq",
-      "message": "\"Will callers know it's AI?\"\n\nYes. It introduces itself as your virtual assistant and never claims to be a person. The greeting says the call may be recorded and transcribed by us and our service providers, and that we may text the caller about it.\n\nBefore it texts a booking confirmation, it asks the caller and logs the answer. If a caller objects to recording, it stops and keeps no transcript. We keep transcripts, not audio.\n\nFull FAQ: https://ailabpro.co",
       "image": "social/bank/img/slot-11.png",
       "card": {
-        "kicker": "FAQ",
-        "title": "Will callers know it's *AI*?",
-        "sub": "Yes. It never claims to be a person."
+        "kicker": "FAQ · What callers hear",
+        "title": "\"You're speaking with an *AI assistant*.\"",
+        "sub": "Every call starts that way. We keep written copies, never audio."
       },
-      "notes_he": "\u05e9\u05d0\u05dc\u05d4 \u05e0\u05e4\u05d5\u05e6\u05d4: \u05d4\u05d0\u05dd \u05d4\u05de\u05ea\u05e7\u05e9\u05e8\u05d9\u05dd \u05d9\u05d5\u05d3\u05e2\u05d9\u05dd \u05e9\u05d6\u05d4 AI? \u05db\u05df, \u05d5\u05d2\u05d9\u05dc\u05d5\u05d9 \u05e0\u05d0\u05d5\u05ea \u05e2\u05dc \u05d4\u05e7\u05dc\u05d8\u05d4",
-      "skip": true,
-      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
+      "message": "What does a caller hear when FirstRing answers?\n\nBy default: \"Thanks for calling [your business]. You're speaking with an AI assistant. This call may be recorded and transcribed by us and our service providers. How can I help?\"\n\nIf a caller asks whether it's a real person, it says it's an AI assistant. If they don't want to be recorded, it stops and keeps no written copy. We keep written copies of calls, never the audio.\n\nFull FAQ: https://ailabpro.co/firstring/#faq",
+      "notes_he": "מה המתקשר שומע: המשפט המדויק בפתיחה (שזה AI ושהשיחה עשויה להיות מוקלטת ומתומללת); מי שלא רוצה הקלטה – לא נשמר כלום; שומרים טקסט, לא אודיו"
     },
     {
-      "id": "fb-12-tip",
+      "id": "fb2-12-tip",
       "slot": 12,
       "kind": "tip",
-      "message": "Tip for real estate agents: sign calls and listing calls come in when you're busy, at a showing or an open house. A buyer who reaches nobody may simply call the next sign.\n\nTwo habits help. Text back every missed call within minutes. And ask the same four questions every time: buying or selling, which area or property, timeline, pre-approval. Then you know who to call back first.\n\nOur Lead Assistant does both for you: https://ailabpro.co/real-estate/",
       "image": "social/bank/img/slot-12.png",
       "card": {
-        "kicker": "Tip \u00b7 Real estate",
-        "title": "At a showing? The sign is still *ringing*."
+        "kicker": "Tip · Real estate",
+        "num": "4",
+        "num_label": "questions for every new caller",
+        "title": "Ask the same *four* questions.",
+        "sub": "Buying or selling · area · timeline · pre-approval"
       },
-      "notes_he": "\u05d8\u05d9\u05e4 \u05dc\u05e1\u05d5\u05db\u05e0\u05d9 \u05e0\u05d3\u05dc\"\u05df: \u05dc\u05d7\u05d6\u05d5\u05e8 \u05ea\u05d5\u05da \u05d3\u05e7\u05d5\u05ea \u05d5\u05dc\u05e9\u05d0\u05d5\u05dc 4 \u05e9\u05d0\u05dc\u05d5\u05ea \u05e7\u05d1\u05d5\u05e2\u05d5\u05ea",
-      "skip": true,
-      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
+      "message": "Tip for real estate agents: write down the four questions you ask every new caller, and ask them in the same order.\n\nBuying or selling? Which property or area? What's the timeline? Pre-approved yet?\n\nWith those four answers you know who to call back first, even if you're in showings until 7 PM. Without them, every callback starts from zero.\n\nFirstRing asks your questions, in your order, on every call you miss: https://ailabpro.co/real-estate/",
+      "notes_he": "טיפ לסוכני נדל\"ן: ארבע שאלות קבועות לכל מתקשר חדש, באותו סדר; FirstRing שואל אותן בכל שיחה שלא נענתה"
     },
     {
-      "id": "fb-13-stat",
+      "id": "fb2-13-product",
       "slot": 13,
-      "kind": "stat",
-      "message": "84% of US consumers have opted in to receive texts from businesses (SimpleTexting survey of 1,000 US consumers, December 2024).\n\nYour customers are used to texting. A booking confirmation, a reminder the day before, \"the tech is on the way\": these are texts people want, when they asked for them.\n\nThat's why our AI receptionist asks before it texts a confirmation, and logs the answer. Source on our site: https://ailabpro.co",
+      "kind": "product",
       "image": "social/bank/img/slot-13.png",
       "card": {
-        "kicker": "By the numbers",
-        "num": "84%",
-        "title": "have opted in to texts from *businesses*.",
-        "sub": "Source: SimpleTexting survey of 1,000 US consumers, Dec 2024"
+        "kicker": "FirstRing · Cost per call",
+        "num": "49¢",
+        "num_label": "per minute on Starter",
+        "title": "What an answered call *costs*.",
+        "sub": "A 3-minute call: about $1.47 on Starter, $1.05 on Business."
       },
-      "notes_he": "\u05e0\u05ea\u05d5\u05df 84% (SimpleTexting): \u05d4\u05e1\u05db\u05d9\u05de\u05d5 \u05dc\u05e7\u05d1\u05dc \u05d4\u05d5\u05d3\u05e2\u05d5\u05ea \u05de\u05e2\u05e1\u05e7\u05d9\u05dd",
-      "skip": true,
-      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
+      "message": "What does an answered call cost on FirstRing? You're never billed per minute, but here's the arithmetic.\n\nStarter is $49 for 100 minutes: 49 cents a minute. Business is $349 for 1,000 minutes: under 35 cents.\n\nSay a call takes 3 minutes. Then Starter covers about 33 calls a month, about $1.47 each. Plus and Pro come to about $1.19 a call, and Business to about $1.05.\n\nMinutes don't roll over, so pick the plan that fits a normal month: https://ailabpro.co/firstring/#pricing",
+      "notes_he": "כמה עולה שיחה: לא מחייבים לפי דקה, אבל בחשבון: 49 סנט לדקה ב-Starter, פחות מ-35 ב-Business; שיחה של 3 דקות ≈ 1.47$ / 1.19$ / 1.05$"
     },
     {
       "id": "fb-14-website",
@@ -187,129 +196,114 @@
         "kicker": "Websites",
         "num": "5",
         "title": "pages. Each one has a *job*.",
-        "sub": "Home \u00b7 Services \u00b7 About \u00b7 Reviews & FAQ \u00b7 Contact"
+        "sub": "Home · Services · About · Reviews & FAQ · Contact"
       },
-      "notes_he": "\u05d0\u05ea\u05e8: 5 \u05e2\u05de\u05d5\u05d3\u05d9\u05dd, \u05dc\u05db\u05dc \u05e2\u05de\u05d5\u05d3 \u05ea\u05e4\u05e7\u05d9\u05d3 \u05d0\u05d7\u05d3 \u2014 \u05e9\u05d4\u05d8\u05dc\u05e4\u05d5\u05df \u05d9\u05e6\u05dc\u05e6\u05dc"
+      "notes_he": "אתר: 5 עמודים, לכל עמוד תפקיד אחד — שהטלפון יצלצל"
     },
     {
-      "id": "fb-15-how-it-works",
+      "id": "fb2-15-how-it-works",
       "slot": 15,
       "kind": "how-it-works",
-      "message": "How it works, part 3: STOP.\n\nIf anyone replies STOP, QUIT, END, CANCEL, UNSUBSCRIBE, REVOKE or OPT OUT, the AI stops all automated texts to that number. The same goes for a sentence like \"please stop texting me.\"\n\nThis check runs before the AI writes anything, and it covers reminders and confirmations too. If the person later texts START, they're back in.\n\nMore on how it works: https://ailabpro.co",
       "image": "social/bank/img/slot-15.png",
       "card": {
-        "kicker": "How it works \u00b7 Opt-out",
-        "num": "STOP",
-        "title": "One word, and the texts *stop*.",
-        "sub": "Also QUIT, END, CANCEL, UNSUBSCRIBE, REVOKE, OPT OUT"
+        "kicker": "How it works · Call forwarding",
+        "num": "1 min",
+        "num_label": "then we check it",
+        "title": "Keep your number. *Forward* the calls.",
+        "sub": "Only calls I miss, or every call. Your choice."
       },
-      "notes_he": "\u05d0\u05d9\u05da \u05d6\u05d4 \u05e2\u05d5\u05d1\u05d3 3: \u05d4\u05e1\u05e8\u05d4 \u2014 STOP \u05d5\u05d3\u05d5\u05de\u05d9\u05d5 \u05e2\u05d5\u05e6\u05e8\u05d9\u05dd \u05d0\u05ea \u05db\u05dc \u05d4\u05d4\u05d5\u05d3\u05e2\u05d5\u05ea \u05d4\u05d0\u05d5\u05d8\u05d5\u05de\u05d8\u05d9\u05d5\u05ea",
-      "skip": true,
-      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
+      "message": "How it works: sending your calls to FirstRing.\n\nIn your online account, pick your phone company and choose \"Only calls I miss\" or \"Every call\". You get the steps for your line, usually one code to dial, with a button that dials it for you. It takes about a minute.\n\nThen we check it: our system calls your business number and sees whether the call reaches FirstRing. If it didn't, you see what to try next.\n\nhttps://ailabpro.co/firstring/",
+      "notes_he": "איך זה עובד: הפניית שיחות – בוחרים חברת טלפון ו\"רק שלא עניתי\"/\"כל השיחות\", קוד אחד בלחיצה, כדקה; ואז שיחת בדיקה אוטומטית שלנו. תלוי בהפעלת שיחת הבדיקה בשרת"
     },
     {
-      "id": "fb-16-tip",
+      "id": "fb2-16-tip",
       "slot": 16,
       "kind": "tip",
-      "message": "Tip: when you book a job by text, offer two specific windows instead of asking \"when works for you?\"\n\n\"Tuesday 8 AM\u201312 PM or Tuesday 12\u20134 PM?\" gets a one-word answer. An open question can start a back-and-forth that lasts all evening.\n\nSame with the details: one question per text, starting with the ZIP code, so you know right away whether the job is in your area.\n\nThat's how our AI receptionist books: https://ailabpro.co/demo/",
       "image": "social/bank/img/slot-16.png",
       "card": {
-        "kicker": "Tip \u00b7 Booking",
+        "kicker": "Tip · Booking",
         "title": "Offer two windows, not an open *question*.",
-        "sub": "\"Tuesday 8 AM\u201312 PM or Tuesday 12\u20134 PM?\""
+        "sub": "\"Tuesday 8 AM–12 PM or Tuesday 12–4 PM?\""
       },
-      "notes_he": "\u05d8\u05d9\u05e4: \u05dc\u05d4\u05e6\u05d9\u05e2 \u05e9\u05e0\u05d9 \u05d7\u05dc\u05d5\u05e0\u05d5\u05ea \u05d6\u05de\u05df \u05d1\u05de\u05e7\u05d5\u05dd \"\u05de\u05ea\u05d9 \u05e0\u05d5\u05d7 \u05dc\u05da?\"",
-      "skip": true,
-      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
+      "message": "Tip: when you book a job over the phone, offer two specific windows instead of asking \"When works for you?\"\n\n\"Tuesday 8 AM–12 PM or Tuesday 12–4 PM?\" gets a quick answer. An open question can turn into five minutes of back-and-forth about schedules.\n\nSame with the details: ask for the ZIP code first, so you know right away whether the job is in your area.\n\nThat's how FirstRing books: https://ailabpro.co/demo/",
+      "notes_he": "טיפ: בטלפון להציע שני חלונות זמן במקום \"מתי נוח לך?\", ולשאול מיקוד קודם (גרסה טלפונית של הטיפ הישן)"
     },
     {
-      "id": "fb-17-faq",
+      "id": "fb2-17-faq",
       "slot": 17,
       "kind": "faq",
-      "message": "\"What about emergencies?\"\n\nYou choose the emergency keywords: gas smell, carbon monoxide, flooding, no heat with a baby at home. If there may be danger to life, the caller is told to hang up and call 911 first. Otherwise you get an URGENT text right away, and it can ring your cell.\n\nYou decide which keywords count as urgent, and you can change them any time.\n\nMore answers: https://ailabpro.co",
       "image": "social/bank/img/slot-17.png",
       "card": {
-        "kicker": "FAQ",
-        "title": "What about *emergencies*?",
-        "sub": "Danger to life: 911 first. Then an URGENT text to you."
+        "kicker": "FAQ · Emergencies",
+        "title": "Danger to life? *911* first.",
+        "sub": "Then an URGENT email to you, right away."
       },
-      "notes_he": "\u05e9\u05d0\u05dc\u05d4 \u05e0\u05e4\u05d5\u05e6\u05d4: \u05de\u05e7\u05e8\u05d9 \u05d7\u05d9\u05e8\u05d5\u05dd \u2014 911 \u05e7\u05d5\u05d3\u05dd, \u05d5\u05d4\u05ea\u05e8\u05d0\u05d4 \u05d3\u05d7\u05d5\u05e4\u05d4 \u05dc\u05d1\u05e2\u05dc \u05d4\u05e2\u05e1\u05e7",
-      "skip": true,
-      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
+      "message": "What happens when a caller has an emergency?\n\nYou choose the emergency words: gas smell, carbon monoxide, flooding, no heat with a baby at home. If someone may be in danger, FirstRing tells the caller to hang up and call 911 first. For any other urgent call, you get an URGENT email right away.\n\nOn the Business plan, we can also set up urgent night calls to go straight through to your on-call tech, on request.\n\nhttps://ailabpro.co/home-services/#faq",
+      "notes_he": "שאלה נפוצה: חירום – אתה בוחר מילות חירום; סכנת חיים = \"נתקו והתקשרו 911\"; דחוף = מייל URGENT מיד; ב-Business אפשר העברה לטכנאי תורן"
     },
     {
-      "id": "fb-18-product",
+      "id": "fb2-18-product",
       "slot": 18,
       "kind": "product",
-      "message": "30-day satisfaction guarantee on the FirstRing AI Receptionist.\n\nNot happy within 30 days of go-live (the day it starts answering real customers)? Tell us in writing and we refund the AI receptionist's setup fee and turn it off. Monthly fees for the period used are not refunded.\n\nOn the bundle, we refund only the receptionist's part of the setup fee, and you keep the website. Full terms are in the service agreement: https://ailabpro.co",
       "image": "social/bank/img/slot-18.png",
       "card": {
-        "kicker": "30-day satisfaction guarantee",
-        "num": "30",
-        "title": "days after go-live to *decide*.",
-        "sub": "Not happy? We refund the receptionist's setup fee."
+        "kicker": "FirstRing · Your bill",
+        "title": "Your bill never changes without your *yes*.",
+        "sub": "Alerts at 80% and 100%. No overage charges. No contract."
       },
-      "notes_he": "\u05e2\u05e8\u05d1\u05d5\u05ea \u05e9\u05d1\u05d9\u05e2\u05d5\u05ea \u05e8\u05e6\u05d5\u05df 30 \u05d9\u05d5\u05dd \u05e2\u05dc \u05d4\u05de\u05e2\u05e0\u05d4 \u05d4\u05d7\u05db\u05dd (\u05d4\u05d7\u05d6\u05e8 \u05d3\u05de\u05d9 \u05d4\u05e7\u05de\u05d4)",
-      "skip": true,
-      "skip_note": "Held 2026-12-01 (copy review): describes the retired setup-fee guarantee (refund of the receptionist's setup fee); FirstRing plans have no setup fee and a 30-day money-back guarantee on the first paid month."
+      "message": "Your FirstRing bill never changes without your approval.\n\nNo automatic upgrades. No overage charges. No per-minute billing. No contract. When you've used 80% of your minutes, we tell you, and again at 100%. Upgrading is one click, and only if you say yes. If you don't, FirstRing keeps answering and takes messages until your next billing date.\n\nNew customers also get a 30-day money-back guarantee on the first paid month.\n\nhttps://ailabpro.co/firstring/#pricing",
+      "notes_he": "החשבון לא משתנה בלי אישורך: בלי שדרוג אוטומטי, בלי חריגות, בלי חוזה; התראה ב-80% וב-100%; בלי שדרוג – ממשיך לענות ולרשום הודעות; החזר 30 יום"
     },
     {
-      "id": "fb-19-stat",
+      "id": "fb2-19-faq",
       "slot": 19,
-      "kind": "stat",
-      "message": "71% of consumers want to be able to text a business back (SimpleTexting survey of 1,000 US consumers, December 2024).\n\nSo when your missed-call text goes out, expect a reply. The question is who answers it at 8 PM while you're at dinner.\n\nOur AI receptionist answers those replies, asks the job questions and books the visit, then sends you the summary. Source on our site: https://ailabpro.co",
+      "kind": "faq",
       "image": "social/bank/img/slot-19.png",
       "card": {
-        "kicker": "By the numbers",
-        "num": "71%",
-        "title": "want to text a business *back*.",
-        "sub": "Source: SimpleTexting survey of 1,000 US consumers, Dec 2024"
+        "kicker": "FAQ",
+        "title": "Who is FirstRing *for*?",
+        "sub": "HVAC, plumbing, electrical, roofing, garage doors, real estate."
       },
-      "notes_he": "\u05e0\u05ea\u05d5\u05df 71% (SimpleTexting): \u05e8\u05d5\u05e6\u05d9\u05dd \u05dc\u05e2\u05e0\u05d5\u05ea \u05dc\u05e2\u05e1\u05e7 \u05d1\u05d4\u05d5\u05d3\u05e2\u05d4",
-      "skip": true,
-      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
+      "message": "Who is FirstRing for?\n\nSmall businesses that miss calls because they're busy doing the work. It started with HVAC and plumbing companies, and it's set up for electrical, roofing and garage door businesses too, and for real estate agents and teams.\n\nIf customers call you to book, ask a question or reach you, and you can't always pick up, it was built for you. Not sure? Call our demo line and judge for yourself: +1 832-307-0813.\n\nhttps://ailabpro.co/firstring/",
+      "notes_he": "שאלה נפוצה: למי זה מתאים – מיזוג ואינסטלציה, חשמל, גגות, דלתות מוסך, סוכני נדל\"ן; עסקים שלקוחות מתקשרים אליהם; קו הדמו"
     },
     {
-      "id": "fb-20-how-it-works",
+      "id": "fb2-20-how-it-works",
       "slot": 20,
       "kind": "how-it-works",
-      "message": "How it works, part 4: the summary.\n\nFor every lead you get a text and an email: name, callback number, address or ZIP, job type, urgency, and the booking if one was made. Once a day you get a summary email of everything.\n\nEvery call, a written copy of each conversation, and your bookings are in your online account. We keep written copies, never the audio.\n\nSee what a lead looks like: https://ailabpro.co/demo/",
       "image": "social/bank/img/slot-20.png",
       "card": {
-        "kicker": "How it works \u00b7 Summary",
-        "title": "Every lead, in one *text*.",
-        "sub": "Plus an email, and a daily summary."
+        "kicker": "How it works · After the call",
+        "title": "Every lead in your *inbox*.",
+        "sub": "Plus a daily summary email."
       },
-      "notes_he": "\u05d0\u05d9\u05da \u05d6\u05d4 \u05e2\u05d5\u05d1\u05d3 4: \u05e1\u05d9\u05db\u05d5\u05dd \u05dc\u05db\u05dc \u05dc\u05d9\u05d3 \u05d1\u05d4\u05d5\u05d3\u05e2\u05d4 \u05d5\u05d1\u05de\u05d9\u05d9\u05dc + \u05e1\u05d9\u05db\u05d5\u05dd \u05d9\u05d5\u05de\u05d9",
-      "skip": true,
-      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
+      "message": "How it works: what you get after each call.\n\nAn email for every lead: name, callback number, address or ZIP, what they need, how urgent it is, and the booking if one was made. Once a day, a summary email of everything.\n\nIn your online account you'll find every call, a written copy of each conversation, your bookings and your settings. We keep written copies, never the audio.\n\nSee what a lead looks like: https://ailabpro.co/demo/",
+      "notes_he": "איך זה עובד: אחרי כל שיחה מייל עם כל הפרטים, ופעם ביום מייל סיכום; בחשבון: כל השיחות, תמליל, תורים והגדרות; בלי אודיו"
     },
     {
-      "id": "fb-21-tip",
+      "id": "fb2-21-tip",
       "slot": 21,
       "kind": "tip",
-      "message": "Tip: check what callers hear when you can't pick up.\n\nCall your own business number after hours, from a phone that isn't saved in your contacts. Is the voicemail box full? Is it a generic carrier greeting? Does the message even say your business name?\n\nA caller with a leaking pipe may not wait for a callback. Give them a next step: a text, a question, a time slot.\n\nWhat a better next step looks like: https://ailabpro.co",
       "image": "social/bank/img/slot-21.png",
       "card": {
-        "kicker": "Tip \u00b7 Two-minute test",
+        "kicker": "Tip · Two-minute test",
         "title": "Call your own number *after hours*."
       },
-      "notes_he": "\u05d8\u05d9\u05e4: \u05dc\u05d4\u05ea\u05e7\u05e9\u05e8 \u05dc\u05de\u05e1\u05e4\u05e8 \u05e9\u05dc \u05d4\u05e2\u05e1\u05e7 \u05d0\u05d7\u05e8\u05d9 \u05e9\u05e2\u05d5\u05ea \u05d4\u05e2\u05d1\u05d5\u05d3\u05d4 \u05d5\u05dc\u05e9\u05de\u05d5\u05e2 \u05de\u05d4 \u05d4\u05dc\u05e7\u05d5\u05d7 \u05e9\u05d5\u05de\u05e2"
+      "message": "Tip: call your own business line after hours and listen the way a customer would.\n\nUse a phone that isn't saved in your contacts. Is the voicemail box full? Is it a generic carrier greeting? Does the message even say your business name?\n\nA caller with a leaking pipe may not wait for a callback. Give them a next step: an answer, a question about the job, a time slot.\n\nWhat a better next step sounds like: https://ailabpro.co/demo/",
+      "notes_he": "טיפ: להתקשר למספר של העסק אחרי שעות העבודה ולשמוע מה הלקוח שומע (עודכן: \"הצעד הבא\" בלי הודעת טקסט)"
     },
     {
-      "id": "fb-22-faq",
+      "id": "fb2-22-faq",
       "slot": 22,
       "kind": "faq",
-      "message": "\"Why not the AI assistant built into Jobber or Housecall Pro?\"\n\nFair question. Built-in assistants are a good fit if you only need booking inside that app. Ours answers the phone itself, passes the caller to a person when needed, and a real person keeps it running. It works with Google Calendar, Apple Calendar (iCloud) and most apps through Zapier. Some systems (for example Outlook or ServiceTitan) need a custom quote.\n\nGoogle Calendar or Apple Calendar booking and 1 Zapier link are included. A direct link to Jobber or Housecall Pro is an extra with a fixed price: https://ailabpro.co",
       "image": "social/bank/img/slot-22.png",
       "card": {
-        "kicker": "FAQ",
-        "title": "Why not the built-in *assistant*?",
-        "sub": "Ours answers the phone and hands off to a person."
+        "kicker": "FAQ · Your apps",
+        "title": "Works with the apps you *already* use.",
+        "sub": "Google or Apple Calendar · 1 Zapier link · Jobber on Business"
       },
-      "notes_he": "\u05e9\u05d0\u05dc\u05d4 \u05e0\u05e4\u05d5\u05e6\u05d4: \u05dc\u05de\u05d4 \u05dc\u05d0 \u05d4\u05e2\u05d5\u05d6\u05e8 \u05d4\u05de\u05d5\u05d1\u05e0\u05d4 \u05d1-Jobber/Housecall Pro?",
-      "skip": true,
-      "skip_note": "Held 2026-12-01 (copy review): says a direct Jobber or Housecall Pro link is 'an extra with a fixed price'; the site says a direct Jobber (or HubSpot) link is part of the Business plan, on request."
+      "message": "Already use Jobber or Housecall Pro? Here's how FirstRing fits in.\n\nBuilt-in assistants are a good fit if you only need booking inside that app. FirstRing answers the phone itself and books into Google Calendar or Apple Calendar (iCloud). Every plan includes 1 Zapier link, so new leads and bookings can go to apps like Housecall Pro or GoHighLevel.\n\nOn the Business plan, we can also set up a direct link to Jobber or HubSpot for you, on request.\n\nhttps://ailabpro.co/home-services/#faq",
+      "notes_he": "שאלה נפוצה: עובד עם Jobber/Housecall Pro? יומן גוגל/אפל, קישור Zapier אחד בכל חבילה, חיבור ישיר ל-Jobber/HubSpot ב-Business (לא \"תוספת במחיר קבוע\")"
     },
     {
       "id": "fb-23-website",
@@ -318,25 +312,23 @@
       "message": "Two things to check before you pay anyone for a website:\n\n1. Is the domain registered in your name? With us it is. If you have one, we connect it. If not, you register it and we show you how.\n\n2. What do they promise about Google? We set up the basics so Google can read your site: page titles, your business details in Google's format, a list of your pages, Google's free site tools and a link to your Google Business Profile. We don't promise rankings.\n\nhttps://ailabpro.co/website/",
       "image": "social/bank/img/slot-23.png",
       "card": {
-        "kicker": "Websites \u00b7 Before you pay",
+        "kicker": "Websites · Before you pay",
         "title": "Is the domain in *your* name?"
       },
-      "notes_he": "\u05d0\u05ea\u05e8: \u05e9\u05e0\u05d9 \u05d3\u05d1\u05e8\u05d9\u05dd \u05dc\u05d1\u05d3\u05d5\u05e7 \u05dc\u05e4\u05e0\u05d9 \u05e9\u05de\u05e9\u05dc\u05de\u05d9\u05dd (\u05d3\u05d5\u05de\u05d9\u05d9\u05df \u05e2\u05dc \u05e9\u05de\u05da, \u05d1\u05dc\u05d9 \u05d4\u05d1\u05d8\u05d7\u05d5\u05ea \u05d3\u05d9\u05e8\u05d5\u05d2)"
+      "notes_he": "אתר: שני דברים לבדוק לפני שמשלמים (דומיין על שמך, בלי הבטחות דירוג)"
     },
     {
-      "id": "fb-24-how-it-works",
+      "id": "fb2-24-how-it-works",
       "slot": 24,
       "kind": "how-it-works",
-      "message": "How it works, part 5: quiet hours.\n\nThe missed-call text goes out only between 8 AM and 9 PM. Confirmations and reminders that aren't a direct reply go out between 9 AM and 8 PM, and from noon on Sunday.\n\nBoth windows are checked in your time zone and in the caller's, based on the area code. Outside those hours, it doesn't send automated texts. A reply to someone who just texted is answered right away.\n\nMore: https://ailabpro.co",
       "image": "social/bank/img/slot-24.png",
       "card": {
-        "kicker": "How it works \u00b7 Quiet hours",
-        "title": "No texts at *midnight*.",
-        "sub": "Checked in your time zone and the caller's."
+        "kicker": "How it works · After hours",
+        "title": "Closed for the night? It's *still* answering.",
+        "sub": "Book the next opening, or take a message for the morning."
       },
-      "notes_he": "\u05d0\u05d9\u05da \u05d6\u05d4 \u05e2\u05d5\u05d1\u05d3 5: \u05e9\u05e2\u05d5\u05ea \u05e9\u05e7\u05d8\u05d5\u05ea \u2014 \u05d1\u05dc\u05d9 \u05d4\u05d5\u05d3\u05e2\u05d5\u05ea \u05d1\u05dc\u05d9\u05dc\u05d4, \u05dc\u05e4\u05d9 \u05d0\u05d6\u05d5\u05e8 \u05d4\u05d6\u05de\u05df \u05e9\u05dc \u05d4\u05e2\u05e1\u05e7 \u05d5\u05e9\u05dc \u05d4\u05de\u05ea\u05e7\u05e9\u05e8",
-      "skip": true,
-      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
+      "message": "How it works: nights and weekends.\n\nYou set your business hours. When you're closed, FirstRing still answers, and you choose what it does: book the caller into the next opening, or take a message for the morning. Either way, your emergency words still reach you right away by email.\n\nIf you forward every call, not only the ones you miss, it answers all of them, day or night.\n\nhttps://ailabpro.co/home-services/#how-it-answers",
+      "notes_he": "איך זה עובד: לילות וסופי שבוע – אתה בוחר: לקבוע לפתח הבא או לרשום הודעה לבוקר; מילות חירום מגיעות אליך מיד במייל"
     },
     {
       "id": "fb-25-tip",
@@ -345,74 +337,66 @@
       "message": "Tip: the five things every first call should capture.\n\nName. Callback number. Service address or ZIP. What's going on. How urgent it is.\n\nWith those five, you can price the trip, route the tech and call back the right person first. Without them, the callback starts from zero.\n\nWrite them on a card by the phone, or let an AI receptionist ask them every time, in the same order: https://ailabpro.co",
       "image": "social/bank/img/slot-25.png",
       "card": {
-        "kicker": "Tip \u00b7 First call",
+        "kicker": "Tip · First call",
         "num": "5",
         "title": "things every first call should *capture*.",
-        "sub": "Name \u00b7 number \u00b7 ZIP \u00b7 the problem \u00b7 urgency"
+        "sub": "Name · number · ZIP · the problem · urgency"
       },
-      "notes_he": "\u05d8\u05d9\u05e4: \u05d7\u05de\u05e9\u05ea \u05d4\u05e4\u05e8\u05d8\u05d9\u05dd \u05e9\u05db\u05dc \u05e9\u05d9\u05d7\u05d4 \u05e8\u05d0\u05e9\u05d5\u05e0\u05d4 \u05e6\u05e8\u05d9\u05db\u05d4 \u05dc\u05d0\u05e1\u05d5\u05e3"
+      "notes_he": "טיפ: חמשת הפרטים שכל שיחה ראשונה צריכה לאסוף"
     },
     {
-      "id": "fb-26-stat",
+      "id": "fb2-26-faq",
       "slot": 26,
-      "kind": "stat",
-      "message": "10 business days: the longest a business may take to honor a text opt-out under FCC rules in force since April 11, 2025 (47 CFR 64.1200(a)(10)). Replies like STOP, QUIT, END, CANCEL, UNSUBSCRIBE, REVOKE and OPT OUT all count.\n\nIf you text customers from a personal phone, someone has to remember who said stop.\n\nOur AI receptionist stops all automated texts to a number as soon as that reply comes in. General information, not legal advice: https://ailabpro.co",
+      "kind": "faq",
       "image": "social/bank/img/slot-26.png",
       "card": {
-        "kicker": "By the numbers",
-        "num": "10",
-        "title": "business days to honor a text *opt-out*.",
-        "sub": "Source: FCC rule 47 CFR 64.1200(a)(10), since Apr 11, 2025"
+        "kicker": "FAQ · Limits",
+        "title": "What it *can't* do, in plain words.",
+        "sub": "No outbound calls. No audio kept. No guessing."
       },
-      "notes_he": "\u05e0\u05ea\u05d5\u05df \u05e8\u05d2\u05d5\u05dc\u05d8\u05d5\u05e8\u05d9: 10 \u05d9\u05de\u05d9 \u05e2\u05e1\u05e7\u05d9\u05dd \u05dc\u05db\u05d1\u05d3 \u05d1\u05e7\u05e9\u05ea \u05d4\u05e1\u05e8\u05d4 (\u05db\u05dc\u05dc FCC) \u2014 \u05d0\u05e6\u05dc\u05e0\u05d5 \u05de\u05d9\u05d3",
-      "skip": true,
-      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
+      "message": "What can't FirstRing do? An honest list.\n\n• It doesn't make outbound calls or send marketing messages.\n• It doesn't keep audio. We keep a written copy of each call.\n• It won't guess prices, give advice or promise anything for you. If it doesn't know, it takes a message.\n• It isn't a fit for medical offices, law firms or therapy practices yet.\n• It doesn't pretend to be a person.\n\nhttps://ailabpro.co/firstring/#faq",
+      "notes_he": "שאלה נפוצה: מה הוא לא עושה – לא מתקשר החוצה ולא שולח שיווק, לא שומר אודיו, לא מנחש מחירים, לא מתאים עדיין לרפואה/משפט/טיפול, לא מתחזה לאדם"
     },
     {
-      "id": "fb-27-faq",
+      "id": "fb2-27-faq",
       "slot": 27,
       "kind": "faq",
-      "message": "\"Do I have to get on a call with you?\"\n\nNo. You fill in a 6-minute questionnaire, get a fixed quote in writing within 1 business day, and finish a setup checklist with short videos. Everything happens in writing, on your schedule, and you can stop at any step.\n\nIf you'd rather talk first, you can book an optional 15-minute video call. It's never required.\n\nStart here: https://ailabpro.co",
       "image": "social/bank/img/slot-27.png",
       "card": {
         "kicker": "FAQ",
         "title": "Do I have to get on a *call*?",
-        "sub": "No. Questionnaire, written quote, checklist."
+        "sub": "No. Sign up online, set up by chat. A video call is optional."
       },
-      "notes_he": "\u05e9\u05d0\u05dc\u05d4 \u05e0\u05e4\u05d5\u05e6\u05d4: \u05d7\u05d9\u05d9\u05d1\u05d9\u05dd \u05e9\u05d9\u05d7\u05ea \u05de\u05db\u05d9\u05e8\u05d4? \u05dc\u05d0 \u2014 \u05e9\u05d0\u05dc\u05d5\u05df, \u05d4\u05e6\u05e2\u05d4 \u05d1\u05db\u05ea\u05d1, \u05e6'\u05e7\u05dc\u05d9\u05e1\u05d8",
-      "skip": true,
-      "skip_note": "Held 2026-12-01 (copy review): describes the old quote flow for FirstRing (questionnaire, written quote within 1 business day); FirstRing sign-up is online in about 3 minutes."
+      "message": "Do you need a sales call to get started with FirstRing? No.\n\nPick a plan, sign up online in about 3 minutes, and set it up in a short chat with our AI setup assistant. It all happens in writing, on your schedule, and you can stop at any step.\n\nIf you'd rather talk to a person first, you can book a 15-minute video call. It's optional.\n\nStart here: https://ailabpro.co/firstring/#pricing",
+      "notes_he": "שאלה נפוצה: צריך שיחת מכירה? לא – הרשמה אונליין בכ-3 דקות והגדרה בצ'אט; שיחת וידאו של 15 דקות רק אם רוצים. תלוי בהפעלת עוזר ההגדרה"
     },
     {
-      "id": "fb-28-tip",
+      "id": "fb2-28-tip",
       "slot": 28,
       "kind": "tip",
-      "message": "Tip: what text consent looks like for a service business.\n\nTell callers in your greeting that you may text them about their call. Ask before you send a booking confirmation: \"OK to text you the details?\" Keep a record of the answer. Keep coupons and offers out of your missed-call text. Honor STOP right away.\n\nOur AI receptionist does each of these by default. General information, not legal advice: https://ailabpro.co",
       "image": "social/bank/img/slot-28.png",
       "card": {
-        "kicker": "Tip \u00b7 Texting consent",
-        "title": "Ask before you *text*.",
-        "sub": "Tell them, ask them, log it, honor STOP."
+        "kicker": "Tip · Service area",
+        "title": "List the ZIP codes you *really* serve.",
+        "sub": "And decide what happens just outside them."
       },
-      "notes_he": "\u05d8\u05d9\u05e4: \u05d0\u05d9\u05da \u05e0\u05e8\u05d0\u05d9\u05ea \u05d4\u05e1\u05db\u05de\u05d4 \u05dc\u05e7\u05d1\u05dc\u05ea \u05d4\u05d5\u05d3\u05e2\u05d5\u05ea (\u05d4\u05d5\u05d3\u05e2\u05d4 \u05d1\u05e4\u05ea\u05d9\u05d7, \u05e9\u05d0\u05dc\u05d4 \u05dc\u05e4\u05e0\u05d9 \u05d0\u05d9\u05e9\u05d5\u05e8, \u05ea\u05d9\u05e2\u05d5\u05d3)",
-      "skip": true,
-      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
+      "message": "Tip: write down the ZIP codes you actually serve.\n\nNot \"the metro area.\" A list. Then decide what happens just outside it: a trip charge, a referral, or a polite no.\n\nIt saves the drive to a job that costs more in gas than it pays, and it tells callers the truth on the first call instead of on the day of the visit.\n\nFirstRing checks the ZIP before it books, and books only inside the areas you set: https://ailabpro.co/home-services/",
+      "notes_he": "טיפ: לכתוב רשימת מיקודים שאתה באמת משרת ולהחליט מה עושים ממש מחוץ להם; FirstRing בודק מיקוד לפני קביעה"
     },
     {
-      "id": "fb-29-product",
+      "id": "fb2-29-product",
       "slot": 29,
       "kind": "product",
-      "message": "The bundle: FirstRing AI Receptionist + 5-page website.\n\n$4,900 setup + $400/mo, instead of $5,400 + $429 bought separately. Your AI receptionist's number goes on the site, and a chat box on your website with the same answers is included.\n\nOne fixed price, in writing. Live 14 business days after your setup checklist and content are done. The 30-day guarantee covers the receptionist's part of the setup fee.\n\nhttps://ailabpro.co",
       "image": "social/bank/img/slot-29.png",
       "card": {
-        "kicker": "The bundle",
-        "num": "$4,900",
-        "title": "receptionist + website, *one* price.",
-        "sub": "+ $400/mo \u00b7 saves $500 setup and $29 a month"
+        "kicker": "FirstRing · Pro plan",
+        "num": "$199",
+        "num_label": "a month · 500 minutes",
+        "title": "Spanish, plus a chat box on your *website*.",
+        "sub": "Callers can talk in Spanish. Summaries stay in English."
       },
-      "notes_he": "\u05d7\u05d1\u05d9\u05dc\u05d4: \u05de\u05e2\u05e0\u05d4 \u05d7\u05db\u05dd + \u05d0\u05ea\u05e8, 4,900$ \u05d4\u05e7\u05de\u05d4 + 400$ \u05dc\u05d7\u05d5\u05d3\u05e9",
-      "skip": true,
-      "skip_note": "Held 2026-11-29: prints the retired setup-fee prices (RCP / BNDL / founding). FirstRing is sold as monthly plans; a replacement post needs the owner's approval."
+      "message": "FirstRing Pro is $199 a month with 500 minutes, and it adds two things.\n\nFirst, Spanish: callers can talk in Spanish, and your summaries stay in English. Second, a chat box on your website with the same answers as your phone line, set up for you on request.\n\nLike every plan, it has no setup fee, no contract and a 7-day free trial.\n\nhttps://ailabpro.co/firstring/#pricing",
+      "notes_he": "חבילת Pro: 199$ ל-500 דקות, עונה גם בספרדית (סיכום באנגלית) ותיבת צ'אט באתר שלך לפי בקשה"
     },
     {
       "id": "fb-30-tip",
@@ -421,26 +405,23 @@
       "message": "Tip: decide who answers on Saturday.\n\nWeekend calls are often the ones that can't wait until Monday: no AC in July, a garage door stuck open, a lockout. If the plan today is \"whoever notices the phone,\" write down a simple rule: who gets the urgent alert, which jobs you take, and what everyone else is told.\n\nAn AI receptionist can follow that rule every weekend: https://ailabpro.co",
       "image": "social/bank/img/slot-30.png",
       "card": {
-        "kicker": "Tip \u00b7 Weekends",
+        "kicker": "Tip · Weekends",
         "title": "Who answers on *Saturday*?"
       },
-      "notes_he": "\u05d8\u05d9\u05e4: \u05dc\u05d4\u05d7\u05dc\u05d9\u05d8 \u05de\u05d9 \u05e2\u05d5\u05e0\u05d4 \u05d1\u05e9\u05d1\u05ea (\u05db\u05dc\u05dc \u05db\u05ea\u05d5\u05d1 \u05dc\u05e1\u05d5\u05e4\"\u05e9)"
+      "notes_he": "טיפ: להחליט מי עונה בשבת (כלל כתוב לסופ\"ש)"
     },
     {
-      "id": "fb-31-story",
+      "id": "fb2-31-story-sample",
       "slot": 31,
       "kind": "story-sample",
-      "message": "Picture a Tuesday at 7 PM in July. It's a made-up example, but you may know it.\n\nYou're finishing an install across town when the phone rings. A homeowner's AC is blowing warm air. You can't pick up, so they hang up and call the next company on the list.\n\nSame evening, with an AI receptionist: the call forwards, the caller hears your business name, gets asked what's going on and the ZIP code, and picks a window for tomorrow morning. You get a text with the details before you pack up.\n\nhttps://ailabpro.co",
       "image": "social/bank/img/slot-31.png",
-      "link": "https://ailabpro.co",
       "card": {
-        "kicker": "Picture this \u00b7 Tuesday, 7 PM",
+        "kicker": "Picture this · Tuesday, 7 PM",
         "title": "The AC call you *didn't* hear.",
         "sub": "A made-up example. Same evening, two endings."
       },
-      "notes_he": "\u05e1\u05d9\u05e4\u05d5\u05e8 \u05d4\u05d9\u05e4\u05d5\u05ea\u05d8\u05d9: \u05e9\u05dc\u05d9\u05e9\u05d9 19:00, \u05de\u05d6\u05d2\u05df \u05d7\u05dd, \u05d4\u05e9\u05d9\u05d7\u05d4 \u05e9\u05dc\u05d0 \u05e0\u05e2\u05e0\u05ea\u05d4 \u05de\u05d5\u05dc \u05de\u05e2\u05e0\u05d4 \u05d7\u05db\u05dd \u05e9\u05e7\u05d5\u05d1\u05e2 \u05ea\u05d5\u05e8",
-      "skip": true,
-      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
+      "message": "Picture a Tuesday in July, 7 PM. A made-up example, but you may know it.\n\nYou're finishing an install across town when the phone rings. A homeowner's AC is blowing warm air. You can't pick up, so they call the next company on the list.\n\nSame evening, with FirstRing: the call forwards, the caller hears your business name, gets asked what's going on and the ZIP code, and picks a window for tomorrow morning. The details are in your email before you pack up.\n\nhttps://ailabpro.co/firstring/",
+      "notes_he": "סיפור לדוגמה (מומצא): שלישי 19:00, מזגן חם; בלי מענה הלקוח הולך למתחרה, עם FirstRing נקבע תור והפרטים במייל"
     },
     {
       "id": "fb-32-tip",
@@ -450,42 +431,39 @@
       "image": "social/bank/img/slot-32.png",
       "link": "https://ailabpro.co",
       "card": {
-        "kicker": "Tip \u00b7 Answering the phone",
+        "kicker": "Tip · Answering the phone",
         "title": "Name, your name, *one* question.",
         "sub": "\"Thanks for calling Riverside Heating, this is Sam. What's going on?\""
       },
-      "notes_he": "\u05d8\u05d9\u05e4: \u05de\u05e9\u05e4\u05d8 \u05d4\u05e4\u05ea\u05d9\u05d7\u05d4 \u05d1\u05e9\u05d9\u05d7\u05d4 \u2014 \u05e9\u05dd \u05d4\u05e2\u05e1\u05e7, \u05d4\u05e9\u05dd \u05e9\u05dc\u05da \u05d5\u05e9\u05d0\u05dc\u05d4 \u05d0\u05d7\u05ea"
+      "notes_he": "טיפ: משפט הפתיחה בשיחה — שם העסק, השם שלך ושאלה אחת"
     },
     {
-      "id": "fb-33-stat",
+      "id": "fb2-33-stat",
       "slot": 33,
       "kind": "stat",
-      "message": "44% of callers to businesses never reach a person. Source: Invoca Lead Conversion Benchmarks Report 2026, based on over 70 million phone calls.\n\nSome of those calls end in voicemail, some in a phone menu, some just ring out. For a plumbing or HVAC company, many of them are a job that someone needed today.\n\nAn AI receptionist isn't a person either, and it says so. But it picks up, asks what's going on, books the visit and texts you the details: https://ailabpro.co",
       "image": "social/bank/img/slot-33.png",
-      "link": "https://ailabpro.co",
       "card": {
         "kicker": "By the numbers",
         "num": "44%",
-        "title": "of callers never reach a *person*.",
+        "num_label": "of callers to businesses",
+        "title": "Nearly half of callers never reach a *person*.",
         "sub": "Source: Invoca Lead Conversion Benchmarks Report 2026"
       },
-      "notes_he": "\u05e0\u05ea\u05d5\u05df 44% (Invoca 2026, \u05e0\u05d9\u05ea\u05d5\u05d7 70 \u05de\u05d9\u05dc\u05d9\u05d5\u05df \u05e9\u05d9\u05d7\u05d5\u05ea): \u05de\u05ea\u05e7\u05e9\u05e8\u05d9\u05dd \u05dc\u05e2\u05e1\u05e7\u05d9\u05dd \u05e9\u05dc\u05d0 \u05de\u05d2\u05d9\u05e2\u05d9\u05dd \u05dc\u05d0\u05d3\u05dd",
-      "skip": true,
-      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
+      "message": "Invoca looked at more than 70 million phone calls for its Lead Conversion Benchmarks Report 2026. Its finding: 44% of callers to businesses never reach a person.\n\nSome of those calls end in voicemail, some in a phone menu, some just ring out. For a plumbing or HVAC company, many of them are a job someone needed today.\n\nFirstRing isn't a person either, and it says so. But it picks up, asks what's going on and books the visit: https://ailabpro.co/firstring/",
+      "notes_he": "נתון 44% (Invoca 2026, יותר מ-70 מיליון שיחות; המקור כבר היה בבנק): מתקשרים לעסקים שלא מגיעים לאדם; FirstRing אומר שהוא AI אבל עונה וקובע"
     },
     {
-      "id": "fb-34-myth",
+      "id": "fb2-34-myth-fact",
       "slot": 34,
       "kind": "myth-fact",
-      "message": "Myth: an AI receptionist pretends to be a human.\n\nFact: ours introduces itself as your virtual assistant on every call and never claims to be a person. The greeting also says the call may be recorded and transcribed.\n\nIf a caller would rather talk to someone, it takes their name, number and what's going on, and flags the lead so you know who to call back first.\n\nCallers get a straight answer, and you get the details. Try it as the customer: https://ailabpro.co/demo/",
       "image": "social/bank/img/slot-34.png",
-      "link": "https://ailabpro.co/demo/",
       "card": {
         "kicker": "Myth vs fact",
         "title": "It never claims to be a *person*.",
-        "sub": "Myth: AI receptionists pretend to be human."
+        "sub": "Every call starts: \"You're speaking with an AI assistant.\""
       },
-      "notes_he": "\u05de\u05d9\u05ea\u05d5\u05e1 \u05de\u05d5\u05dc \u05e2\u05d5\u05d1\u05d3\u05d4: \"AI \u05de\u05ea\u05d7\u05d6\u05d4 \u05dc\u05d0\u05d3\u05dd\" \u2014 \u05d0\u05e6\u05dc\u05e0\u05d5 \u05de\u05e6\u05d9\u05d2 \u05d0\u05ea \u05e2\u05e6\u05de\u05d5 \u05db\u05e2\u05d5\u05d6\u05e8 \u05d5\u05d9\u05e8\u05d8\u05d5\u05d0\u05dc\u05d9"
+      "message": "Myth: an AI receptionist pretends to be a person. Fact: FirstRing tells every caller up front.\n\nEach call starts with \"You're speaking with an AI assistant.\" If a caller asks whether they're talking to a real person, it answers plainly that it's an AI. If they'd rather talk to someone, it takes their name, number and what's going on, and you get it by email.\n\nCallers get a straight answer, and you get the details. Try it: https://ailabpro.co/demo/",
+      "notes_he": "מיתוס מול עובדה: הוא לא מתחזה לאדם (עודכן: \"AI assistant\" במקום \"virtual assistant\", לפי הבדיקה המשפטית; מי שרוצה אדם – הפרטים אליך במייל)"
     },
     {
       "id": "fb-35-product",
@@ -495,76 +473,65 @@
       "image": "social/bank/img/slot-35.png",
       "link": "https://ailabpro.co",
       "card": {
-        "kicker": "Hear it live \u00b7 Demo line",
+        "kicker": "Hear it live · Demo line",
         "title": "Call *+1 832-307-0813*.",
         "sub": "A made-up Houston HVAC company answers. Standard rates apply."
       },
-      "notes_he": "\u05de\u05d5\u05e6\u05e8: \"\u05ea\u05e9\u05de\u05e2 \u05d0\u05ea \u05d6\u05d4 \u05d7\u05d9\" \u2014 \u05de\u05e1\u05e4\u05e8 \u05d4\u05d3\u05de\u05d5 +1 832-307-0813 (\u05d7\u05d1\u05e8\u05ea \u05d4\u05d3\u05d2\u05de\u05d4 \u05d1\u05d3\u05d5\u05d9\u05d4 \u05d1\u05d9\u05d5\u05e1\u05d8\u05d5\u05df)"
+      "notes_he": "מוצר: \"תשמע את זה חי\" — מספר הדמו +1 832-307-0813 (חברת הדגמה בדויה ביוסטון)"
     },
     {
-      "id": "fb-36-story",
+      "id": "fb2-36-story-sample",
       "slot": 36,
       "kind": "story-sample",
-      "message": "Picture a Saturday at 8:15 AM. A made-up example: a homeowner finds water under the kitchen sink, and the plumber who owns the company is at his kid's soccer game.\n\nWithout a plan, the call rings out and the homeowner keeps dialing down the list.\n\nWith an AI receptionist, the call is answered. It asks whether the water is still running, sees that \"leak\" is one of the owner's urgent keywords, and sends him an URGENT text. The homeowner is booked into the first weekend window the owner opened.\n\nhttps://ailabpro.co",
       "image": "social/bank/img/slot-36.png",
-      "link": "https://ailabpro.co",
       "card": {
-        "kicker": "Picture this \u00b7 Saturday, 8:15 AM",
+        "kicker": "Picture this · Saturday, 8:15 AM",
         "title": "A leak during the *soccer* game.",
         "sub": "A made-up example of the urgent-call path."
       },
-      "notes_he": "\u05e1\u05d9\u05e4\u05d5\u05e8 \u05d4\u05d9\u05e4\u05d5\u05ea\u05d8\u05d9: \u05e9\u05d1\u05ea \u05d1\u05d1\u05d5\u05e7\u05e8, \u05e0\u05d6\u05d9\u05dc\u05d4, \u05d1\u05e2\u05dc \u05d4\u05e2\u05e1\u05e7 \u05d1\u05de\u05e9\u05d7\u05e7 \u05db\u05d3\u05d5\u05e8\u05d2\u05dc \u2014 \u05d4\u05ea\u05e8\u05d0\u05d4 \u05d3\u05d7\u05d5\u05e4\u05d4 \u05d5\u05ea\u05d5\u05e8",
-      "skip": true,
-      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
+      "message": "Picture a Saturday, 8:15 AM. A made-up example: a homeowner finds water under the kitchen sink, and the plumber who owns the company is at his kid's soccer game.\n\nWithout a plan, the call rings out and the homeowner keeps dialing down the list.\n\nWith FirstRing, the call is answered. It asks whether the water is still running, sees that \"leak\" is one of the owner's urgent words, and sends him an URGENT email. The homeowner is booked into the first weekend opening.\n\nhttps://ailabpro.co/home-services/",
+      "notes_he": "סיפור לדוגמה (מומצא): שבת בבוקר, נזילה, בעל העסק במשחק כדורגל – מייל URGENT ותור (במקום הודעת טקסט)"
     },
     {
-      "id": "fb-37-re",
+      "id": "fb2-37-real-estate",
       "slot": 37,
       "kind": "real-estate",
-      "message": "Real estate agents: picture a seller lead calling at 6:48 PM while you're with buyers. A made-up example.\n\n\"I'm thinking about selling.\" If nobody answers, that homeowner may just call the next name on the next sign.\n\nOur Lead Assistant answers with your name, asks which neighborhood and when they hope to sell, and offers two times you opened for a home value call. You get a text with the lead and the booking.\n\nSee the seller conversation: https://ailabpro.co/real-estate/",
       "image": "social/bank/img/slot-37.png",
-      "link": "https://ailabpro.co/real-estate/",
       "card": {
-        "kicker": "Real estate \u00b7 Seller leads",
+        "kicker": "Real estate · Seller leads",
         "title": "\"I'm thinking about *selling*.\"",
         "sub": "Answered, screened and booked while you're with buyers."
       },
-      "notes_he": "\u05e0\u05d3\u05dc\"\u05df: \u05dc\u05d9\u05d3 \u05e9\u05dc \u05de\u05d5\u05db\u05e8 \u05d1\u05e9\u05e2\u05d4 18:48 \u2014 \u05e9\u05db\u05d5\u05e0\u05d4, \u05dc\u05d5\u05d7 \u05d6\u05de\u05e0\u05d9\u05dd, \u05ea\u05d9\u05d0\u05d5\u05dd \u05e9\u05d9\u05d7\u05ea \u05d4\u05e2\u05e8\u05db\u05d4",
-      "skip": true,
-      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
+      "message": "Picture a seller calling a real estate agent at 6:48 PM, while the agent is with buyers. A made-up example.\n\n\"I'm thinking about selling.\" If nobody answers, that homeowner may just call the next name on the next sign.\n\nWith FirstRing, the call is answered with the agent's name. It asks which neighborhood and when they hope to sell, then offers two times the agent opened for a home value call. The lead and the booking arrive by email.\n\nhttps://ailabpro.co/real-estate/",
+      "notes_he": "נדל\"ן, סיפור לדוגמה: מוכר מתקשר ב-18:48 כשהסוכן עם קונים; נשאל שכונה ומועד, נקבעת שיחת הערכה, הכול במייל"
     },
     {
-      "id": "fb-38-tip",
+      "id": "fb2-38-tip",
       "slot": 38,
       "kind": "tip",
-      "message": "Tip: five texting habits that make a small business look professional.\n\n1. Start with your business name, every time.\n2. Plain words. Skip slang and \"u\" for \"you\".\n3. One question per text.\n4. If a text comes in after hours, say when you'll answer: \"We'll get back to you by 9 AM.\"\n5. Don't add links or offers the customer didn't ask for.\n\nCustomers read your texts the way they read your truck: as a sign of how you work.\n\nSee a full text conversation: https://ailabpro.co/demo/",
       "image": "social/bank/img/slot-38.png",
-      "link": "https://ailabpro.co/demo/",
       "card": {
-        "kicker": "Tip \u00b7 Texting customers",
-        "title": "Text like a *business*, not a buddy.",
-        "sub": "Name first \u00b7 plain words \u00b7 one question per text"
+        "kicker": "Tip · Price questions",
+        "title": "Decide your answer to \"How *much*?\"",
+        "sub": "A fee, a range, or an exact price on site. Pick one."
       },
-      "notes_he": "\u05d8\u05d9\u05e4: 5 \u05d4\u05e8\u05d2\u05dc\u05d9 \u05d4\u05d5\u05d3\u05e2\u05d5\u05ea \u05d8\u05e7\u05e1\u05d8 \u05e9\u05d2\u05d5\u05e8\u05de\u05d9\u05dd \u05dc\u05e2\u05e1\u05e7 \u05dc\u05d4\u05d9\u05e8\u05d0\u05d5\u05ea \u05de\u05e7\u05e6\u05d5\u05e2\u05d9",
-      "skip": true,
-      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
+      "message": "Tip: decide what you say when a caller asks \"How much?\"\n\nMost callers ask before they book. Pick an answer you can stand behind: your service call fee, a price range for common jobs, or \"The tech gives you an exact price on site, before any work starts.\"\n\nWrite it down, so everyone who answers your phone says the same thing.\n\nGive FirstRing that answer too. It says only what you give it, and passes everything else to you: https://ailabpro.co/firstring/",
+      "notes_he": "טיפ: להחליט מה עונים ל\"כמה זה עולה?\" (דמי ביקור, טווח, או מחיר מדויק במקום) ולכתוב; FirstRing אומר רק מה שנתת לו"
     },
     {
-      "id": "fb-39-stat",
+      "id": "fb2-39-stat",
       "slot": 39,
       "kind": "stat",
-      "message": "83% of consumers who were asked to leave a review went on to leave one (BrightLocal Local Consumer Review Survey 2026, 1,002 US consumers).\n\nMost happy customers don't think to write a review. They will if you ask, at the right moment, with a direct link.\n\nAsk the same day, while the fixed AC is still fresh. Our optional review-request text ($400 add-on) sends one short message after each completed job with your Google review link: https://ailabpro.co",
       "image": "social/bank/img/slot-39.png",
-      "link": "https://ailabpro.co",
       "card": {
         "kicker": "By the numbers",
         "num": "83%",
-        "title": "of people asked for a review left *one*.",
+        "num_label": "left a review when asked",
+        "title": "Most customers will review you if you *ask*.",
         "sub": "Source: BrightLocal Local Consumer Review Survey 2026"
       },
-      "notes_he": "\u05e0\u05ea\u05d5\u05df 83% (BrightLocal 2026): \u05de\u05d9 \u05e9\u05d4\u05ea\u05d1\u05e7\u05e9 \u05dc\u05db\u05ea\u05d5\u05d1 \u05d1\u05d9\u05e7\u05d5\u05e8\u05ea \u05db\u05ea\u05d1. + \u05ea\u05d5\u05e1\u05e3 \u05d1\u05e7\u05e9\u05ea \u05d1\u05d9\u05e7\u05d5\u05e8\u05ea 400$",
-      "skip": true,
-      "skip_note": "Held 2026-12-01 (copy review): offers the retired review-request add-on ($400); also it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
+      "message": "BrightLocal's Local Consumer Review Survey 2026 asked 1,002 US consumers about reviews: 83% of those who were asked to leave one went on to do it.\n\nMost happy customers don't think to write a review. Many will if you ask at the right moment, with a direct link.\n\nAsk the same day, while the fixed AC is still fresh. Ask every customer, not only the happy ones, and never offer anything in return.\n\nhttps://ailabpro.co/website/",
+      "notes_he": "נתון 83% (BrightLocal 2026): מי שהתבקש לכתוב ביקורת – כתב; טיפ איך לבקש (בלי התוסף שבוטל)"
     },
     {
       "id": "fb-40-story",
@@ -574,57 +541,53 @@
       "image": "social/bank/img/slot-40.png",
       "link": "https://ailabpro.co",
       "card": {
-        "kicker": "Picture this \u00b7 11 AM, on a ladder",
+        "kicker": "Picture this · 11 AM, on a ladder",
         "title": "Three calls. Both hands *busy*.",
         "sub": "A made-up example: sorted, flagged, booked."
       },
-      "notes_he": "\u05e1\u05d9\u05e4\u05d5\u05e8 \u05d4\u05d9\u05e4\u05d5\u05ea\u05d8\u05d9: \u05d7\u05e9\u05de\u05dc\u05d0\u05d9 \u05e2\u05dc \u05e1\u05d5\u05dc\u05dd, \u05e9\u05dc\u05d5\u05e9 \u05e9\u05d9\u05d7\u05d5\u05ea \u05d1\u05e9\u05e2\u05d4 \u2014 \u05d3\u05d7\u05d5\u05e3, \u05d4\u05e6\u05e2\u05ea \u05de\u05d7\u05d9\u05e8, \u05e1\u05e4\u05d0\u05dd"
+      "notes_he": "סיפור היפותטי: חשמלאי על סולם, שלוש שיחות בשעה — דחוף, הצעת מחיר, ספאם"
     },
     {
-      "id": "fb-41-myth",
+      "id": "fb2-41-myth-fact",
       "slot": 41,
       "kind": "myth-fact",
-      "message": "Myth: AI receptionists are only for big companies with call centers.\n\nFact: ours is built for a one-truck or five-truck shop. One AI receptionist, your calendar, your service area, your emergency rules. You keep your business number and forward only the calls you miss.\n\nThe price is fixed: $3,500 setup + $300/mo, with 400 voice minutes and 1,000 texts a month included. You get alerts at 80% and 100%, and nothing extra is billed without your OK.\n\nhttps://ailabpro.co",
       "image": "social/bank/img/slot-41.png",
-      "link": "https://ailabpro.co",
       "card": {
         "kicker": "Myth vs fact",
+        "num": "$49",
+        "num_label": "a month · 100 minutes",
         "title": "Built for the *one-truck* shop.",
         "sub": "Myth: AI receptionists are only for big companies."
       },
-      "notes_he": "\u05de\u05d9\u05ea\u05d5\u05e1 \u05de\u05d5\u05dc \u05e2\u05d5\u05d1\u05d3\u05d4: \"\u05e8\u05e7 \u05dc\u05d7\u05d1\u05e8\u05d5\u05ea \u05d2\u05d3\u05d5\u05dc\u05d5\u05ea\" \u2014 \u05d1\u05e0\u05d5\u05d9 \u05dc\u05e2\u05e1\u05e7 \u05e7\u05d8\u05df, \u05de\u05d7\u05d9\u05e8 \u05e7\u05d1\u05d5\u05e2 \u05d5\u05db\u05de\u05d5\u05d9\u05d5\u05ea \u05db\u05dc\u05d5\u05dc\u05d5\u05ea",
-      "skip": true,
-      "skip_note": "Held 2026-12-01 (copy review): prints the retired price $3,500 setup + $300/mo (and 1,000 texts). FirstRing is sold as monthly plans with no setup fee."
+      "message": "Myth: you need a call center budget to have an AI receptionist.\n\nFact: FirstRing is built for a one-truck or five-truck shop. Your calendar, your service area, your hours, your emergency words. You keep your business number and forward only the calls you miss.\n\nStarter is $49 a month with 100 minutes, with no setup fee and a 7-day free trial. When you need more, upgrading is one click.\n\nhttps://ailabpro.co/firstring/#pricing",
+      "notes_he": "מיתוס מול עובדה: \"רק לחברות גדולות\" – בנוי לעסק של משאית אחת; Starter ב-49$ ל-100 דקות (במקום המחיר הישן 3,500$)"
     },
     {
-      "id": "fb-42-product",
+      "id": "fb2-42-product",
       "slot": 42,
       "kind": "product",
-      "message": "What's included in the FirstRing AI Receptionist, in plain words:\n\n\u2022 A US phone line we set up. You keep your number.\n\u2022 It answers missed calls and texts back callers who hang up.\n\u2022 It asks name, number, ZIP, job type and urgency.\n\u2022 It books into Google Calendar or Apple Calendar (iCloud).\n\u2022 A text and an email for every lead, plus a daily summary.\n\u2022 An online portal with every call and transcript.\n\u2022 We register your texting with the phone carriers, a step US business texting requires.\n\n$3,500 setup + $300/mo: https://ailabpro.co",
       "image": "social/bank/img/slot-42.png",
-      "link": "https://ailabpro.co",
       "card": {
-        "kicker": "What's included",
+        "kicker": "What's included · Every plan",
         "title": "Everything a missed call *needs*.",
-        "sub": "Answer \u00b7 text back \u00b7 ask \u00b7 book \u00b7 alert you"
+        "sub": "Answer · ask · book · email you · daily summary"
       },
-      "notes_he": "\u05de\u05d5\u05e6\u05e8: \u05de\u05d4 \u05db\u05dc\u05d5\u05dc \u05d1\u05de\u05e2\u05e0\u05d4 \u05d4\u05d7\u05db\u05dd, \u05d1\u05e9\u05e4\u05d4 \u05e4\u05e9\u05d5\u05d8\u05d4 (\u05db\u05d5\u05dc\u05dc \u05e8\u05d9\u05e9\u05d5\u05dd \u05d4\u05d5\u05d3\u05e2\u05d5\u05ea \u05de\u05d5\u05dc \u05d4\u05e1\u05e4\u05e7\u05d9\u05dd)",
-      "skip": true,
-      "skip_note": "Held 2026-12-01 (copy review): prints the retired price $3,500 setup + $300/mo; also it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
+      "message": "What every FirstRing plan includes, in plain words:\n\n• A new US number for your AI receptionist. You keep your own.\n• It answers your calls with your business name.\n• It asks for name, callback number, address or ZIP, the job and how urgent it is.\n• It books into Google Calendar or Apple Calendar (iCloud).\n• Answers to up to 25 common questions.\n• An email for every lead, plus a daily summary.\n• An online account with every call.\n• 1 Zapier link to your other apps.\n\nhttps://ailabpro.co/home-services/#included",
+      "notes_he": "מה כלול בכל חבילה: מספר חדש (שלך נשאר), מענה בשם העסק, איסוף פרטים, יומן גוגל/אפל, 25 שאלות, מייל לכל ליד וסיכום יומי, חשבון אונליין, קישור Zapier"
     },
     {
       "id": "fb-43-tip",
       "slot": 43,
       "kind": "tip",
-      "message": "Tip: set booking windows you can actually keep.\n\n\u2022 Use windows, not exact times: 8 AM\u201312 PM and 12\u20134 PM.\n\u2022 Leave room for drive time between jobs across town.\n\u2022 Hold back one slot a day for urgent calls.\n\u2022 Close the windows you know you'll miss: Friday afternoons, inspection days.\n\nA customer who was promised 10 AM and sees you at 1 PM remembers it. A customer promised \"between 12 and 4\" and seen at 1 PM is happy.\n\nOur AI books only into the windows you open: https://ailabpro.co",
+      "message": "Tip: set booking windows you can actually keep.\n\n• Use windows, not exact times: 8 AM–12 PM and 12–4 PM.\n• Leave room for drive time between jobs across town.\n• Hold back one slot a day for urgent calls.\n• Close the windows you know you'll miss: Friday afternoons, inspection days.\n\nA customer who was promised 10 AM and sees you at 1 PM remembers it. A customer promised \"between 12 and 4\" and seen at 1 PM is happy.\n\nOur AI books only into the windows you open: https://ailabpro.co",
       "image": "social/bank/img/slot-43.png",
       "link": "https://ailabpro.co",
       "card": {
-        "kicker": "Tip \u00b7 Booking windows",
+        "kicker": "Tip · Booking windows",
         "title": "Promise a window you can *keep*.",
         "sub": "Windows, drive time, one urgent slot a day"
       },
-      "notes_he": "\u05d8\u05d9\u05e4: \u05d7\u05dc\u05d5\u05e0\u05d5\u05ea \u05ea\u05d9\u05d0\u05d5\u05dd \u05e9\u05d0\u05e4\u05e9\u05e8 \u05dc\u05e2\u05de\u05d5\u05d3 \u05d1\u05d4\u05dd (\u05d7\u05dc\u05d5\u05e0\u05d5\u05ea, \u05d6\u05de\u05df \u05e0\u05e1\u05d9\u05e2\u05d4, \u05de\u05e9\u05d1\u05e6\u05ea \u05dc\u05d3\u05d7\u05d5\u05e4\u05d9\u05dd)"
+      "notes_he": "טיפ: חלונות תיאום שאפשר לעמוד בהם (חלונות, זמן נסיעה, משבצת לדחופים)"
     },
     {
       "id": "fb-44-story",
@@ -634,11 +597,11 @@
       "image": "social/bank/img/slot-44.png",
       "link": "https://ailabpro.co",
       "card": {
-        "kicker": "Picture this \u00b7 After the storm",
+        "kicker": "Picture this · After the storm",
         "title": "Monday after the *hail*.",
         "sub": "A made-up example: every overflow call answered."
       },
-      "notes_he": "\u05e1\u05d9\u05e4\u05d5\u05e8 \u05d4\u05d9\u05e4\u05d5\u05ea\u05d8\u05d9: \u05d7\u05d1\u05e8\u05ea \u05d2\u05d2\u05d5\u05ea \u05d1\u05d9\u05d5\u05dd \u05e9\u05e0\u05d9 \u05d0\u05d7\u05e8\u05d9 \u05d1\u05e8\u05d3 \u2014 \u05db\u05dc \u05d4\u05e9\u05d9\u05d7\u05d5\u05ea \u05d4\u05e2\u05d5\u05d3\u05e4\u05d5\u05ea \u05e0\u05e2\u05e0\u05d5\u05ea"
+      "notes_he": "סיפור היפותטי: חברת גגות ביום שני אחרי ברד — כל השיחות העודפות נענות"
     },
     {
       "id": "fb-45-stat",
@@ -653,23 +616,20 @@
         "title": "expect owners to *reply* to reviews.",
         "sub": "Source: BrightLocal Local Consumer Review Survey 2026"
       },
-      "notes_he": "\u05e0\u05ea\u05d5\u05df 89% (BrightLocal 2026): \u05de\u05e6\u05e4\u05d9\u05dd \u05e9\u05d1\u05e2\u05dc \u05d4\u05e2\u05e1\u05e7 \u05d9\u05e2\u05e0\u05d4 \u05dc\u05d1\u05d9\u05e7\u05d5\u05e8\u05d5\u05ea; 50% \u05e0\u05e8\u05ea\u05e2\u05d9\u05dd \u05de\u05ea\u05e9\u05d5\u05d1\u05d4 \u05d2\u05e0\u05e8\u05d9\u05ea"
+      "notes_he": "נתון 89% (BrightLocal 2026): מצפים שבעל העסק יענה לביקורות; 50% נרתעים מתשובה גנרית"
     },
     {
-      "id": "fb-46-re",
+      "id": "fb2-46-real-estate",
       "slot": 46,
       "kind": "real-estate",
-      "message": "For agents who use Follow Up Boss: every new lead from a missed call can land there without retyping.\n\nOur Lead Assistant answers, asks buying or selling, area, timeline and pre-approval, then sends the lead and any booking through Zapier, a tool that passes information from one app to another. One Zapier connection is included.\n\nYou still get a text and an email for every lead, and the full conversation is in your portal.\n\n$3,500 setup + $300/mo: https://ailabpro.co/real-estate/",
       "image": "social/bank/img/slot-46.png",
-      "link": "https://ailabpro.co/real-estate/",
       "card": {
-        "kicker": "Real estate \u00b7 Follow Up Boss",
+        "kicker": "Real estate · Follow Up Boss",
         "title": "Leads in your CRM, no *retyping*.",
-        "sub": "Through Zapier, included. Plus a text and an email."
+        "sub": "Through 1 Zapier link, included in every plan."
       },
-      "notes_he": "\u05e0\u05d3\u05dc\"\u05df: \u05dc\u05d9\u05d3\u05d9\u05dd \u05e0\u05db\u05e0\u05e1\u05d9\u05dd \u05dc-Follow Up Boss \u05d1\u05dc\u05d9 \u05d4\u05e7\u05dc\u05d3\u05d4 (Zapier \u05de\u05d5\u05e1\u05d1\u05e8 \u05d1\u05e9\u05e4\u05d4 \u05e4\u05e9\u05d5\u05d8\u05d4)",
-      "skip": true,
-      "skip_note": "Held 2026-12-01 (copy review): prints the retired price $3,500 setup + $300/mo; also it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
+      "message": "For agents who live in Follow Up Boss: leads from the calls you miss can land there, no retyping.\n\nFirstRing answers, asks buying or selling, area, timeline and pre-approval, then sends the lead and any booking through Zapier, an app that passes information from one app to another. Every plan includes 1 Zapier link. On the Business plan, we can set up a direct Follow Up Boss link for you, on request.\n\nYou also get an email for every lead.\n\nhttps://ailabpro.co/real-estate/#faq",
+      "notes_he": "נדל\"ן: לידים נכנסים ל-Follow Up Boss בלי הקלדה דרך Zapier (כלול בכל חבילה); חיבור ישיר ב-Business לפי בקשה"
     },
     {
       "id": "fb-47-tip",
@@ -679,11 +639,11 @@
       "image": "social/bank/img/slot-47.png",
       "link": "https://ailabpro.co",
       "card": {
-        "kicker": "Tip \u00b7 After hours",
+        "kicker": "Tip · After hours",
         "title": "Three lines for every *night*.",
-        "sub": "Danger: 911 \u00b7 Urgent: on-call \u00b7 Everything else: tomorrow"
+        "sub": "Danger: 911 · Urgent: on-call · Everything else: tomorrow"
       },
-      "notes_he": "\u05d8\u05d9\u05e4: \u05db\u05dc\u05dc\u05d9 \u05d0\u05d7\u05e8\u05d9 \u05e9\u05e2\u05d5\u05ea \u05d4\u05e2\u05d1\u05d5\u05d3\u05d4 \u05d1\u05e9\u05dc\u05d5\u05e9 \u05e9\u05d5\u05e8\u05d5\u05ea (\u05e1\u05db\u05e0\u05d4, \u05d3\u05d7\u05d5\u05e3, \u05db\u05dc \u05d4\u05e9\u05d0\u05e8)"
+      "notes_he": "טיפ: כללי אחרי שעות העבודה בשלוש שורות (סכנה, דחוף, כל השאר)"
     },
     {
       "id": "fb-48-myth",
@@ -697,7 +657,7 @@
         "title": "It answers from *your* facts.",
         "sub": "Myth: the AI will make up prices."
       },
-      "notes_he": "\u05de\u05d9\u05ea\u05d5\u05e1 \u05de\u05d5\u05dc \u05e2\u05d5\u05d1\u05d3\u05d4: \"AI \u05d9\u05de\u05e6\u05d9\u05d0 \u05de\u05d7\u05d9\u05e8\u05d9\u05dd\" \u2014 \u05e2\u05d5\u05e0\u05d4 \u05e8\u05e7 \u05de\u05d4\u05e2\u05d5\u05d1\u05d3\u05d5\u05ea \u05e9\u05e0\u05ea\u05ea, \u05d4\u05e9\u05d0\u05e8 \u05de\u05d5\u05e2\u05d1\u05e8 \u05d0\u05dc\u05d9\u05da"
+      "notes_he": "מיתוס מול עובדה: \"AI ימציא מחירים\" — עונה רק מהעובדות שנתת, השאר מועבר אליך"
     },
     {
       "id": "fb-49-story",
@@ -707,93 +667,78 @@
       "image": "social/bank/img/slot-49.png",
       "link": "https://ailabpro.co",
       "card": {
-        "kicker": "Picture this \u00b7 A week off",
+        "kicker": "Picture this · A week off",
         "title": "A vacation without the *phone*.",
         "sub": "A made-up example: routine calls booked, urgent ones to the tech."
       },
-      "notes_he": "\u05e1\u05d9\u05e4\u05d5\u05e8 \u05d4\u05d9\u05e4\u05d5\u05ea\u05d8\u05d9: \u05d1\u05e2\u05dc \u05d7\u05d1\u05e8\u05ea \u05d3\u05dc\u05ea\u05d5\u05ea \u05de\u05d5\u05e1\u05da \u05d1\u05d7\u05d5\u05e4\u05e9\u05d4 \u2014 \u05ea\u05d5\u05e8\u05d9\u05dd \u05e0\u05e7\u05d1\u05e2\u05d9\u05dd, \u05d3\u05d7\u05d5\u05e4\u05d9\u05dd \u05dc\u05d8\u05db\u05e0\u05d0\u05d9"
+      "notes_he": "סיפור היפותטי: בעל חברת דלתות מוסך בחופשה — תורים נקבעים, דחופים לטכנאי"
     },
     {
-      "id": "fb-50-product",
+      "id": "fb2-50-product",
       "slot": 50,
       "kind": "product",
-      "message": "Two things for our first US clients.\n\nFounding price: $2,450 setup instead of $3,500, plus $300/mo, for the first 3 clients of the FirstRing AI Receptionist. In return, you let us write a short case study about your results once it's running.\n\n30-day satisfaction guarantee: not happy within 30 days of go-live (the day it starts answering real customers)? Tell us in writing. We refund the receptionist's setup fee and turn it off. Monthly fees for the time used are not refunded.\n\nhttps://ailabpro.co",
       "image": "social/bank/img/slot-50.png",
-      "link": "https://ailabpro.co",
       "card": {
-        "kicker": "Founding clients \u00b7 30 days",
-        "num": "$2,450",
-        "title": "setup, and 30 days to *decide*.",
-        "sub": "First 3 clients \u00b7 + $300/mo \u00b7 regular setup $3,500"
+        "kicker": "FirstRing · Business plan",
+        "num": "$349",
+        "num_label": "a month · 1,000 minutes",
+        "title": "On-call dispatch and a direct CRM *link*.",
+        "sub": "Set up with you. Live in 5 business days."
       },
-      "notes_he": "\u05de\u05d5\u05e6\u05e8: \u05de\u05d7\u05d9\u05e8 \u05de\u05d9\u05d9\u05e1\u05d3 2,450$ + \u05e2\u05e8\u05d1\u05d5\u05ea \u05e9\u05d1\u05d9\u05e2\u05d5\u05ea \u05e8\u05e6\u05d5\u05df 30 \u05d9\u05d5\u05dd (\u05d4\u05d7\u05d6\u05e8 \u05d3\u05de\u05d9 \u05d4\u05e7\u05de\u05d4)",
-      "skip": true,
-      "skip_note": "Held 2026-11-29: prints the retired setup-fee prices (RCP / BNDL / founding). FirstRing is sold as monthly plans; a replacement post needs the owner's approval."
+      "message": "FirstRing Business is $349 a month with 1,000 minutes, for busier phones.\n\nIt includes everything in Pro, Spanish and the website chat box among them, and two things we set up with you, on request: urgent night calls put through to your on-call tech, and a direct link to HubSpot or Jobber (Follow Up Boss for real estate agents).\n\nBecause we set those up together, going live takes 5 business days instead of 1.\n\nhttps://ailabpro.co/firstring/#pricing",
+      "notes_he": "חבילת Business: 349$ ל-1,000 דקות; כל מה שב-Pro + העברת שיחות דחופות בלילה לטכנאי תורן וחיבור ישיר ל-CRM; באוויר תוך 5 ימי עסקים"
     },
     {
-      "id": "fb-51-stat",
+      "id": "fb2-51-how-it-works",
       "slot": 51,
-      "kind": "stat",
-      "message": "47% of US consumers say business texts with slang or emojis feel unprofessional (Textmagic survey of 1,800 US consumers, March 2025).\n\nThe texts your business sends are part of your first impression, just like how the phone is answered.\n\nOur AI receptionist writes plain, polite texts: business name first, one question at a time, no emojis, and a line on how to opt out. You can read every conversation in your portal.\n\nSee an example: https://ailabpro.co/demo/",
+      "kind": "how-it-works",
       "image": "social/bank/img/slot-51.png",
-      "link": "https://ailabpro.co/demo/",
       "card": {
-        "kicker": "By the numbers",
-        "num": "47%",
-        "title": "say slang or emojis look *unprofessional*.",
-        "sub": "Source: Textmagic survey of 1,800 US consumers, Mar 2025"
+        "kicker": "How it works · Returning callers",
+        "title": "Check, move or cancel. *No* phone tag.",
+        "sub": "Callers can change a visit it booked, just by calling back."
       },
-      "notes_he": "\u05e0\u05ea\u05d5\u05df 47% (Textmagic 2025): \u05e1\u05dc\u05e0\u05d2 \u05d5\u05d0\u05d9\u05de\u05d5\u05d2'\u05d9 \u05d1\u05d4\u05d5\u05d3\u05e2\u05d5\u05ea \u05e2\u05e1\u05e7 \u05e0\u05e8\u05d0\u05d9\u05dd \u05dc\u05d0 \u05de\u05e7\u05e6\u05d5\u05e2\u05d9\u05d9\u05dd",
-      "skip": true,
-      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
+      "message": "How it works: when a customer calls back.\n\nFirstRing recognizes returning callers. Someone who booked a visit through it can call again to check the time, move it or cancel it, without waiting for you to call them back. Your calendar is updated.\n\nOne less round of phone tag at the end of your day.\n\nhttps://ailabpro.co/home-services/#included",
+      "notes_he": "איך זה עובד: לקוח חוזר יכול להתקשר ולבדוק, להזיז או לבטל תור שנקבע דרכו; היומן מתעדכן"
     },
     {
-      "id": "fb-52-tip",
+      "id": "fb2-52-tip",
       "slot": 52,
       "kind": "tip",
-      "message": "Tip: how to ask for a Google review without being pushy.\n\n\u2022 Ask the same day, while the job is fresh.\n\u2022 Send the direct review link, so it's one tap.\n\u2022 Ask every customer, not only the happy ones. Google's review rules don't allow picking who gets asked.\n\u2022 Never offer a discount or gift for a review.\n\u2022 Ask once. A second reminder is plenty.\n\u2022 Reply to every review, good or bad.\n\nWant the ask sent for you after each job? That's our review-request add-on: https://ailabpro.co",
       "image": "social/bank/img/slot-52.png",
-      "link": "https://ailabpro.co",
       "card": {
-        "kicker": "Tip \u00b7 Reviews",
-        "title": "Ask every customer, *once*.",
-        "sub": "Same day \u00b7 direct link \u00b7 no rewards for reviews"
+        "kicker": "Tip · Callbacks",
+        "title": "Call back by *urgency*, not by time.",
+        "sub": "Urgent first, then booked jobs, then quotes."
       },
-      "notes_he": "\u05d8\u05d9\u05e4: \u05dc\u05d1\u05e7\u05e9 \u05d1\u05d9\u05e7\u05d5\u05e8\u05ea \u05d1\u05d2\u05d5\u05d2\u05dc \u05d1\u05dc\u05d9 \u05dc\u05d4\u05e6\u05d9\u05e7 (\u05dc\u05db\u05d5\u05dc\u05dd, \u05e4\u05e2\u05dd \u05d0\u05d7\u05ea, \u05d1\u05dc\u05d9 \u05d4\u05d8\u05d1\u05d4)",
-      "skip": true,
-      "skip_note": "Held 2026-12-01 (copy review): offers the retired review-request add-on."
+      "message": "Tip: return missed calls in order of urgency, not in the order they came in.\n\nA no-heat call from 4 PM beats a quote request from 9 AM. Before you start dialing, sort the list: anything urgent, then booked jobs with questions, then estimates and price questions.\n\nThat only works if you know what each call was about, and voicemails rarely tell you.\n\nFirstRing's emails say what each caller needs and how urgent it is: https://ailabpro.co/firstring/",
+      "notes_he": "טיפ: להחזיר שיחות לפי דחיפות ולא לפי סדר הגעה; המיילים של FirstRing אומרים מה כל מתקשר צריך ועד כמה זה דחוף"
     },
     {
-      "id": "fb-53-story",
+      "id": "fb2-53-story-sample",
       "slot": 53,
       "kind": "story-sample",
-      "message": "Picture a customer who'd rather text than call. A made-up example: at 9:40 PM she texts a plumbing company, \"Water heater making a loud banging noise. Can someone come this week?\"\n\nBefore, the text sat unread until morning, and by then she had booked someone else.\n\nWith an AI receptionist, she gets a reply right away, because she texted first. It asks the ZIP code and how old the heater is, and offers Wednesday 8 AM\u201312 PM or 12\u20134 PM. The owner sees the booking at breakfast.\n\nhttps://ailabpro.co",
       "image": "social/bank/img/slot-53.png",
-      "link": "https://ailabpro.co",
       "card": {
-        "kicker": "Picture this \u00b7 9:40 PM text",
-        "title": "She texted. Someone *answered*.",
-        "sub": "A made-up example: a reply right away, booked by breakfast."
+        "kicker": "Picture this · 9:40 PM",
+        "title": "She called late. Someone *answered*.",
+        "sub": "A made-up example: booked by breakfast."
       },
-      "notes_he": "\u05e1\u05d9\u05e4\u05d5\u05e8 \u05d4\u05d9\u05e4\u05d5\u05ea\u05d8\u05d9: \u05dc\u05e7\u05d5\u05d7\u05d4 \u05e9\u05e9\u05d5\u05dc\u05d7\u05ea \u05d4\u05d5\u05d3\u05e2\u05d4 \u05d1-21:40 \u2014 \u05de\u05e2\u05e0\u05d4 \u05de\u05d9\u05d9\u05d3\u05d9 \u05d5\u05ea\u05d5\u05e8 (\u05ea\u05e9\u05d5\u05d1\u05d4 \u05dc\u05de\u05d9 \u05e9\u05db\u05ea\u05d1 \u05e8\u05d0\u05e9\u05d5\u05df)",
-      "skip": true,
-      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
+      "message": "Picture a homeowner calling a plumbing company at 9:40 PM. A made-up example: \"My water heater is making a loud banging noise. Can someone come this week?\"\n\nBefore, the call went to voicemail, and by morning she had booked someone else.\n\nWith FirstRing, the call is answered. It asks for the ZIP code and how old the heater is, then offers Wednesday 8 AM–12 PM or 12–4 PM. The owner sees the booking in his email at breakfast.\n\nhttps://ailabpro.co/home-services/",
+      "notes_he": "סיפור לדוגמה (מומצא): לקוחה מתקשרת ב-21:40 על דוד מים רועש; נענית, נשאלת מיקוד וגיל הדוד, נקבע תור; בעל העסק רואה במייל בבוקר"
     },
     {
-      "id": "fb-54-myth",
+      "id": "fb2-54-myth-fact",
       "slot": 54,
       "kind": "myth-fact",
-      "message": "Myth: with an AI receptionist, you lose control of your calendar.\n\nFact: it books only into the windows you open, inside the service area you set. Block a day off, and nothing gets booked there. Want urgent jobs only after 6 PM? That's a rule you choose.\n\nEvery booking comes to you by text and email, with the job details, so you know what's on your schedule before the day of the job.\n\nSee a booking end to end: https://ailabpro.co/demo/",
       "image": "social/bank/img/slot-54.png",
-      "link": "https://ailabpro.co/demo/",
       "card": {
         "kicker": "Myth vs fact",
-        "title": "Your windows. Your *rules*.",
+        "title": "Your hours. Your area. Your *rules*.",
         "sub": "Myth: AI takes over your calendar."
       },
-      "notes_he": "\u05de\u05d9\u05ea\u05d5\u05e1 \u05de\u05d5\u05dc \u05e2\u05d5\u05d1\u05d3\u05d4: \"\u05de\u05d0\u05d1\u05d3\u05d9\u05dd \u05e9\u05dc\u05d9\u05d8\u05d4 \u05d1\u05d9\u05d5\u05de\u05df\" \u2014 \u05e7\u05d5\u05d1\u05e2 \u05e8\u05e7 \u05d1\u05d7\u05dc\u05d5\u05e0\u05d5\u05ea \u05d5\u05d1\u05d0\u05d6\u05d5\u05e8 \u05e9\u05d1\u05d7\u05e8\u05ea",
-      "skip": true,
-      "skip_note": "Held 2026-12-01 (copy review): it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
+      "message": "Myth: an AI receptionist will fill your calendar with jobs you didn't want. Fact: FirstRing books only where you let it.\n\nIt books only into open times on your calendar, inside your hours and the service area you set. Block a day off, and nothing gets booked there. You choose how long an appointment takes.\n\nEvery booking reaches you by email with the job details, so nothing on your schedule is a surprise.\n\nhttps://ailabpro.co/demo/",
+      "notes_he": "מיתוס מול עובדה: \"מאבדים שליטה ביומן\" – קובע רק בזמנים פנויים, בשעות ובאזור שלך; יום חסום נשאר חסום; כל תור במייל"
     },
     {
       "id": "fb-55-re",
@@ -803,11 +748,11 @@
       "image": "social/bank/img/slot-55.png",
       "link": "https://ailabpro.co/real-estate/",
       "card": {
-        "kicker": "Real estate \u00b7 Listing questions",
+        "kicker": "Real estate · Listing questions",
         "title": "Facts it knows. Questions it *passes*.",
         "sub": "No guessing about price, offers or condition."
       },
-      "notes_he": "\u05e0\u05d3\u05dc\"\u05df: \u05de\u05d4 \u05d4\u05e2\u05d5\u05d6\u05e8 \u05d0\u05d5\u05de\u05e8 \u05e2\u05dc \u05e0\u05db\u05e1\u05d9\u05dd \u2014 \u05e8\u05e7 \u05e2\u05d5\u05d1\u05d3\u05d5\u05ea \u05e9\u05e0\u05ea\u05ea, \u05e9\u05d0\u05dc\u05d5\u05ea \u05e8\u05d2\u05d9\u05e9\u05d5\u05ea \u05e2\u05d5\u05d1\u05e8\u05d5\u05ea \u05dc\u05e1\u05d5\u05db\u05df"
+      "notes_he": "נדל\"ן: מה העוזר אומר על נכסים — רק עובדות שנתת, שאלות רגישות עוברות לסוכן"
     },
     {
       "id": "fb-56-website",
@@ -817,12 +762,12 @@
       "image": "social/bank/img/slot-56.png",
       "link": "https://ailabpro.co/website/",
       "card": {
-        "kicker": "Websites \u00b7 Fixed price",
+        "kicker": "Websites · Fixed price",
         "num": "$1,900",
         "title": "for a 5-page site you *approve*.",
         "sub": "+ $129/mo hosting and 1 small edit a month"
       },
-      "notes_he": "\u05de\u05d5\u05e6\u05e8/\u05d0\u05ea\u05e8: \u05d0\u05ea\u05e8 5 \u05e2\u05de\u05d5\u05d3\u05d9\u05dd 1,900$ + 129$ \u05dc\u05d7\u05d5\u05d3\u05e9, \u05d8\u05d9\u05d5\u05d8\u05d4 3 \u05d9\u05de\u05d9 \u05e2\u05e1\u05e7\u05d9\u05dd \u05d0\u05d7\u05e8\u05d9 \u05d4\u05ea\u05d5\u05db\u05df"
+      "notes_he": "מוצר/אתר: אתר 5 עמודים 1,900$ + 129$ לחודש, טיוטה 3 ימי עסקים אחרי התוכן"
     },
     {
       "id": "fb-57-stat",
@@ -837,7 +782,7 @@
         "title": "more likely to visit a *complete* profile.",
         "sub": "Source: Google Business Profile Help, 2026"
       },
-      "notes_he": "\u05e0\u05ea\u05d5\u05df 70% (\u05d3\u05e3 \u05d4\u05e2\u05d6\u05e8\u05d4 \u05e9\u05dc Google Business Profile, 2026): \u05e4\u05e8\u05d5\u05e4\u05d9\u05dc \u05de\u05dc\u05d0 = \u05d9\u05d5\u05ea\u05e8 \u05d1\u05d9\u05e7\u05d5\u05e8\u05d9\u05dd"
+      "notes_he": "נתון 70% (דף העזרה של Google Business Profile, 2026): פרופיל מלא = יותר ביקורים"
     },
     {
       "id": "fb-58-story",
@@ -847,41 +792,38 @@
       "image": "social/bank/img/slot-58.png",
       "link": "https://ailabpro.co",
       "card": {
-        "kicker": "Picture this \u00b7 6 PM",
+        "kicker": "Picture this · 6 PM",
         "title": "The whole day in *one* email.",
         "sub": "A made-up example of the daily summary."
       },
-      "notes_he": "\u05e1\u05d9\u05e4\u05d5\u05e8 \u05d4\u05d9\u05e4\u05d5\u05ea\u05d8\u05d9: 18:00, \u05de\u05d9\u05d9\u05dc \u05e1\u05d9\u05db\u05d5\u05dd \u05d9\u05d5\u05de\u05d9 \u05d0\u05d7\u05d3 \u05d1\u05de\u05e7\u05d5\u05dd \u05e8\u05e9\u05d9\u05de\u05ea \u05e9\u05d9\u05d7\u05d5\u05ea \u05e9\u05dc\u05d0 \u05e0\u05e2\u05e0\u05d5"
+      "notes_he": "סיפור היפותטי: 18:00, מייל סיכום יומי אחד במקום רשימת שיחות שלא נענו"
     },
     {
       "id": "fb-59-tip",
       "slot": 59,
       "kind": "tip",
-      "message": "Tip: keep your phone menu short, or skip it.\n\nSomeone with water on the floor doesn't want \"press 3 for billing.\" If you use a menu:\n\n\u2022 Say the business name first.\n\u2022 Two choices at most: \"Press 1 if this is an emergency. Press 2 for everything else.\"\n\u2022 Skip the hours and the ads at the start.\n\u2022 Make sure option 1 reaches someone, every time.\n\nOr skip the menu: with an AI receptionist, the caller just says what's going on.\n\nhttps://ailabpro.co",
+      "message": "Tip: keep your phone menu short, or skip it.\n\nSomeone with water on the floor doesn't want \"press 3 for billing.\" If you use a menu:\n\n• Say the business name first.\n• Two choices at most: \"Press 1 if this is an emergency. Press 2 for everything else.\"\n• Skip the hours and the ads at the start.\n• Make sure option 1 reaches someone, every time.\n\nOr skip the menu: with an AI receptionist, the caller just says what's going on.\n\nhttps://ailabpro.co",
       "image": "social/bank/img/slot-59.png",
       "link": "https://ailabpro.co",
       "card": {
-        "kicker": "Tip \u00b7 Phone menus",
+        "kicker": "Tip · Phone menus",
         "title": "Two choices *at most*.",
         "sub": "\"Press 1 for an emergency. Press 2 for everything else.\""
       },
-      "notes_he": "\u05d8\u05d9\u05e4: \u05ea\u05e4\u05e8\u05d9\u05d8 \u05d8\u05dc\u05e4\u05d5\u05e0\u05d9 \u05e7\u05e6\u05e8 \u2014 \u05dc\u05db\u05dc \u05d4\u05d9\u05d5\u05ea\u05e8 \u05e9\u05ea\u05d9 \u05d0\u05e4\u05e9\u05e8\u05d5\u05d9\u05d5\u05ea, \u05d0\u05d5 \u05d1\u05dc\u05d9 \u05ea\u05e4\u05e8\u05d9\u05d8"
+      "notes_he": "טיפ: תפריט טלפוני קצר — לכל היותר שתי אפשרויות, או בלי תפריט"
     },
     {
-      "id": "fb-60-story",
+      "id": "fb2-60-story-sample",
       "slot": 60,
       "kind": "story-sample",
-      "message": "Picture a caller who speaks Spanish. A made-up example: a homeowner in San Antonio calls about a clogged drain and feels more at ease explaining in Spanish.\n\nWith the Spanish add-on, the AI receptionist answers and texts in Spanish, asks the same job questions and books the visit. Your summary still arrives in English, so you and your tech know exactly what to expect.\n\nSpanish is a fixed-price add-on: $750 setup + $50/mo. Details: https://ailabpro.co",
       "image": "social/bank/img/slot-60.png",
-      "link": "https://ailabpro.co",
       "card": {
-        "kicker": "Picture this \u00b7 En espa\u00f1ol",
+        "kicker": "Picture this · En español",
         "title": "A caller who prefers *Spanish*.",
         "sub": "A made-up example. Summaries to you stay in English."
       },
-      "notes_he": "\u05e1\u05d9\u05e4\u05d5\u05e8 \u05d4\u05d9\u05e4\u05d5\u05ea\u05d8\u05d9: \u05de\u05ea\u05e7\u05e9\u05e8 \u05d3\u05d5\u05d1\u05e8 \u05e1\u05e4\u05e8\u05d3\u05d9\u05ea \u2014 \u05ea\u05d5\u05e1\u05e3 \u05e1\u05e4\u05e8\u05d3\u05d9\u05ea 750$ + 50$ \u05dc\u05d7\u05d5\u05d3\u05e9, \u05e1\u05d9\u05db\u05d5\u05dd \u05d1\u05d0\u05e0\u05d2\u05dc\u05d9\u05ea",
-      "skip": true,
-      "skip_note": "Held 2026-12-01 (copy review): prints the retired Spanish add-on price ($750 setup + $50/mo; Spanish is now part of Pro and Business); also it says the receptionist texts (callers or you), but texting is switched off until US carrier registration; the site says alerts come by email."
+      "message": "Picture a caller in San Antonio who would rather explain a clogged drain in Spanish. A made-up example.\n\nOn the Pro and Business plans, FirstRing answers in Spanish, asks the same job questions and books the visit. Your summary still arrives in English, so you and your tech know exactly what to expect.\n\nOn Starter and Plus, it answers in English.\n\nhttps://ailabpro.co/firstring/#pricing",
+      "notes_he": "סיפור לדוגמה (מומצא): מתקשר שמעדיף ספרדית; ב-Pro וב-Business עונה בספרדית והסיכום אליך באנגלית (במקום התוסף הישן 750$)"
     }
   ]
 }
