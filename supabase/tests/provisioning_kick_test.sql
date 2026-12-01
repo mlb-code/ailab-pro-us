@@ -26,8 +26,8 @@ begin
   if j.status is distinct from 'pending' then raise exception 'FAIL number job %', j.status; end if;
   select count(*) into n from net._calls; if n <> 1 then raise exception 'FAIL kicks after sign-up: %', n; end if;
   select * into k from net._calls order by id desc limit 1;
-  if k.url <> 'https://ref.supabase.co/functions/v1/events-dispatch' or k.body <> jsonb_build_object('task', 'provision', 'job_id', j.id)
-     or k.headers ->> 'Authorization' <> 'Bearer sb_secret_test' then
+  if k.url is distinct from 'https://ref.supabase.co/functions/v1/events-dispatch' or k.body is distinct from jsonb_build_object('task', 'provision', 'job_id', j.id)
+     or k.headers ->> 'Authorization' is distinct from 'Bearer sb_secret_test' then
     raise exception 'FAIL kick request %', to_jsonb(k); end if; c := c + 1;
   -- Paddle sends more events for the same subscription: the job is pending already, no second kick
   r := public.billing_upsert_subscription('paddle', 'sub_kick_a', 'active', 'FR_STARTER', null, 'ctm_a', null, now(), now() + interval '1 month');
@@ -59,7 +59,7 @@ begin
   -- ---------------------------------------------------------------- a duplicate trial: held (Meir decides), no kick
   r := public.billing_upsert_subscription('paddle', 'sub_kick_c', 'trialing', 'FR_STARTER', uc, 'ctm_c', now() + interval '14 days');
   if (r ->> 'trial_duplicate')::boolean is not true then raise exception 'FAIL duplicate trial not flagged %', r; end if;
-  if (select status from public.provisioning_jobs where tenant_id = (r ->> 'tenant_id')::uuid and kind = 'number') <> 'held' then
+  if (select status from public.provisioning_jobs where tenant_id = (r ->> 'tenant_id')::uuid and kind = 'number') is distinct from 'held' then
     raise exception 'FAIL duplicate trial job not held'; end if;
   select count(*) into n from net._calls; if n <> 2 then raise exception 'FAIL a held job kicked: %', n; end if; c := c + 1;
   -- Meir lets it run (admin "Run setup again"): held -> pending -> one kick
@@ -75,7 +75,7 @@ begin
     headers jsonb default '{}'::jsonb, timeout_milliseconds int default 5000) returns bigint language plpgsql as $f$
   begin raise exception 'pg_net down'; end $f$;
   r := public.billing_upsert_subscription('paddle', 'sub_kick_d', 'trialing', 'FR_STARTER', ud, 'ctm_d', now() + interval '14 days');
-  if r ->> 'tenant_id' is null or (select status from public.provisioning_jobs where tenant_id = (r ->> 'tenant_id')::uuid and kind = 'number') <> 'pending' then
+  if r ->> 'tenant_id' is null or (select status from public.provisioning_jobs where tenant_id = (r ->> 'tenant_id')::uuid and kind = 'number') is distinct from 'pending' then
     raise exception 'FAIL sign-up with pg_net down %', r; end if; c := c + 1;
   -- no Vault secrets (a fresh project): the sign-up works, nothing is sent
   delete from vault.decrypted_secrets;
@@ -83,7 +83,7 @@ begin
     headers jsonb default '{}'::jsonb, timeout_milliseconds int default 5000) returns bigint language sql as $f$
     insert into net._calls (url, body, headers, timeout_ms) values (url, body, headers, timeout_milliseconds) returning id $f$;
   r := public.billing_upsert_subscription('paddle', 'sub_kick_b', 'trialing', 'FR_STARTER', ub, 'ctm_b', now() + interval '14 days');
-  if (select status from public.provisioning_jobs where tenant_id = (r ->> 'tenant_id')::uuid and kind = 'number') <> 'pending' then
+  if (select status from public.provisioning_jobs where tenant_id = (r ->> 'tenant_id')::uuid and kind = 'number') is distinct from 'pending' then
     raise exception 'FAIL sign-up without Vault'; end if;
   select count(*) into n from net._calls; if n <> 3 then raise exception 'FAIL kicked without Vault secrets: %', n; end if; c := c + 1;
 
