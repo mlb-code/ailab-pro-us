@@ -167,6 +167,7 @@ qa-sql:
 	$(DENO_RUN) supabase/tests/offline/release_compose_run.ts
 	$(DENO_RUN) supabase/tests/offline/pricing_2026_12_run.ts
 	$(DENO_RUN) supabase/tests/offline/pricing_forwarding_compose_run.ts
+	$(DENO_RUN) supabase/tests/offline/provisioning_kick_run.ts
 
 # Call forwarding, the fast path (2026-11-29): the forwarding step on the mock backend. Who pays for the line (short list /
 # detected), "Only calls I miss" / "Every call", the dial button with Copy and a QR code, the automatic check call and each
