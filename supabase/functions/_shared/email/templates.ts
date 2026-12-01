@@ -850,7 +850,8 @@ export const TEMPLATES: Record<string, TemplateDef> = {
         ...(sub?.trial_duplicate
           ? [{ p: "⚠️ This business phone already had a free trial, so no number was bought and the client got no welcome email. Details are in the separate setup email." } as Block]
           : []),
-        { small: "Setup is automatic: client card, tenant, checklist and number. The client goes live on their own after the test call." },
+        // 20261204100700_us_number_on_demand.sql: the number is bought at call forwarding (at sign-up when number_on_demand is off)
+        { small: "Setup is automatic: client card, tenant and checklist. The phone number is bought when the client reaches call forwarding (at sign-up if number_on_demand is off). The client goes live on their own after the test call." },
       ],
       cta: { label: "Open the Subscriptions tab", url: admin(brand, "subscriptions") },
     };

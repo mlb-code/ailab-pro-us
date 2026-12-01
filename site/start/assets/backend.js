@@ -43,6 +43,9 @@
    Sign-up + Paddle (SQL in supabase/migrations/*_us_paddle.sql):
      checkoutStart(plan, phone, agreementVersion, consentText, trial) -> {ref, plan_code, trial, business_phone} (billing_checkout_start)
      paddleAction(action, {plan_code}) -> Edge Function paddle-billing (change_plan | start_now | cancel | resume | update_card | manage)
+   The number on demand (SQL in supabase/migrations/*_us_number_on_demand.sql):
+     requestNumber(source)   -> {status: working | done | delayed | deferred | none, requested} (request_my_number; source 'portal' |
+                                'setup_chat'): the receptionist number is bought when the customer reaches call forwarding
    Call forwarding, the fast path (SQL in supabase/migrations/*_us_forwarding_fast_path.sql, Edge Function forwarding):
      forwardingCheck(itemId)  -> {mode: 'auto', from, ring_seconds, silent_ring} (our system is calling the business number; poll
                                  listOnboarding for item.data.probe) | {mode: 'manual' | 'blocked' | 'limited' | 'failed'}
@@ -208,6 +211,8 @@
       // appointment manager (migration *_us_appointments.sql)
       // FirstRing monthly plans (migration *_us_subscriptions.sql)
       async getBilling() { return must(await sb.rpc('client_billing')); },
+      // the receptionist number on demand (20261204100700_us_number_on_demand.sql): idempotent; {status: working|done|delayed|deferred|none}
+      async requestNumber(source) { return must(await sb.rpc('request_my_number', { p_source: source || 'portal' })); },
       async trialEligible(phone) { return must(await sb.rpc('billing_trial_eligible', { p_business_phone: phone || null })); },
       async mockCheckout(plan, trialDays, phone) {   // no trialDays = the database default (the price book's trial, one for every plan)
         return must(await sb.rpc('billing_mock_checkout', Object.assign({ p_plan_code: plan, p_business_phone: phone || null }, trialDays == null ? {} : { p_trial_days: trialDays })));
@@ -316,6 +321,7 @@
     'getResults', 'markNoShow', 'setAvgJobValue',
     // FirstRing monthly plans
     'getBilling', 'trialEligible', 'mockCheckout', 'changePlan', 'cancelPlan', 'resumePlan', 'confirmForwardingTest', 'setupChat',
+    'requestNumber',   // the number on demand
     // call forwarding, the fast path
     'forwardingCheck', 'forwardingLookup', 'forwardingMarkSet', 'forwardingUseOwnNumber', 'forwardingReset', 'forwardingSendSteps',
     // sign-up + Paddle

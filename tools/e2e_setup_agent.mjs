@@ -385,6 +385,8 @@ async function journey() {
     ok(/Is that the number your customers call/.test(await lastText(page)), 'business number confirmation question');
     await press(page, '#saQuick .chip:nth-child(1)');   // Yes (a quick reply)
     ok(await page.$('#saLog .acard--test_call') !== null && /being set up/.test(await page.textContent('#saLog .acard--test_call')), 'no number yet: the card says the number is coming');
+    ok((await page.evaluate(() => window.StartMock.admin.db().provisioning_jobs.find(j => j.kind === 'number').status)) === 'pending',
+      'the number on demand: reaching call forwarding asked for it, so "being set up" is true');
     ok(await page.$('#saLog .sa-chips.sa-live') === null && !/provider/i.test(await lastText(page)), 'no phone-company question in the chat');
     await page.evaluate(() => window.StartMock.admin.runtimeTick());   // the number job runs (the kick); the page is NOT reloaded
     t = await tenant(page);
@@ -734,6 +736,8 @@ async function numberBeforeChat() {
     await signUp(page, 'ned@number.test', 'Ned Park', 'Park Heating', '(312) 555-0100');
     await portal(page);
     ok(!(await tenant(page)).twilio_number, 'no receptionist number when the page loads');
+    // the number on demand (20261204100700): asked for elsewhere meanwhile (call forwarding opened in another tab)
+    await page.evaluate(() => window.StartMock.admin.requestNumber());
     await page.evaluate(() => window.StartMock.admin.runtimeTick());   // the number job runs; the page is not reloaded
     ok(!!(await tenant(page)).twilio_number, 'the number is assigned');
     await page.click('#goOnboarding');

@@ -106,6 +106,7 @@ async function newClient(page, email, company, phone, code) {
   await signIn(page, '/start/', email);
   await profile(page, company, phone);
   const r = await page.evaluate(c => window.Backend.mockCheckout(c, 14), code);
+  await page.evaluate(() => window.StartMock.admin.requestNumber());   // the owner opens call forwarding: the number is asked for (20261204100700)
   await page.evaluate(() => window.StartMock.admin.runtimeTick());   // dry-run number
   await page.evaluate(async () => {
     const ob = await window.Backend.listOnboarding();

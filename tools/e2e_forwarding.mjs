@@ -123,6 +123,18 @@ async function main() {
     ok((await page.$eval('#fw_numwait', e => e.dataset.wait + '|' + e.getAttribute('role') + '|' + e.innerText.trim()).catch(() => '')) === 'working|status|' + WAIT && await has(page, '#fw_numwait .fw-spin'),
       'before the number exists: "on its way" with a spinner, as a status');
     ok(!(await has(page, '#fw [data-fw-car]')) && !(await has(page, '#ob_test')) && !(await has(page, '#fw_code')), 'nothing to tap or dial while the number is on its way');
+    // the number on demand (20261204100700): opening this step asked for the number; closing and opening it again, or a second
+    // tab, asks nothing new (one request, one purchase)
+    await page.evaluate(() => { const d = document.querySelector('#ob-forward_calls'); d.open = false; });
+    await sleep(100);
+    await page.evaluate(() => { const d = document.querySelector('#ob-forward_calls'); d.open = true; });
+    await sleep(200);
+    const tab2 = await newPage(browser, 'desktop');
+    await tab2.goto(BASE + '/start/?mock=1&step=forward_calls#onboarding', { waitUntil: 'load' }); await tab2.waitForSelector('#fw_numwait'); await sleep(300);
+    await tab2.close();
+    let dq = await db(page);
+    ok(dq.provisioning_jobs.filter(j => j.kind === 'number').map(j => j.status).join() === 'pending' && dq.events.filter(e => e.type === 'number_requested').length === 1,
+      'opening call forwarding asked for the number once (reopened, a second tab: no second request)');
     ok((await page.$eval('#ob-forward_calls summary .pill', e => e.textContent)) === 'Not connected', 'checklist pill: Not connected');
     // the owner types in another step meanwhile: the number arriving must not wipe it
     await page.evaluate(() => { const d = document.querySelector('#ob-hours'); if (d) d.open = true; });
@@ -247,6 +259,7 @@ async function main() {
     await page.goto(BASE + '/start/?mock=1', { waitUntil: 'load' });
     await page.evaluate(() => { window.StartMock.admin.reset(); window.StartMock.admin.lookup({ line_type: 'mobile', carrier_name: 'New Cingular Wireless PCS, LLC' }); });
     await signUp(page, 'sam@attshop.test', 'Sam’s Garage Doors', '(404) 555-0100');
+    await page.evaluate(() => window.StartMock.admin.requestNumber());   // the owner opened call forwarding: the number is asked for
     await page.evaluate(() => window.StartMock.admin.runtimeTick());
     await portal(page);
     ok(await waitFor(page, () => !!document.querySelector('#fw_guess')) && /Looks like \(404\) 555-0100 is an AT&T mobile\./.test(await fwText(page)), 'detected: "Looks like (404) 555-0100 is an AT&T mobile."');
@@ -306,6 +319,7 @@ async function main() {
     await page.goto(BASE + '/start/?mock=1', { waitUntil: 'load' });
     await page.evaluate(() => { window.StartMock.admin.reset(); window.StartMock.admin.lookup(null); });
     await signUp(page, 'lee@newshop.test', 'New Shop Salon', '(512) 555-0100');
+    await page.evaluate(() => window.StartMock.admin.requestNumber());   // the owner opened call forwarding: the number is asked for
     await page.evaluate(() => window.StartMock.admin.runtimeTick());
     await portal(page);
     const id = (await item(page)).id;

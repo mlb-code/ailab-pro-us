@@ -4,6 +4,9 @@ A new `number` job is also kicked by the database right away (trigger -> Edge Fu
 `POST /jobs/provision`, 2026-12-01: the first real customer reached the forwarding step before the 10-minute tick bought the
 number). The tick stays the fallback and the retry. Every runner claims a job atomically (Store.update_if on status +
 attempts) before touching Twilio, so a kick plus a tick, or two kicks, never buy two numbers.
+Since 20261204100700_us_number_on_demand.sql a new `number` job waits as status `deferred` until the customer reaches call
+forwarding (public.request_my_number makes it `pending`, which kicks it). Only `pending` jobs are due, so a deferred job is
+never bought; a claim of one is refused by the database (provisioning_jobs_deferred_guard) like a held one.
 
 Kinds:
   number      buy a US local number near the client's area code and point its four webhooks at this runtime

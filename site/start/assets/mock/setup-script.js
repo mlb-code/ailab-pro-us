@@ -210,6 +210,8 @@
     const t = nextTopic(env, c);
     c.topic = t;
     pre = pre || [];
+    // the engine's requestNumber (20261204100700_us_number_on_demand.sql): the number is asked for when the setup reaches call forwarding
+    if ((!t || FORWARDING.indexOf(t) !== -1) && env.requestNumber && !(env.tenant && env.tenant.twilio_number)) env.requestNumber();
     if (!S.revisit && S.starter !== 'done') {   // the starter card comes before any single question
       const st = starter(env, c, out);
       if (st) return say(env, c, out, (prefix || '') + st.text, pre.concat([st.block]), { hint: 'Or tell me what to change', quick_replies: [] });
@@ -423,6 +425,7 @@
   // ONE card: the portal's forwarding step (who the line is with, the code with Copy, the automatic check call)
   function testQuestion(env, c) {
     const it = item(env, 'forward_calls'), num = env.tenant && env.tenant.twilio_number;
+    if (!num && env.requestNumber) env.requestNumber();
     const tc = { type: 'action', action: 'test_call', item_id: it ? it.id : null, number: num || null, state: testState(env) };
     c.state.last_test = forwardingPhase(env);
     if (!num) return { text: 'Your receptionist’s phone number isn’t ready yet (usually a few minutes). Everything else is saved. Come back when we email you, and we’ll send your calls to it.', blocks: [tc] };

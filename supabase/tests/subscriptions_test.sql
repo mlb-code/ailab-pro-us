@@ -32,6 +32,8 @@ begin
   ca := (r ->> 'client_id')::uuid; ta := (r ->> 'tenant_id')::uuid;
   begin perform public.billing_mock_checkout('FR_PRO'); raise exception 'FAIL second checkout';
   exception when sqlstate 'P0001' then if sqlerrm <> 'already_subscribed' then raise exception 'FAIL second checkout: %', sqlerrm; end if; end; c := c + 1;
+  -- the number is bought when the customer opens call forwarding (20261204100700_us_number_on_demand.sql): ask for it
+  perform public.request_my_number();
   r := public.client_billing();
   if r #>> '{subscription,plan_code}' <> 'FR_STARTER' or r #>> '{service,mode}' <> 'full' or r ->> 'number' is not null
      or r #>> '{setup,0,status}' <> 'working' or r #>> '{period,label}' !~ '^p[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{4}$' then

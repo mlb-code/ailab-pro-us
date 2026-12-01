@@ -945,7 +945,7 @@
   }
 
   // the scripted setup assistant is loaded on first use (demo mode only; a real portal never fetches it)
-  const AVM = /*asset-v*/{"/start/assets/mock/setup-script.js":"8e428fd2a8"}/*/asset-v*/;
+  const AVM = /*asset-v*/{"/start/assets/mock/setup-script.js":"6bada3194e"}/*/asset-v*/;
   function loadSetupScript() {
     if (window.StartMockSetup) return Promise.resolve();
     return new Promise((res, rej) => {
@@ -1089,7 +1089,8 @@
         const env = { db: x.db, u: x.u, client: x.client, tenant: x.tenant, now, uuid, clone, fail: failNow, brand: brandNow(), pb: (window.Start && window.Start.PB) || {},
           profile: x.db.profiles.find(p => p.id === x.u.id) || {}, mock: true,
           items: () => x.db.onboarding_items.filter(o => x.client && o.client_id === x.client.id).sort((a, b) => a.sort - b.sort),
-          apply: (itemId, status, data) => obApply(x, itemId, status, data) };
+          apply: (itemId, status, data) => obApply(x, itemId, status, data),
+          requestNumber: () => requestNumberIn(x.db, x.client, 'setup_chat') };   // the engine's UserDb.requestNumber
         let out = null, e2 = null;
         try {
           if (!window.StartMockSetup) throw err('server_error');
@@ -1668,10 +1669,35 @@
     });
     if (!t.twilio_number) {
       let j = db.provisioning_jobs.find(x => x.tenant_id === t.id && x.kind === 'number');
-      if (!j) { j = { id: uuid(), tenant_id: t.id, client_id: cl.id, kind: 'number', status: 'pending', attempts: 0, last_error: null, result: {}, dry_run: false, created_at: now(), updated_at: now() }; db.provisioning_jobs.push(j); }
+      // 20261204100700_us_number_on_demand.sql: a first number waits ('deferred') until the customer reaches call forwarding
+      if (!j) { j = { id: uuid(), tenant_id: t.id, client_id: cl.id, kind: 'number', status: numberOnDemand(db, cl.id) ? 'deferred' : 'pending', attempts: 0, last_error: null, result: {}, dry_run: false, created_at: now(), updated_at: now() }; db.provisioning_jobs.push(j); }
       if (sub.trial_duplicate) Object.assign(j, { status: 'held', last_error: 'duplicate_trial: this business phone already had a free trial' });
     }
     return t;
+  }
+  // = private.number_on_demand_for: the switch (private.settings.number_on_demand, default on), a first number only (none released
+  // before, call forwarding not done yet)
+  const numberOnDemand = (db, cid) => guardSettings(db).number_on_demand !== false
+    && !(db.number_releases || []).some(r => r.client_id === cid)
+    && !db.onboarding_items.some(o => o.client_id === cid && o.key === 'forward_calls' && o.status === 'done');
+  // = private.number_job_view: the customer's view of a job (client_billing().setup, request_my_number)
+  const jobView = st => st == null ? 'none' : st === 'done' ? 'done' : st === 'pending' || st === 'running' ? 'working' : st === 'deferred' ? 'deferred' : 'delayed';
+  // = private.request_number: deferred -> pending once (the database's kick then buys it; here the test's runtimeTick does)
+  function requestNumberIn(db, cl, via) {
+    const t = cl && db.tenants.find(x => x.client_id === cl.id);
+    if (!t) return { status: 'none', requested: false };
+    if (t.twilio_number) return { status: 'done', requested: false };
+    const j = db.provisioning_jobs.find(x => x.tenant_id === t.id && x.kind === 'number');
+    if (!j) return { status: 'none', requested: false };
+    let changed = false;
+    const sub = subOf(db, cl.id);
+    if (j.status === 'deferred' && sub && ['trialing', 'active', 'past_due'].indexOf(sub.status) !== -1) {
+      Object.assign(j, { status: 'pending', attempts: 0, next_attempt_at: null, last_error: null, updated_at: now(),
+        result: Object.assign({}, j.result || {}, { requested_at: now(), requested_via: via }) });
+      db.events.push({ id: uuid(), actor: 'client', entity: 'tenant', entity_id: t.id, user_id: cl.user_id, type: 'number_requested', payload: { via }, client_visible: false, created_at: now() });
+      changed = true;
+    }
+    return { status: jobView(j.status), requested: changed };
   }
   function syncClient(db, cid) {   // private.sync_client_billing
     const sub = subOf(db, cid); if (!sub) return;
@@ -1785,7 +1811,7 @@
     store(db);
   }
   // 20261204100500_us_number_guards.sql: private.settings (number guards) and private.number_guard_reasons
-  const GUARD_DEFAULTS = { number_auto_daily_cap: 3, number_hold_on_payment_failure: true, early_release_enabled: true, early_release_days: 3 };
+  const GUARD_DEFAULTS = { number_auto_daily_cap: 3, number_hold_on_payment_failure: true, early_release_enabled: true, early_release_days: 3, number_on_demand: true };
   const guardSettings = db => Object.assign({}, GUARD_DEFAULTS, db.number_guards || {});
   function numberGuardReasons(db, j) {
     const st = guardSettings(db), sub = subOf(db, j.client_id) || {}, out = [];
@@ -1880,8 +1906,16 @@
               cancel_at_period_end: !!s.cancel_at_period_end, ends_at: s.ends_at || null, trial_duplicate: !!s.trial_duplicate },
             service: { mode: pl.service || 'full', reason: pl.service_reason || '' }, period: { label: per, start: pl.period_start || null, end: pl.period_end || null },
             usage: { voice_minutes: val('voice_minutes') || 0, needs_addon_approval: val('needs_addon_approval') === true },
-            setup: db.provisioning_jobs.filter(j => j.tenant_id === t.id).map(j => ({ kind: j.kind, status: j.status === 'done' ? 'done' : ['pending', 'running'].indexOf(j.status) !== -1 ? 'working' : 'delayed', updated_at: j.updated_at })),
+            setup: db.provisioning_jobs.filter(j => j.tenant_id === t.id).map(j => ({ kind: j.kind, status: jobView(j.status), updated_at: j.updated_at })),
             mock_checkout: true };
+        });
+      },
+      // public.request_my_number (20261204100700): the signed-in customer's own plan; the forwarding step / the setup chat
+      requestNumber(source) {
+        return run((db, u) => {
+          const via = source == null ? 'portal' : source;
+          if (['portal', 'setup_chat'].indexOf(via) === -1) throw bErr('bad_source');
+          return requestNumberIn(db, mine(db, u), via);
         });
       },
       trialEligible(phone) { return run((db, u) => eligible(db, u, phone)); },
@@ -2265,10 +2299,16 @@
       simulateCall: (tid, opts) => simulateCall(tid, opts),  // B7: a call reaches the tenant number ({forwardedFrom, from}; default = forwarded by the business line)
       seedDispatch: opts => seedDispatch(opts), // ADD-DISPATCH demo data (tools/e2e_dispatch.mjs)
       runtimeTick: opts => runtimeTick(opts),   // FirstRing: what /jobs/tick does (dry-run number, go-live check {golive: 'pass'|'fail'})
+      // the number on demand (20261204100700): what opening the forwarding step / reaching it in the setup chat does for the
+      // signed-in customer (request_my_number), for suites that start from a later step
+      requestNumber: via => { const db = load(), u = me(db); if (!u) throw new Error('not_authenticated');
+        const c = db.clients.filter(x => x.user_id === u.id && x.billing_mode === 'subscription').sort((a, b) => b.created_at.localeCompare(a.created_at))[0] || null;
+        const r = requestNumberIn(db, c, via || 'portal'); store(db); return r; },
       billing: (patch, opts) => billingTravel(patch, opts),   // FirstRing: change the signed-in client's subscription + hourly sync
       paddleWebhook: opts => paddleWebhook(opts),             // sign-up with Paddle: what paddle-webhook does for subscription.created (by ref)
       // number guards (20261204100500): private.settings overrides {number_auto_daily_cap, number_hold_on_payment_failure,
-      // early_release_enabled, early_release_days}; a failed payment on the signed-in client's subscription (days ago)
+      // early_release_enabled, early_release_days, number_on_demand (20261204100700)}; a failed payment on the signed-in
+      // client's subscription (days ago)
       numberGuards: patch => { const db = load(); db.number_guards = Object.assign({}, db.number_guards || {}, patch || {}); store(db); return guardSettings(db); },
       paddlePaymentFailed: (daysAgo) => { const db = load(), u = me(db), c = db.clients.find(x => x.user_id === (u || {}).id && x.billing_mode === 'subscription'), s = c && subOf(db, c.id);
         if (!s) throw new Error('no_subscription'); s.last_payment_failed_at = iso(Date.now() - (daysAgo || 0) * 86400000); store(db); return clone(s); },

@@ -13,14 +13,18 @@
    2026-12-01 (20261204100500_us_number_guards.sql): a number held for the owner's approval (daily limit of automatic purchases,
    or a failed payment) shows why and "Approve number" (admin_approve_number). The approval e-mail links to #subscriptions/<client>,
    which scrolls to that client and focuses the button (the link itself changes nothing). An early release (reason
-   payment_failed: a never-paid trial with a failed payment and no calls) is labelled as such. */
+   payment_failed: a never-paid trial with a failed payment and no calls) is labelled as such.
+   2026-12-01 (20261204100700_us_number_on_demand.sql): a number job 'deferred' (bought when the client reaches call
+   forwarding) is labelled so, and its button "Buy now" queues it at once. */
 (function () {
   let C = null, rows = [], loadErr = null;
   const SUB_ST = { trialing: 'Free trial', active: 'Active', past_due: 'Payment failed', paused: 'Paused', canceled: 'Canceled' };
   const SUB_PILL = { trialing: 'testing', active: 'live', past_due: 'need_help', paused: 'paused', canceled: 'cancelled' };
   const JOB = { number: 'Phone number', golive_sim: 'Go-live check' };
-  const JOB_ST = { pending: 'Waiting to run', running: 'Running now', done: 'Done', failed: 'Failed', held: 'Held' };
-  const JOB_PILL = { pending: 'todo', running: 'todo', done: 'live', failed: 'need_help', held: 'need_help' };
+  // deferred (20261204100700_us_number_on_demand.sql): the number is bought when the client reaches call forwarding; "Buy now" =
+  // the same admin_retry_provisioning as "Retry"
+  const JOB_ST = { pending: 'Waiting to run', running: 'Running now', done: 'Done', failed: 'Failed', held: 'Held', deferred: 'Bought when the client reaches call forwarding' };
+  const JOB_PILL = { pending: 'todo', running: 'todo', done: 'live', failed: 'need_help', held: 'need_help', deferred: 'todo' };
   // a number waiting for the owner: last_error "needs_approval: daily_cap, payment_failed" (private.provisioning_jobs_gate)
   const APPROVE_WHY = { daily_cap: 'the daily limit of automatic number purchases was reached', payment_failed: 'a payment failed before the number was bought' };
   const needsApproval = j => j.kind === 'number' && j.status === 'held' && String(j.last_error || '').indexOf('needs_approval:') === 0;
@@ -118,7 +122,7 @@
     C = ctx;
     p.innerHTML = '<section class="card" aria-labelledby="subsH"><div class="row"><h2 id="subsH">FirstRing subscriptions</h2>' +
       '<button type="button" class="btn btn--ghost btn--sm" id="subsReload">Refresh</button></div>' +
-      '<p class="muted small">All automatic: sign-up → tenant + checklist → number purchase (dry run while TWILIO_PROVISION_LIVE is off) → client fills in → simulator check → go-live. Here you see what got stuck and press "Retry".</p>' +
+      '<p class="muted small">All automatic: sign-up → tenant + checklist → client fills in → number purchase when the client reaches call forwarding (at sign-up if number_on_demand is off; dry run while TWILIO_PROVISION_LIVE is off) → simulator check → go-live. Here you see what got stuck and press "Retry".</p>' +
       '<div id="subsBody"><p class="muted">Loading…</p></div></section>';
     C.$('#subsReload').addEventListener('click', async () => { await load(); draw(); });
     load().then(draw);
@@ -139,7 +143,7 @@
       (j.last_error ? '<br><span class="small">Error: <bdi dir="ltr">' + esc(j.last_error) + '</bdi></span>' : '') +
       '<br><span class="muted small">Attempts: ' + esc(j.attempts || 0) + ' · updated ' + esc(d8(j.updated_at)) + '</span>' +
       (j.kind === 'golive_sim' ? aiHtml((extra[r.client_id] || {}).golive) : '') + '</span>' +
-      (j.status !== 'running' ? '<button type="button" class="btn btn--ghost btn--sm" data-retry="' + esc(j.kind) + '" data-client="' + esc(r.client_id) + '">' + (j.kind === 'golive_sim' ? 'Run the check again' : 'Retry') + '</button>' : '') + '</li>';
+      (j.status !== 'running' ? '<button type="button" class="btn btn--ghost btn--sm" data-retry="' + esc(j.kind) + '" data-client="' + esc(r.client_id) + '">' + (j.kind === 'golive_sim' ? 'Run the check again' : j.status === 'deferred' ? 'Buy now' : 'Retry') + '</button>' : '') + '</li>';
   }
 
   function draw() {

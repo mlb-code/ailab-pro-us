@@ -213,6 +213,9 @@ async function main() {
     d = await db(page);
     ok(d.subscriptions.length === 1 && d.subscriptions[0].plan_code === 'FR_PRO' && d.subscriptions[0].status === 'trialing' && d.tenants.length === 1 && d.provisioning_jobs.length === 1, 'trial started: subscription + tenant + number job (automation running)');
     ok((await page.$$eval('[role=tab]', t => t.map(x => x.textContent))).includes('Setup checklist') && /Pro is set up\. Free trial until/.test(await body(page)), 'portal home with the setup checklist');
+    // the number on demand (20261204100700): the sign-up queues nothing a runner could buy; it waits for call forwarding
+    ok(d.provisioning_jobs[0].kind === 'number' && d.provisioning_jobs[0].status === 'deferred' && (await page.evaluate(() => window.StartMock.admin.runtimeTick())).done === 0 &&
+       !(await db(page)).tenants[0].twilio_number, 'sign-up: no number bought, the job waits for call forwarding (a tick buys nothing)');
     await shot(page, 'signup-4-portal-home');
     // a running plan + a plan link again -> Billing
     await page.goto(BASE + '/start/?plan=FR_STARTER&r=1', { waitUntil: 'load' }); await page.waitForSelector('[role=tablist]'); await sleep(300);
@@ -376,6 +379,8 @@ async function main() {
     ok(ps && ps.status === 'trialing' && ps.plan_code === 'FR_PRO' && d.billing_checkouts.find(x => x.ref === ref).status === 'completed', 'webhook -> trialing subscription -> portal home');
 
     console.log('portal billing (paddle)');
+    // the owner reached call forwarding during the trial: the number is asked for (20261204100700; bought by the tick below)
+    await page.evaluate(() => window.StartMock.admin.requestNumber());
     await portal(page, 'billing');
     ok(await page.$('[data-plan-act="card"]') !== null && await page.$('[data-plan-act="manage"]') !== null, 'Paddle plan: Update card + Receipts');
     await click(page, '[data-plan-act="upgrade"]'); await sleep(2800);

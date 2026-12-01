@@ -95,6 +95,9 @@ export interface UserDb {
   preview(itemId: string, data: Record<string, any>, status: string | null): Promise<Record<string, any>>;
   /** public.update_onboarding_item (merges data; onboarding_apply validates and updates the live config) */
   update(itemId: string, status: string | null, data: Record<string, any>): Promise<Item>;
+  /** public.request_my_number('setup_chat') (20261204100700_us_number_on_demand.sql): the receptionist number is bought when
+   *  the setup reaches call forwarding. Idempotent; status = working | done | delayed | deferred | none. */
+  requestNumber?(): Promise<{ status: string; requested?: boolean }>;
 }
 
 export class RestUserDb implements UserDb {
@@ -133,6 +136,9 @@ export class RestUserDb implements UserDb {
   update(itemId: string, status: string | null, data: Record<string, any>) {
     return this.req("rpc/update_onboarding_item", { method: "POST", body: JSON.stringify({ p_id: itemId, p_status: status, p_data: data }) });
   }
+  requestNumber() {
+    return this.req("rpc/request_my_number", { method: "POST", body: JSON.stringify({ p_source: "setup_chat" }) });
+  }
 }
 
 // ------------------------------------------------------------------ in-memory mirrors (tests)
@@ -147,6 +153,9 @@ export class MemoryWorld {
   credentials = new Set<string>();        // `${tenant_id}:${provider}`
   golive = new Map<string, string>();     // client id -> status of its latest golive_sim provisioning job
   profiles = new Map<string, { full_name: string | null; company: string | null; email: string | null; contact_email: string | null }>();
+  /** client id -> status of its 'number' provisioning job (absent = none); every request_my_number call, by client id */
+  numberJobs = new Map<string, string>();
+  numberRequests: string[] = [];
   writes: Array<{ item: string; status: string | null; data: any }> = [];
   constructor(public patch: Patch) {}
   owns(uid: string, clientId: string) { return this.clients.get(clientId)?.user_id === uid; }
@@ -198,6 +207,22 @@ export class MemoryUserDb implements UserDb {
       const { client_id: _c, ...row } = it;
       return Promise.resolve(structuredClone(row));
     } catch (e) { return Promise.reject(e); }
+  }
+  /** request_my_number: the signed-in customer's own plan only; deferred -> pending once (the view of client_billing) */
+  requestNumber() {
+    const uid = this.uid();
+    if (!uid) return Promise.reject(new DbError("not_signed_in"));
+    const cl = [...this.w.clients.values()].filter((c) => c.user_id === uid && c.billing_mode === "subscription").pop();
+    if (!cl) return Promise.resolve({ status: "none", requested: false });
+    this.w.numberRequests.push(cl.id);
+    const t = [...this.w.tenants.values()].find((x) => x.client_id === cl.id);
+    if (t?.twilio_number) return Promise.resolve({ status: "done", requested: false });
+    const st = this.w.numberJobs.get(cl.id);
+    if (st === undefined) return Promise.resolve({ status: "none", requested: false });
+    if (st === "deferred") this.w.numberJobs.set(cl.id, "pending");
+    const now = this.w.numberJobs.get(cl.id)!;
+    return Promise.resolve({ status: now === "done" ? "done" : now === "pending" || now === "running" ? "working" : now === "deferred" ? "deferred" : "delayed",
+      requested: st === "deferred" });
   }
 }
 

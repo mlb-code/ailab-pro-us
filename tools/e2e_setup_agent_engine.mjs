@@ -114,6 +114,7 @@ const HARNESS = wire => {
       db.onboarding_items.forEach(o => world.items.set(o.id, { id: o.id, client_id: o.client_id, key: o.key, title: o.title, sort: o.sort, status: o.status, data: o.data || {} }));
       db.profiles.forEach(p => world.profiles.set(p.id, { full_name: p.full_name || null, company: p.company || null, email: p.email || null, contact_email: p.contact_email || null }));
       db.tenant_credentials.forEach(k => world.credentials.add(k.tenant_id + ':' + k.provider));
+      world.numberJobs.clear(); db.provisioning_jobs.filter(j => j.kind === 'number').forEach(j => world.numberJobs.set(j.client_id, j.status));
       return s && s.user ? jwtOf(s.user.id) : '';
     };
     // reads and previews: the in-memory mirror over the synced world; writes: the mock's update_onboarding_item (the forms' path)
@@ -123,6 +124,13 @@ const HARNESS = wire => {
         try { it = await window.Backend.updateOnboarding(itemId, status, data); } catch (e) { throw new E.DbError(String(e.code || e.message)); }
         await sync();
         const { client_id: _c, ...row } = it; return row;
+      }
+      // the number on demand (20261204100700): the mock's request_my_number, as the customer
+      async requestNumber() {
+        let r;
+        try { r = await window.Backend.requestNumber('setup_chat'); } catch (e) { throw new E.DbError(String(e.code || e.message)); }
+        await sync();
+        return r;
       }
     }
     const model = E.scriptedSetupModel(window.__saSteps, undefined, wire);
@@ -302,6 +310,8 @@ async function journey() {
     await page.click('[data-saview="chat"]'); await idle(page, n);
     ok(ALL.slice(n).some(r => r.req.input.type === 'event' && r.req.input.event === 'forms_saved'), 'back to chat sends forms_saved');
     ok(/I see you updated business hours in the form\./.test(await logText(page)), 'the engine saw the form change [' + (await lastText(page)) + ']');
+    // the number on demand (20261204100700): nothing bought at sign-up, and neither the chat nor the forms (call forwarding closed) ask yet
+    ok((await db(page)).provisioning_jobs.find(j => j.kind === 'number').status === 'deferred', 'no number asked for before call forwarding');
 
     // calendar: Google OAuth round trip
     await choose(page, 'Google Calendar');
@@ -312,6 +322,7 @@ async function journey() {
     ok((await item(page, 'calendar')).status === 'done', 'calendar done after the OAuth return (event calendar_returned)');
     // the optional extras: offered once, in one message, before call forwarding; nothing waits for them
     ok(/That's everything your receptionist needs\./.test(await lastText(page)) && /Is that the number your customers call\?/.test(await lastText(page)), 'the closing message with the optional extras, then call forwarding');
+    ok((await db(page)).provisioning_jobs.find(j => j.kind === 'number').status === 'pending', 'call forwarding reached: the engine asked for the number (request_my_number), once');
     ok((await page.$$eval(chipSel, c => c.map(x => x.textContent))).join('|') === 'Add your service area|Add prices|Add questions & answers|Add an on-call number|Connect other tools', 'the optional extras as choices');
     ok((await item(page, 'tools')).status === 'todo' && /4 of 5 steps done/.test(await page.textContent('#obCount')), 'other tools: still open in the checklist, never asked; 4 of 5');
 
