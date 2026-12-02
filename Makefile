@@ -3,7 +3,8 @@
 #   make serve     static site on http://localhost:8787 (site/ + /__fixture__/)
 #   make assets    re-stamp ?v=<content hash> on every local script/stylesheet + JS asset maps (after editing site JS/CSS/JSON)
 #   make qa-fast   static checks only (no browsers): secrets, hard-coded values, config sync, price book, Paddle publish gate (report),
-#                  us_setup self-test, generated pages/fixtures up to date, asset ?v= hashes current, sign-in helper unit tests, SQL lint, video VO length. CI runs this.
+#                  us_setup self-test, generated pages/fixtures up to date, asset ?v= hashes current, sign-in helper unit tests, SQL lint, video VO length,
+#                  the Facebook post bank (lint + poster tests on a fake page). CI runs this.
 #   make qa        EVERYTHING: qa-fast + browsers (3 engines) + Deno tests + offline Postgres (PGlite) suites.
 #                  Every browser suite gets its own server on a free port (no port clashes). Prefer serial `make qa`:
 #                  under heavy CPU load `-j` causes Playwright launch/click timeouts.
@@ -47,6 +48,9 @@ qa-fast: secrets
 	$(PY) tools/sql_lint.py --self-test >/dev/null
 	$(PY) tools/sql_lint.py supabase/migrations
 	$(PY) videos/vo_length.py
+	$(PY) social/bank/render.py --self-test >/dev/null
+	$(PY) social/bank/render.py --check
+	$(PY) social/fb_post_test.py
 
 
 # ---------- browsers ----------
@@ -200,12 +204,19 @@ qa: qa-fast qa-deno qa-sql qa-browser qa-demo qa-start qa-signin qa-admin qa-por
 
 # ---------- social (Facebook post bank, social/bank/) ----------
 # social-status / social-dry read the real page (needs META_ACCESS_TOKEN or the local meta-ads/.env) and never post.
-.PHONY: social-status social-dry social-cards social-check
+# social-cards re-renders every card (fonts from Google Fonts, like the site); social-art the page's cover + profile picture;
+# social-check lints the bank (offline); social-test runs the poster against a fake page (offline). qa-fast runs the last two.
+.PHONY: social-status social-dry social-cards social-art social-check social-test
 social-status:
 	$(PY) social/fb_post.py --status --dry-run
 social-dry:
 	$(PY) social/fb_post.py --dry-run
 social-cards:
 	$(PY) social/bank/render.py
+social-art:
+	$(PY) social/bank/render.py --page-art
 social-check:
+	$(PY) social/bank/render.py --self-test
 	$(PY) social/bank/render.py --check
+social-test:
+	$(PY) social/fb_post_test.py
