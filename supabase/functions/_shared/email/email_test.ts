@@ -203,8 +203,8 @@ Deno.test("every template: html+text, no leftovers, ≤ 600 px, dark-mode, langu
     }
     if (!tpl.transactional) {
       assert(r.html.includes(unsub) && r.text.includes(unsub) && /Unsubscribe/.test(r.html), `${k}: unsubscribe link`);
-      // automatic forwarding mails go to the customer about their own account, not to someone who "asked for a quote"
-      if (k.startsWith("forwarding_")) {
+      // automatic forwarding mails and the setup nudge go to the customer about their own account, not to someone who "asked for a quote"
+      if (k.startsWith("forwarding_") || k === "onboarding_nudge") {
         assert(r.text.includes(`You're getting this reminder about your ${B.name} account.`) && !/quote or service/.test(r.text + r.html), `${k}: subscriber footer`);
       }
     } else {

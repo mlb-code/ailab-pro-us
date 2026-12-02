@@ -521,7 +521,7 @@ export const TEMPLATES: Record<string, TemplateDef> = {
     };
   }),
 
-  onboarding_nudge: client("transactional", false, (ctx, { brand }) => {
+  onboarding_nudge: accountReminder("transactional", (ctx, { brand }) => {
     const left = Math.max(1, ctx.onboarding?.left ?? 1);
     const what = isReceptionist(ctx) ? "receptionist" : "website";
     return {
