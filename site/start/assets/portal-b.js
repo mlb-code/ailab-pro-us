@@ -389,7 +389,7 @@
     else if (!(d.tenant && d.tenant.twilio_number) && (num.status !== 'deferred' || !left)) {
       // a plan that is not running keeps the number job deferred (forwarding.js marks it 'inactive' after asking): nothing is on its way
       const stopped = num.status === 'inactive' || (num.status === 'deferred' && window.Forwarding && window.Forwarding.planStopped(d));
-      text = stopped ? window.Forwarding.NUMBER_PLAN_OFF : num.status === 'delayed' ? 'Getting your receptionist’s phone number is taking longer than usual. We’re on it and will email you.'
+      text = stopped ? window.Forwarding.NUMBER_PLAN_OFF : num.status === 'delayed' ? 'Getting your receptionist’s phone number is taking longer than usual. We’re on it. The number appears here as soon as it’s ready.'
         : 'We’re getting your receptionist’s phone number. It usually takes a few seconds. You can fill in the other steps now.';
     }
     else if (left) text = 'Go-live is automatic: finish the ' + left + ' step' + (left === 1 ? '' : 's') + ' left (sending your calls to your receptionist is the last one), then we run test calls against your settings and switch you live. No extra payment.';
@@ -691,7 +691,7 @@
       'booking.provider': appleOn() ? 'Choose Google Calendar or Apple Calendar.' : 'Choose Google Calendar, or take messages only.', 'zapier.webhook_url': 'The Zapier webhook URL must start with https://',
       'business.main_phone': 'Your business number should be a US phone number, like (713) 555-0100.' })[inv2[1]];
     if (/go_live_not_ready/.test(m)) return 'Go-live opens once every step is done and your receptionist is ready to test.';
-    if (/no_forwarding_number/.test(m)) return 'Your receptionist’s number isn’t ready yet. We’ll email you when it is.';
+    if (/no_forwarding_number/.test(m)) return 'Your receptionist’s number isn’t ready yet. It appears here as soon as it is.';
     return S.errText(e);
   }
 

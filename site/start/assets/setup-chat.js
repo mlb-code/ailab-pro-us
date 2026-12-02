@@ -502,7 +502,7 @@
     if (b.state === 'no_number' && !(d.tenant && d.tenant.twilio_number)) {
       const x = el('div'), F = window.Forwarding;
       x.innerHTML = S.msgHtml(F.planStopped && F.planStopped(d) ? F.NUMBER_PLAN_OFF
-        : 'Your receptionist’s number is being set up. It usually takes a few seconds; sometimes it waits for our approval. This card opens when it’s ready; we’ll also email you. You can do the other steps first.', 'info');
+        : 'Your receptionist’s number is being set up. It usually takes a few seconds; sometimes it waits for our approval. This card opens when it’s ready. You can do the other steps first.', 'info');
       s.appendChild(x); return s;
     }
     const box = el('div', 'sa-live sa-fwd');

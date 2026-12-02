@@ -260,7 +260,7 @@
     // asked, and still deferred (askNumber marks it 'inactive'), or a deferred job on a plan that is not running: nothing is on its way
     if (js === 'inactive' || (js === 'deferred' && planStopped(d))) return '<div id="fw_numwait" data-wait="inactive">' + S.msgHtml(NUMBER_PLAN_OFF, 'info') + '</div>';
     if (js === 'delayed') {
-      return '<div id="fw_numwait" data-wait="delayed">' + S.msgHtml('Getting your receptionist’s phone number is taking longer than usual. We’re on it and will email you.', 'info') + '</div>';
+      return '<div id="fw_numwait" data-wait="delayed">' + S.msgHtml('Getting your receptionist’s phone number is taking longer than usual. We’re on it. The number appears here as soon as it’s ready.', 'info') + '</div>';
     }
     return '<div class="fw-wait" id="fw_numwait" data-wait="working" role="status"><span class="fw-spin" aria-hidden="true"></span><div>' +
       'Your receptionist’s number is on its way and appears here by itself in a moment.</div></div>';
@@ -353,7 +353,7 @@
   const ERR = {
     check_too_soon: 'Please wait a few seconds, then check again.', check_limit: 'That’s the most checks we can make in a day. Please try again tomorrow, or tap “Do it with me”.',
     own_number: 'Your receptionist’s number is your business number, so there is nothing to check.', no_business_number: 'Add your business number first.',
-    no_forwarding_number: 'Your receptionist’s number isn’t ready yet. We’ll email you when it is.', check_first: 'Tap “Check it now” first.',
+    no_forwarding_number: 'Your receptionist’s number isn’t ready yet. It appears here as soon as it is.', check_first: 'Tap “Check it now” first.',
     email_limit: 'We already sent these steps several times today. Please check your inbox.', bad_email: 'That doesn’t look like an email address.',
     forwarding_not_verified: 'Tap “Check it now” so we can confirm it.', no_test_call: 'We haven’t seen a call yet. From another phone, call your business number and let it ring.',
     called_directly: 'That call came straight from your business phone, so it doesn’t test anything. Call your business number from another phone.',

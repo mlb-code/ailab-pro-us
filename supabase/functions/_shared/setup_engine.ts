@@ -644,7 +644,7 @@ async function askNext(c: Ctx, lead = ""): Promise<void> {
     const gl = goLive(c.open, s);
     if (gl === "live") c.state.said_live = true;
     say(gl === "live" ? LIVE_TEXT
-      : gl === "waiting_number" ? "That's everything I can set up for now. Your receptionist's number is on its way; we'll email you, then come back here to send your calls to it."
+      : gl === "waiting_number" ? "That's everything I can set up for now. Your receptionist's number is on its way; when it appears here, you can send your calls to it."
       : "All required steps are done. We're running automatic test calls against your settings now; you'll be live within minutes and get an email.");
     return;
   }
@@ -746,7 +746,7 @@ function testCallStep(c: Ctx, say: (t: string) => void) {
   if (!num) {
     // a plan that is not running (cancelled / paused) keeps its number job deferred: nothing is on its way (NUMBER_PLAN_OFF)
     say(c.numberStatus === "deferred" ? NUMBER_PLAN_OFF
-      : "Your receptionist's number isn't ready yet. It usually takes a few seconds; sometimes it waits for our approval. We'll email you; then come back here to send your calls to it.");
+      : "Your receptionist's number isn't ready yet. It usually takes a few seconds; sometimes it waits for our approval. When it appears here, you can send your calls to it.");
     testBlock(c); c.state.last_test = "no_number"; return;
   }
   const phase = forwardingPhase(c);

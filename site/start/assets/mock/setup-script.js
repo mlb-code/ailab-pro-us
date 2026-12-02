@@ -430,7 +430,7 @@
     const tc = { type: 'action', action: 'test_call', item_id: it ? it.id : null, number: num || null, state: testState(env) };
     c.state.last_test = forwardingPhase(env);
     if (!num) return { text: asked && asked.status === 'deferred' ? 'Your receptionist’s number is set up once your plan is active again.'
-      : 'Your receptionist’s phone number isn’t ready yet. It usually takes a few seconds; sometimes it waits for our approval. Everything else is saved. Come back when we email you, and we’ll send your calls to it.', blocks: [tc] };
+      : 'Your receptionist’s phone number isn’t ready yet. It usually takes a few seconds; sometimes it waits for our approval. Everything else is saved. When it appears here, we’ll send your calls to it.', blocks: [tc] };
     if (c.state.last_test === 'skipped') return { text: 'Skipped for now. Your calls won’t reach your receptionist until this is done; the card below stays ready.', blocks: [tc] };
     return { text: 'Now let’s send your calls to your receptionist at ' + fmtPhone(num) + '. The card below takes about a minute, and then we help you check it.', blocks: [tc] };
   }

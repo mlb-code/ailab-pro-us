@@ -724,7 +724,7 @@ export function settingsErr(code: string, niche?: string): string {
   if (/called_directly/.test(m)) return "That call came straight from your business phone, so it doesn’t test anything. Call your business number from another phone.";
   if (/no_test_call/.test(m)) return "We haven’t seen a call yet. From another phone, call your business number and let it ring.";
   if (/forwarding_not_verified/.test(m)) return "Open “Forward your missed calls” and tap “Check it now” so we can confirm it.";
-  if (/no_forwarding_number/.test(m)) return "Your receptionist’s number isn’t ready yet. We’ll email you when it is.";
+  if (/no_forwarding_number/.test(m)) return "Your receptionist’s number isn’t ready yet. It appears here as soon as it is.";
   return "That didn’t save. Please try again, or use the form.";
 }
 

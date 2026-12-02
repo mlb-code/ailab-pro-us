@@ -91,7 +91,7 @@ async function adminPage(page, hash) {
   await page.goto(BASE + '/start/admin/?r=' + (++nav) + hash, { waitUntil: 'load' });
   await page.waitForSelector('.subs .sub', { timeout: 6000 });
 }
-const DELAYED = 'Getting your receptionist’s phone number is taking longer than usual. We’re on it and will email you.';
+const DELAYED = 'Getting your receptionist’s phone number is taking longer than usual. We’re on it. The number appears here as soon as it’s ready.';
 
 async function main() {
   await serve();
