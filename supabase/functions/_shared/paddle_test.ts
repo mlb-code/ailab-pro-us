@@ -158,8 +158,14 @@ Deno.test("plan mapping: price ids -> plan codes; unknown price / no user -> 200
   const noPlus = structuredClone(BRAND_ON);
   delete (noPlus.payments as { paddle: { prices: Record<string, unknown> } }).paddle.prices.FR_PLUS;
   eq(paddleReady(noPlus), false, "a sellable plan without prices (the new FR_PLUS) = the Paddle path is off");
-  // the shipped brand.json (2026-11-29): Paddle on, the new prices not created yet -> not ready, but old ids still map
-  eq(paddleReady(BRAND), false, "shipped: Paddle on, new prices missing -> sign-up shows 'Card sign-up opens very soon'");
+  // the shipped brand.json (2026-12-02): Paddle on and the new prices created -> ready; the same file with the ids blanked
+  // (the 2026-11-29 state) is not ready; old ids still map
+  eq(paddleReady(BRAND), true, "shipped: Paddle on, every sellable plan has its new Paddle prices");
+  // deno-lint-ignore no-explicit-any
+  const blank = structuredClone(BRAND) as any;
+  // deno-lint-ignore no-explicit-any
+  for (const e of Object.values(blank.payments.paddle.prices) as any[]) { e.trial = ""; e.paid = ""; }
+  eq(paddleReady(blank), false, "shipped with the price ids blanked: Paddle on, new prices missing -> sign-up shows 'Card sign-up opens very soon'");
   eq(priceMap(BRAND).get("pri_01m8cj3b0v74hcgtenrgpdv5pg"), { plan: "FR_PRO", kind: "paid" }, "shipped: the 2026-11-26 Pro price still maps");
   // env sandbox reads its own block
   const sb = structuredClone(BRAND_ON);

@@ -200,32 +200,32 @@
         "FR_STARTER": {
           "monthly_cents": 4900,
           "trial_days": 7,
-          "trial": "",
-          "paid": "",
+          "trial": "pri_01m8ttqpgt31xwave63052shdw",
+          "paid": "pri_01m8ttraaaq7rpnset23g5seab",
           "annual_cents": 49000,
           "annual": ""
         },
         "FR_PLUS": {
           "monthly_cents": 9900,
           "trial_days": 7,
-          "trial": "",
-          "paid": "",
+          "trial": "pri_01m8tts92ssrmys83p9n8pxq9z",
+          "paid": "pri_01m8ttsdd6q8p6w7q4z8dw0ad9",
           "annual_cents": 99000,
           "annual": ""
         },
         "FR_PRO": {
           "monthly_cents": 19900,
           "trial_days": 7,
-          "trial": "",
-          "paid": "",
+          "trial": "pri_01m8ttt5v5mjpaf6j0kcamqpv2",
+          "paid": "pri_01m8ttt9mvzxb5kzzzf20bdskv",
           "annual_cents": 199000,
           "annual": ""
         },
         "FR_BUSINESS": {
           "monthly_cents": 34900,
           "trial_days": 7,
-          "trial": "",
-          "paid": "",
+          "trial": "pri_01m8ttteyzg54gxqfj2vfqjncr",
+          "paid": "pri_01m8tttjvdg6ej92vxak2t678p",
           "annual_cents": 349000,
           "annual": ""
         }
@@ -241,10 +241,10 @@
       "sandbox": {
         "client_token": "",
         "prices": {
-          "FR_STARTER": { "monthly_cents": 4900, "trial_days": 7, "trial": "", "paid": "", "annual_cents": 49000, "annual": "" },
-          "FR_PLUS": { "monthly_cents": 9900, "trial_days": 7, "trial": "", "paid": "", "annual_cents": 99000, "annual": "" },
-          "FR_PRO": { "monthly_cents": 19900, "trial_days": 7, "trial": "", "paid": "", "annual_cents": 199000, "annual": "" },
-          "FR_BUSINESS": { "monthly_cents": 34900, "trial_days": 7, "trial": "", "paid": "", "annual_cents": 349000, "annual": "" }
+          "FR_STARTER": { "monthly_cents": 4900, "trial_days": 7, "trial": "pri_01m8ttmh67yj6vkq9d5c05nrv8", "paid": "pri_01m8ttmhfe1r1d0ydhhfedbaks", "annual_cents": 49000, "annual": "" },
+          "FR_PLUS": { "monthly_cents": 9900, "trial_days": 7, "trial": "pri_01m8ttmhrn7aad5crn05kcrmrs", "paid": "pri_01m8ttmj1c4tqjjfbr6qczgrrm", "annual_cents": 99000, "annual": "" },
+          "FR_PRO": { "monthly_cents": 19900, "trial_days": 7, "trial": "pri_01m8ttmja1y9zj7djzvxj83nhb", "paid": "pri_01m8ttmjjqs18kz51a4ayn5b7m", "annual_cents": 199000, "annual": "" },
+          "FR_BUSINESS": { "monthly_cents": 34900, "trial_days": 7, "trial": "pri_01m8ttmjs7djwapey7acm7g73r", "paid": "pri_01m8ttmk1s7emwzzmm2hq9fsx3", "annual_cents": 349000, "annual": "" }
         },
         "legacy_prices": []
       }

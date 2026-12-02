@@ -328,9 +328,12 @@ async function main() {
     ok(await page.$eval('input[name=su_plan][value=FR_BUSINESS]', e => e.checked) && (await page.$eval('#su_phone', e => e.value)) === '(404) 555-0133', 'picked plan opens the sign-up, profile prefilled');
     await page.close();
 
-    // ================================================================ the shipped brand.json (2026-11-29): Paddle on, new prices not created
-    console.log('paddle on, prices missing (shipped state)');
-    page = await newPage(browser, { brandBody: JSON.stringify({ ...brand, setup_agent: { enabled: false } }) });
+    // ================================================================ the shipped brand.json with its price ids blanked (the 2026-11-29 state):
+    // Paddle on, new prices not created. The shipped file itself (2026-12-02) has the ids: tools/paddle_gate.py checks that.
+    console.log('paddle on, prices missing (shipped state, ids blanked)');
+    const blankPaddle = JSON.parse(JSON.stringify(brand.payments.paddle));
+    for (const e of Object.values(blankPaddle.prices)) { e.trial = ''; e.paid = ''; }
+    page = await newPage(browser, { brandBody: JSON.stringify({ ...brand, payments: { ...brand.payments, paddle: blankPaddle }, setup_agent: { enabled: false } }) });
     await page.goto(BASE + '/start/?mock=1', { waitUntil: 'load' });
     await page.waitForFunction(() => window.Start && window.Start.PB && window.Start.PB.plans && window.Start.BRAND && window.StartSignup, { timeout: 6000 });
     const shipped = await page.evaluate(() => ({ on: window.StartSignup.paddleOn(), enabled: window.Start.BRAND.payments.paddle.enabled }));
