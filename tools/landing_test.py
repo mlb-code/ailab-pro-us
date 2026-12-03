@@ -232,7 +232,8 @@ gv = vis(gen)
 gen_c = json.load(open(os.path.join(bl.CONTENT, 'general.json'), encoding='utf-8'))
 # Shipped dark (brand.json general_business.page_public false, 2026-11-28): the page builds (sign-up by direct link works),
 # but noindex, not in the sitemap, and no page links to it. The ON state is checked below with the switch flipped in memory.
-check('brand.json general_business.page_public is off (shipped state)', ctx.brand['general_business']['page_public'] is False)
+# Public since 2026-12-03 (the owner's approval): the shipped state is ON; both states stay checked below in memory.
+check('brand.json general_business.page_public is on (shipped state since 2026-12-03)', ctx.brand['general_business']['page_public'] is True)
 dark = pages_with_brand(lambda b: b['general_business'].update(page_public=False))   # the dark state, whatever brand.json says
 check('dark: /business/ not in the sitemap', '/business/' not in dark['sitemap.xml'])
 check('dark: /business/ carries noindex', '<meta name="robots" content="noindex, nofollow">' in dark['business/index.html'])

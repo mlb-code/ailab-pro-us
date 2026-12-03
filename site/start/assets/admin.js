@@ -142,7 +142,7 @@
 
   // ------------------------------------------------------------ config
   // content-hash versions, filled in by tools/asset_version.py (no stale copy of the config after a deploy)
-  const AV = /*asset-v*/{"/assets/brand.json":"ab4f252ced","/assets/pricebook.json":"c3a63a254b","/assets/pricing.mjs":"c1b9f9ffc0"}/*/asset-v*/;
+  const AV = /*asset-v*/{"/assets/brand.json":"4d9eaba17c","/assets/pricebook.json":"c3a63a254b","/assets/pricing.mjs":"c1b9f9ffc0"}/*/asset-v*/;
   const vurl = u => u + (AV[u] ? '?v=' + AV[u] : '');
   async function loadConfig() {
     const get = async u => { const r = await fetch(vurl(u), { cache: 'no-cache' }); if (!r.ok) throw new Error('config ' + r.status); return r.json(); };
