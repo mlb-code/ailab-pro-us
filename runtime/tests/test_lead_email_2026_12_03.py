@@ -165,3 +165,37 @@ def test_missed_call_wording_and_a_message_keeps_new_lead():
     subject, _t, html_, sms = T.lead_alert("Copperleaf", "lead", {**lead, "missed": False})
     assert subject.startswith("New lead: ") and "took a new lead" in html_ and sms.startswith("New lead: ")
     assert T.lead_alert("Copperleaf", "urgent", lead)[0].startswith("[URGENT] New lead: ")  # only a plain lead changes
+
+
+# --- 5. the urgent alert says what the caller said -----------------------------------------------------------------------
+
+def test_urgent_alert_quotes_the_caller(tmp_path, demo_raw):
+    store, state, t, eng = setup(tmp_path, demo_raw)
+    res = eng.handle(t, "voice", CALLER, "There's a gas smell in my kitchen", "CA4", MON_9)
+    urgent = [a for a in res.actions if a.get("type") == "alert" and a["kind"] == "urgent"]
+    assert len(urgent) == 1 and urgent[0]["summary"] == EMERGENCY_SUMMARY  # when and whether it fires: unchanged
+    [mail] = deliver(store, state, t, res.actions, "CA4")
+    assert mail["subject"].startswith("[URGENT] ")
+    assert f"Summary: {EMERGENCY_SUMMARY}\nCaller said: There's a gas smell in my kitchen" in mail["text"]
+
+
+def test_urgent_alert_leaves_out_health_details():
+    def said(*lines):
+        lead = lead_from(SimpleNamespace(message={"summary": EMERGENCY_SUMMARY}, contact=CALLER, channel="voice",
+                                         transcript=[], said=list(lines)))
+        subject, text_, html_, _sms = T.lead_alert("Copperleaf", "urgent", lead)
+        assert "Caller said" in html_
+        return text_.split("Caller said: ", 1)[1].split("\n", 1)[0]
+    assert said("My chest hurts and I can't breathe") == guard.HEALTH_NOTE
+    assert said("My dad has asthma, there's smoke in the hallway") == f"There's smoke in the hallway. / {guard.HEALTH_NOTE}"
+    assert said("He collapsed in the garage") == guard.HEALTH_NOTE
+    assert said("There's a faint smell of gas") == "There's a faint smell of gas"  # not a health word
+    assert said("Sparks are coming from the panel", "Sparks are coming from the panel") == "Sparks are coming from the panel"
+
+
+def test_caller_lines_are_only_in_the_urgent_alert():
+    lead = lead_from(SimpleNamespace(message={"summary": "AC not cooling"}, contact=CALLER, channel="voice",
+                                     transcript=[], said=["one", "two", "three", "four"]))
+    assert lead["said"] == ["two", "three", "four"]
+    assert "Caller said" not in T.lead_alert("Copperleaf", "lead", lead)[1]
+    assert "Caller said: two / three / four" in T.lead_alert("Copperleaf", "urgent", lead)[1]

@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from ..guard import is_general, scrub_health, us_display
+from ..guard import HEALTH, HEALTH_NOTE, is_general, scrub_health, us_display
 from ..settings import REPO_DIR, brand
 from ..tenants import visits_customer
 
@@ -130,6 +130,48 @@ QUALIFICATION_TITLES = (("intent", "Lead type"), ("area", "Area / property"), ("
                         ("has_agent", "Working with an agent"))
 
 
+# A person in medical danger, in the caller's words. `scrub_health` covers named conditions ("asthma", "heart attack");
+# an emergency is often told as a symptom ("my chest hurts", "he's not breathing"), which it does not list.
+MEDICAL_WORDS = re.compile(
+    r"\b(chest|breath\w*|chok\w*|(?:he|she|they|someone|somebody|i|we|(?:my|our|the) (?:mom|mother|dad|father|husband|"
+    r"wife|son|daughter|kid|child|baby|friend|grand\w+|man|woman|guy|lady|customer|tenant|neighbor))"
+    r"(?: has| have| just|'s)? collapsed|passed out|fainted|fainting|unconscious|unresponsive|"
+    r"seizures?|stroke|overdos\w*|bleed\w*|blood|injur\w*|hurt\w*|pains?|painful|wounded|not (?:moving|responding|"
+    r"waking up)|won'?t wake up|ambulance|paramedics?)\b", re.I)
+_SENTENCES = re.compile(r"(?<=[.!?;])\s+")
+_CLAUSES = re.compile(r",\s*|\s+(?:and|but|because|since|so)\s+", re.I)
+CALLER_SAID_MAX = 400
+
+
+def _no_health(text: str) -> tuple[str, bool]:
+    """(text without the clauses about a person's health or injury, whether any were removed)."""
+    if not (MEDICAL_WORDS.search(text) or HEALTH.search(text)):
+        return text, False
+    out = []
+    for sentence in _SENTENCES.split(text):
+        kept = [c.strip(" .;!?") for c in _CLAUSES.split(sentence)
+                if c.strip(" .;!?") and not (MEDICAL_WORDS.search(c) or HEALTH.search(c))]
+        if kept:
+            body = ", ".join(kept)
+            out.append(body[:1].upper() + body[1:] + ".")
+    return " ".join(out), True
+
+
+def caller_said(lines: list[str]) -> str:
+    """The caller's own words for the urgent alert, so the owner knows what the emergency is. Clauses about a person's
+    health or injury are left out and HEALTH_NOTE is added once: no health details in the e-mail (legal decisions
+    2026-11-27, item 11)."""
+    out: list[str] = []
+    removed = False
+    for x in lines:
+        x, cut = _no_health(str(x or "").strip())
+        removed = removed or cut
+        if x and x not in out:
+            out.append(x)
+    said = " / ".join(out + ([HEALTH_NOTE] if removed else []))
+    return said[:CALLER_SAID_MAX].rstrip() + ("…" if len(said) > CALLER_SAID_MAX else "")
+
+
 def lead_alert(business: str, kind: str, lead: dict[str, Any], lb: Labels = TRADE_LABELS) -> tuple[str, str, str, str]:
     """(subject, text, html, sms) for the owner. `lb` = labels(tenant config)."""
     job = lead.get("job_type") or "General inquiry"
@@ -148,6 +190,8 @@ def lead_alert(business: str, kind: str, lead: dict[str, Any], lb: Labels = TRAD
              ("Channel", channel), ("Summary", lead.get("summary") or "-")]
     if not lb.address:
         pairs = [p for p in pairs if p[0] != "Address"]
+    if kind == "urgent" and (said := caller_said(lead.get("said") or [])):
+        pairs.append(("Caller said", said))
     if lead.get("email"):
         pairs.insert(2, ("Email", lead["email"]))
     if lead.get("booking_label"):

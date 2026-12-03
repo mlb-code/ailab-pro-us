@@ -221,11 +221,13 @@ def _convo_from_store(store: Store, tenant: Any, alert: dict[str, Any]) -> Any:
                 booking.pop("start"), booking.pop("end")
     message = {k: v for k, v in (saved.get("message") or {}).items() if k in ("name", "address", "job_type",
                                                                                 "callback_phone")}
+    # what the caller said (an urgent alert quotes it; the transcript itself is not put in the e-mail)
+    said = [t.get("text", "") for t in (saved.get("transcript") or []) if isinstance(t, dict) and t.get("who") == "customer"]
     return SimpleNamespace(booking=booking, message={**message, "summary": alert.get("summary", ""),
                                                      "urgency": alert.get("urgency")},
                            collected=dict(saved.get("collected") or {}), meta=dict(saved.get("meta") or {}),
                            contact=contact, channel=alert.get("channel", ""), urgency=alert.get("urgency", "normal"),
-                           transcript=[], convo_id=alert.get("convo_id", ""))
+                           transcript=[], said=said, convo_id=alert.get("convo_id", ""))
 
 
 def _load_tenant(store: Store, tenant_id: str | None):

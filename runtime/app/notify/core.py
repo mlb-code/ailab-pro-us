@@ -71,6 +71,9 @@ def _h(v: str) -> str:
     return hashlib.sha256(v.encode()).hexdigest()[:10]
 
 
+CALLER_SAID_LINES = 3  # an urgent alert quotes the caller's last lines (health details scrubbed in the template)
+
+
 def _local(iso: str, cfg: Any) -> datetime:
     """A stored time in the business's time zone. Booking rows come back from the database in UTC; a booking label
     made from them without this said "6 PM to 10 PM" for a window the caller was told was "12 PM to 4 PM"."""
@@ -129,6 +132,10 @@ def lead_from(convo: Any, action: dict[str, Any] | None = None, cfg: Any = None)
                 or find_phone(lead["summary"]))
     if callback and callback not in (lead["phone"], lead.get("call_number")):
         lead["callback_phone"] = callback
+    said = getattr(convo, "said", None)
+    if said is None:
+        said = [t.get("text", "") for t in lead["transcript"] if t.get("who") == "customer"]
+    lead["said"] = [str(x) for x in said if str(x or "").strip()][-CALLER_SAID_LINES:]
     return lead
 
 
