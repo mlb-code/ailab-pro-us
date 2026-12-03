@@ -300,7 +300,7 @@ async function main() {
     await click(page, '#fw [data-fw-mode="missed"]'); await sleep(300);
     ok(/Dialpad support has to switch on/.test(await fwText(page)) && await has(page, '#fw [data-fw="help"]') && !(await has(page, '#ob_test')), 'a system that needs a person: "Do it with me", no check button');
     await click(page, '#fw [data-fw="help"]');
-    ok(await page.$eval('#ob-forward_calls .help__d', d => d.open) && /Please set up call forwarding with me\. My line is with Dialpad\./.test(await page.$eval('#help_forward_calls', t => t.value)), '"Do it with me" opens the help request with the line already named');
+    ok(await page.$eval('#ob-forward_calls .help__d', d => d.open) && /Please help me set up call forwarding\. My line is with Dialpad\./.test(await page.$eval('#help_forward_calls', t => t.value)), '"Do it with me" opens the help request with the line already named');
     await click(page, '#ob-forward_calls [data-help]'); await sleep(300);
     it = await item(page);
     ok(it.status === 'need_help' && (await db(page)).outbox.some(m => m.template === 'need_help') && (await page.$eval('#ob-forward_calls summary .pill', e => e.textContent)) === 'Help requested', 'the help request reaches our team');

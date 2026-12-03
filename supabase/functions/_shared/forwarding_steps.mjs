@@ -125,7 +125,7 @@ export function emailParts(data, key, mode, number, urls, opts) {
   const check = `Open your portal and tap **Check it now** to make sure it works. ${every ? "It takes a few seconds." : "Don’t answer. Let it ring."}`;
   let steps = [], code = "", link = null;
   if (!p || p.kind === "none" || p.needsHelp) {
-    steps = ["Open your portal.", "Open **Forward your missed calls**.", "Tap **Do it with me**. We set it up together, in writing or on a call."];
+    steps = ["Open your portal.", "Open **Forward your missed calls**.", "Tap **Do it with me**. We set it up together in writing, step by step."];
   } else if (p.kind === "code") {
     code = p.code.dial;
     steps = [

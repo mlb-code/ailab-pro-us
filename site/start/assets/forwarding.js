@@ -14,7 +14,7 @@
    Customer words: never "conditional forwarding", never "provider". A code that is not certain says "Try this code". */
 (function () {
   // content-hash versions, filled in by tools/asset_version.py
-  const AV = /*asset-v*/{"/assets/carriers.json":"a03958c570","/assets/forwarding.json":"0d7e9feb57","/assets/forwarding_steps.mjs":"56c675b43d"}/*/asset-v*/;
+  const AV = /*asset-v*/{"/assets/carriers.json":"a03958c570","/assets/forwarding.json":"0d7e9feb57","/assets/forwarding_steps.mjs":"8d23ad2b2b"}/*/asset-v*/;
   const S = window.Start, B = window.Backend;
   const esc = s => S.esc(s);
   const v = u => u + (AV[u] ? '?v=' + AV[u] : '');
@@ -410,7 +410,7 @@
     if (det) det.open = true;
     if (ta) {
       const c = (it.data || {}).carrier ? F.carrierOf(DATA, it.data.carrier).label : '';
-      if (!ta.value.trim()) ta.value = 'Please set up call forwarding with me.' + (c && c !== 'Someone else / not sure' ? ' My line is with ' + c + '.' : '') + ' A good time to reach me: ';
+      if (!ta.value.trim()) ta.value = 'Please help me set up call forwarding.' + (c && c !== 'Someone else / not sure' ? ' My line is with ' + c + '.' : '') + ' Here is where I got stuck: ';
       ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
       if (ta.scrollIntoView) ta.scrollIntoView({ block: 'center' });
     }
