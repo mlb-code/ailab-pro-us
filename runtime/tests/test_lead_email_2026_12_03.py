@@ -113,3 +113,22 @@ def test_booking_label_without_a_config_keeps_the_stored_offset():
     convo = SimpleNamespace(booking={"start": "2026-11-27T12:00:00-06:00", "end": "2026-11-27T16:00:00-06:00"},
                             message={}, contact=CALLER, channel="voice", transcript=[])
     assert lead_from(convo)["booking_label"] == "Friday Nov 27, 12 PM to 4 PM"
+
+
+# --- 3. the caller's number and a different call-back number -------------------------------------------------------------
+
+def test_a_callback_number_in_the_summary_gets_its_own_row():
+    lead = lead_from(SimpleNamespace(message={"summary": "AC not cooling. Please call back at (713) 555-0123."},
+                                     contact="+18323070813", channel="voice", transcript=[]))
+    assert lead["phone"] == "+18323070813" and lead["callback_phone"] == "+17135550123"
+    _s, text_, html_, _sms = T.lead_alert("Copperleaf", "lead", lead)
+    assert "Phone: +18323070813\nCallback number: (713) 555-0123\n" in text_ and "Callback number" in html_
+
+
+def test_no_callback_row_when_it_is_the_caller_id_or_missing():
+    same = lead_from(SimpleNamespace(message={"summary": "Call me back at 713-555-0142."}, contact=CALLER,
+                                     channel="voice", transcript=[]))
+    none = lead_from(SimpleNamespace(message={"summary": "AC not cooling"}, contact=CALLER, channel="voice",
+                                     transcript=[]))
+    assert "callback_phone" not in same and "callback_phone" not in none
+    assert "Callback number" not in T.lead_alert("Copperleaf", "lead", same)[1]

@@ -34,7 +34,7 @@ from ..calendar.base import is_exact_slot, label as slot_label
 from ..settings import brand
 from ..store import StateStore, Store, StoreError
 from ..tenants import TenantConfigError, TenantRecord, load_record, sms_business_name
-from ..guard import sms_segments
+from ..guard import find_phone, sms_segments
 from ..zapier import ZapierClient
 from .calllog import record_sms
 from . import templates as T
@@ -122,6 +122,13 @@ def lead_from(convo: Any, action: dict[str, Any] | None = None, cfg: Any = None)
         # an exact appointment (tenants.exact_times) is named by its start time, an arrival window by both ends
         start, end = _local(b["start"], cfg), _local(b["end"], cfg)
         lead["booking_label"] = slot_label(start, end, bool(b.get("exact")) or is_exact_slot(cfg, start, end))
+    # a number the caller asked to be called back on, other than the caller id: the general account's take_message
+    # field, a booking's other number, else a number written in the message summary (home services and real estate
+    # have no separate field, so the receptionist writes it there)
+    callback = (find_phone(str(m.get("callback_phone") or "")) or find_phone(str(b.get("alt_phone") or ""))
+                or find_phone(lead["summary"]))
+    if callback and callback not in (lead["phone"], lead.get("call_number")):
+        lead["callback_phone"] = callback
     return lead
 
 

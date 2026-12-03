@@ -157,6 +157,8 @@ def lead_alert(business: str, kind: str, lead: dict[str, Any], lb: Labels = TRAD
     elif meeting == "video":
         pairs.insert(4, ("Appointment", f"Video call: send the link to {lead['link_email']}" if lead.get("link_email")
                          else "Video call: send the customer the link"))
+    if lead.get("callback_phone"):  # another number the caller asked to be called back on, right under the caller id
+        pairs.insert(2, ("Callback number", us_display(lead["callback_phone"])))
     for key, title in QUALIFICATION_TITLES:  # real-estate screening answers
         if q.get(key):
             pairs.append((title, q[key]))
