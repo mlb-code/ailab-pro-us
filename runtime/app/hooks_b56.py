@@ -177,9 +177,30 @@ class TenantCalendars:
         return self._write("reschedule", run)
 
 
+def _saved_convo(store: Store, tenant: Any, alert: dict[str, Any]) -> dict[str, Any]:
+    """The conversation the alert came from, as the engine saved it (`convo:<tenant>:<channel>:<id>` in runtime_state);
+    {} when there is none (an alert from outside a conversation, or the state was already cleaned up)."""
+    if not alert.get("convo_id"):
+        return {}
+    try:
+        rows = store.select("runtime_state", key=f"convo:{tenant.id}:{alert.get('channel', '')}:{alert['convo_id']}")
+    except Exception:  # noqa: BLE001 - a lookup problem must never hold up the alert itself
+        log.exception("saved conversation lookup failed")
+        return {}
+    value = (rows[0].get("value") if rows else None) or {}
+    return value if isinstance(value, dict) else {}
+
+
 def _convo_from_store(store: Store, tenant: Any, alert: dict[str, Any]) -> Any:
-    """Enrich a booking alert with the booking row (name, address, job, time) when there is one."""
+    """The details an owner alert shows, read back on the delivery thread.
+
+    The saved conversation gives what the receptionist already collected: the name, address and job type of the
+    take_message call whose summary the alert carries, or of any earlier tool call (a caller who hung up after giving
+    them), a different call-back number, and the real-estate screening answers. A booking alert is enriched with the
+    booking row (name, address, job, time). The alert's own summary stays the summary. Before 2026-12-03 only the
+    booking row was read, so every other alert said "Unknown caller" / "General inquiry" / Address "-"."""
     contact = alert.get("contact") or ""
+    saved = _saved_convo(store, tenant, alert)
     booking = None
     if alert.get("kind") == "booking" and contact:
         ts = store.for_tenant(tenant.id)
@@ -187,9 +208,7 @@ def _convo_from_store(store: Store, tenant: Any, alert: dict[str, Any]) -> Any:
         if not rows and alert.get("convo_id"):
             # Web chat: the alert's contact is the session id (`web-...`) while the booking row is keyed by the
             # number the customer typed. The saved conversation knows what it booked (event id, phone).
-            key = f"convo:{tenant.id}:{alert.get('channel', '')}:{alert['convo_id']}"
-            saved = store.select("runtime_state", key=key)
-            booked = ((saved[0].get("value") or {}).get("booking") or {}) if saved else {}
+            booked = saved.get("booking") or {}
             if booked.get("event_id"):
                 rows = ts.select("bookings", provider_event_id=booked["event_id"])
             if not rows and booked.get("phone"):
@@ -200,7 +219,11 @@ def _convo_from_store(store: Store, tenant: Any, alert: dict[str, Any]) -> Any:
                        "urgency": b.get("urgency"), "start": b.get("start_at"), "end": b.get("end_at")}
             if not (booking["start"] and booking["end"]):
                 booking.pop("start"), booking.pop("end")
-    return SimpleNamespace(booking=booking, message={"summary": alert.get("summary", ""), "urgency": alert.get("urgency")},
+    message = {k: v for k, v in (saved.get("message") or {}).items() if k in ("name", "address", "job_type",
+                                                                                "callback_phone")}
+    return SimpleNamespace(booking=booking, message={**message, "summary": alert.get("summary", ""),
+                                                     "urgency": alert.get("urgency")},
+                           collected=dict(saved.get("collected") or {}), meta=dict(saved.get("meta") or {}),
                            contact=contact, channel=alert.get("channel", ""), urgency=alert.get("urgency", "normal"),
                            transcript=[], convo_id=alert.get("convo_id", ""))
 

@@ -1,0 +1,94 @@
+"""The owner's lead e-mail, from the notification e-mails of 26.11-03.12 (test calls on the demo line).
+
+The alert is delivered on the queue thread (hooks_b56), which rebuilt the lead from the alert alone: only the summary
+survived, so the e-mail said "Unknown caller" / "General inquiry" / Address "-" next to a summary that named the caller,
+the problem and the town. A booking row came back in UTC and was labelled in UTC (6 PM to 10 PM for a 12 PM to 4 PM
+window). A hang-up went out as "New lead", an urgent alert said only "Possible life-safety emergency reported", and a
+call-back number the caller gave was only in the summary text."""
+from __future__ import annotations
+
+import json
+from datetime import datetime
+from types import SimpleNamespace
+from zoneinfo import ZoneInfo
+
+from app import _stubs_b56, guard, hooks_b56
+from app.conversation import EMERGENCY_SUMMARY, Engine
+from app.llm import LLMClient
+from app.notify import templates as T
+from app.notify.core import lead_from
+from app.store import JsonStore, StateStore
+from app.tenants import load_record
+from sim import harness
+from sim.fake_calendar import FakeCalendar
+
+MON_9 = datetime(2026, 10, 12, 9, 0, tzinfo=ZoneInfo("America/Chicago"))
+CALLER = "+17135550142"
+
+
+def tool(name: str, inp: dict, tid: str = "t1") -> dict:
+    return {"type": "tool_use", "id": tid, "name": name, "input": inp}
+
+
+def text(t: str) -> dict:
+    return {"type": "text", "text": t}
+
+
+def resp(*blocks: dict) -> dict:
+    stop = "tool_use" if any(b["type"] == "tool_use" for b in blocks) else "end_turn"
+    return {"content": list(blocks), "stop_reason": stop}
+
+
+def setup(tmp_path, demo_raw, script=()):
+    settings = harness.sim_settings(tmp_path)
+    store = JsonStore(tmp_path)
+    state = StateStore(store, memory_fallback=True)
+    hooks_b56.queue_for(store, state, autostart=False)  # drained by hand
+    t = store.upsert_tenant(load_record(json.loads(json.dumps(demo_raw))))
+    eng = Engine(store, LLMClient(settings, script=list(script), mode="mock"), FakeCalendar(), settings)
+    return store, state, t, eng
+
+
+def deliver(store, state, t, actions, ref):
+    """What production does with a turn's actions: audit + queue, then the queue thread sends the e-mail."""
+    for a in actions:
+        if a.get("type") == "alert":
+            _stubs_b56.owner_alert(store, state, t, a, f"{ref}:{a['kind']}")
+    hooks_b56.queue_for(store, state).drain()
+    return [e["payload"] for e in store.select("events") if e["type"] == "email.outbox"]
+
+
+# --- 1. name, job type and address come from the same take_message call as the summary ---------------------------------
+
+def test_queued_lead_alert_shows_the_name_job_and_address_of_the_message(tmp_path, demo_raw):
+    script = [resp(tool("take_message", {"summary": "Caller John Carter, air conditioner stopped cooling, Katy, Texas.",
+                                         "urgency": "normal", "name": "John Carter",
+                                         "address": "1200 Pin Oak Rd, Katy, TX 77494", "job_type": "AC repair",
+                                         "callback_phone": None})),
+              resp(text("I've passed your message to the team."))]
+    store, state, t, eng = setup(tmp_path, demo_raw, script)
+    res = eng.handle(t, "voice", CALLER, "My AC stopped cooling, this is John Carter in Katy", "CA1", MON_9)
+    [mail] = deliver(store, state, t, res.actions, "CA1")
+    assert mail["subject"] == "New lead: AC repair · John Carter · Katy"
+    assert "Name: John Carter" in mail["text"] and "Job: AC repair" in mail["text"]
+    assert "Address: 1200 Pin Oak Rd, Katy, TX 77494" in mail["text"] and f"Phone: {CALLER}" in mail["text"]
+    assert "Unknown caller" not in mail["text"] and "General inquiry" not in mail["text"]
+
+
+def test_queued_alert_with_no_saved_conversation_still_goes_out(tmp_path, demo_raw):
+    store, state, t, _ = setup(tmp_path, demo_raw)
+    [mail] = deliver(store, state, t, [{"type": "alert", "kind": "lead", "summary": "AC broken", "contact": CALLER,
+                                        "channel": "sms", "convo_id": "SMgone"}], "SMgone")
+    assert mail["subject"] == "New lead: General inquiry · Unknown caller · -"
+
+
+def test_recording_objection_still_sends_no_details_from_the_saved_conversation(tmp_path, demo_raw):
+    store, state, t, eng = setup(tmp_path, demo_raw, [resp(text("Sure. What's your name?"))])
+    eng.handle(t, "voice", CALLER, "My furnace is out, I'm Dana at 12 Oak St, Houston TX 77002", "CA2", MON_9)
+    c = eng.find_convo(t, "voice", "CA2")
+    c.collect(name="Dana", address="12 Oak St, Houston, TX 77002", job_type="Furnace repair")
+    eng.save_convo(c)
+    res = eng.handle(t, "voice", CALLER, "I don't want to be recorded", "CA2", MON_9)
+    [mail] = deliver(store, state, t, res.actions, "CA2")
+    assert f"Phone: {CALLER}" in mail["text"]
+    assert "12 Oak St" not in mail["text"] and "Furnace" not in mail["text"] and "furnace" not in mail["text"]
