@@ -30,7 +30,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
-from ..calendar.base import label as slot_label
+from ..calendar.base import is_exact_slot, label as slot_label
 from ..settings import brand
 from ..store import StateStore, Store, StoreError
 from ..tenants import TenantConfigError, TenantRecord, load_record, sms_business_name
@@ -71,8 +71,19 @@ def _h(v: str) -> str:
     return hashlib.sha256(v.encode()).hexdigest()[:10]
 
 
-def lead_from(convo: Any, action: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Lead details from an engine `Convo` (duck-typed, so voice and SMS flows can pass theirs)."""
+def _local(iso: str, cfg: Any) -> datetime:
+    """A stored time in the business's time zone. Booking rows come back from the database in UTC; a booking label
+    made from them without this said "6 PM to 10 PM" for a window the caller was told was "12 PM to 4 PM"."""
+    t = datetime.fromisoformat(iso)
+    if cfg is not None and t.tzinfo is not None:
+        t = t.astimezone(ZoneInfo(cfg.business.timezone))
+    return t
+
+
+def lead_from(convo: Any, action: dict[str, Any] | None = None, cfg: Any = None) -> dict[str, Any]:
+    """Lead details from an engine `Convo` (duck-typed, so voice and SMS flows can pass theirs).
+    `cfg` = the tenant's config: the booked time is shown in its time zone (and named as an exact appointment when the
+    account books exact times); without it the stored offset is used as is."""
     action = action or {}
     b = dict(getattr(convo, "booking", None) or {})
     m = dict(getattr(convo, "message", None) or {})
@@ -109,8 +120,8 @@ def lead_from(convo: Any, action: dict[str, Any] | None = None) -> dict[str, Any
     if b.get("start") and b.get("end"):
         lead["booking"] = {"start": b["start"], "end": b["end"]}
         # an exact appointment (tenants.exact_times) is named by its start time, an arrival window by both ends
-        lead["booking_label"] = slot_label(datetime.fromisoformat(b["start"]), datetime.fromisoformat(b["end"]),
-                                           bool(b.get("exact")))
+        start, end = _local(b["start"], cfg), _local(b["end"], cfg)
+        lead["booking_label"] = slot_label(start, end, bool(b.get("exact")) or is_exact_slot(cfg, start, end))
     return lead
 
 
@@ -212,7 +223,7 @@ class Notifier:
     # --- lead alerts ----------------------------------------------------------------------------
     def _lead(self, tenant: TenantRecord, kind: str, a: dict[str, Any], convo: Any, idem: str,
               now: datetime) -> list[dict[str, Any]]:
-        lead = lead_from(convo, a) if convo is not None else {
+        lead = lead_from(convo, a, tenant.config) if convo is not None else {
             "phone": a.get("contact", ""), "summary": a.get("summary", ""), "channel": a.get("channel", ""),
             "urgency": a.get("urgency", "normal")}
         if kind == "urgent":

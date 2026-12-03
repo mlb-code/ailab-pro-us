@@ -92,3 +92,24 @@ def test_recording_objection_still_sends_no_details_from_the_saved_conversation(
     [mail] = deliver(store, state, t, res.actions, "CA2")
     assert f"Phone: {CALLER}" in mail["text"]
     assert "12 Oak St" not in mail["text"] and "Furnace" not in mail["text"] and "furnace" not in mail["text"]
+
+
+# --- 2. the booked time in the business's time zone ----------------------------------------------------------------------
+
+def test_booking_row_in_utc_is_shown_in_the_business_time_zone(tmp_path, demo_raw):
+    store, state, t, _ = setup(tmp_path, demo_raw)
+    # what the database returns for a 12 PM to 4 PM window in Houston (CST = UTC-6)
+    store.for_tenant(t.id).insert("bookings", {"customer_name": "John Carter", "contact_e164": CALLER,
+                                               "address": "1200 Pin Oak Rd, Katy, TX 77494", "job_type": "AC repair",
+                                               "start_at": "2026-11-27T18:00:00+00:00",
+                                               "end_at": "2026-11-27T22:00:00+00:00", "status": "confirmed"})
+    [mail] = deliver(store, state, t, [{"type": "alert", "kind": "booking", "contact": CALLER, "channel": "voice",
+                                        "summary": "New booking: AC repair Friday Nov 27, 12 PM to 4 PM",
+                                        "convo_id": "CA3"}], "CA3")
+    assert "Booked: Friday Nov 27, 12 PM to 4 PM" in mail["text"] and "6 PM" not in mail["text"]
+
+
+def test_booking_label_without_a_config_keeps_the_stored_offset():
+    convo = SimpleNamespace(booking={"start": "2026-11-27T12:00:00-06:00", "end": "2026-11-27T16:00:00-06:00"},
+                            message={}, contact=CALLER, channel="voice", transcript=[])
+    assert lead_from(convo)["booking_label"] == "Friday Nov 27, 12 PM to 4 PM"
