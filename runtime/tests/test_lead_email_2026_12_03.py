@@ -132,3 +132,36 @@ def test_no_callback_row_when_it_is_the_caller_id_or_missing():
                                      transcript=[]))
     assert "callback_phone" not in same and "callback_phone" not in none
     assert "Callback number" not in T.lead_alert("Copperleaf", "lead", same)[1]
+
+
+# --- 4. a hang-up is a missed call ---------------------------------------------------------------------------------------
+
+def test_hang_up_alert_is_a_missed_call(tmp_path):
+    sim = harness.build(tmp_path)
+    rt_state = sim.client.app.state.rt.state
+    q = hooks_b56.queue_for(sim.store, rt_state)
+    q.autostart = False
+    q.stop()
+    number = sim.store.select("tenants", slug="demo-hvac")[0]["twilio_number"]
+    sim.twilio.start_call(number, CALLER, "CAhang")
+    sim.twilio.say(number, CALLER, "CAhang", "Hi, I have a question")
+    sim.twilio.status(number, CALLER, "CAhang", "completed", 20)
+    assert sim.rt.drain(5)
+    [lead] = [a for a in sim.rt.alert_log if a["kind"] == "lead"]
+    assert lead["missed"] is True and lead["summary"].startswith("Caller hung up before finishing")
+    q.drain()
+    mails = [e["payload"] for e in sim.store.select("events") if e["type"] == "email.outbox"]
+    [mail] = [m for m in mails if "Caller hung up" in m["text"]]
+    assert mail["subject"].startswith("Missed call: ") and "New lead" not in mail["subject"]
+    assert f"Phone: {CALLER}" in mail["text"]
+
+
+def test_missed_call_wording_and_a_message_keeps_new_lead():
+    lead = {"name": "John Carter", "phone": CALLER, "job_type": "AC repair", "summary": "Caller hung up before finishing; "
+            "please call back", "channel": "voice", "missed": True}
+    subject, _t, html_, sms = T.lead_alert("Copperleaf", "lead", lead)
+    assert subject == "Missed call: AC repair · John Carter · -" and sms.startswith("Missed call: John Carter, ")
+    assert "The caller hung up before finishing. Please call them back." in html_
+    subject, _t, html_, sms = T.lead_alert("Copperleaf", "lead", {**lead, "missed": False})
+    assert subject.startswith("New lead: ") and "took a new lead" in html_ and sms.startswith("New lead: ")
+    assert T.lead_alert("Copperleaf", "urgent", lead)[0].startswith("[URGENT] New lead: ")  # only a plain lead changes

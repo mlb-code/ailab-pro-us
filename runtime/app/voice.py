@@ -409,6 +409,9 @@ class VoiceFlow:
                     out["textback"] = self.rt.outbound.enqueue_textback(tenant, c.contact, call_sid, now)
                 else:
                     actions = eng.close(tenant, c, "message", "lead", "Caller hung up before finishing; please call back")
+                    for a in actions:  # the owner's alert says "Missed call", not "New lead" (notify.templates.lead_alert)
+                        if a.get("type") == "alert" and a.get("kind") == "lead":
+                            a["missed"] = True
             c.ended = True
             c.meta["finalized"] = True
             c.meta.setdefault("duration_s", int((now - datetime.fromisoformat(c.meta["started_at"])).total_seconds()))

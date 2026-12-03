@@ -138,7 +138,9 @@ def lead_alert(business: str, kind: str, lead: dict[str, Any], lb: Labels = TRAD
     q = dict(lead.get("qualification") or {})
     if q.get("intent"):  # real estate: "Buyer · Buyer consultation" / "Seller lead"
         job = f"{str(q['intent']).capitalize()} · {job}" if lead.get("job_type") else f"{str(q['intent']).capitalize()} lead"
-    subject = f"{PREFIX.get(kind, '')}{'Booking change' if kind == 'booking_change' else 'New lead'}: {job} · {name}"
+    missed = kind == "lead" and bool(lead.get("missed"))  # hung up before finishing (app.voice finalize)
+    what = "Booking change" if kind == "booking_change" else "Missed call" if missed else "New lead"
+    subject = f"{PREFIX.get(kind, '')}{what}: {job} · {name}"
     subject += f" · {city}" if lb.address else ""  # no city for a business whose customers are not visited
     channel = {"voice": "Phone call", "chat": "Website chat"}.get(lead.get("channel") or "", "Text message")
     pairs = [("Name", name), ("Phone", lead.get("phone") or "-"), (lb.job, job),
@@ -176,7 +178,8 @@ def lead_alert(business: str, kind: str, lead: dict[str, Any], lb: Labels = TRAD
              "human_needed": "The customer asked for a person. Please call back.",
              "booking": booked_intro,
              "booking_change": lb.change_intro}.get(
-        kind, "The AI receptionist took a new lead for you.")
+        kind, "The caller hung up before finishing. Please call them back." if missed
+        else "The AI receptionist took a new lead for you.")
     body = f"<p>{esc(intro)}</p>{_rows(pairs)}"
     if lead.get("transcript"):
         # the caller's health details are left out of the e-mail (legal decisions 2026-11-27, item 11); the full
@@ -187,7 +190,7 @@ def lead_alert(business: str, kind: str, lead: dict[str, Any], lb: Labels = TRAD
         body += f'<p style="margin-top:16px;color:#667">Transcript (last lines)</p>{lines}'
     html_ = _wrap(f"{business}: {subject}", body, "en", _footer_en())
     head = {"urgent": "URGENT lead", "human_needed": "Call back requested", "booking": "New booking",
-            "booking_change": "Booking change"}.get(kind, "New lead")
+            "booking_change": "Booking change"}.get(kind, "Missed call" if missed else "New lead")
     sms = f"{head}: {name}, {lead.get('phone') or '-'}, {job}"
     if lead.get("booking_label"):
         sms += f", {lead['booking_label']}"
