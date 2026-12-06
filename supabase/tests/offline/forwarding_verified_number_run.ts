@@ -35,7 +35,9 @@ left === 0 ? console.log("✅ test left no rows behind") : (failed++, console.lo
 const MUTATIONS: Array<[string, string]> = [
   ["any number is dialled", patch("forwarding_check_begin", "dial := private.is_admin() or private.forwarding_dial_allowed(it.client_id, t.id, biz);", "dial := true;")],
   ["an admin check is blocked", patch("forwarding_check_begin", "dial := private.is_admin() or ", "dial := ")],
-  ["silent re-checks of any number", patch("runtime_forwarding_due", "continue when not private.forwarding_dial_allowed(r.client_id, r.tenant_id, biz);", "")],
+  ["silent re-checks of any number", patch("runtime_forwarding_due", "and private.forwarding_dial_allowed(o.client_id, t.id, x.biz)", "")],
+  ["unverified rows filtered after the LIMIT (they stall the queue)", patch("runtime_forwarding_due", "and private.forwarding_dial_allowed(o.client_id, t.id, x.biz)", "") +
+    patch("runtime_forwarding_due", "    biz := r.biz;", "    biz := r.biz;\n    continue when not private.forwarding_dial_allowed(r.client_id, r.tenant_id, biz);")],
   ["a forwarded call is not proof", patch("forwarding_dial_allowed", "or exists (select 1 from public.calls c", "and exists (select 1 from public.calls c", "private")],
   ["any subscription number counts", patch("forwarding_dial_allowed", "s.client_id = p_client and s.business_phone = p_biz", "s.business_phone is not null", "private")],
 ];

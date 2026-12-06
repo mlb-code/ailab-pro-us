@@ -73,17 +73,20 @@ begin
   perform private.require_service();
   select * into s from private.settings where id = 1;
   if not s.forwarding_monitor_enabled then return out; end if;
-  for r in select o.id, o.data, o.client_id, t.id as tenant_id, t.twilio_number, t.config
+  -- every skip condition is in the WHERE, before the LIMIT: a row that cannot be checked (no number, our own number, a
+  -- number that is not verified) never takes one of the p_limit places, so it cannot stall the re-checks of other accounts
+  for r in select o.id, o.data, o.client_id, t.id as tenant_id, t.twilio_number, x.biz
              from public.onboarding_items o join public.clients c on c.id = o.client_id
              join public.tenants t on t.client_id = c.id
+             cross join lateral (select private.us_e164(t.config #>> '{business,main_phone}') as biz) x
             where o.key = 'forward_calls' and o.data ->> 'mode' = 'all' and c.status = 'live' and c.anonymized_at is null
               and t.twilio_number is not null and coalesce(t.config #>> '{plan,service}', 'full') = 'full'
               and private.forwarding_state(o.status::text, o.data) = 'connected'
               and coalesce((o.data #>> '{probe,started_at}')::timestamptz, 'epoch') < now() - make_interval(days => greatest(s.forwarding_silent_probe_days, 1))
+              and x.biz is not null and x.biz <> t.twilio_number
+              and private.forwarding_dial_allowed(o.client_id, t.id, x.biz)
             order by coalesce((o.data #>> '{probe,started_at}')::timestamptz, 'epoch') limit greatest(least(p_limit, 20), 0) loop
-    biz := private.us_e164(r.config #>> '{business,main_phone}');
-    continue when biz is null or biz = r.twilio_number;
-    continue when not private.forwarding_dial_allowed(r.client_id, r.tenant_id, biz);
+    biz := r.biz;
     pid := gen_random_uuid()::text;
     perform private.forwarding_write(r.id, null, jsonb_build_object('probe', jsonb_build_object('id', pid, 'status', 'requested',
       'started_at', now(), 'mode', 'all', 'silent', true)));

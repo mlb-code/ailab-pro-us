@@ -6,7 +6,7 @@
 do $$
 declare
   ua uuid := gen_random_uuid(); ad uuid := gen_random_uuid();
-  r jsonb; ca uuid; ta uuid; ia uuid; it public.onboarding_items; c int := 0;
+  r jsonb; ca uuid; ta uuid; ia uuid; it public.onboarding_items; c int := 0; ux uuid; cx uuid; tx uuid; i int;
   svc constant text := 'service_role';
 begin
   insert into auth.users (id, email) values (ua, 'fv-a@example.com'), (ad, 'fv-admin@example.com');
@@ -84,6 +84,28 @@ begin
   perform set_config('role', 'service_role', true); perform set_config('request.jwt.claims', json_build_object('role', svc)::text, true);
   r := public.runtime_forwarding_due(5);
   if jsonb_array_length(r) <> 1 or r #>> '{0,business_phone}' <> '+17135550140' then raise exception 'FAIL verified re-check missing %', r; end if; c := c + 1;
+  perform set_config('role', 'postgres', true); perform set_config('request.jwt.claims', '', true);
+
+  -- ================================================================ unverified accounts never stall the queue
+  -- six "every call" accounts whose number is not verified, each waiting LONGER than the verified one: with the skip after
+  -- the LIMIT they would take every place of runtime_forwarding_due(5) forever
+  for i in 1 .. 6 loop
+    ux := gen_random_uuid();
+    insert into auth.users (id, email) values (ux, 'fv-x' || i || '@example.com');
+    update public.profiles set company = 'Unverified ' || i, phone = '(713) 555-02' || lpad(i::text, 2, '0') where id = ux;
+    perform set_config('role', 'authenticated', true);
+    perform set_config('request.jwt.claims', json_build_object('sub', ux, 'role', 'authenticated')::text, true);
+    r := public.billing_mock_checkout('FR_STARTER', 14); cx := (r ->> 'client_id')::uuid; tx := (r ->> 'tenant_id')::uuid;
+    perform set_config('role', 'postgres', true); perform set_config('request.jwt.claims', '', true);
+    update public.tenants set twilio_number = '+1713555031' || i, config = jsonb_set(config, '{business,main_phone}', to_jsonb('+1310555010' || i)) where id = tx;
+    update public.clients set status = 'live' where id = cx;
+    perform private.forwarding_write((select o.id from public.onboarding_items o where o.client_id = cx and o.key = 'forward_calls'), 'done',
+      jsonb_build_object('verified', 'probe', 'mode', 'all', 'probe', jsonb_build_object('id', 'old' || i, 'status', 'done', 'started_at', now() - interval '60 days')));
+  end loop;
+  perform private.forwarding_write(ia, null, jsonb_build_object('probe', jsonb_build_object('id', 'old', 'status', 'done', 'started_at', now() - interval '30 days')));
+  perform set_config('role', 'service_role', true); perform set_config('request.jwt.claims', json_build_object('role', svc)::text, true);
+  r := public.runtime_forwarding_due(5);
+  if jsonb_array_length(r) <> 1 or (r #>> '{0,tenant_id}')::uuid <> ta then raise exception 'FAIL unverified accounts stall the re-checks %', r; end if; c := c + 1;
   perform set_config('role', 'postgres', true); perform set_config('request.jwt.claims', '', true);
 
   raise exception 'FORWARDING_VERIFIED_NUMBER_TESTS_PASSED (% checks)', c;
