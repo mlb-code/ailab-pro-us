@@ -609,6 +609,17 @@ Deno.test("admin_provisioning_alert: each step has a human label; self-confirmed
     "forwarding_self_confirmed: human subject, no raw step key");
 });
 
+Deno.test("admin_paddle_blocked: why, the Paddle id, what the sign-up chose; nothing was set up or cancelled", async () => {
+  const s = await samples();
+  const m = render("admin_paddle_blocked", s.admin_paddle_blocked.ctx, s.admin_paddle_blocked.payload);
+  has(m, ["started a free trial, but the sign-up was for a paid start", "Paddle subscription: sub_01hv8x29kz0t586xy6zn1a62ny",
+    "Sign-up chose: FR_PRO paid start", "no client card, no phone number, no service", "nothing was cancelled automatically"], "blocked");
+  assert(m.subject.startsWith("⚠️ Paddle subscription not set up"), m.subject);
+  eq(TEMPLATES.admin_paddle_blocked.audience, "admin");
+  const legacy = render("admin_paddle_blocked", {}, { reason: "legacy_price", subscription: "sub_x" });
+  assert(legacy.text.includes("older Paddle price") && !/undefined|null/.test(legacy.text), "no profile: still readable");
+});
+
 Deno.test("admin_provisioning_alert: number_approval lists every reason and links to the client in the admin (no open action URL)", async () => {
   const s = await samples();
   const ctx = s.admin_provisioning_alert.ctx;

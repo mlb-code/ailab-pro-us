@@ -73,6 +73,8 @@ export async function samples(): Promise<Record<string, Sample>> {
       subscription: { plan_code: "FR_STARTER", status: "active", service: "full" } } },
     admin_provisioning_alert: { ctx: { to: "owner@example.com", profile, client: planClient, subscription: { plan_code: "FR_STARTER", status: "trialing" } },
       payload: { step: "duplicate_trial", error: "This business phone already had a free trial" } },
+    admin_paddle_blocked: { ctx: { profile }, payload: { reason: "trial_without_trial_checkout", subscription: "sub_01hv8x29kz0t586xy6zn1a62ny",
+      checkout_plan: "FR_PRO", checkout_trial: false, detail: "subscription.created price pri_x (FR_PRO trial); checkout FR_PRO paid" } },
     admin_billing_request: { ctx: { to: "owner@example.com", profile, client: planClient, subscription: { plan_code: "FR_STARTER", status: "active" } },
       payload: { what: "plan_change", to: "FR_PRO", start_now: false } },
     trial_welcome: { ctx: { to: profile.email, profile, client: planClient, subscription: { id: "0d9e8f7a-6b5c-4d3e-8f1a-2b3c4d5e6f70", plan_code: "FR_PRO",

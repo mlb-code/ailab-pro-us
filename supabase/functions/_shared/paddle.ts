@@ -54,6 +54,10 @@ export function priceMap(brand: Record<string, unknown> = BRAND): Map<string, { 
   }
   return m;
 }
+/** the env's legacy price ids (never sold again): a NEW subscription on one is not provisioned (provisionBlock) */
+export function legacyPriceIds(brand: Record<string, unknown> = BRAND): Set<string> {
+  return new Set((paddleBlock(brand).legacy_prices ?? []).map((x) => x?.id).filter((x): x is string => typeof x === "string" && !!x));
+}
 /** The plan may be sold through Paddle: both ids set AND made for the price book's numbers (monthly_cents, trial_days).
  *  Same rule as tools/paddle_gate.py and signup.js paddleOn(): a stale id (an older price) never charges a new amount. */
 export function planPricesReady(plan: string, brand: Record<string, unknown> = BRAND, pb: PB = PRICEBOOK as unknown as PB): boolean {
@@ -143,7 +147,11 @@ export interface StoredSub {
   cancel_at_period_end: boolean; trial_ends_at: string | null; current_period_start: string | null; current_period_end: string | null;
   last_event_at: string | null; first_paid_at?: string | null; first_paid_transaction_id?: string | null; money_back_used_at?: string | null;
 }
-export interface CheckoutRef { ref: string; user_id: string; plan_code: string; trial: boolean; business_phone: string; status: string; email?: string }
+export interface CheckoutRef {
+  ref: string; user_id: string; plan_code: string; trial: boolean; business_phone: string; status: string; email?: string;
+  /** the subscription that already used this ref (billing_paddle_checkout_done) */
+  provider_subscription_id?: string | null;
+}
 /** = the parameters of public.billing_upsert_subscription (null = keep the stored value, except plan / status / scheduled) */
 export interface UpsertArgs {
   p_provider: "paddle"; p_provider_subscription_id: string; p_status: string; p_plan_code: string; p_user_id: string | null;
@@ -204,6 +212,21 @@ export function mapSubscriptionEvent(ev: J, prices: Map<string, { plan: string; 
       p_business_phone: stored ? null : checkout?.business_phone ?? null,
     },
   };
+}
+
+/** Why a subscription we have NOT stored yet must not be provisioned (null = provision it). The browser picks the Paddle
+ *  price, so the first event of a subscription is checked against its checkout ref (written by billing_checkout_start, which
+ *  decided plan, trial or paid, and trial eligibility). Subscriptions already stored (renewals, plan changes, legacy prices
+ *  of earlier customers) are never checked here. */
+export function provisionBlock(status: string, sid: string, pi: { plan: string; kind: PriceKind; price_id: string },
+  checkout: CheckoutRef | null, legacy: Set<string>): string | null {
+  if (legacy.has(pi.price_id)) return "legacy_price";
+  if (!checkout) return "no_checkout";
+  if (checkout.provider_subscription_id && checkout.provider_subscription_id !== sid) return "checkout_reused";
+  if (status === "trialing" && checkout.trial !== true) return "trial_without_trial_checkout";
+  if (pi.kind !== (checkout.trial ? "trial" : "paid")) return "kind_mismatch";
+  if (pi.plan !== checkout.plan_code) return "plan_mismatch";
+  return null;
 }
 
 /** transaction.completed / transaction.payment_failed -> billing_paddle_transaction (amounts: Paddle sends strings in cents) */

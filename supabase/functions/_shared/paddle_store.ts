@@ -21,6 +21,8 @@ export interface PaddleStore {
   /** transactions that arrived before the subscription row: link them, set first_paid_at (20261129100100) */
   linkTransactions(sid: string): Promise<{ linked: number; first_paid: boolean }>;
   alert(sid: string | null, kind: string, detail: string): Promise<void>;
+  /** a new subscription that is NOT provisioned (paddle.provisionBlock): admin event + e-mail (20261206100200) */
+  blocked(sid: string, ref: string | null, reason: string, detail: string): Promise<void>;
   moneyBackTarget(clientId: string): Promise<{ provider_subscription_id: string; transaction_id: string; status: string }>;
   moneyBackDone(clientId: string, refundId: string, adminId: string): Promise<void>;
   userFromJwt(jwt: string): Promise<{ id: string; is_admin: boolean } | null>;
@@ -51,6 +53,9 @@ export class RestPaddleStore extends RestStore implements PaddleStore {
   }
   async alert(sid: string | null, kind: string, detail: string) {
     await this.rpc("billing_paddle_alert", { p_subscription_id: sid, p_kind: kind, p_detail: detail });
+  }
+  async blocked(sid: string, ref: string | null, reason: string, detail: string) {
+    await this.rpc("billing_paddle_blocked", { p_subscription_id: sid, p_ref: ref, p_reason: reason, p_detail: detail });
   }
   moneyBackTarget(clientId: string) {
     return this.rpc<{ provider_subscription_id: string; transaction_id: string; status: string }>("billing_paddle_money_back_target", { p_client: clientId });
@@ -83,7 +88,11 @@ export class MemoryPaddleStore implements PaddleStore {
   failNext = "";   // a DbError code the next upsert throws (tests)
 
   checkoutByRef(ref: string) { return Promise.resolve(this.checkouts.get(ref) ?? null); }
-  checkoutDone(ref: string, _sid: string) { const c = this.checkouts.get(ref); if (c) c.status = "completed"; return Promise.resolve(); }
+  checkoutDone(ref: string, sid: string) {
+    const c = this.checkouts.get(ref);
+    if (c) { c.status = "completed"; c.provider_subscription_id = c.provider_subscription_id ?? sid; }
+    return Promise.resolve();
+  }
   lookup(by: { subscription_id?: string; user_id?: string; client_id?: string }) {
     const all = [...this.subs.values()];
     const s = by.subscription_id ? this.subs.get(by.subscription_id) : all.filter((x) => (by.user_id && x.user_id === by.user_id) || (by.client_id && x.client_id === by.client_id)).pop();
@@ -151,6 +160,8 @@ export class MemoryPaddleStore implements PaddleStore {
     return Promise.resolve({ linked, first_paid: first });
   }
   alert(sid: string | null, kind: string, detail: string) { this.alerts.push({ sid, kind, detail }); return Promise.resolve(); }
+  blockedSubs: Array<{ sid: string; ref: string | null; reason: string; detail: string }> = [];
+  blocked(sid: string, ref: string | null, reason: string, detail: string) { this.blockedSubs.push({ sid, ref, reason, detail }); return Promise.resolve(); }
   moneyBackTarget(clientId: string) {
     const s = [...this.subs.values()].find((x) => x.client_id === clientId);
     if (!s) return Promise.reject(new DbError("no_subscription"));

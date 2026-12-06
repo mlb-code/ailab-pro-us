@@ -129,17 +129,61 @@ Deno.test("events: created (trial) -> activated -> scheduled cancel -> canceled;
 Deno.test("idempotency and out-of-order delivery", async () => {
   const s = freshStore(), h = hook(s);
   const created = event("subscription.created", sub("trialing", PRICES.FR_PRO.trial), t0);
-  const updated = event("subscription.updated", sub("trialing", PRICES.FR_BUSINESS.trial), t0 + 60000);
+  // (the newer event carries a scheduled cancel: a plan different from the checkout ref would not be provisioned at all, see
+  // "a new subscription must match its checkout ref" below)
+  const updated = event("subscription.updated", sub("trialing", PRICES.FR_PRO.trial,
+    { scheduled_change: { action: "cancel", effective_at: at(t0 + 14 * DAY), resume_at: null } }), t0 + 60000);
   // the newer update arrives FIRST (before created): the row is created from it (user from the ref)
   eq((await post(h, updated)).body.result, "applied:trialing");
-  eq(s.subs.get(SID)!.plan_code, "FR_BUSINESS");
+  eq(s.subs.get(SID)!.cancel_at_period_end, true);
   eq((await post(h, created)).body.result, "stale", "older event: no change");
-  eq(s.subs.get(SID)!.plan_code, "FR_BUSINESS", "plan from the newer event kept");
+  eq(s.subs.get(SID)!.cancel_at_period_end, true, "the newer event's data kept");
   eq((await post(h, created)).body.result, "duplicate", "same event id again: skipped");
   eq((await post(h, updated)).body.result, "duplicate");
   eq(s.upserts.length, 2, "two upserts, no third");
 });
 
+Deno.test("a new subscription must match its checkout ref: otherwise not provisioned, admin told, nothing cancelled", async () => {
+  const cases: Array<[string, Record<string, unknown>, { plan_code?: string; trial?: boolean; provider_subscription_id?: string }]> = [
+    ["legacy_price", sub("trialing", LEGACY[0].id), {}],
+    ["trial_without_trial_checkout", sub("trialing", PRICES.FR_PRO.trial), { trial: false }],
+    ["trial_without_trial_checkout", sub("trialing", PRICES.FR_PRO.paid), { trial: false }],
+    ["kind_mismatch", sub("active", PRICES.FR_PRO.trial), { trial: false }],
+    ["kind_mismatch", sub("active", PRICES.FR_PRO.paid), {}],
+    ["plan_mismatch", sub("trialing", PRICES.FR_BUSINESS.trial), {}],
+    ["checkout_reused", sub("trialing", PRICES.FR_PRO.trial), { provider_subscription_id: "sub_01otherotherotherotherother" }],
+  ];
+  for (const [why, data, patch] of cases) {
+    const s = freshStore(), h = hook(s);
+    Object.assign(s.checkouts.get(REF)!, patch);
+    for (const type of ["subscription.created", "subscription.updated"]) {
+      const r = await post(h, event(type, data));
+      eq([r.status, r.body.result], [200, "blocked:" + why], `${why} (${type})`);
+    }
+    eq(s.upserts.length, 0, `${why}: no subscription row, so no client card, tenant, number or service`);
+    eq(s.subs.size, 0);
+    eq(s.blockedSubs.map((b) => [b.sid, b.ref, b.reason]), [[SID, REF, why], [SID, REF, why]], `${why}: the admin is told`);
+    const price = String((data.items as Array<{ price: { id: string } }>)[0].price.id);
+    assert(!s.blockedSubs[0].detail.includes("+1") && s.blockedSubs[0].detail.includes(price), "ids only, no phone");
+    eq(s.checkouts.get(REF)!.status, "open", "the checkout ref is not consumed");
+  }
+});
+Deno.test("the guard never touches a subscription already stored: legacy renewals, plan changes and a paid start keep working", async () => {
+  // a customer of the 2026-11-26 prices (legacy, 14-day trial): stored before the guard existed
+  const s = freshStore(), h = hook(s);
+  s.subs.set(SID, { subscription_id: crypto.randomUUID(), client_id: crypto.randomUUID(), user_id: USER, provider: "paddle", provider_subscription_id: SID,
+    provider_customer_id: null, plan_code: "FR_PRO", scheduled_plan_code: null, status: "trialing", cancel_at_period_end: false, trial_ends_at: null,
+    current_period_start: null, current_period_end: null, last_event_at: at(t0 - DAY), card_on_file: true, canceled_at: null, money_back_used_at: null });
+  eq((await post(h, event("subscription.activated", sub("active", LEGACY[0].id)))).body.result, "applied:active", "legacy renewal");
+  eq((await post(h, event("subscription.updated", sub("active", PRICES.FR_BUSINESS.paid)))).body.result, "applied:active", "plan change");
+  eq(s.subs.get(SID)!.plan_code, "FR_BUSINESS");
+  eq(s.blockedSubs, []);
+  // a paid checkout with the paid price of its plan: provisioned as before
+  const p = freshStore(), hp = hook(p);
+  Object.assign(p.checkouts.get(REF)!, { trial: false });
+  eq((await post(hp, event("subscription.created", sub("active", PRICES.FR_PRO.paid)))).body.result, "applied:active");
+  eq(p.blockedSubs, []);
+});
 Deno.test("plan mapping: price ids -> plan codes; unknown price / no user -> 200 + alert", async () => {
   eq(MAP.get(PRICES.FR_STARTER.paid), { plan: "FR_STARTER", kind: "paid" });
   eq(MAP.get(PRICES.FR_BUSINESS.trial), { plan: "FR_BUSINESS", kind: "trial" });

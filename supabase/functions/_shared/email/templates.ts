@@ -748,6 +748,35 @@ export const TEMPLATES: Record<string, TemplateDef> = {
     };
   }),
 
+  // 20261206100200_us_paddle_trial_guard.sql: a NEW Paddle subscription that did not match its checkout was not provisioned
+  admin_paddle_blocked: toMeir((ctx, { brand, payload }) => {
+    const why: Record<string, string> = {
+      legacy_price: "It uses an older Paddle price that is no longer sold (for example the 14-day trial).",
+      trial_without_trial_checkout: "It started a free trial, but the sign-up was for a paid start (no free trial for this business).",
+      kind_mismatch: "Its price (free trial or paid) is not the one the sign-up chose.",
+      plan_mismatch: "Its plan is not the plan the sign-up chose.",
+      checkout_reused: "Its sign-up reference was already used by another subscription.",
+      no_checkout: "It has no sign-up reference of ours.",
+    };
+    const reason = String(payload?.reason ?? "");
+    const who = ctx.profile?.email ? biz(ctx) : "";
+    return {
+      subject: `⚠️ Paddle subscription not set up${who ? `: ${who}` : ""}`,
+      preheader: why[reason] ?? reason,
+      heading: "A Paddle subscription was not set up",
+      blocks: [
+        { facts: [["Person", who], ["Email", ctx.profile?.email ?? ""], ["Why", why[reason] ?? reason],
+          ["Paddle subscription", String(payload?.subscription ?? "")],
+          ["Sign-up chose", `${String(payload?.checkout_plan ?? "")} ${payload?.checkout_trial === true ? "free trial" : payload?.checkout_trial === false ? "paid start" : ""}`.trim()],
+          ["Details", String(payload?.detail ?? "")]] },
+        { p: "Nothing was set up for it: no client card, no phone number, no service. Paddle still has the subscription and "
+          + "nothing was cancelled automatically. Open it in the Paddle dashboard: if it is abuse, cancel it there (and refund any "
+          + "charge); if it is a real customer, ask them to sign up again from the website." },
+      ],
+      cta: { label: "Open the Subscriptions tab", url: admin(brand, "subscriptions") },
+    };
+  }),
+
   admin_billing_request: toMeir((ctx, { brand, payload }) => {
     const what: Record<string, string> = { plan_change: "Plan change", cancel: "Cancellation", resume: "Resume subscription" };
     return {

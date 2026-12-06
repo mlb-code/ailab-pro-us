@@ -4,7 +4,7 @@
 // older events never overwrite newer ones (billing_upsert_subscription compares occurred_at). 200 = applied or ignored;
 // 500 = temporary failure, Paddle retries. Subscribe the destination to exactly WEBHOOK_EVENTS.
 import { BRAND } from "../_shared/config.ts";
-import { paddleSecretsFromEnv, priceMap, WEBHOOK_EVENTS } from "../_shared/paddle.ts";
+import { legacyPriceIds, paddleSecretsFromEnv, priceMap, WEBHOOK_EVENTS } from "../_shared/paddle.ts";
 import { handlePaddleWebhook } from "../_shared/paddle_billing.ts";
 import { type PaddleStore, RestPaddleStore } from "../_shared/paddle_store.ts";
 
@@ -17,7 +17,9 @@ export function makeHandler(deps: { store: () => PaddleStore; secret: () => stri
     if (req.method !== "POST") return reply({ error: "method_not_allowed" }, 405);
     try {
       const raw = await req.text();   // the raw body: the signature is over these exact bytes
-      const out = await handlePaddleWebhook(raw, req.headers, { store: deps.store(), secret: deps.secret(), prices: priceMap(deps.brand ?? BRAND), nowSec: deps.nowSec });
+      const brand = deps.brand ?? BRAND;
+      const out = await handlePaddleWebhook(raw, req.headers, { store: deps.store(), secret: deps.secret(), prices: priceMap(brand),
+        legacy: legacyPriceIds(brand), nowSec: deps.nowSec });
       return reply(out.body, out.status);
     } catch (e) {
       console.error("paddle_webhook_error", e instanceof Error ? e.message.slice(0, 200) : "unknown");   // no payload, no PII

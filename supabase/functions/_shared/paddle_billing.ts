@@ -6,8 +6,8 @@
 //                        scheduled_plan_code so the webhook keeps the old plan until the next billing date.
 import { DbError } from "./store.ts";
 import {
-  mapSubscriptionEvent, mapTransactionEvent, PaddleClient, PaddleError, type PriceKind, priceId, rank, refOf,
-  SUBSCRIPTION_EVENTS, TRANSACTION_EVENTS, verifySignature,
+  legacyPriceIds, mapSubscriptionEvent, mapTransactionEvent, PaddleClient, PaddleError, planItem, type PriceKind, priceId,
+  provisionBlock, rank, refOf, SUBSCRIPTION_EVENTS, TRANSACTION_EVENTS, verifySignature,
 } from "./paddle.ts";
 import type { PaddleStore } from "./paddle_store.ts";
 
@@ -17,6 +17,8 @@ const PERMANENT = ["user_required", "user_not_found", "bad_plan_code", "bad_stat
 
 export interface HookDeps {
   store: PaddleStore; secret: string; prices: Map<string, { plan: string; kind: PriceKind }>;
+  /** legacy price ids (default: the shipped brand.json's) */
+  legacy?: Set<string>;
   nowSec?: () => number; toleranceSec?: number;
 }
 export async function handlePaddleWebhook(raw: string, headers: Headers, deps: HookDeps): Promise<{ status: number; body: J }> {
@@ -57,6 +59,17 @@ async function onSubscription(ev: J, deps: HookDeps): Promise<string> {
   if (!m.ok) {
     if (m.reason === "unknown_price" || m.reason === "no_user") await s.alert(sid || null, m.reason, String(ev.event_type));
     return "skipped:" + m.reason;
+  }
+  // A subscription we do not have yet is provisioned only when it matches its checkout ref (paddle.provisionBlock): no row,
+  // no client card, tenant, number or service otherwise. The admin is told; nothing is cancelled automatically.
+  if (!stored) {
+    const pi = planItem(d, deps.prices)!;
+    const why = provisionBlock(m.args.p_status, sid, pi, checkout, deps.legacy ?? legacyPriceIds());
+    if (why) {
+      await s.blocked(sid, ref, why, `${String(ev.event_type)} price ${pi.price_id} (${pi.plan} ${pi.kind}); checkout `
+        + (checkout ? `${checkout.plan_code} ${checkout.trial ? "trial" : "paid"}` : "none"));
+      return "blocked:" + why;
+    }
   }
   const r = await s.upsert(m.args);
   if (ref && ev.event_type === "subscription.created") await s.checkoutDone(ref, sid);
