@@ -277,12 +277,34 @@ def test_a_check_whose_callback_never_came_ends_as_failed(store):
 
 # --- silent re-checks -------------------------------------------------------------------------------------------------------
 def test_silent_rechecks_run_only_live_and_only_for_every_call_accounts(store):
-    due = [{"tenant_id": TENANT, "probe_id": PID, "mode": "all", "silent": True}, {"tenant_id": TENANT, "probe_id": PID, "mode": "missed"}]
+    due = [{"tenant_id": TENANT, "probe_id": PID, "mode": "all", "silent": True, "business_phone": BUSINESS},
+           {"tenant_id": TENANT, "probe_id": PID, "mode": "missed", "business_phone": BUSINESS}]
     store.forwarding_due = lambda limit=5: due
     calls = FakeCalls()
     assert prober(store, env={}, calls=calls).run_due(T0) == {"started": 0, "skipped": 0} and calls.created == []
     assert prober(store, calls=calls).run_due(T0) == {"started": 1, "skipped": 1}
     assert len(calls.created) == 1 and calls.created[0]["ring_s"] == 12
+
+
+def test_a_silent_recheck_whose_number_changed_after_the_database_listed_it_dials_nothing(store):
+    store.forwarding_due = lambda limit=5: [{"tenant_id": TENANT, "probe_id": PID, "mode": "all", "silent": True,
+                                             "business_phone": "+12125550199"}]
+    calls = FakeCalls()
+    assert prober(store, calls=calls).run_due(T0) == {"started": 0, "skipped": 1} and calls.created == []
+    assert results(store)[-1][0] == "blocked_number" and results(store)[-1][1]["reason"] == "number_changed"
+
+
+# --- the checked number (time of check = time of use) --------------------------------------------------------------------------
+def test_nothing_is_dialled_when_the_number_changed_after_the_database_checked_it(store):
+    calls = FakeCalls()
+    out = prober(store, calls=calls).start(row(store), PID, "missed", T0, checked="+12125550199")
+    assert out == {"mode": "blocked"} and calls.created == []
+    assert results(store)[-1][0] == "blocked_number" and results(store)[-1][1]["reason"] == "number_changed"
+    out = prober(store, calls=FakeCalls()).start(row(store), "2" + PID[1:], "missed", T0, checked="")   # no checked number given
+    assert out == {"mode": "blocked"}
+    ok = FakeCalls()
+    assert prober(store, calls=ok).start(row(store), "3" + PID[1:], "missed", T0, checked="(713) 555-0100")["mode"] == "auto"
+    assert ok.created and ok.created[0]["to"] == BUSINESS
 
 
 # --- carrier lookup ---------------------------------------------------------------------------------------------------------
@@ -349,8 +371,15 @@ def test_routes_need_the_admin_token_and_a_real_tenant(driven):
     assert admin(driven, "/forwarding/lookup", {"tenant_id": TENANT}).json() == {"ok": True, "found": False, "source": "off"}
 
 
+def test_the_route_needs_the_checked_number_and_compares_it(driven):
+    assert admin(driven, "/forwarding/probe", {"tenant_id": TENANT, "probe_id": PID, "mode": "missed"}).json() == {"mode": "blocked"}
+    r = admin(driven, "/forwarding/probe", {"tenant_id": TENANT, "probe_id": "2" + PID[1:], "business_phone": "+12125550199"})
+    assert r.json() == {"mode": "blocked"} and driven.rt.state.get(f"fwdprobe:{TENANT}")["status"] == "done"
+    assert admin(driven, "/forwarding/probe", {"tenant_id": TENANT, "probe_id": "3" + PID[1:], "business_phone": BUSINESS}).json()["mode"] == "auto"
+
+
 def test_the_returning_check_call_is_rejected_before_any_call_row_ai_turn_or_minute(driven):
-    r = admin(driven, "/forwarding/probe", {"tenant_id": TENANT, "probe_id": PID, "mode": "missed"})
+    r = admin(driven, "/forwarding/probe", {"tenant_id": TENANT, "probe_id": PID, "mode": "missed", "business_phone": BUSINESS})
     assert r.status_code == 200 and r.json()["mode"] == "auto" and r.json()["from"] == PROBE
     tw = driven.twilio
     resp = tw.post("/voice/incoming", tw.call_params(NUMBER, PROBE, "CAprobeinbound", ForwardedFrom="7135550100"))
@@ -366,7 +395,7 @@ def test_the_returning_check_call_is_rejected_before_any_call_row_ai_turn_or_min
 
 
 def test_probe_webhooks_need_twilios_signature(driven):
-    admin(driven, "/forwarding/probe", {"tenant_id": TENANT, "probe_id": PID})
+    admin(driven, "/forwarding/probe", {"tenant_id": TENANT, "probe_id": PID, "business_phone": BUSINESS})
     sid = driven.rt.state.get(f"fwdprobe:{TENANT}")["sid"]
     params = {"CallSid": sid, "CallStatus": "no-answer"}
     assert driven.twilio.post("/voice/probe/status", params, signed=False).status_code in (401, 403)
@@ -378,7 +407,7 @@ def test_probe_webhooks_need_twilios_signature(driven):
 
 
 def test_default_simulator_reports_manual_and_a_real_caller_is_still_answered(sim):
-    assert admin(sim, "/forwarding/probe", {"tenant_id": TENANT, "probe_id": PID}).json() == {"mode": "manual"}
+    assert admin(sim, "/forwarding/probe", {"tenant_id": TENANT, "probe_id": PID, "business_phone": BUSINESS}).json() == {"mode": "manual"}
     call = sim.call()
     call.start()
     assert len(sim.store.select("calls")) == 1

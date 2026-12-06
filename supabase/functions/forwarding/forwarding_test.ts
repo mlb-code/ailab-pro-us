@@ -44,7 +44,8 @@ Deno.test("forwarding check: the database decides as the caller, then the runtim
   eq(JSON.parse(String(begin.init!.body)), { p_item: ITEM });
   eq(rt(r.calls)!.url, "https://rt.example/forwarding/probe");
   eq((rt(r.calls)!.init!.headers as Record<string, string>).Authorization, "Bearer rt-secret");
-  eq(JSON.parse(String(rt(r.calls)!.init!.body)), { tenant_id: TENANT, probe_id: PROBE, mode: "missed" }, "the number to dial never comes from the browser");
+  eq(JSON.parse(String(rt(r.calls)!.init!.body)), { tenant_id: TENANT, probe_id: PROBE, mode: "missed", business_phone: "+17135550100" },
+    "the number to dial never comes from the browser; the database's checked number goes along (the runtime compares it)");
   for (const c of r.calls.filter((c) => c.url.includes("supabase"))) assert(!(c.url + JSON.stringify(c.init ?? {})).includes("rt-secret"));
 });
 Deno.test("forwarding check: no probe number, runtime down or not configured -> the manual test, never an error", async () => {

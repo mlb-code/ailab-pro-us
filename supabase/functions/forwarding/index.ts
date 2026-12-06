@@ -13,8 +13,9 @@
 //   1. who is calling: Supabase Auth /auth/v1/user with the caller's JWT;
 //   2. ownership + the rate limit + whether the number may be dialled at all (only the account's own verified business
 //      number): the database decides, AS THE CALLER (RPC forwarding_check_begin; RLS on the item); dial = false -> "blocked";
-//   3. the runtime is called with RUNTIME_ADMIN_TOKEN and only {tenant_id, probe_id, mode}: it reads the number to dial
-//      from the tenant row itself, never from the browser.
+//   3. the runtime is called with RUNTIME_ADMIN_TOKEN and only {tenant_id, probe_id, mode, business_phone}: it reads the
+//      number to dial from the tenant row itself, never from the browser, and dials only if it still equals the
+//      business_phone the database checked (the owner may change the number in between).
 // Nothing is stored here. Env: SUPABASE_URL + the public key (_shared/keys.ts), RUNTIME_URL, RUNTIME_ADMIN_TOKEN.
 import { bearer, errorReply, json, readJson } from "../_shared/http.ts";
 import { QuoteError } from "../_shared/quote_engine.ts";
@@ -89,7 +90,9 @@ export function makeHandler(deps: { env: () => Env; fetch?: typeof fetch; now?: 
         // not the account's own verified business number (20261206100000_us_forwarding_verified_number.sql): nothing is
         // dialled, the owner gets the manual test ("We can't call this number automatically")
         if (begun.dial === false) return json(req, { ...base_, mode: "blocked" });
-        const out = await runtime("/forwarding/probe", { tenant_id: begun.tenant_id, probe_id: begun.probe_id, mode: begun.mode === "all" ? "all" : "missed" });
+        // the number the database checked goes along: the runtime dials nothing unless the tenant's number is still that one
+        const out = await runtime("/forwarding/probe", { tenant_id: begun.tenant_id, probe_id: begun.probe_id, mode: begun.mode === "all" ? "all" : "missed",
+          business_phone: String(begun.business_phone ?? "") });
         const mode = out && ["auto", "manual", "limited", "blocked"].includes(String(out.mode)) ? String(out.mode) : "manual";
         if (mode !== "auto" || out?.placed === false) return json(req, { ...base_, mode: mode === "auto" ? "failed" : mode });
         return json(req, { ...base_, mode: "auto", from: String(out!.from ?? "").slice(0, 20), ring_seconds: Number(out!.ring_seconds) || 40,

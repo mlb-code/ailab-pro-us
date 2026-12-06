@@ -3,7 +3,8 @@
 Instead of asking the owner to call their business from another phone, WE call the business number from one fixed number
 of ours (the probe number) and watch whether that call comes back to the customer's own Twilio number.
 
-    POST /forwarding/probe    {"tenant_id", "probe_id", "mode": "missed"|"all", "silent"?}   admin token (Edge Function `forwarding`)
+    POST /forwarding/probe    {"tenant_id", "probe_id", "mode": "missed"|"all", "business_phone", "silent"?}   admin token (Edge
+                              Function `forwarding`); dials only if the tenant's number still equals business_phone
     POST /forwarding/lookup   {"tenant_id"}                                                   admin token
     POST /voice/probe/answer  Twilio: the check call was ANSWERED by something else (voicemail or a person)
     POST /voice/probe/status  Twilio: the check call ended (no-answer / busy / failed / completed / canceled)
@@ -230,8 +231,12 @@ class Prober:
         self._result(cur, outcome, detail)
 
     # --- start ----------------------------------------------------------------------------------------
-    def start(self, tenant_row: dict[str, Any], probe_id: str, mode: str, now: datetime, silent: bool = False) -> dict[str, Any]:
-        """Place the check call for this tenant. -> {"mode": "auto" | "manual" | "blocked" | "limited", ...} for the portal."""
+    def start(self, tenant_row: dict[str, Any], probe_id: str, mode: str, now: datetime, silent: bool = False,
+              checked: str | None = None) -> dict[str, Any]:
+        """Place the check call for this tenant. -> {"mode": "auto" | "manual" | "blocked" | "limited", ...} for the portal.
+        `checked` = the business number the database verified for this check (forwarding_check_begin /
+        runtime_forwarding_due): when given, nothing is dialled unless the tenant's number is still exactly that one (the
+        owner may change it between the check and this call). The HTTP route and the silent re-checks always pass it."""
         tenant_id = str(tenant_row["id"])
         cfg = tenant_row.get("config") or {}
         business = e164(((cfg.get("business") or {}).get("main_phone")))
@@ -240,6 +245,8 @@ class Prober:
         rec = {"tenant_id": tenant_id, "probe_id": probe_id, "mode": mode, "silent": bool(silent), "business": business,
                "started_at": now.isoformat(), "status": "requested"}
         ok, why = dialable(business)
+        if ok and checked is not None and business != e164(checked):
+            ok, why = False, "number_changed"
         if not ok or not own or business == own or business == self.number:
             rec["status"] = "done"
             self._put(rec)
@@ -348,7 +355,7 @@ class Prober:
             if not tenant or row.get("mode") != "all":
                 rep["skipped"] += 1
                 continue
-            out = self.start(tenant, str(row.get("probe_id")), "all", now, silent=True)
+            out = self.start(tenant, str(row.get("probe_id")), "all", now, silent=True, checked=str(row.get("business_phone") or ""))
             rep["started" if out.get("placed") else "skipped"] += 1
         return rep
 
@@ -466,7 +473,10 @@ async def forwarding_probe(request: Request):
     rt = _rt(request)
     p = prober_for(rt)
     await run_in_threadpool(p.sweep, str(tenant["id"]), rt.now())
-    return await run_in_threadpool(p.start, tenant, probe_id, str(body.get("mode") or "missed"), rt.now(), bool(body.get("silent")))
+    # the number the database checked: required (a request without it dials nothing)
+    checked = str(body.get("business_phone") or "")
+    return await run_in_threadpool(p.start, tenant, probe_id, str(body.get("mode") or "missed"), rt.now(), bool(body.get("silent")),
+                                   checked)
 
 
 @router.post("/forwarding/lookup")

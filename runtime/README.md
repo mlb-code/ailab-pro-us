@@ -113,7 +113,8 @@ FirstRing phase 2 (2026-11-25; `supabase/migrations/*_us_firstring_p2.sql`, test
   and `FORWARDING_PROBE_NUMBER=+1...`** (a Twilio number of this account, used for nothing else); unset = dry mode: nothing is
   dialled and the portal shows the manual test. Only US local numbers are dialled (state / DC area codes; never toll-free, premium,
   N11, Canada or the Caribbean), with a gap and a cap per tenant (`config/forwarding.json`). `POST /forwarding/probe` and
-  `POST /forwarding/lookup` (admin token, called by the Edge Function `forwarding`); Twilio posts to `/voice/probe/answer` and
+  `POST /forwarding/lookup` (admin token, called by the Edge Function `forwarding`; the probe dials only the account's verified
+  business number, and only if the tenant's number still equals the `business_phone` the database checked); Twilio posts to `/voice/probe/answer` and
   `/voice/probe/status`. `POST /jobs/tick` also runs the silent re-checks for "every call" accounts (the database's list). The
   carrier lookup (Twilio Lookup, Line Type Intelligence) runs only with `config/forwarding.json` `lookup.enabled: true`.
   `FORWARDING_PROBE_DRY=drive` (simulator, tests): a dry check stays "ringing" so the webhooks can be posted by hand.
