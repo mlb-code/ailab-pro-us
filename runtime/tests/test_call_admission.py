@@ -169,3 +169,36 @@ def test_every_terminal_status_frees_the_slot(tmp_path, status):
     call.start()
     s.twilio.status(rec.twilio_number, harness.CALLER, call.call_sid, status, 0)
     assert not s.call(rec.slug, caller="+17135550352").start().rejected
+
+
+# --- concurrency: reservations and the call log's increments share one lock ------------------------------------------------
+def test_reservation_updates_are_atomic_with_the_call_logs_increments(tmp_path):
+    import threading
+    import time
+
+    from app.store import JsonStore, StateStore
+
+    class SlowState(StateStore):   # a slow read widens the window a read-modify-write outside the lock would lose
+        def get(self, key, default=None):
+            v = super().get(key, default)
+            time.sleep(0.0005)
+            return v
+
+    state = SlowState(JsonStore(tmp_path))
+    key = "cost:twilio:t1:2026-10-13"
+
+    def log_side():
+        for _ in range(40):
+            state.incr(key, 1.0, "t1")          # what notify.calllog._add_cost does
+
+    def admission_side():
+        for _ in range(40):
+            cost_caps._adjust(state, key, 1.0, "t1")   # a reservation
+    threads = [threading.Thread(target=log_side), threading.Thread(target=admission_side)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert state.get(key) == 80.0
+    cost_caps._adjust(state, key, -1000.0, "t1")
+    assert state.get(key) == 0.0                # never below zero

@@ -247,7 +247,9 @@ def reserve_usd() -> float:
 
 
 def _adjust(state: Any, key: str, delta: float, tenant_id: str | None) -> None:
-    state.put(key, max(0.0, round(float(state.get(key, 0) or 0) + delta, 6)), tenant_id)
+    """Add `delta` to a cost counter atomically (StateStore.incr holds the store's lock, the same lock the call log's own
+    increments take), rounded and never below 0. Errors reach the caller, which fails open."""
+    state.incr(key, delta, tenant_id, floor=0.0)
 
 
 def admit_call(state: Any, tenant: Any, call_sid: str, now: datetime, caps: Caps, usd: float | None = None) -> str:

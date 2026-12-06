@@ -481,9 +481,13 @@ class StateStore:
                     self.degraded = True
             self.memory[key] = value
 
-    def incr(self, key: str, amount: float, tenant_id: str | None = None) -> float:
+    def incr(self, key: str, amount: float, tenant_id: str | None = None, floor: float | None = None) -> float:
+        """Atomic read-modify-write (one lock for every writer of the process). `floor`: the result is rounded to 6 places
+        and never goes below it (used to take a reservation back, app.cost_caps)."""
         with self._lock:
             value = float(self.get(key, 0) or 0) + amount
+            if floor is not None:
+                value = max(floor, round(value, 6))
             self.put(key, value, tenant_id)
             return value
 
