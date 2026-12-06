@@ -640,6 +640,12 @@ async def voice_incoming(request: Request) -> Response:
         return _xml(twiml_reject())
     if admitted == "capped":
         return _xml(twiml_say_hangup(CALL_CAP_TEXT, tenant.config.voice.tts_voice))
+    # concurrent AI-answered calls per tenant + the call's worst-case Twilio cost reserved now (app.cost_caps, item 4)
+    if await run_in_threadpool(cost_caps.admit_call, rt.state, tenant, call_sid, now, caps) == "concurrent":
+        rt.store.for_tenant(tenant.id).log_event("voice.concurrent_cap", {"call_sid": call_sid})
+        if alerts := cost_caps.cap_alert(rt.state, tenant, "concurrent", now, caps):
+            await run_in_threadpool(rt.deliver, tenant, alerts, f"costcap:{now:%Y-%m-%d}")
+        return _xml(twiml_reject())
     mode = rt.settings.voice_mode
     await run_in_threadpool(rt.flow.start, tenant, call_sid, caller, now, mode, forwarded)
     if mode == "stream":
@@ -745,6 +751,7 @@ async def voice_status(request: Request, background: BackgroundTasks) -> Respons
                                 str(form.get("From", "")), duration, rt.now())
     if tenant and not problem and status in TERMINAL:
         now, call_sid = rt.now(), str(form.get("CallSid", ""))
+        await run_in_threadpool(cost_caps.release_call, rt.state, tenant, call_sid)  # slot + reservation (admit_call)
         try:
             duration = int(form.get("CallDuration") or 0)
         except ValueError:

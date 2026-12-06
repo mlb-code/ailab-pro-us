@@ -100,7 +100,9 @@ class Settings:
     chat_global_daily_budget_usd: float = 10.0
     chat_sessions_per_tenant_day: int = 150
     # Twilio $ per day per tenant / for everyone, and message-mode calls per tenant per day (app.cost_caps, 2026-11-29):
-    # TWILIO_DAILY_CAP_USD_TENANT (15), TWILIO_DAILY_CAP_USD_GLOBAL (75), MESSAGE_MODE_CALLS_PER_DAY (40); 0 = off
+    # TWILIO_DAILY_CAP_USD_TENANT (15), TWILIO_DAILY_CAP_USD_GLOBAL (75), MESSAGE_MODE_CALLS_PER_DAY (40); 0 = off.
+    # Call admission: MAX_CONCURRENT_CALLS_PER_TENANT (5), the demo line's DEMO_LINE_TWILIO_CAP_USD (3) and
+    # DEMO_LINE_MAX_CONCURRENT_CALLS (2); every AI-answered call reserves its worst case until its status callback.
     cost_caps: _cost_caps.Caps = field(default_factory=_cost_caps.Caps)
     brand_name: str = "Receptionist"
     # Voice: "stream" = Twilio ConversationRelay over a WebSocket (production default, < 1 s target);
@@ -235,7 +237,7 @@ def load(env: dict[str, str] | None = None) -> Settings:
         chat_daily_budget_usd=_num(env.get("CHAT_DAILY_BUDGET_USD"), 2.0, 0.0, 1000.0),
         chat_global_daily_budget_usd=_num(env.get("CHAT_GLOBAL_DAILY_BUDGET_USD"), 10.0, 0.0, 10_000.0),
         chat_sessions_per_tenant_day=int(_num(env.get("CHAT_SESSIONS_PER_TENANT_DAY"), 150, 0, 100_000)),
-        cost_caps=_cost_caps.from_env(env),
+        cost_caps=_cost_caps.from_env(env, demo_number=str((brand().get("demo") or {}).get("phone_e164") or "")),
         max_webhook_body_bytes=_bytes(env.get("MAX_WEBHOOK_BODY_BYTES"), _body_limit.DEFAULT_WEBHOOK_BODY_BYTES),
         max_request_body_bytes=_bytes(env.get("MAX_REQUEST_BODY_BYTES"), _body_limit.DEFAULT_REQUEST_BODY_BYTES),
         voice_mode=env.get("VOICE_MODE", "stream").strip().lower(),
