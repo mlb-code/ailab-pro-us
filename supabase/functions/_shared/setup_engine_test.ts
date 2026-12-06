@@ -509,6 +509,39 @@ Deno.test(`[${WIRE}] bad key / spend limit: admin alert + pause; buttons keep wo
   r = await send(t, model, { type: "choose", choice_id: "calendar:google" });
   eq(r.status, 200, "a button press needs no model and is not blocked by the budget");
 });
+Deno.test(`[${WIRE}] one account's own daily budget -> fallback budget, no admin alert, no pause, other accounts unaffected`, async () => {
+  const t = world();
+  const model = scriptedSetupModel([turn("Here's what I understood.", [propose("services", { items: ["AC repair"] })])]);
+  const r0 = await send(t, model, { type: "resume" });
+  const conv = r0.body.conversation_id;
+  t.store.messages.filter((m: any) => m.conversation_id === conv)[0].cost_usd = 3.5;   // over 3 USD today, far under the global 30
+  const r = await send(t, model, msg("ac repair"));
+  eq([r.body.fallback.reason, r.body.composer.enabled], ["budget", false]);
+  eq(t.store.alerts, [], "one account's budget is not an outage");
+  eq(t.store.settings.paused_until, null, "and does not pause the assistant for everyone");
+  eq(model.requests.length, 0, "the refused turn never reaches the model");
+  const o = addClient(t.w, { name: "Other Owner" });
+  const other = { store: t.store, db: o.db, uid: o.uid };
+  await send(other, model, { type: "resume" });
+  const r2 = await send(other, model, msg("ac repair"));
+  eq(r2.status, 200); eq(r2.body.status === "unavailable", false, "another account still gets the model");
+  eq(card(r2).fields[0].text, "AC repair");
+});
+Deno.test(`[${WIRE}] a turn that fails after a model call still records the call's cost (the budgets see it)`, async () => {
+  const t = world();
+  const model = scriptedSetupModel([turn("Here's what I understood.", [propose("services", { items: ["AC repair"] })])]);
+  await send(t, model, { type: "resume" });
+  const realFinish = t.store.finish.bind(t.store);
+  let calls = 0;
+  t.store.finish = (cid: string, lock: string, out: any) => (calls++ === 0 ? Promise.reject(new Error("database down")) : realFinish(cid, lock, out));
+  let threw = false;
+  try { await send(t, model, msg("ac repair")); } catch { threw = true; }
+  assert(threw, "the error reaches the handler");
+  eq(model.requests.length, 1);
+  const input = t.store.messages.find((m: any) => m.client_turn_id && m.text === "ac repair");
+  assert(input && input.cost_usd > 0, "the model call's cost is on the input row");
+  eq([...t.store.convs.values()][0].lock_token, null, "the lock is released");
+});
 Deno.test(`[${WIRE}] kill switch off / no API key -> fallback disabled, no model call`, async () => {
   const t = world();
   const model = scriptedSetupModel([turn("x", [])]);

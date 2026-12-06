@@ -34,7 +34,9 @@ export type BeginResult =
       state: Record<string, any>; topic: string | null; status: string; turns: number;
       message_count: number; pending: PendingProposal[]; history: HistoryRow[]; limits: { messages_left_today: number } }
   | { replay: true; seq: number; messages: StoredMessage[] }
-  | { error: "disabled" | "turn_in_progress" | "paused" | "budget" | "rate_limited" | "limit"; retry_after_s?: number };
+  | { error: "disabled" | "turn_in_progress" | "paused" | "budget" | "rate_limited" | "limit"; retry_after_s?: number;
+      /** "client": this account's own daily budget (20261206100100_us_setup_agent_client_budget.sql), not everyone's */
+      scope?: "client" };
 export interface TurnOut {
   messages: Array<{ role: "assistant" | "note"; text: string; blocks: any[]; model_json?: any }>;
   proposals: Array<{ id: string; topic: string; item_key: string; data: Record<string, any>; base_hash: string; msg_index: number }>;
@@ -232,7 +234,7 @@ export class MemorySetupStore implements SetupStore {
   convs = new Map<string, any>();
   messages: Array<StoredMessage & { conversation_id: string; client_turn_id: string | null; model_json?: any; cost_usd: number; at: number }> = [];
   proposals = new Map<string, any>();
-  settings = { enabled: true, budget_usd: 30, paused_until: null as string | null };
+  settings = { enabled: true, budget_usd: 30, client_budget_usd: 3, paused_until: null as string | null };
   alerts: Array<{ user: string; kind: string; detail: string }> = [];
   events: Array<{ user: string; type: string; payload: any }> = [];   // private.log_event rows the RPCs write (admin-visible)
   clock: () => number = () => Date.now();
@@ -240,9 +242,10 @@ export class MemorySetupStore implements SetupStore {
   private client(uid: string) {
     return [...this.world.clients.values()].filter((c) => c.user_id === uid && c.billing_mode === "subscription").pop() ?? null;
   }
-  private spent() {
+  private spent(cid?: string) {
     const day = new Date(this.clock()); day.setUTCHours(0, 0, 0, 0);
-    return this.messages.filter((m) => m.at >= day.getTime()).reduce((a, m) => a + (m.cost_usd || 0), 0);
+    return this.messages.filter((m) => m.at >= day.getTime() && (cid === undefined || m.conversation_id === cid))
+      .reduce((a, m) => a + (m.cost_usd || 0), 0);
   }
   private inputs(cid: string, ms: number) { return this.messages.filter((m) => m.conversation_id === cid && m.client_turn_id && m.at > this.clock() - ms); }
   private msgsOf(cid: string) { return this.messages.filter((m) => m.conversation_id === cid).sort((a, b) => a.seq - b.seq); }
@@ -292,6 +295,9 @@ export class MemorySetupStore implements SetupStore {
         return Promise.resolve({ error: "paused", retry_after_s: Math.ceil((Date.parse(this.settings.paused_until) - this.clock()) / 1000) });
       }
       if (this.spent() >= this.settings.budget_usd) return Promise.resolve({ error: "budget", retry_after_s: 3600 });
+      if (this.settings.client_budget_usd > 0 && this.spent(cv.id) >= this.settings.client_budget_usd) {
+        return Promise.resolve({ error: "budget", scope: "client", retry_after_s: 3600 });
+      }
     }
     if (a.role !== "none" && !retry) {
       if (this.messages.filter((m) => m.conversation_id === cv.id && m.client_turn_id).length >= 600) return Promise.resolve({ error: "limit" });

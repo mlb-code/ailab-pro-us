@@ -1385,7 +1385,8 @@ export async function runTurn(deps: EngineDeps, req: TurnRequest): Promise<Engin
       return inp.type === "resume" ? respond(open, await snap0(), state0, present(open.messages, statuses)) : { status: 409, body: { error: "turn_in_progress" } };
     }
     if (b.error === "rate_limited") return { status: 429, body: { error: "rate_limited", retry_after_s: Math.max(1, b.retry_after_s ?? 60) } };
-    if (b.error === "budget") await deps.store.alert(req.userId, "budget", "global daily budget reached").catch(() => {});
+    // the global budget is an outage for everyone: alert + pause; one account's own daily budget is not
+    if (b.error === "budget" && b.scope !== "client") await deps.store.alert(req.userId, "budget", "global daily budget reached").catch(() => {});
     const reason = b.error === "limit" ? "limit" : b.error === "disabled" ? "disabled"
       : b.error === "budget" || open.switches.spent_today_usd >= open.switches.budget_usd ? "budget" : "assistant_unavailable";
     return unavailable(reason, b.retry_after_s ?? null);
@@ -1410,6 +1411,10 @@ export async function runTurn(deps: EngineDeps, req: TurnRequest): Promise<Engin
     ? writeAccount(c) : Promise.resolve(true);
   c.state.redacted_now = redacted && !appPassword && !c.state.nudged;   // the app-password turn has its own fixed answer and does not use up the one nudge
   if (inp.type === "message") c.state.prov = addProv(c.state.prov ?? emptyProv(), text);
+  // what the model calls of this turn cost: recorded on every way out of the turn, the error path included, so the daily
+  // budgets (global and per account) count every call that was made
+  const usageOut = () => ({ model: c.usage.model, tokens_in: c.usage.input_tokens + c.usage.cache_read_input_tokens + c.usage.cache_creation_input_tokens,
+    tokens_out: c.usage.output_tokens, cost_usd: Math.round(c.usage.cost * 10000) / 10000 });
   const finish = () => {
     const nudged = c.state.redacted_now ? true : c.state.nudged;
     const st = boundState(c.state);
@@ -1417,8 +1422,7 @@ export async function runTurn(deps: EngineDeps, req: TurnRequest): Promise<Engin
     st.seen = seenOf(c.snap);
     const topic = currentTopic(c.snap, st);
     return deps.store.finish(open.conversation.id, c.lock, { ...c.out, state: st, topic, status: topic ? "active" : "complete", input_seq: c.seq,
-      usage: { model: c.usage.model, tokens_in: c.usage.input_tokens + c.usage.cache_read_input_tokens + c.usage.cache_creation_input_tokens,
-        tokens_out: c.usage.output_tokens, cost_usd: Math.round(c.usage.cost * 10000) / 10000 } });
+      usage: usageOut() });
   };
   const inputMsg = () => role === "none" || c.seq === null ? [] : [{ id: String(b.input_id ?? ""), seq: c.seq, role, text,
     created_at: b.input_at ?? new Date(now(c)).toISOString(), blocks: [] }];
@@ -1493,7 +1497,8 @@ export async function runTurn(deps: EngineDeps, req: TurnRequest): Promise<Engin
       : c.hint ?? (c.pb ? topicPlan(c.pb, currentTopic(c.snap, c.state) as Topic, c.snap.niche)?.hint ?? null : null);
     return respond(open, c.snap, c.state, messages, { limits: c.limits, quick: c.quick, hint });
   } catch (e) {
-    await deps.store.finish(open.conversation.id, c.lock, { messages: [], proposals: [] }).catch(() => {});   // never leave the lock held
+    // never leave the lock held, and keep the cost of any model call this turn already made (the input row carries it)
+    await deps.store.finish(open.conversation.id, c.lock, { messages: [], proposals: [], input_seq: c.seq, usage: usageOut() }).catch(() => {});
     throw e;
   }
 }
