@@ -74,9 +74,11 @@ begin
   select count(*) into n from private.email_outbox where template = 'request_update' and entity_id = rq;
   if n <> 2 then raise exception 'FAIL request_update per status change (got %)', n; end if;
   insert into public.onboarding_items (client_id, key, title) values (cl, 'calendar_x', 'Connect your calendar') returning id into it;
+  -- 20261206100300_us_drop_lead_outbox.sql: a row in public.leads no longer sends any e-mail (the public lead form that
+  -- could mail any address is gone)
   insert into public.leads (email, niche) values ('lead@example.com', 'home_services'), ('LEAD@example.com', 'home_services');
   select count(*) into n from private.email_outbox where template = 'lead_capture';
-  if n <> 1 then raise exception 'FAIL lead_capture once per address per day (got %)', n; end if;
+  if n <> 0 then raise exception 'FAIL a lead row still enqueues lead_capture (got %)', n; end if;
   checks := checks + 6;
 
   -- 5. client presses Need help (real RPC, as the client) -> admin mail; a second press the same day collapses

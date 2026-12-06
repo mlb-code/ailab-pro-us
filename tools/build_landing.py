@@ -1024,11 +1024,11 @@ def section_band(c, cta_href, cta_label, demo_href='#demo', band=None, niche_cta
 
 
 def section_early(c, e, niche):
+    """Early-access form: opens a prefilled e-mail (the public `lead` Edge Function was removed on 2026-12-06)."""
     mail = c.brand.get('support_email', '')
-    endpoint = (c.brand.get('endpoints') or {}).get('lead', '')
     return f'''<section class="section" id="early-access"><div class="wrap ea">
 <div class="shead" style="margin:0"><p class="eyebrow">{c.h(e['eyebrow'])}</p><h2>{c.h(e['title'])}</h2><p class="lead">{c.h(e['text'])}</p></div>
-<form data-lead data-niche="{esc(niche)}" data-endpoint="{esc(endpoint)}" data-mailto="{esc(mail)}" data-ok="{esc(e['ok'])}" data-fallback="{esc(e['fallback'])}" novalidate>
+<form data-lead data-niche="{esc(niche)}" data-mailto="{esc(mail)}" data-ok="{esc(e['ok'])}" data-fallback="{esc(e['fallback'])}" novalidate>
 <div class="field"><label for="ea-email">Work email</label><input class="input" id="ea-email" name="email" type="email" autocomplete="email" required></div>
 <div class="field"><label for="ea-company">Practice name</label><input class="input" id="ea-company" name="company" autocomplete="organization"></div>
 <div class="field"><label for="ea-city">City and state</label><input class="input" id="ea-city" name="city" autocomplete="address-level2"></div>
