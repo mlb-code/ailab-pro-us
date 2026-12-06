@@ -61,6 +61,13 @@ URGENT_DIAL_TEXT = guard.URGENT_DIAL_TEXT  # home services / real estate; a gene
 EMERGENCY_SUMMARY = "Possible life-safety emergency reported"  # the owner's urgent alert, both 911 paths
 OUTCOME_RANK = {"booked": 6, "emergency": 5, "handoff": 4, "message": 3, "spam": 2, "abandoned": 1}
 TEXT_CHANNELS = ("sms", "chat")  # "chat" = ADD-CHAT, the chat box on the client's website (app.chat_widget)
+CHAT_CHANNEL = "chat"
+
+
+def chat_spend_key(tenant_id: str, day: str) -> str:
+    """Claude spend of the website chat (and, with tenant_id "global", every chat box + the landing-page demo). The
+    ":chat" suffix keeps it inside the database's monthly `spend:<tenant>:<YYYY-MM>-%` cost sums."""
+    return f"spend:{tenant_id}:{day}:chat"
 LEAD_FIELDS = ("intent", "area", "timeline", "price_range", "pre_approval", "property_address", "has_agent",
                "name", "email")  # real-estate screening answers (qualify_lead), kept in Convo.meta["lead"]
 
@@ -191,16 +198,42 @@ class Engine:
             "reply_times": [t.isoformat() for t in st.reply_times], "day": st.day, "episodes": st.episodes,
             "last_over_at": iso(st.last_over_at), "muted_until": iso(st.muted_until)}, tenant.id)
 
+    # Claude spend per day. Phone calls and texts share `spend:<tenant>:<day>` / `spend:global:<day>` (the tenant's
+    # guard.daily_budget_usd and GLOBAL_DAILY_BUDGET_USD). The website chat box and the landing-page demo are anonymous
+    # web traffic: they have their own pools (`spend:<tenant>:<day>:chat`, CHAT_DAILY_BUDGET_USD and
+    # CHAT_GLOBAL_DAILY_BUDGET_USD), so chat spend can never put a phone line into the budget message.
     def tenant_spend(self, tenant: TenantRecord, day: str) -> float:
         return float(self.state.get(f"spend:{tenant.id}:{day}", 0) or 0)
 
     def global_spend(self, day: str) -> float:
         return float(self.state.get(f"spend:global:{day}", 0) or 0)
 
-    def add_spend(self, tenant: TenantRecord, day: str, usd: float) -> None:
-        if usd:
-            self.state.incr(f"spend:{tenant.id}:{day}", usd, tenant.id)
-            self.state.incr(f"spend:global:{day}", usd)
+    def chat_spend(self, tenant: TenantRecord, day: str) -> float:
+        return float(self.state.get(chat_spend_key(tenant.id, day), 0) or 0)
+
+    def chat_global_spend(self, day: str) -> float:
+        return float(self.state.get(chat_spend_key("global", day), 0) or 0)
+
+    def add_spend(self, tenant: TenantRecord, day: str, usd: float, channel: str = "") -> None:
+        if not usd:
+            return
+        if channel == CHAT_CHANNEL:
+            self.state.incr(chat_spend_key(tenant.id, day), usd, tenant.id)
+            self.state.incr(chat_spend_key("global", day), usd)
+            return
+        self.state.incr(f"spend:{tenant.id}:{day}", usd, tenant.id)
+        self.state.incr(f"spend:global:{day}", usd)
+
+    def budget_reason(self, tenant: TenantRecord, channel: str, day: str) -> str:
+        """'global' | 'tenant' | '' for this channel's pool (chat: 'chat_global' | 'chat_tenant')."""
+        cfg = tenant.config
+        if channel == CHAT_CHANNEL:
+            cap = min(cfg.guard.daily_budget_usd, self.settings.chat_daily_budget_usd)
+            why = guard.budget_reason(self.chat_spend(tenant, day), cap, self.chat_global_spend(day),
+                                      self.settings.chat_global_daily_budget_usd)
+            return f"chat_{why}" if why else ""
+        return guard.budget_reason(self.tenant_spend(tenant, day), cfg.guard.daily_budget_usd,
+                                   self.global_spend(day), self.settings.global_daily_budget_usd)
 
     # ------------------------------------------------------------------------------------------
     @staticmethod
@@ -512,14 +545,14 @@ class Engine:
             return blocked
 
         # 6: budgets -> message-only mode, zero Claude calls
-        breason = guard.budget_reason(self.tenant_spend(tenant, day), cfg.guard.daily_budget_usd,
-                                      self.global_spend(day), self.settings.global_daily_budget_usd)
+        breason = self.budget_reason(tenant, channel, day)
         if breason:
             notes.append(f"budget:{breason}")
             self._alert(c, actions, "lead", "Message-only mode (budget reached)")
-            flag = f"admin_budget:{breason}:{tenant.id if breason == 'tenant' else 'global'}:{day}"
+            per_tenant = breason in ("tenant", "chat_tenant")
+            flag = f"admin_budget:{breason}:{tenant.id if per_tenant else 'global'}:{day}"
             if not self.state.get(flag):
-                self.state.put(flag, True, tenant.id if breason == "tenant" else None)
+                self.state.put(flag, True, tenant.id if per_tenant else None)
                 actions.append({"type": "alert", "kind": "admin_budget", "summary": f"{breason} daily budget reached",
                                 "tenant": tenant.slug})
             return done(guard.BUDGET_TEXT, outcome="message")
@@ -536,7 +569,7 @@ class Engine:
                           lambda name, args: self._execute(tenant, ts, c, channel, now, policy, actions, name, args))
         c.claude_calls += result.claude_calls
         c.cost_usd += result.cost_usd
-        self.add_spend(tenant, day, result.cost_usd)
+        self.add_spend(tenant, day, result.cost_usd, channel)
         extra = dict(claude_calls=result.claude_calls, cost_usd=result.cost_usd, tool_calls=result.tool_calls,
                      llm_ms=result.llm_ms, timings=result.timings)
 

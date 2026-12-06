@@ -79,7 +79,7 @@ def test_full_booking_touches_no_real_system(make):
         assert sim.store.select(table, tenant_id=be(sim).tenants["home_services"].id) == []
     # only the budget counter is durable
     day = TUESDAY_10AM_CHICAGO.date().isoformat()
-    assert sorted(r["key"] for r in sim.store.select("runtime_state")) == [f"demo:spend:{day}", f"spend:global:{day}"]
+    assert sorted(r["key"] for r in sim.store.select("runtime_state")) == [f"demo:spend:{day}", f"spend:global:{day}:chat"]
     # the booking lives only in the demo's in-memory fake calendar
     assert len(be(sim).calendar.events) == 1
 
@@ -314,13 +314,16 @@ def test_ipv6_limited_per_64(make):
     assert webchat.ip_bucket("::ffff:203.0.113.7") == "203.0.113.7" and webchat.ip_bucket("bogus") == "bogus"
 
 
-def test_demo_spend_counts_toward_global_cap(make):
+def test_demo_spend_counts_toward_the_chat_global_cap_never_the_calls(make):
     sim = make()
     tok = start(sim).json()["token"]
     say(sim, tok, "My AC is blowing warm air")
     day = TUESDAY_10AM_CHICAGO.date().isoformat()
-    assert sim.rt.state.get(f"spend:global:{day}") == sim.rt.state.get(f"demo:spend:{day}") > 0
-    sim.rt.state.put(f"spend:global:{day}", sim.settings.global_daily_budget_usd)
+    assert sim.rt.state.get(f"spend:global:{day}:chat") == sim.rt.state.get(f"demo:spend:{day}") > 0
+    assert sim.rt.state.get(f"spend:global:{day}") is None   # the calls' pool is untouched
+    sim.rt.state.put(f"spend:global:{day}", sim.settings.global_daily_budget_usd)   # calls over budget: demo goes on
+    assert say(sim, tok, "Hello").status_code == 200
+    sim.rt.state.put(f"spend:global:{day}:chat", sim.settings.chat_global_daily_budget_usd)
     calls = sim.rt.engine.llm.calls
     r = say(sim, tok, "77005")
     assert r.status_code == 503 and r.json()["reason"] == "budget" and sim.rt.engine.llm.calls == calls

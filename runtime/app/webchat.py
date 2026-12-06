@@ -19,7 +19,8 @@ Privacy: no IP or raw session id is stored (salted hashes, salt per process; IPv
 a visitor typed lives only in the demo's in-memory store. A sweeper thread (every DEMO_SWEEP_SECONDS, 60) deletes
 a session's transcript, booking row, fake calendar event and ledger entry 5 minutes after the token expires
 (35 min with the default TTL) and rebuilds the whole demo backend every `retention_hours` (<= 24), with or
-without traffic. Nothing about the conversation is logged. Demo spend also counts toward GLOBAL_DAILY_BUDGET_USD.
+without traffic. Nothing about the conversation is logged. Demo spend also counts toward CHAT_GLOBAL_DAILY_BUDGET_USD
+(the web-chat pool), never toward the calls' GLOBAL_DAILY_BUDGET_USD.
 
 Endpoints: GET /demo/status · POST /demo/session {niche} · POST /demo/chat {token, message} · OPTIONS (CORS).
 CORS: brand `site_url`, its www variant and `demo.allowed_origins`; localhost only when RUNTIME_MODE=sim.
@@ -45,7 +46,7 @@ from . import crypto
 from . import settings as settings_mod
 from .body_limit import BodyTooLarge, request_body
 from .calendar.fake import FakeProvider
-from .conversation import Engine
+from .conversation import Engine, chat_spend_key
 from .store import JsonStore, StateStore, StoreError
 from .tenants import TenantRecord, load_record
 
@@ -291,8 +292,8 @@ class DemoBackend:
             return "disabled"
         if self.spent(now) >= self.cfg["daily_budget_usd"]:
             return "budget"
-        try:  # the runtime-wide daily cap (GLOBAL_DAILY_BUDGET_USD) also stops the demo
-            if self.rt.engine.global_spend(now.date().isoformat()) >= self.rt.settings.global_daily_budget_usd:
+        try:  # the runtime-wide chat budget (CHAT_GLOBAL_DAILY_BUDGET_USD) also stops the demo; calls have their own
+            if self.rt.engine.chat_global_spend(now.date().isoformat()) >= self.rt.settings.chat_global_daily_budget_usd:
                 return "budget"
         except StoreError:
             return "budget"
@@ -360,7 +361,8 @@ class DemoBackend:
             if result.cost_usd:
                 try:
                     self.rt.state.incr(self.spend_key(now), result.cost_usd)
-                    self.rt.state.incr(f"spend:global:{now.date().isoformat()}", result.cost_usd)  # counts in GLOBAL_DAILY_BUDGET_USD
+                    # counts in CHAT_GLOBAL_DAILY_BUDGET_USD, never in the calls' GLOBAL_DAILY_BUDGET_USD
+                    self.rt.state.incr(chat_spend_key("global", now.date().isoformat()), result.cost_usd)
                 except StoreError:
                     log.warning("demo spend could not be recorded")
             convo = self.engine.find_convo(tenant, CHANNEL, key)

@@ -425,7 +425,8 @@ class Reporter:
             rows.append({
                 "business": t.config.business.name, "slug": t.slug, "calls": act["calls_answered"],
                 "booked": act["booked"], "leads": act["calls_answered"] + act["sms_threads"],
-                "claude_usd": round(float(self.state.get(f"spend:{t.id}:{yday.isoformat()}", 0) or 0), 2),
+                "claude_usd": round(float(self.state.get(f"spend:{t.id}:{yday.isoformat()}", 0) or 0)
+                                    + float(self.state.get(f"spend:{t.id}:{yday.isoformat()}:chat", 0) or 0), 2),
                 "twilio_usd": round(float(self.state.get(twilio_cost_key(t.id, yday.isoformat()), 0) or 0), 2),
                 "voice_pct": voice_pct, "sms_pct": sms_pct,
                 "flags": flags})

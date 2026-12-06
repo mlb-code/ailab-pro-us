@@ -10,7 +10,10 @@ The visitor has no caller id, so the brain asks for a mobile number before booki
 this channel) and passes any contact details to `take_message`.
 
 Per tenant: `webchat.enabled`, an exact-origin CORS allow-list (`webchat.allowed_origins`, https only; localhost only
-in the simulator), a title and a per-session message cap. Rate limits per visitor (IP hash per hour, sessions per IP
+in the simulator), a title, a per-session message cap and a daily cap on new sessions (CHAT_SESSIONS_PER_TENANT_DAY).
+Claude spend of the chat has its own daily budgets (CHAT_DAILY_BUDGET_USD per tenant, CHAT_GLOBAL_DAILY_BUDGET_USD for
+every chat), separate from calls and texts (`Engine.budget_reason`): chat traffic never puts a phone line into the
+budget message. Rate limits per visitor (IP hash per hour, sessions per IP
 per day, one turn at a time per session, a small concurrency cap) are shared across tenants in this process.
 
 Privacy: no IP, raw session id or message text in logs or events (salted hashes; events carry counts only). The
@@ -104,9 +107,39 @@ class ChatBoxes:
             for key in [k for k, s in self.sessions.items() if (now - s["created"]).total_seconds() > SESSION_TTL_S + 300]:
                 self.sessions.pop(key, None)
 
+    def _tenant_sessions(self, tenant: TenantRecord, now: datetime) -> None:
+        """New chat sessions per tenant per local day (CHAT_SESSIONS_PER_TENANT_DAY; 0 = off), durable in runtime_state,
+        so rotating IPs cannot open unlimited conversations on one business. Over the cap: 429 and one admin alert."""
+        cap = int(getattr(self.rt.settings, "chat_sessions_per_tenant_day", 0) or 0)
+        if cap <= 0:
+            return
+        day = self.rt.engine.local_day(tenant, now)
+        key = f"chatsessions:{tenant.id}:{day}"
+        try:
+            with self._lock:
+                if float(self.rt.state.get(key, 0) or 0) >= cap:
+                    over = True
+                else:
+                    over = False
+                    self.rt.state.incr(key, 1, tenant.id)
+            if over:
+                flag = f"admin_chat_sessions_cap:{tenant.id}:{day}"
+                if not self.rt.state.get(flag):
+                    self.rt.state.put(flag, True, tenant.id)
+                    self.rt.store.for_tenant(tenant.id).log_event("chat.session_capped", {"cap": cap})
+                    self.rt.deliver(tenant, [{"type": "alert", "kind": "admin_budget", "tenant": tenant.slug,
+                                              "summary": f"chat session cap reached ({cap} today): the chat box "
+                                                         "refuses new chats until tomorrow"}], f"chatcap:{day}")
+        except Exception:  # noqa: BLE001 - cannot count: refuse the anonymous chat (calls are not affected)
+            log.warning("chat session cap: state not readable tenant=%s", tenant.slug)
+            raise Limited("busy", 503) from None
+        if over:
+            raise Limited("tenant_limit", 429)
+
     def new_session(self, tenant: TenantRecord, ip_hash: str, now: datetime) -> dict[str, Any]:
         self._sweep(now)
         self._count(self.ip_day, (ip_hash, now.date().isoformat()), MAX_SESSIONS_PER_IP_DAY)
+        self._tenant_sessions(tenant, now)
         sid = secrets.token_urlsafe(18)
         key = self.hash(sid)
         hello = greeting(tenant)
