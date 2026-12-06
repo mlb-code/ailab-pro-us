@@ -48,6 +48,7 @@ from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
 from ..store import StateStore, Store, StoreError
+from ..defang import defang, email_or_defanged
 from ..guard import us_display
 from ..tenants import DAYS, TenantConfig, exact_times, meeting_kind, visits_customer
 
@@ -488,10 +489,14 @@ class CalendarProvider(ABC):
 
 
 def event_text(details: dict[str, Any], cfg: Any = None) -> tuple[str, str]:
-    """(summary, description) for a calendar event, with every job detail. `cfg` (the tenant config) only changes the
+    """(summary, description) for a calendar event, with every job detail (the caller's words defanged, app.defang). `cfg` (the tenant config) only changes the
     words for a general account: "Service" instead of "Job type", "Appointment" when no type is known, and no Address
     line when its appointments are not at the customer's place."""
     general = cfg is not None and cfg.business.niche == "general"
+    # what the caller said (name, service, address, notes, e-mail) is defanged: calendar apps turn bare links into links
+    details = {**details, **{k: defang(details.get(k)) for k in ("job_type", "name", "address", "notes") if details.get(k)}}
+    if details.get("email"):
+        details["email"] = email_or_defanged(details["email"])
     job = details.get("job_type") or ("Appointment" if general else "Service call")
     name = details.get("name") or "Customer"
     urgent = str(details.get("urgency") or "normal").lower() == "urgent"

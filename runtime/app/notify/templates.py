@@ -14,6 +14,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
+from ..defang import SUBJECT_FIELD_MAX, defang, email_or_defanged, subject_field  # noqa: F401 (re-exported)
 from ..guard import HEALTH, HEALTH_NOTE, is_general, scrub_health, us_display
 from ..settings import REPO_DIR, brand
 from ..tenants import visits_customer
@@ -65,35 +66,11 @@ def esc(v: Any) -> str:
     return html.escape("" if v is None else str(v))
 
 
-# --- caller-provided text (names, messages, transcripts) -------------------------------------------------------------------
-# Whatever a caller or chat visitor says can reach the owner's inbox and phone. HTML is escaped, but mail and SMS apps
-# still turn a bare "example.com" or "https://..." into a link, so a caller could plant a phishing link in an alert that
-# looks like it came from us. Caller-provided values are therefore "defanged" (example[.]com, hxxps://) and the alert
-# says that the caller's details were not verified.
-_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f\u061c\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]")
-_SCHEME = re.compile(r"\b(?:(https?)|ftp)(?=\s*:\s*/)", re.I)
-_HOST = re.compile(r"\b(?:[^\W_](?:[\w-]{0,61}[^\W_])?\.)+[^\W\d_]{2,24}\b")
-_IPV4 = re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b")
+# --- caller-provided text: defanged (app.defang; defang / subject_field / SUBJECT_FIELD_MAX stay importable from here) --------
+# The alert also says that the caller's details were not verified.
 UNVERIFIED_NOTE = ("The caller's name and details below are what they said and were not verified. Links the caller "
                    "gave are shown disabled, like example[.]com: never use them to sign in or pay.")
 SMS_UNVERIFIED = " Caller info unverified."
-SUBJECT_FIELD_MAX = 60
-
-
-def defang(text: Any) -> str:
-    """Caller-provided text with links made inert: control and invisible direction characters removed, "http(s)" ->
-    "hxxp(s)", "ftp" -> "fxp", and every dot of a host name or IPv4 address -> "[.]" (example[.]com, 10[.]0[.]0[.]1)."""
-    out = _CONTROL.sub(" ", "" if text is None else str(text))
-    out = _SCHEME.sub(lambda m: ("hxxps" if m.group(1).lower() == "https" else "hxxp") if m.group(1) else "fxp", out)
-    out = _HOST.sub(lambda m: m.group(0).replace(".", "[.]"), out)
-    return _IPV4.sub(lambda m: m.group(0).replace(".", "[.]"), out)
-
-
-def subject_field(text: Any, limit: int = SUBJECT_FIELD_MAX) -> str:
-    """A caller-provided value for an e-mail subject: defanged, one line (no control characters or line breaks, so no
-    header injection), spaces collapsed, at most `limit` characters."""
-    one = " ".join(defang(text).split())
-    return one if len(one) <= limit else one[:limit - 1].rstrip() + "…"
 
 
 def money(cents_or_usd: float, cents: bool = False) -> str:
@@ -228,8 +205,8 @@ def lead_alert(business: str, kind: str, lead: dict[str, Any], lb: Labels = TRAD
         pairs = [p for p in pairs if p[0] != "Address"]
     if kind == "urgent" and (said := caller_said([defang(x) for x in lead.get("said") or []])):
         pairs.append(("Caller said", said))
-    if lead.get("email"):
-        pairs.insert(2, ("Email", lead["email"]))
+    if lead.get("email"):   # a well-formed address stays usable (the owner writes to it); anything else is defanged
+        pairs.insert(2, ("Email", email_or_defanged(lead["email"])))
     if lead.get("booking_label"):
         pairs.insert(3, ("Booked", lead["booking_label"]))
     # a phone / video appointment (general accounts): how it happens, and for a phone call the number to call
@@ -237,7 +214,7 @@ def lead_alert(business: str, kind: str, lead: dict[str, Any], lb: Labels = TRAD
     if meeting == "phone":
         pairs.insert(4, ("Appointment", f"Phone call: you call {us_display(lead.get('call_number') or lead.get('phone')) or '-'}"))
     elif meeting == "video":
-        pairs.insert(4, ("Appointment", f"Video call: send the link to {lead['link_email']}" if lead.get("link_email")
+        pairs.insert(4, ("Appointment", f"Video call: send the link to {email_or_defanged(lead['link_email'])}" if lead.get("link_email")
                          else "Video call: send the customer the link"))
     if lead.get("callback_phone"):  # another number the caller asked to be called back on, right under the caller id
         pairs.insert(2, ("Callback number", us_display(lead["callback_phone"])))
@@ -251,7 +228,7 @@ def lead_alert(business: str, kind: str, lead: dict[str, Any], lb: Labels = TRAD
                         f"{us_display(lead.get('call_number') or lead.get('phone'))} at the booked time.")
     elif meeting == "video":
         booked_intro = ("The AI receptionist booked a video call on your calendar. Send the customer the video call link "
-                        + (f"at {lead['link_email']} " if lead.get("link_email") else "") + "before the booked time.")
+                        + (f"at {email_or_defanged(lead['link_email'])} " if lead.get("link_email") else "") + "before the booked time.")
         if not lead.get("link_email"):
             booked_intro += " The caller did not give an e-mail address."
     intro = {"urgent": "An urgent request just came in. Please call the customer back now.",
@@ -312,7 +289,8 @@ def daily_summary(business: str, d: dict[str, Any], sms_enabled: bool = False,
     if sms_enabled:
         pairs += [("Text conversations", d["sms_threads"]), ("Missed callers texted back", d["text_backs"])]
     pairs += dispatch_rows(d)
-    leads = d.get("leads") or []
+    # the booked customer's name and service come from the caller: defanged like the lead alert
+    leads = [{**x, "name": defang(x.get("name")), "job_type": defang(x.get("job_type"))} for x in d.get("leads") or []]
     text = "\n".join([subject, f"{business}, {d['date']}", ""] + [f"{k}: {v}" for k, v in pairs]
                      + ([""] + [f"- {x['when']} {x['name']} ({x['job_type']}): {x['outcome']}" for x in leads] if leads else [])
                      + ["", f"Portal: {portal_url()}"])

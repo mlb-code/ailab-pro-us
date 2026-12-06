@@ -87,3 +87,53 @@ def test_validated_email_stays_usable():
 def test_dispatch_staff_text_is_defanged():
     sms = dispatch.alert_sms("Cool Breeze", {"issue": "flooding", "zip": "77005", "name": "evil.example.com"})
     assert "evil[.]example[.]com" in sms and "Reply STOP to opt out." in sms
+
+
+# --- e-mail rows, the daily summary, calendar events (review follow-up) ---------------------------------------------------
+def test_email_row_is_kept_only_when_it_is_a_well_formed_address():
+    ok = T.lead_alert("Agency", "lead", _lead(email="Jo@Example.com"))[1]
+    assert "Email: Jo@Example.com" in ok   # a real address stays usable
+    for raw in ("visit https://evil.example.com/login", "jo@example.com www.evil.example.net", "evil.example.com"):
+        text = T.lead_alert("Agency", "lead", _lead(email=raw))[1]
+        line = next(x for x in text.splitlines() if x.startswith("Email: "))
+        assert not LINKISH.search(line), line
+
+
+def test_video_link_email_is_defanged_unless_well_formed():
+    lead = _lead(booking_label="Mon Dec 7, 10 AM", meeting="video", link_email="see https://x.example.com")
+    _, text, html, _ = T.lead_alert("Studio", "booking", lead)
+    assert "hxxps://x[.]example[.]com" in text and "https://x.example.com" not in html
+
+
+def test_daily_summary_defangs_the_booked_customer_name():
+    d = {"calls_answered": 1, "booked": 1, "messages": 0, "urgent": 0, "date": "2026-10-13",
+         "leads": [{"when": "9:00 AM", "name": "Dana https://evil.example.com", "job_type": "AC repair bit.ly/x", "outcome": "booked"}]}
+    subject, text, html = T.daily_summary("Cool Breeze", d)
+    for part in (text, html.split('<div style="color:#667;font-size:12px')[0]):
+        assert not LINKISH.search(part.replace("https://ailabpro.co/start/", "")), part
+    assert "hxxps://evil[.]example[.]com" in text and "bit[.]ly/x" in text
+
+
+def test_calendar_event_text_defangs_the_callers_words():
+    from app.calendar.base import event_text
+    summary, desc = event_text({"name": "Dana www.evil.example.com", "job_type": "AC repair", "phone": "+17135550142",
+                                "address": "12 Main St, evil.example.com", "notes": "pay at https://pay.example.org/x",
+                                "urgency": "normal"})
+    for part in (summary, desc):
+        assert not LINKISH.search(part), part
+    assert "hxxps://pay[.]example[.]org/x" in desc and "Phone: +17135550142" in desc
+
+
+def test_calendar_video_email_kept_when_well_formed():
+    import json as _json
+    from app.calendar.base import event_text
+    from app.tenants import load_record
+    from sim import harness
+    rec = load_record(_json.loads(harness.tenant_path("demo-hvac").read_text()))
+    raw = rec.model_dump(mode="json")
+    raw["config"]["business"]["niche"] = "general"
+    raw["config"].setdefault("booking", {})["location_mode"] = "video"
+    cfg = load_record(raw).config
+    _, good = event_text({"name": "Jo", "email": "jo@example.com", "meeting": "video"}, cfg)
+    _, bad = event_text({"name": "Jo", "email": "https://evil.example.com", "meeting": "video"}, cfg)
+    assert "jo@example.com" in good and "hxxps://evil[.]example[.]com" in bad

@@ -178,7 +178,7 @@ def brief_text(business: str, b: dict[str, Any]) -> str:
 def alert_sms(business: str, b: dict[str, Any]) -> str:
     """Locked template (staff alert): first name, ZIP and job type only. The caller's values are defanged (no live
     links in a text that looks like it came from the business)."""
-    from .notify.templates import defang
+    from .defang import defang
     issue, zip_, name = (defang(b.get(k))[:40] for k in ("issue", "zip", "name"))
     return (f"{business} on-call alert: urgent call, {issue or 'urgent job'}, ZIP {zip_ or 'unknown'}, "
             f"caller {name or 'unknown'}. Nobody took it yet. Reply 1 if you're handling it. "
