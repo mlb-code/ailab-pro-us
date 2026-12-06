@@ -11,7 +11,8 @@
 //                     -> {found, carrier, label, line_type, options: [{key, label}]}   options = the short list to ask with
 // How a request travels:
 //   1. who is calling: Supabase Auth /auth/v1/user with the caller's JWT;
-//   2. ownership + the rate limit: the database decides, AS THE CALLER (RPC forwarding_check_begin; RLS on the item);
+//   2. ownership + the rate limit + whether the number may be dialled at all (only the account's own verified business
+//      number): the database decides, AS THE CALLER (RPC forwarding_check_begin; RLS on the item); dial = false -> "blocked";
 //   3. the runtime is called with RUNTIME_ADMIN_TOKEN and only {tenant_id, probe_id, mode}: it reads the number to dial
 //      from the tenant row itself, never from the browser.
 // Nothing is stored here. Env: SUPABASE_URL + the public key (_shared/keys.ts), RUNTIME_URL, RUNTIME_ADMIN_TOKEN.
@@ -83,9 +84,12 @@ export function makeHandler(deps: { env: () => Env; fetch?: typeof fetch; now?: 
           throw new QuoteError(known, known === "check_too_soon" || known === "check_limit" ? 429 : known === "not_your_item" ? 403 : 400);
         }
         if (!begun || !UUID.test(String(begun.tenant_id)) || !UUID.test(String(begun.probe_id))) throw new QuoteError("check_failed", 502);
-        const out = await runtime("/forwarding/probe", { tenant_id: begun.tenant_id, probe_id: begun.probe_id, mode: begun.mode === "all" ? "all" : "missed" });
         const base_ = { number: String(begun.number ?? ""), business_phone: String(begun.business_phone ?? ""), started_at: String(begun.started_at ?? ""),
           window_minutes: 30 };
+        // not the account's own verified business number (20261206100000_us_forwarding_verified_number.sql): nothing is
+        // dialled, the owner gets the manual test ("We can't call this number automatically")
+        if (begun.dial === false) return json(req, { ...base_, mode: "blocked" });
+        const out = await runtime("/forwarding/probe", { tenant_id: begun.tenant_id, probe_id: begun.probe_id, mode: begun.mode === "all" ? "all" : "missed" });
         const mode = out && ["auto", "manual", "limited", "blocked"].includes(String(out.mode)) ? String(out.mode) : "manual";
         if (mode !== "auto" || out?.placed === false) return json(req, { ...base_, mode: mode === "auto" ? "failed" : mode });
         return json(req, { ...base_, mode: "auto", from: String(out!.from ?? "").slice(0, 20), ring_seconds: Number(out!.ring_seconds) || 40,

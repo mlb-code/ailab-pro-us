@@ -56,6 +56,14 @@ Deno.test("forwarding check: no probe number, runtime down or not configured -> 
   eq((await call({ action: "check", item_id: ITEM }, { runtime: { mode: "blocked" } })).body.mode, "blocked");
   eq((await call({ action: "check", item_id: ITEM }, { runtime: { mode: "auto", placed: false } })).body.mode, "failed");
 });
+Deno.test("forwarding check: a number the database has not verified is never dialled -> the manual test", async () => {
+  const r = await call({ action: "check", item_id: ITEM }, { begin: { status: 200, body: { ...BEGUN, business_phone: "+12125550199", dial: false } } });
+  eq(r.status, 200);
+  eq(r.body, { number: "+17135550142", business_phone: "+12125550199", started_at: "2026-12-01T15:00:00Z", window_minutes: 30, mode: "blocked" });
+  assert(!rt(r.calls), "the runtime is not asked to place a call");
+  const ok = await call({ action: "check", item_id: ITEM }, { begin: { status: 200, body: { ...BEGUN, dial: true } } });
+  eq(ok.body.mode, "auto"); assert(rt(ok.calls));
+});
 Deno.test("forwarding check: the database's refusals reach the portal as codes; the runtime is not called", async () => {
   for (const [code, status] of [["check_too_soon", 429], ["check_limit", 429], ["own_number", 400], ["no_business_number", 400], ["no_forwarding_number", 400], ["not_your_item", 403]] as const) {
     const r = await call({ action: "check", item_id: ITEM }, { begin: { status: 400, body: { code: "P0001", message: code } } });
