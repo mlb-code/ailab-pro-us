@@ -31,6 +31,7 @@ from .llm import LLMClient
 from .runtime_ctx import Runtime, utcnow
 from .sms import router as sms_router
 from .sms_outbound import Outbound, rest_client
+from .body_limit import BodyLimitMiddleware
 from .twilio_auth import TwilioSignatureMiddleware
 from .voice import VoiceFlow, greeting
 from .voice import router as voice_router
@@ -79,6 +80,7 @@ def create_app(settings: settings_mod.Settings | None = None, store: store_mod.S
     app.state.rt = rt
     app.state.started_at = utcnow()
     app.add_middleware(TwilioSignatureMiddleware, settings=settings)
+    app.add_middleware(BodyLimitMiddleware, settings=settings)  # added last = runs first: a ceiling for every request
 
     @app.get("/health")
     def health() -> JSONResponse:

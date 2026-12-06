@@ -43,6 +43,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from . import crypto
 from . import settings as settings_mod
+from .body_limit import BodyTooLarge, request_body
 from .calendar.fake import FakeProvider
 from .conversation import Engine
 from .store import JsonStore, StateStore, StoreError
@@ -484,11 +485,9 @@ def demo_status(request: Request) -> JSONResponse:
 
 async def _body(request: Request, model: type[BaseModel]) -> BaseModel | None:
     try:
-        raw = await request.body()
-        if len(raw) > MAX_MESSAGE_CHARS * 4:
-            return None
+        raw = await request_body(request, MAX_MESSAGE_CHARS * 4)
         return model.model_validate_json(raw or b"{}")
-    except (ValidationError, ValueError):
+    except (ValidationError, ValueError, BodyTooLarge):
         return None
 
 

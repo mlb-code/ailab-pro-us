@@ -15,6 +15,7 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import body_limit as _body_limit
 from . import cost_caps as _cost_caps
 
 RUNTIME_DIR = Path(__file__).resolve().parent.parent
@@ -87,6 +88,10 @@ class Settings:
     replay_dir: Path = field(default_factory=lambda: RUNTIME_DIR / "sim" / "replays")
     secrets_file: Path = field(default_factory=lambda: REPO_DIR / ".secrets.env")
     twilio_protected_prefixes: tuple[str, ...] = ("/voice/", "/sms/")
+    # Request body ceilings (app.body_limit): Twilio webhooks are refused with 413 before the signature check past
+    # MAX_WEBHOOK_BODY_BYTES (64 KB); every other HTTP request past MAX_REQUEST_BODY_BYTES (1 MB).
+    max_webhook_body_bytes: int = _body_limit.DEFAULT_WEBHOOK_BODY_BYTES
+    max_request_body_bytes: int = _body_limit.DEFAULT_REQUEST_BODY_BYTES
     global_daily_budget_usd: float = 25.0
     # Twilio $ per day per tenant / for everyone, and message-mode calls per tenant per day (app.cost_caps, 2026-11-29):
     # TWILIO_DAILY_CAP_USD_TENANT (15), TWILIO_DAILY_CAP_USD_GLOBAL (75), MESSAGE_MODE_CALLS_PER_DAY (40); 0 = off
@@ -174,6 +179,15 @@ def _flag(value: str | None, default: bool = False) -> bool:
     return default if not v else v in ("1", "true", "yes", "on")
 
 
+def _bytes(value: str | None, default: int) -> int:
+    """A byte limit from the environment: unset, unreadable or out of range (1 KB - 16 MB) = `default`."""
+    try:
+        n = int(str(value).strip())
+    except (TypeError, ValueError):
+        return default
+    return n if 1024 <= n <= 16 * 1024 * 1024 else default
+
+
 def load(env: dict[str, str] | None = None) -> Settings:
     env = dict(os.environ if env is None else env)
     mode = env.get("RUNTIME_MODE", "prod").strip().lower()
@@ -204,6 +218,8 @@ def load(env: dict[str, str] | None = None) -> Settings:
         brand_name=str(brand().get("name") or "Receptionist"),
         global_daily_budget_usd=float(env.get("GLOBAL_DAILY_BUDGET_USD", "25")),
         cost_caps=_cost_caps.from_env(env),
+        max_webhook_body_bytes=_bytes(env.get("MAX_WEBHOOK_BODY_BYTES"), _body_limit.DEFAULT_WEBHOOK_BODY_BYTES),
+        max_request_body_bytes=_bytes(env.get("MAX_REQUEST_BODY_BYTES"), _body_limit.DEFAULT_REQUEST_BODY_BYTES),
         voice_mode=env.get("VOICE_MODE", "stream").strip().lower(),
         voice_silence_s=float(env.get("VOICE_SILENCE_SECONDS", "7")),
         voice_tts_wps=float(env.get("VOICE_TTS_WPS", "2.5")),

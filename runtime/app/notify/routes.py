@@ -359,6 +359,9 @@ def zapier_secret(slug: str, request: Request):
 #   POST /reviews/{slug}/job-completed   admin Bearer token OR tenant HMAC (X-Timestamp + X-Signature over the body)
 #   GET  /reviews/{slug}/status          admin: the two switches, url_set, pending_jobs
 
+REVIEW_BODY_MAX = 16 * 1024  # a job-completed payload is a few hundred bytes
+
+
 def _review_rt(request: Request):
     return getattr(request.app.state, "rt", None)
 
@@ -370,7 +373,8 @@ async def review_job_completed(slug: str, request: Request):
     tenant = _tenant(svc, slug)
     if tenant is None:
         return JSONResponse({"error": "unknown tenant"}, status_code=404)
-    raw = await request.body()
+    from ..body_limit import request_body
+    raw = await request_body(request, REVIEW_BODY_MAX)  # 413 past the limit, before the signature is checked
     rt = _review_rt(request)
     if require_admin(request) is not None:  # not the admin token: accept a valid tenant signature instead
         now_s = rt.now().timestamp() if rt is not None else None

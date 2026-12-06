@@ -36,6 +36,7 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field, ValidationError
 
 from . import crypto, guard
+from .body_limit import BodyTooLarge, request_body
 from .runtime_ctx import Runtime
 from .sms_outbound import after_turn
 from .tenants import TenantConfigError, TenantRecord
@@ -215,11 +216,9 @@ class MessageIn(BaseModel):
 
 async def _body(request: Request, model: type[BaseModel]) -> BaseModel | None:
     try:
-        raw = await request.body()
-        if len(raw) > MAX_MESSAGE_CHARS * 4:
-            return None
+        raw = await request_body(request, MAX_MESSAGE_CHARS * 4)
         return model.model_validate_json(raw or b"{}")
-    except (ValidationError, ValueError):
+    except (ValidationError, ValueError, BodyTooLarge):
         return None
 
 

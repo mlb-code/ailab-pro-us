@@ -6,6 +6,10 @@ valid signature get 403; with no auth token configured they get 503 (fail closed
 
 The URL Twilio signed is the public URL. Behind Railway's proxy the app sees an internal
 URL, so PUBLIC_BASE_URL (e.g. https://rt.example.com) is used when set.
+
+The body is read before the signature can be checked, so it is bounded first: a declared Content-Length over
+`Settings.max_webhook_body_bytes` (64 KB) is refused with 413 without reading anything, and reading stops as soon as
+more than that arrived (chunked bodies with no Content-Length). Nothing reaches the signature check or the app.
 """
 from __future__ import annotations
 
@@ -13,6 +17,8 @@ import logging
 from urllib.parse import parse_qsl
 
 from twilio.request_validator import RequestValidator
+
+from .body_limit import DEFAULT_WEBHOOK_BODY_BYTES, BodyTooLarge, declared_length, read_limited, send_413
 
 log = logging.getLogger("rt.twilio_auth")
 
@@ -49,12 +55,12 @@ class TwilioSignatureMiddleware:
         if not self._protected(scope):
             return await self.app(scope, receive, send)
 
-        body = b""
-        more = True
-        while more:
-            msg = await receive()
-            body += msg.get("body", b"")
-            more = msg.get("more_body", False)
+        limit = int(getattr(self.settings, "max_webhook_body_bytes", DEFAULT_WEBHOOK_BODY_BYTES))
+        try:
+            body = await read_limited(receive, limit, declared_length(scope))
+        except BodyTooLarge:
+            log.warning("twilio webhook refused: body over %d bytes path=%s", limit, scope.get("path"))
+            return await send_413(send)
 
         status = 0
         if not self.settings.twilio_auth_token:
