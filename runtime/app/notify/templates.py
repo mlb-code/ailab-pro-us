@@ -2,7 +2,8 @@
 
 Subjects follow SPEC section 5 (`lead_alert`, `daily_summary`, `admin_daily`); urgent and
 human-needed leads get a short prefix so they stand out in the inbox. Every customer-supplied
-value is HTML-escaped. Brand and prices are read from brand.json / pricebook.json.
+value is HTML-escaped, and in lead alerts also defanged (no live links) and marked as not verified (`defang`).
+Brand and prices are read from brand.json / pricebook.json.
 """
 from __future__ import annotations
 
@@ -62,6 +63,37 @@ def labels(cfg: Any) -> Labels:
 
 def esc(v: Any) -> str:
     return html.escape("" if v is None else str(v))
+
+
+# --- caller-provided text (names, messages, transcripts) -------------------------------------------------------------------
+# Whatever a caller or chat visitor says can reach the owner's inbox and phone. HTML is escaped, but mail and SMS apps
+# still turn a bare "example.com" or "https://..." into a link, so a caller could plant a phishing link in an alert that
+# looks like it came from us. Caller-provided values are therefore "defanged" (example[.]com, hxxps://) and the alert
+# says that the caller's details were not verified.
+_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f\u061c\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]")
+_SCHEME = re.compile(r"\b(?:(https?)|ftp)(?=\s*:\s*/)", re.I)
+_HOST = re.compile(r"\b(?:[^\W_](?:[\w-]{0,61}[^\W_])?\.)+[^\W\d_]{2,24}\b")
+_IPV4 = re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b")
+UNVERIFIED_NOTE = ("The caller's name and details below are what they said and were not verified. Links the caller "
+                   "gave are shown disabled, like example[.]com: never use them to sign in or pay.")
+SMS_UNVERIFIED = " Caller info unverified."
+SUBJECT_FIELD_MAX = 60
+
+
+def defang(text: Any) -> str:
+    """Caller-provided text with links made inert: control and invisible direction characters removed, "http(s)" ->
+    "hxxp(s)", "ftp" -> "fxp", and every dot of a host name or IPv4 address -> "[.]" (example[.]com, 10[.]0[.]0[.]1)."""
+    out = _CONTROL.sub(" ", "" if text is None else str(text))
+    out = _SCHEME.sub(lambda m: ("hxxps" if m.group(1).lower() == "https" else "hxxp") if m.group(1) else "fxp", out)
+    out = _HOST.sub(lambda m: m.group(0).replace(".", "[.]"), out)
+    return _IPV4.sub(lambda m: m.group(0).replace(".", "[.]"), out)
+
+
+def subject_field(text: Any, limit: int = SUBJECT_FIELD_MAX) -> str:
+    """A caller-provided value for an e-mail subject: defanged, one line (no control characters or line breaks, so no
+    header injection), spaces collapsed, at most `limit` characters."""
+    one = " ".join(defang(text).split())
+    return one if len(one) <= limit else one[:limit - 1].rstrip() + "…"
 
 
 def money(cents_or_usd: float, cents: bool = False) -> str:
@@ -173,24 +205,28 @@ def caller_said(lines: list[str]) -> str:
 
 
 def lead_alert(business: str, kind: str, lead: dict[str, Any], lb: Labels = TRADE_LABELS) -> tuple[str, str, str, str]:
-    """(subject, text, html, sms) for the owner. `lb` = labels(tenant config)."""
-    job = lead.get("job_type") or "General inquiry"
-    name = lead.get("name") or "Unknown caller"
-    city = city_of(lead.get("address") or "")
-    q = dict(lead.get("qualification") or {})
+    """(subject, text, html, sms) for the owner. `lb` = labels(tenant config). Every value the caller supplied (name,
+    service, address, summary, their words, screening answers, transcript) is defanged (`defang`) and the alert says it
+    was not verified; the subject gets one-line, length-limited values (`subject_field`)."""
+    job = defang(lead.get("job_type")) or "General inquiry"
+    name = defang(lead.get("name")) or "Unknown caller"
+    address = defang(lead.get("address"))
+    city = city_of(address)
+    q = {k: defang(v) for k, v in dict(lead.get("qualification") or {}).items()}
     if q.get("intent"):  # real estate: "Buyer · Buyer consultation" / "Seller lead"
         job = f"{str(q['intent']).capitalize()} · {job}" if lead.get("job_type") else f"{str(q['intent']).capitalize()} lead"
     missed = kind == "lead" and bool(lead.get("missed"))  # hung up before finishing (app.voice finalize)
     what = "Booking change" if kind == "booking_change" else "Missed call" if missed else "New lead"
-    subject = f"{PREFIX.get(kind, '')}{what}: {job} · {name}"
-    subject += f" · {city}" if lb.address else ""  # no city for a business whose customers are not visited
+    subject = f"{PREFIX.get(kind, '')}{what}: {subject_field(job)} · {subject_field(name)}"
+    subject += f" · {subject_field(city, 40)}" if lb.address else ""  # no city for a business whose customers are not visited
     channel = {"voice": "Phone call", "chat": "Website chat"}.get(lead.get("channel") or "", "Text message")
+    summary_text = defang(lead.get("summary"))
     pairs = [("Name", name), ("Phone", lead.get("phone") or "-"), (lb.job, job),
-             ("Urgency", lead.get("urgency") or "normal"), ("Address", lead.get("address") or "-"),
-             ("Channel", channel), ("Summary", lead.get("summary") or "-")]
+             ("Urgency", lead.get("urgency") or "normal"), ("Address", address or "-"),
+             ("Channel", channel), ("Summary", summary_text or "-")]
     if not lb.address:
         pairs = [p for p in pairs if p[0] != "Address"]
-    if kind == "urgent" and (said := caller_said(lead.get("said") or [])):
+    if kind == "urgent" and (said := caller_said([defang(x) for x in lead.get("said") or []])):
         pairs.append(("Caller said", said))
     if lead.get("email"):
         pairs.insert(2, ("Email", lead["email"]))
@@ -208,7 +244,7 @@ def lead_alert(business: str, kind: str, lead: dict[str, Any], lb: Labels = TRAD
     for key, title in QUALIFICATION_TITLES:  # real-estate screening answers
         if q.get(key):
             pairs.append((title, q[key]))
-    text = "\n".join([subject, ""] + [f"{k}: {v}" for k, v in pairs] + ["", f"Portal: {portal_url()}"])
+    text = "\n".join([subject, "", UNVERIFIED_NOTE, ""] + [f"{k}: {v}" for k, v in pairs] + ["", f"Portal: {portal_url()}"])
     booked_intro = lb.booked_intro
     if meeting == "phone":
         booked_intro = (f"The AI receptionist booked a phone call on your calendar. Call the customer at "
@@ -224,12 +260,12 @@ def lead_alert(business: str, kind: str, lead: dict[str, Any], lb: Labels = TRAD
              "booking_change": lb.change_intro}.get(
         kind, "The caller hung up before finishing. Please call them back." if missed
         else "The AI receptionist took a new lead for you.")
-    body = f"<p>{esc(intro)}</p>{_rows(pairs)}"
+    body = (f"<p>{esc(intro)}</p><p style=\"color:#667;font-size:13px\">{esc(UNVERIFIED_NOTE)}</p>{_rows(pairs)}")
     if lead.get("transcript"):
         # the caller's health details are left out of the e-mail (legal decisions 2026-11-27, item 11); the full
         # transcript stays in the portal as the call record
         lines = "".join(f"<div><b>{esc(t.get('who', ''))}:</b> "
-                        f"{esc(scrub_health(t.get('text', '')))}</div>"
+                        f"{esc(defang(scrub_health(t.get('text', ''))))}</div>"
                         for t in lead["transcript"][-12:])
         body += f'<p style="margin-top:16px;color:#667">Transcript (last lines)</p>{lines}'
     html_ = _wrap(f"{business}: {subject}", body, "en", _footer_en())
@@ -245,9 +281,11 @@ def lead_alert(business: str, kind: str, lead: dict[str, Any], lb: Labels = TRAD
     brief = [str(q[k]) for k in ("area", "timeline", "pre_approval", "has_agent") if q.get(k)]
     if brief:
         sms += " (" + ", ".join(brief) + ")"
-    if lead.get("summary"):
-        sms += f". {lead['summary']}"
-    sms = sms[: SMS_MAX - 24].rstrip() + " Details: check your email."
+    if summary_text:
+        sms += f". {summary_text}"
+    tail = SMS_UNVERIFIED + " Details: check your email."
+    sms = sms[: SMS_MAX - len(tail) - 1].rstrip()
+    sms = (sms if sms.endswith((".", "!", "?", "…")) else sms + ".") + tail
     return subject, text, html_, sms
 
 
