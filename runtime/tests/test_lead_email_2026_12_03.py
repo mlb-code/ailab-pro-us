@@ -245,7 +245,11 @@ def test_only_a_plain_refusal_counts_as_declined():
         assert plain_refusal(yes), yes
     for no in ("No, but can someone come tomorrow?", "No thanks, just have someone call me", "No, I need a plumber today",
                "No, I want a technician", "No, could you send someone", "No thanks, would you text me", "No, 5 pm is better",
-               "No?", "No pero necesito un plomero", "Yes please", "Okay", "", "Not sure", "Nobody told me the price",
+               "No?", "No pero necesito un plomero", "No. Just tell Mike that Dana called",
+               "Nope, it's an emergency though", "I'm good, the pipe burst though", "No thanks. Is anyone there today",
+               "No \u2014 text me instead", "No, email me a quote", "No, I have a complaint about your technician",
+               "That's okay, I'll wait for the technician you promised", "No, I'll call the other company",
+               "no my heater is leaking and i gave you my address", "No gracias, ll\u00e1menme ma\u00f1ana", "no 5551234", "Yes please", "Okay", "", "Not sure", "Nobody told me the price",
                "No thanks I think I will look around a bit and maybe talk to my husband first and then decide later"):
         assert not plain_refusal(no), no
 

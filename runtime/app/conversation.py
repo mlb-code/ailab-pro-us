@@ -145,16 +145,24 @@ def _price_said(c: "Convo", cfg: Any) -> bool:
 
 _REFUSAL = re.compile(r"(?:no thank you|no thanks|no gracias|nope|not right now|not now|that'?s (?:okay|ok)|i'?m good|"
                       r"never ?mind|no)\b")
-_NOT_WANTED = re.compile(r"\b(?:don'?t|do not) want\b")
-_NEW_REQUEST = re.compile(r"\b(?:but|can|could|would|need\w*|want\w*|come|send|call me|pero|necesito|quiero)\b|[?¿\d]")
+# Everything a plain refusal may consist of. What is left after removing these is a sign of something else the caller
+# said (a request, a name, a problem), so the turn is not a plain refusal.
+_REFUSAL_PARTS = re.compile(
+    r"\b(?:i (?:don'?t|do not) want (?:that|it|to (?:book|schedule)(?: (?:anything|an appointment|a visit))?)|"
+    r"no thank you|no thanks|no gracias|thank you(?: very much| so much)?|thanks(?: a lot)?|gracias|"
+    r"not right now|right now|not now|for now|that'?s (?:okay|ok|all|it)|i'?m (?:good|okay|ok|fine)|never ?mind|"
+    r"nope|no|okay|ok|bye(?: bye)?|goodbye|adi[oó]s|have a (?:good|nice|great) (?:day|one))\b")
 _REFUSAL_WORDS = 14
 
 
 def plain_refusal(text: str) -> bool:
-    """A short "no" with no sign of a new request in it ("No. Thanks. I do not want to book anything right now."; not
-    "No, but can someone come tomorrow?"). Anything unclear is not a plain refusal."""
+    """A short "no" and nothing else ("No. Thanks. I do not want to book anything right now."; not "No, but can someone
+    come tomorrow?" and not "No. Just tell Mike that Dana called"). The turn must start with a refusal and consist only
+    of refusal and courtesy words; anything else in it means it is not a plain refusal."""
     t = re.sub(r"\s+", " ", (text or "").replace("\u2019", "'").lower()).strip()
-    return bool(_REFUSAL.match(t)) and len(t.split()) <= _REFUSAL_WORDS and not _NEW_REQUEST.search(_NOT_WANTED.sub(" ", t))
+    if not _REFUSAL.match(t) or len(t.split()) > _REFUSAL_WORDS or "?" in t or "\u00bf" in t:
+        return False
+    return not re.search(r"\w", _REFUSAL_PARTS.sub(" ", t))
 
 
 def declined_pricing(c: "Convo", cfg: Any) -> bool:
