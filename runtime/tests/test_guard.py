@@ -505,10 +505,35 @@ def test_only_a_sentence_that_is_just_the_price_sentence_is_replaced(demo_raw, n
         kept = guard.ReplyCheck(text="Okay. " + t.format(bare=w.price[:-1], lower=w.price.lower()))
         assert f.apply(kept) is kept and not f.used, t
     for lead, out in (("Fair question. ", "Fair question. "), ("As I said, " , "As I said, "), ("Okay, ", "Okay, "),
-                      ("Sure, ", "Sure, "), ("For color, ", "For color, "), ("Well ", "")):
+                      ("Sure, ", "Sure, "), ("For color, ", "For color, "), ("Listen: ", "Listen: ")):
         said = lead + (w.price if lead.endswith(". ") else w.price[0].lower() + w.price[1:])
         f = guard.PriceFollowUp(cfg)
         assert f.apply(guard.ReplyCheck(text=said)).text == out + w.price_again and f.used, lead
+
+
+@pytest.mark.parametrize("niche", ["home_services", "general"])
+def test_a_lead_in_that_could_be_an_instruction_keeps_the_reply(demo_raw, niche):
+    """Review round 4: words glued in front of the price sentence with no comma or colon ("Get out our team will ...")
+    are not a filler to drop, and neither is the lead-in of a second occurrence that would be dropped ("Leave now, our
+    team will ..."). The reply then stays as the model wrote it. ("Well our team will ..." was replaced before, with
+    "Well" dropped; it is now left alone too.)"""
+    cfg = patched(demo_raw, business={"niche": niche})
+    w = guard.wording(cfg)
+    lower = w.price[0].lower() + w.price[1:]
+    for lead in ("Get out ", "Stay outside and ", "Salga ya ", "Well "):
+        f = guard.PriceFollowUp(cfg)
+        kept = guard.ReplyCheck(text=lead + lower)
+        assert f.apply(kept) is kept and not f.used, lead
+    for second in ("Leave now, " + lower, "Leave now " + lower):
+        kept = guard.ReplyCheck(text=f"{w.price} {second}")
+        f = guard.PriceFollowUp(cfg)
+        assert f.apply(kept) is kept and not f.used, second
+        f = guard.PriceFollowUp(cfg)   # sentence by sentence (the phone): the first was spoken, the second is word for word
+        assert f.apply(guard.ReplyCheck(text=w.price)).text == w.price_again
+        again = guard.ReplyCheck(text=second)
+        assert f.apply(again) is again, second
+    f = guard.PriceFollowUp(cfg)       # a bare second occurrence is still dropped
+    assert f.apply(guard.ReplyCheck(text=f"{w.price} {w.price}")).text == w.price_again
 
 
 @pytest.mark.parametrize("niche", ["home_services", "general"])

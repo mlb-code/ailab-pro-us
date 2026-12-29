@@ -996,8 +996,9 @@ class PriceFollowUp:
     follow-up that offers a message and a call back (`Wording.price_again`), and drops a booking offer (or a second
     offer of a message) that comes right after it (tester call 2026-12-28: the same line three times, each followed by a new push to book).
     Everything else in the reply stays as it is. A sentence is swapped only when it is essentially just the price
-    sentence: a lead-in of at most `_LEAD_IN_WORDS` words may come before it ("Fair question,"; "For color," is kept in
-    front of the follow-up), but when anything follows it in the same sentence ("..., but please leave the building
+    sentence: a lead-in of at most `_LEAD_IN_WORDS` words that ends in a comma or colon may come before it ("As I
+    said,"; "For color," is kept in front of the follow-up), but when the lead-in has no comma ("Get out our team will
+    ..."), when a second occurrence in the same reply has a lead-in, or when anything follows it in the same sentence ("..., but please leave the building
     right now") or the lead-in is longer, the whole reply is left exactly as the model wrote it. Also never touched: a sentence with an amount or a booking / change
     claim, a reply that would grow past the text limit, and any reply (on the phone: any sentence) with a word about
     danger, an emergency or harm (`_about_safety`, `_OFFER_KEEP`). It adds no violation, so on the phone
@@ -1021,13 +1022,16 @@ class PriceFollowUp:
             m = None if _carries(self.w.no_discount, s) else core.search(s)
             if m:
                 lead, rest = s[:m.start()], s[m.end():]
-                if (len(re.findall(r"\w+", lead)) > _LEAD_IN_WORDS or re.search(r"\w", rest)
+                words = len(re.findall(r"\w+", lead))
+                # a lead-in that is not set off by a comma or colon ("Get out our team will ...") may be an instruction
+                # of its own, and so may the lead-in of an occurrence that would be dropped
+                if (words > _LEAD_IN_WORDS or (words and (used or not lead.rstrip().endswith((",", ":"))))
+                        or re.search(r"\w", rest)
                         or _MONEY.search(s) or _BOOKING_CLAIM.search(s) or _ACTION_CLAIM.search(s)):
                     self._after = False
                     return check   # the sentence says more than the price sentence: the reply stays as it was
                 if not used:
-                    keep = lead if lead.rstrip().endswith((",", ":")) else ""
-                    out.append(keep + self.w.price_again)
+                    out.append(lead + self.w.price_again)
                 used = after = changed = True
             elif was_after and s.rstrip().endswith("?") and _pure_offer(s):
                 changed = True

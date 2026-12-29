@@ -368,3 +368,34 @@ def test_a_question_that_mixes_an_offer_with_safety_is_said(tmp_path, slug, chan
         assert r.reply == f"{w.price_again} {question}"
     else:
         assert r.reply == f"{w.price} {question}" and "reply:price_repeat" not in r.guard   # exactly what origin/main says
+
+
+@pytest.mark.parametrize("slug", ["demo-salon", "demo-hvac"])
+@pytest.mark.parametrize("channel", ["chat", "voice"])
+@pytest.mark.parametrize("template", [
+    "Get out {lower}",
+    "Stay outside and {lower}",
+    "Salga ya {lower}",
+    "{price} Leave now, {lower}",
+])
+def test_a_lead_in_without_a_comma_or_before_a_second_price_sentence_is_said(tmp_path, slug, channel, template):
+    """Review round 4: no word in front of the price sentence is lost."""
+    eng, t, w = asked_once(tmp_path, channel, slug, **({} if slug == "demo-salon" else {"faq": []}))
+    model = template.format(price=w.price, lower=w.price[0].lower() + w.price[1:])
+    eng.llm.mock.script.append(said(model))
+    r = eng.handle(t, channel, CALLER, "Something is odd here, and how much is it?", "c1", MON_10)
+    if channel == "voice" and template.startswith("{price}"):   # the phone had spoken the first sentence already
+        assert r.reply == model.replace(w.price, w.price_again, 1)
+    else:
+        assert r.reply == model and "reply:price_repeat" not in r.guard   # exactly what origin/main says
+        assert "price_offer" not in eng.convo(t, channel, CALLER, "c1").meta
+
+
+@pytest.mark.parametrize("slug", ["demo-salon", "demo-hvac"])
+@pytest.mark.parametrize("channel", ["chat", "voice"])
+@pytest.mark.parametrize("lead", ["Fair question. ", "As I said, ", "Okay, ", "Sure, ", "For color, "])
+def test_a_filler_lead_in_still_gets_the_follow_up(tmp_path, slug, channel, lead):
+    eng, t, w = asked_once(tmp_path, channel, slug, **({} if slug == "demo-salon" else {"faq": []}))
+    eng.llm.mock.script.append(said(lead + (w.price if lead.endswith(". ") else w.price[0].lower() + w.price[1:])))
+    r = eng.handle(t, channel, CALLER, "But how much is it?", "c1", MON_10)
+    assert r.reply == lead + w.price_again and "reply:price_repeat" in r.guard
