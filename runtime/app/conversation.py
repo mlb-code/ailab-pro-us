@@ -143,17 +143,33 @@ def _price_said(c: "Convo", cfg: Any) -> bool:
     return any(t.get("who") == "assistant" and guard.price_said(t.get("text") or "", cfg) for t in c.transcript)
 
 
+_REFUSAL = re.compile(r"(?:no thank you|no thanks|no gracias|nope|not right now|not now|that'?s (?:okay|ok)|i'?m good|"
+                      r"never ?mind|no)\b")
+_NOT_WANTED = re.compile(r"\b(?:don'?t|do not) want\b")
+_NEW_REQUEST = re.compile(r"\b(?:but|can|could|would|need\w*|want\w*|come|send|call me|pero|necesito|quiero)\b|[?¿\d]")
+_REFUSAL_WORDS = 14
+
+
+def plain_refusal(text: str) -> bool:
+    """A short "no" with no sign of a new request in it ("No. Thanks. I do not want to book anything right now."; not
+    "No, but can someone come tomorrow?"). Anything unclear is not a plain refusal."""
+    t = re.sub(r"\s+", " ", (text or "").replace("\u2019", "'").lower()).strip()
+    return bool(_REFUSAL.match(t)) and len(t.split()) <= _REFUSAL_WORDS and not _NEW_REQUEST.search(_NOT_WANTED.sub(" ", t))
+
+
 def declined_pricing(c: "Convo", cfg: Any) -> bool:
     """The assistant closed this conversation itself (end_conversation) right after the customer answered the price
     follow-up or the price sentence: the customer's last turn was the reply to an assistant line that carried one of
-    them, and nothing but the assistant's closing turn came after it. Only then is the owner told "did not book or leave
+    them, that turn was a plain refusal (`plain_refusal`), and nothing but the assistant's closing turn came after it.
+    Only then is the owner told "did not book or leave
     a message" (app.voice finalize); any other close without an outcome stays a call to return, since a model that
     closes without taking a message must not hide a customer who wanted something."""
     if not c.meta.get("closed_by_assistant"):
         return False
     last = max((i for i, t in enumerate(c.transcript) if t.get("who") == "customer"), default=0)
     before = c.transcript[last - 1] if last else {}
-    return before.get("who") == "assistant" and guard.price_said(before.get("text") or "", cfg)
+    return (before.get("who") == "assistant" and guard.price_said(before.get("text") or "", cfg)
+            and plain_refusal(c.transcript[last].get("text") or ""))
 
 
 def _follow_up_ok(c: "Convo", cfg: Any, reply: str) -> bool:

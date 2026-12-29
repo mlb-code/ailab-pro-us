@@ -227,6 +227,29 @@ def test_a_price_question_early_in_a_call_does_not_make_a_later_request_a_declin
     assert mail["subject"].startswith("Missed call: ") and "Call ended" not in mail["subject"] + mail["text"]
 
 
+def test_a_no_with_a_new_request_in_it_is_still_a_call_to_return(tmp_path):
+    lead, call, mail = _closed_call(tmp_path, [
+        ("How much is an AC repair?", PRICE),
+        ("But how much does it cost?", PRICE),
+        ("No, but can someone come tomorrow?", "Understood, thanks for calling. Goodbye.")])
+    assert [t["text"] for t in call["transcript"] if t["who"] == "assistant"][-2] == PRICE_AGAIN
+    assert lead.get("missed") is True and "closed" not in lead and lead["summary"] == MISSED_SUMMARY
+    assert mail["subject"].startswith("Missed call: ") and "Call ended" not in mail["subject"] + mail["text"]
+
+
+def test_only_a_plain_refusal_counts_as_declined():
+    from app.conversation import plain_refusal
+    for yes in ("No. Thanks. I do not want to book anything right now.", "No", "no thanks", "No thank you.", "Nope",
+                "Not right now", "Not now, thanks", "That's okay", "That\u2019s ok, bye", "I'm good", "Never mind",
+                "No, I don't want that", "No gracias", "No, gracias. Adiós."):
+        assert plain_refusal(yes), yes
+    for no in ("No, but can someone come tomorrow?", "No thanks, just have someone call me", "No, I need a plumber today",
+               "No, I want a technician", "No, could you send someone", "No thanks, would you text me", "No, 5 pm is better",
+               "No?", "No pero necesito un plomero", "Yes please", "Okay", "", "Not sure", "Nobody told me the price",
+               "No thanks I think I will look around a bit and maybe talk to my husband first and then decide later"):
+        assert not plain_refusal(no), no
+
+
 def test_the_closed_alert_text_and_its_condition():
     from app.conversation import Convo, declined_pricing
     cfg = load_record(json.loads(harness.tenant_path("demo-hvac").read_text())).config
@@ -236,6 +259,9 @@ def test_the_closed_alert_text_and_its_condition():
     assert not declined_pricing(c, cfg)            # the caller hung up, the assistant did not close the call
     c.meta["closed_by_assistant"] = True
     assert declined_pricing(c, cfg)
+    c.transcript[1]["text"] = "No thanks, just have someone call me"
+    assert not declined_pricing(c, cfg)
+    c.transcript[1]["text"] = "No thanks"
     c.transcript[0]["text"] = "We are closed on Sunday."
     assert not declined_pricing(c, cfg)
     c.transcript = c.transcript[1:]
