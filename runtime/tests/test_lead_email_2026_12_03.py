@@ -156,6 +156,51 @@ def test_hang_up_alert_is_a_missed_call(tmp_path):
     assert f"Phone: {CALLER}" in mail["text"]
 
 
+def test_a_call_the_assistant_closed_is_not_a_missed_call(tmp_path):
+    """Live call 2026-12-29: the caller asked a price twice, declined a booking and a message, and the assistant said
+    goodbye and closed the call (end_conversation). The owner is still told, but as what happened: no "Missed call",
+    no "hung up before finishing", no "call them back"."""
+    sim = harness.build(tmp_path)
+    q = hooks_b56.queue_for(sim.store, sim.client.app.state.rt.state)
+    q.autostart = False
+    q.stop()
+    number = sim.store.select("tenants", slug="demo-hvac")[0]["twilio_number"]
+    sim.twilio.start_call(number, CALLER, "CAdone")
+    for line in ("How much is an AC repair?", "But how much does it cost?",
+                 "No. Thanks. I do not want to book anything right now.", "Bye"):
+        last = sim.twilio.say(number, CALLER, "CAdone", line)
+    assert "<Hangup" in last.text   # the assistant's own goodbye ended the call
+    sim.twilio.status(number, CALLER, "CAdone", "completed", 40)
+    assert sim.rt.drain(5)
+    [lead] = [a for a in sim.rt.alert_log if a["kind"] == "lead"]
+    assert lead.get("closed") is True and "missed" not in lead
+    assert lead["summary"] == "Caller asked about pricing and did not book or leave a message"
+    [call] = sim.store.select("calls", call_sid="CAdone")
+    assert call["outcome"] == "message" and call["summary"] == f"Message (normal): {lead['summary']}"
+    q.drain()
+    [mail] = [e["payload"] for e in sim.store.select("events")
+              if e["type"] == "email.outbox" and "Summary:" in e["payload"]["text"]]
+    assert mail["subject"].startswith("Call ended: General inquiry · Unknown caller")
+    assert f"Phone: {CALLER}" in mail["text"]
+    head = mail["subject"] + mail["text"]
+    for wrong in ("Missed call", "hung up", "call them back", "call back", "New lead"):
+        assert wrong not in head, wrong
+
+
+def test_a_closed_call_without_a_price_question_and_the_alert_text(tmp_path):
+    from app.conversation import CLOSED_SUMMARY, Convo, closed_summary
+    cfg = harness.build(tmp_path).tenant("demo-hvac").config
+    c = Convo(tenant_id="t", channel="voice", contact=CALLER, convo_id="c")
+    c.transcript = [{"who": "customer", "text": "Are you open on Sunday?"}, {"who": "assistant", "text": "We are closed on Sunday."}]
+    assert closed_summary(c, cfg) == CLOSED_SUMMARY
+    lead = {"phone": CALLER, "summary": CLOSED_SUMMARY, "channel": "voice", "closed": True}
+    subject, text, html_, sms = T.lead_alert("Copperleaf", "lead", lead)
+    assert subject.startswith("Call ended: General inquiry · Unknown caller") and sms.startswith("Call ended: Unknown caller, ")
+    assert T.CLOSED_INTRO in html_ and "took a new lead" not in html_ and "hung up" not in html_
+    urgent = T.lead_alert("Copperleaf", "urgent", lead)   # the flag changes nothing for any other alert kind
+    assert "Call ended" not in urgent[0] and T.CLOSED_INTRO not in urgent[2]
+
+
 def test_missed_call_wording_and_a_message_keeps_new_lead():
     lead = {"name": "John Carter", "phone": CALLER, "job_type": "AC repair", "summary": "Caller hung up before finishing; "
             "please call back", "channel": "voice", "missed": True}

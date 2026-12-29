@@ -68,6 +68,8 @@ def esc(v: Any) -> str:
 
 # --- caller-provided text: defanged (app.defang; defang / subject_field / SUBJECT_FIELD_MAX stay importable from here) --------
 # The alert also says that the caller's details were not verified.
+# a call the assistant closed itself with no booking and no message (app.voice finalize): told, nothing to call back about
+CLOSED_INTRO = "The AI receptionist answered this call. The caller did not book or leave a message."
 UNVERIFIED_NOTE = ("The caller's name and details below are what they said and were not verified. Links the caller "
                    "gave are shown disabled, like example[.]com: never use them to sign in or pay.")
 SMS_UNVERIFIED = " Caller info unverified."
@@ -193,7 +195,8 @@ def lead_alert(business: str, kind: str, lead: dict[str, Any], lb: Labels = TRAD
     if q.get("intent"):  # real estate: "Buyer · Buyer consultation" / "Seller lead"
         job = f"{str(q['intent']).capitalize()} · {job}" if lead.get("job_type") else f"{str(q['intent']).capitalize()} lead"
     missed = kind == "lead" and bool(lead.get("missed"))  # hung up before finishing (app.voice finalize)
-    what = "Booking change" if kind == "booking_change" else "Missed call" if missed else "New lead"
+    closed = kind == "lead" and bool(lead.get("closed"))  # the assistant closed the call itself: nothing to call back about
+    what = "Booking change" if kind == "booking_change" else "Missed call" if missed else "Call ended" if closed else "New lead"
     subject = f"{PREFIX.get(kind, '')}{what}: {subject_field(job)} · {subject_field(name)}"
     subject += f" · {subject_field(city, 40)}" if lb.address else ""  # no city for a business whose customers are not visited
     channel = {"voice": "Phone call", "chat": "Website chat"}.get(lead.get("channel") or "", "Text message")
@@ -236,7 +239,7 @@ def lead_alert(business: str, kind: str, lead: dict[str, Any], lb: Labels = TRAD
              "booking": booked_intro,
              "booking_change": lb.change_intro}.get(
         kind, "The caller hung up before finishing. Please call them back." if missed
-        else "The AI receptionist took a new lead for you.")
+        else CLOSED_INTRO if closed else "The AI receptionist took a new lead for you.")
     body = (f"<p>{esc(intro)}</p><p style=\"color:#667;font-size:13px\">{esc(UNVERIFIED_NOTE)}</p>{_rows(pairs)}")
     if lead.get("transcript"):
         # the caller's health details are left out of the e-mail (legal decisions 2026-11-27, item 11); the full
@@ -247,7 +250,7 @@ def lead_alert(business: str, kind: str, lead: dict[str, Any], lb: Labels = TRAD
         body += f'<p style="margin-top:16px;color:#667">Transcript (last lines)</p>{lines}'
     html_ = _wrap(f"{business}: {subject}", body, "en", _footer_en())
     head = {"urgent": "URGENT lead", "human_needed": "Call back requested", "booking": "New booking",
-            "booking_change": "Booking change"}.get(kind, "Missed call" if missed else "New lead")
+            "booking_change": "Booking change"}.get(kind, "Missed call" if missed else "Call ended" if closed else "New lead")
     sms = f"{head}: {name}, {lead.get('phone') or '-'}, {job}"
     if lead.get("booking_label"):
         sms += f", {lead['booking_label']}"

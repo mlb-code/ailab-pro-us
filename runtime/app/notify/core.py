@@ -244,6 +244,8 @@ class Notifier:
             lead["urgency"] = "urgent"
         if a.get("missed"):  # the caller hung up before finishing (app.voice finalize): a missed call, not a lead
             lead["missed"] = True
+        if a.get("closed"):  # the assistant closed the call with no booking and no message (app.voice finalize)
+            lead["closed"] = True
         subject, text, html, sms = T.lead_alert(tenant.config.business.name, kind, lead, T.labels(tenant.config))
         key = f"{kind}:{idem}"
         out = self._owner_email(tenant, "lead_alert", subject, text, html, key)
