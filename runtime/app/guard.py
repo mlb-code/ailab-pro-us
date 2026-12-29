@@ -993,6 +993,18 @@ def _same(a: str, b: str) -> bool:
     return a.strip().casefold() == b.strip().casefold()
 
 
+def only_offers_asked(text: str, cfg: TenantConfig) -> bool:
+    """Every question in this assistant line is an offer of the next step: the price follow-up, the call-back offer,
+    or a booking / message offer (`_pure_offer`). False when the line also asks anything else ("Is the unit making any
+    noise?") or says a word about danger: a "no" to such a line is not a refusal of the offer."""
+    rest = re.sub(re.escape(wording(cfg).price_again), " ", text, flags=re.I)
+    for offer in CALLBACK_OFFERS:
+        rest = re.sub(re.escape(f"{offer} {CALLBACK_ASK}"), " ", rest, flags=re.I)
+    if _about_safety(rest) or _OFFER_KEEP.search(rest):
+        return False
+    return all(_pure_offer(q) for q in _SENTENCE_END.split(rest) if "?" in q)
+
+
 def _pure_offer(question: str) -> bool:
     parts = _OFFER_ALTERNATIVES.split(question)
     return (not _MONEY.search(question)   # a question with a safety word never gets here (`apply` returns first)

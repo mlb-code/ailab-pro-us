@@ -176,7 +176,9 @@ def declined_pricing(c: "Convo", cfg: Any) -> bool:
     before = c.transcript[last - 1] if last else {}
     tail = c.transcript[last + 1:]
     over = bool(c.meta.get("closed_by_assistant")) or (len(tail) <= 1 and not any("?" in (t.get("text") or "") for t in tail))
-    return (over and before.get("who") == "assistant" and guard.price_said(before.get("text") or "", cfg)
+    line = before.get("text") or ""
+    return (over and before.get("who") == "assistant" and guard.price_said(line, cfg)
+            and guard.only_offers_asked(line, cfg)   # the "no" answered the offer, not another question on that line
             and plain_refusal(c.transcript[last].get("text") or ""))
 
 

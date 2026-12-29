@@ -158,10 +158,11 @@ def test_hang_up_alert_is_a_missed_call(tmp_path):
     assert f"Phone: {CALLER}" in mail["text"]
 
 
-def _closed_call(tmp_path, turns, tool=True):
+def _closed_call(tmp_path, turns, tool=True, first_tool=None):
     """A phone call on demo-hvac with a scripted model: `turns` = (caller line, model reply); the last reply comes with
     end_conversation. Returns the owner's lead alert, the stored call and the alert e-mail."""
-    script = []
+    script = [{"content": [{"type": "tool_use", "id": "t0", "name": first_tool[0], "input": first_tool[1]}],
+               "stop_reason": "tool_use"}] if first_tool else []   # the model's first turn starts with this tool call
     for n, (_, reply) in enumerate(turns):
         last = n == len(turns) - 1
         content = [{"type": "text", "text": reply}]
@@ -253,6 +254,15 @@ def test_a_hang_up_without_the_tool_is_otherwise_still_a_missed_call(tmp_path, t
     assert mail["subject"].startswith("Missed call: ")
 
 
+def test_a_no_to_another_question_on_the_price_line_is_a_missed_call(tmp_path):
+    """Review 2026-12-29: the "No" answers "Is the unit making any noise?", not an offer."""
+    lead, call, mail = _closed_call(tmp_path, [
+        ("My AC stopped working, how much to fix it?", f"{PRICE} Is the unit making any noise?"),
+        ("No", "Okay. Goodbye.")], tool=False)
+    assert lead.get("missed") is True and "closed" not in lead and lead["summary"] == MISSED_SUMMARY
+    assert mail["subject"].startswith("Missed call: ")
+
+
 def test_a_no_with_a_new_request_in_it_is_still_a_call_to_return(tmp_path):
     lead, call, mail = _closed_call(tmp_path, [
         ("How much is an AC repair?", PRICE),
@@ -296,6 +306,12 @@ def test_the_closed_alert_text_and_its_condition():
     c.transcript, c.meta = c.transcript[:2], {}
     assert declined_pricing(c, cfg)                # hung up right after the "no"
     c.transcript.append({"who": "assistant", "text": "Goodbye."})
+    for line, ok in ((f"{PRICE} Want me to get a technician out?", True), (f"{PRICE} Is the unit making any noise?", False),
+                     (f"{PRICE} {guard.CALLBACK_OFFERS[0]} {guard.CALLBACK_ASK}", True),
+                     (f"{PRICE} Want me to book a visit, or is anyone hurt?", False),
+                     (f"{PRICE_AGAIN} What is the address?", False), (PRICE_AGAIN, True)):
+        c.transcript[0]["text"] = line
+        assert declined_pricing(c, cfg) is ok, line
     c.transcript[1]["text"] = "No thanks, just have someone call me"
     assert not declined_pricing(c, cfg)
     c.transcript[1]["text"] = "No thanks"
