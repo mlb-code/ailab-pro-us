@@ -156,49 +156,98 @@ def test_hang_up_alert_is_a_missed_call(tmp_path):
     assert f"Phone: {CALLER}" in mail["text"]
 
 
-def test_a_call_the_assistant_closed_is_not_a_missed_call(tmp_path):
-    """Live call 2026-12-29: the caller asked a price twice, declined a booking and a message, and the assistant said
-    goodbye and closed the call (end_conversation). The owner is still told, but as what happened: no "Missed call",
-    no "hung up before finishing", no "call them back"."""
-    sim = harness.build(tmp_path)
+def _closed_call(tmp_path, turns):
+    """A phone call on demo-hvac with a scripted model: `turns` = (caller line, model reply); the last reply comes with
+    end_conversation. Returns the owner's lead alert, the stored call and the alert e-mail."""
+    script = []
+    for n, (_, reply) in enumerate(turns):
+        last = n == len(turns) - 1
+        content = [{"type": "text", "text": reply}]
+        if last:
+            content.append({"type": "tool_use", "id": "end1", "name": "end_conversation", "input": {"outcome": "no_action"}})
+        script.append({"content": content, "stop_reason": "tool_use" if last else "end_turn"})
+    script.append({"content": [], "stop_reason": "end_turn"})   # after the tool result the model writes nothing
+    sim = harness.build(tmp_path, llm=LLMClient(harness.sim_settings(tmp_path), script=script, mode="mock"))
     q = hooks_b56.queue_for(sim.store, sim.client.app.state.rt.state)
     q.autostart = False
     q.stop()
     number = sim.store.select("tenants", slug="demo-hvac")[0]["twilio_number"]
     sim.twilio.start_call(number, CALLER, "CAdone")
-    for line in ("How much is an AC repair?", "But how much does it cost?",
-                 "No. Thanks. I do not want to book anything right now.", "Bye"):
-        last = sim.twilio.say(number, CALLER, "CAdone", line)
-    assert "<Hangup" in last.text   # the assistant's own goodbye ended the call
+    for line, _ in turns:
+        heard = sim.twilio.say(number, CALLER, "CAdone", line).text
+    assert "<Hangup" in heard and turns[-1][1].split(". ")[-1] in heard   # the assistant's own goodbye ended the call
     sim.twilio.status(number, CALLER, "CAdone", "completed", 40)
     assert sim.rt.drain(5)
     [lead] = [a for a in sim.rt.alert_log if a["kind"] == "lead"]
-    assert lead.get("closed") is True and "missed" not in lead
-    assert lead["summary"] == "Caller asked about pricing and did not book or leave a message"
     [call] = sim.store.select("calls", call_sid="CAdone")
-    assert call["outcome"] == "message" and call["summary"] == f"Message (normal): {lead['summary']}"
     q.drain()
     [mail] = [e["payload"] for e in sim.store.select("events")
               if e["type"] == "email.outbox" and "Summary:" in e["payload"]["text"]]
-    assert mail["subject"].startswith("Call ended: General inquiry · Unknown caller")
-    assert f"Phone: {CALLER}" in mail["text"]
-    head = mail["subject"] + mail["text"]
+    return lead, call, mail
+
+
+PRICE, PRICE_AGAIN = guard.TRADE_WORDING.price, guard.TRADE_WORDING.price_again
+MISSED_SUMMARY = "Caller hung up before finishing; please call back"
+
+
+def test_a_call_closed_after_the_caller_declined_the_price_follow_up_is_not_a_missed_call(tmp_path):
+    """Live call 2026-12-29: the caller asked a price twice, said no to the follow-up, and the assistant said goodbye
+    and closed the call (end_conversation). The owner is still told, but as what happened: no "Missed call", no "hung up
+    before finishing", no "call them back"."""
+    lead, call, mail = _closed_call(tmp_path, [
+        ("How much is an AC repair?", PRICE),
+        ("But how much does it cost?", PRICE),   # the repeat becomes the follow-up
+        ("No. Thanks. I do not want to book anything right now.", "Understood, thanks for calling. Have a good night.")])
+    assert [t["text"] for t in call["transcript"] if t["who"] == "assistant"][-2] == PRICE_AGAIN
+    assert lead.get("closed") is True and "missed" not in lead
+    assert lead["summary"] == "Caller asked about pricing and did not book or leave a message"
+    assert call["outcome"] == "message" and call["summary"] == f"Message (normal): {lead['summary']}"
+    assert mail["subject"].startswith("Call ended: General inquiry · Unknown caller") and f"Phone: {CALLER}" in mail["text"]
     for wrong in ("Missed call", "hung up", "call them back", "call back", "New lead"):
-        assert wrong not in head, wrong
+        assert wrong not in mail["subject"] + mail["text"], wrong
 
 
-def test_a_closed_call_without_a_price_question_and_the_alert_text(tmp_path):
-    from app.conversation import CLOSED_SUMMARY, Convo, closed_summary
-    cfg = harness.build(tmp_path).tenant("demo-hvac").config
+def test_a_call_the_model_closed_without_taking_a_message_is_still_a_call_to_return(tmp_path):
+    """Review of 2026-12-29: the alert is the safety net for a model that closes a call without take_message, so it must
+    not say the caller wanted nothing."""
+    lead, call, mail = _closed_call(tmp_path, [
+        ("My water heater is leaking, can someone come tomorrow?", "I can help with that. May I have your name and address?"),
+        ("Dana Miller, 12 Oak Street", "Thanks Dana. Goodbye.")])
+    assert lead.get("missed") is True and "closed" not in lead and lead["summary"] == MISSED_SUMMARY
+    assert call["summary"].startswith(f"Message (normal): {MISSED_SUMMARY}")
+    assert mail["subject"].startswith("Missed call: ") and "Call ended" not in mail["subject"] + mail["text"]
+
+
+def test_a_price_question_early_in_a_call_does_not_make_a_later_request_a_declined_call(tmp_path):
+    lead, call, mail = _closed_call(tmp_path, [
+        ("How much is an AC repair?", PRICE),
+        ("Okay. My furnace also makes a loud noise, can someone come and look at it?", "Sure. What is your name?"),
+        ("Dana Miller", "Thanks Dana. Goodbye.")])
+    assert lead.get("missed") is True and "closed" not in lead and lead["summary"] == MISSED_SUMMARY
+    assert mail["subject"].startswith("Missed call: ") and "Call ended" not in mail["subject"] + mail["text"]
+
+
+def test_the_closed_alert_text_and_its_condition():
+    from app.conversation import Convo, declined_pricing
+    cfg = load_record(json.loads(harness.tenant_path("demo-hvac").read_text())).config
     c = Convo(tenant_id="t", channel="voice", contact=CALLER, convo_id="c")
-    c.transcript = [{"who": "customer", "text": "Are you open on Sunday?"}, {"who": "assistant", "text": "We are closed on Sunday."}]
-    assert closed_summary(c, cfg) == CLOSED_SUMMARY
-    lead = {"phone": CALLER, "summary": CLOSED_SUMMARY, "channel": "voice", "closed": True}
+    c.transcript = [{"who": "assistant", "text": PRICE_AGAIN}, {"who": "customer", "text": "No thanks"},
+                    {"who": "assistant", "text": "Goodbye."}]
+    assert not declined_pricing(c, cfg)            # the caller hung up, the assistant did not close the call
+    c.meta["closed_by_assistant"] = True
+    assert declined_pricing(c, cfg)
+    c.transcript[0]["text"] = "We are closed on Sunday."
+    assert not declined_pricing(c, cfg)
+    c.transcript = c.transcript[1:]
+    assert not declined_pricing(c, cfg)
+    lead = {"phone": CALLER, "summary": "Caller asked about pricing and did not book or leave a message",
+            "channel": "voice", "closed": True}
     subject, text, html_, sms = T.lead_alert("Copperleaf", "lead", lead)
     assert subject.startswith("Call ended: General inquiry · Unknown caller") and sms.startswith("Call ended: Unknown caller, ")
     assert T.CLOSED_INTRO in html_ and "took a new lead" not in html_ and "hung up" not in html_
     urgent = T.lead_alert("Copperleaf", "urgent", lead)   # the flag changes nothing for any other alert kind
     assert "Call ended" not in urgent[0] and T.CLOSED_INTRO not in urgent[2]
+
 
 
 def test_missed_call_wording_and_a_message_keeps_new_lead():

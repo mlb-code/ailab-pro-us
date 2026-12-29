@@ -49,7 +49,7 @@ from twilio.twiml.voice_response import VoiceResponse
 
 from . import _stubs_b56 as hooks
 from . import guard
-from .conversation import Convo, closed_summary
+from .conversation import CLOSED_PRICE_SUMMARY, Convo, declined_pricing
 from . import cost_caps
 from .message_mode import MessageMode, insert_call, notice_completed, notice_record
 from .message_mode import reason as message_mode_reason
@@ -407,10 +407,10 @@ class VoiceFlow:
                 if not c.ever_spoke:
                     c.outcome = "abandoned"
                     out["textback"] = self.rt.outbound.enqueue_textback(tenant, c.contact, call_sid, now)
-                elif c.meta.get("closed_by_assistant"):
-                    # the assistant said goodbye and closed the call (end_conversation) with no booking and no message:
+                elif declined_pricing(c, tenant.config):
+                    # the caller answered the price follow-up and the assistant then said goodbye and closed the call:
                     # the owner is still told, but nothing was missed and nobody hung up half way (live call 2026-12-29)
-                    actions = eng.close(tenant, c, "message", "lead", closed_summary(c, tenant.config))
+                    actions = eng.close(tenant, c, "message", "lead", CLOSED_PRICE_SUMMARY)
                     for a in actions:
                         if a.get("type") == "alert" and a.get("kind") == "lead":
                             a["closed"] = True

@@ -62,7 +62,6 @@ SILENT_END_TEXT = "Sorry, I can't hear you. Someone from our team will call you 
 CONFIRMED_DANGER_TEXT = guard.CONFIRMED_DANGER_TEXT
 URGENT_DIAL_TEXT = guard.URGENT_DIAL_TEXT  # home services / real estate; a general account: guard.wording(cfg).urgent_dial
 EMERGENCY_SUMMARY = "Possible life-safety emergency reported"  # the owner's urgent alert, both 911 paths
-CLOSED_SUMMARY = "The assistant answered and ended the call; the caller did not book or leave a message"
 CLOSED_PRICE_SUMMARY = "Caller asked about pricing and did not book or leave a message"
 OUTCOME_RANK = {"booked": 6, "emergency": 5, "handoff": 4, "message": 3, "spam": 2, "abandoned": 1}
 TEXT_CHANNELS = ("sms", "chat")  # "chat" = ADD-CHAT, the chat box on the client's website (app.chat_widget)
@@ -144,10 +143,17 @@ def _price_said(c: "Convo", cfg: Any) -> bool:
     return any(t.get("who") == "assistant" and guard.price_said(t.get("text") or "", cfg) for t in c.transcript)
 
 
-def closed_summary(c: "Convo", cfg: Any) -> str:
-    """The owner's line for a call the assistant closed itself (end_conversation) with no booking and no message:
-    what happened, with nothing to call back about (app.voice finalize)."""
-    return CLOSED_PRICE_SUMMARY if _price_said(c, cfg) else CLOSED_SUMMARY
+def declined_pricing(c: "Convo", cfg: Any) -> bool:
+    """The assistant closed this conversation itself (end_conversation) right after the customer answered the price
+    follow-up or the price sentence: the customer's last turn was the reply to an assistant line that carried one of
+    them, and nothing but the assistant's closing turn came after it. Only then is the owner told "did not book or leave
+    a message" (app.voice finalize); any other close without an outcome stays a call to return, since a model that
+    closes without taking a message must not hide a customer who wanted something."""
+    if not c.meta.get("closed_by_assistant"):
+        return False
+    last = max((i for i, t in enumerate(c.transcript) if t.get("who") == "customer"), default=0)
+    before = c.transcript[last - 1] if last else {}
+    return before.get("who") == "assistant" and guard.price_said(before.get("text") or "", cfg)
 
 
 def _follow_up_ok(c: "Convo", cfg: Any, reply: str) -> bool:
