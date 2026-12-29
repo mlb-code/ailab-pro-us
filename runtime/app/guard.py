@@ -974,14 +974,33 @@ def _about_safety(text: str) -> bool:
     return bool(_SAFETY_WORDS.search(text) or _DANGER_QUESTION.search(text))
 
 
+# A question after the follow-up is dropped only when it is purely an offer: none of these words in it, and every
+# alternative ("..., or ...") is a booking / message offer or the generic closer ("is there anything else I can help
+# with?"). "Should I book a technician, or is there smoke in the house right now?" is kept.
+_OFFER_KEEP = re.compile(r"\b(?:hurt|injur\w*|safe\w*|gas|smoke|fire\w*|burning|urgent\w*|herid\w*|humo|fuego|bomberos)\b", re.I)
+_OFFER_ALTERNATIVES = re.compile(r",?\s+or\s+", re.I)
+_GENERIC_CLOSER = re.compile(r"\banything else\b", re.I)
+_LEAD_IN_WORDS = 3  # "Fair question,", "As I said,", "For color,": more than this next to the price sentence is content
+
+
+def _pure_offer(question: str) -> bool:
+    parts = _OFFER_ALTERNATIVES.split(question)
+    return (not _MONEY.search(question)   # a question with a safety word never gets here (`apply` returns first)
+            and any(_BOOKING_OFFER.search(part) for part in parts)
+            and all(_BOOKING_OFFER.search(part) or _GENERIC_CLOSER.search(part) for part in parts))
+
+
 class PriceFollowUp:
     """The price sentence is said as it is once per conversation. One of these lives for one turn of a conversation
     whose earlier replies already carried it (`price_said`): `apply` swaps a sentence that carries it again for the
     follow-up that offers a message and a call back (`Wording.price_again`), and drops a booking offer (or a second
     offer of a message) that comes right after it (tester call 2026-12-28: the same line three times, each followed by a new push to book).
-    Everything else in the reply stays as it is. Never touched: a sentence with an amount, a 911 instruction, or a
-    booking / change claim, a reply that would grow past the text limit, and any reply (on the phone: any sentence)
-    with a word about danger or an emergency (`_about_safety`), which is left exactly as it was. It adds no violation, so on the phone
+    Everything else in the reply stays as it is. A sentence is swapped only when it is essentially just the price
+    sentence: a lead-in of at most `_LEAD_IN_WORDS` words may come before it ("Fair question,"; "For color," is kept in
+    front of the follow-up), but when anything follows it in the same sentence ("..., but please leave the building
+    right now") or the lead-in is longer, the whole reply is left exactly as the model wrote it. Also never touched: a sentence with an amount or a booking / change
+    claim, a reply that would grow past the text limit, and any reply (on the phone: any sentence) with a word about
+    danger, an emergency or harm (`_about_safety`, `_OFFER_KEEP`). It adds no violation, so on the phone
     the rest of the turn is still spoken. State is kept across calls because the phone checks sentence by sentence.
     Real estate keeps its repeat as it was (the caller decides, `conversation._follow_up_ok`)."""
 
@@ -991,19 +1010,26 @@ class PriceFollowUp:
         self._after = False   # the previous sentence was the replaced one
 
     def apply(self, check: ReplyCheck) -> ReplyCheck:
-        if _about_safety(check.text):
+        if _about_safety(check.text) or _OFFER_KEEP.search(check.text):
             self._after = False
             return check
         out: list[str] = []
         used, after, changed = self.used, self._after, False
+        core = re.compile(re.escape(self.w.price.rstrip(".")), re.I)
         for s in _SENTENCE_END.split(check.text):
             was_after, after = after, False
-            if (_carries(self.w.price, s) and not _carries(self.w.no_discount, s) and not _MONEY.search(s)
-                    and not _BOOKING_CLAIM.search(s) and not _ACTION_CLAIM.search(s)):
+            m = None if _carries(self.w.no_discount, s) else core.search(s)
+            if m:
+                lead, rest = s[:m.start()], s[m.end():]
+                if (len(re.findall(r"\w+", lead)) > _LEAD_IN_WORDS or re.search(r"\w", rest)
+                        or _MONEY.search(s) or _BOOKING_CLAIM.search(s) or _ACTION_CLAIM.search(s)):
+                    self._after = False
+                    return check   # the sentence says more than the price sentence: the reply stays as it was
                 if not used:
-                    out.append(self.w.price_again)
+                    keep = lead if lead.rstrip().endswith((",", ":")) else ""
+                    out.append(keep + self.w.price_again)
                 used = after = changed = True
-            elif was_after and s.rstrip().endswith("?") and _BOOKING_OFFER.search(s) and not _MONEY.search(s):
+            elif was_after and s.rstrip().endswith("?") and _pure_offer(s):
                 changed = True
             else:
                 out.append(s)

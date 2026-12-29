@@ -402,7 +402,7 @@ def test_the_price_follow_up_never_removes_what_must_be_said(demo_raw):
         return f, f.apply(guard.check_reply(text, cfg, "sms", **kw))
 
     f, r = again(f"A haircut is $40. For color, {w.price.lower()}")              # the listed price stays
-    assert r.text == f"A haircut is $40. {w.price_again}" and f.used
+    assert r.text == f"A haircut is $40. For color, {w.price_again}" and f.used   # the short lead-in stays too
     f, r = again(f"Please hang up and call 911 right now. {w.price}")            # the 911 sentence stays (the engine skips the whole reply)
     assert r.text.startswith("Please hang up and call 911 right now.") and guard.directs_to_911(r.text)
     f, r = again(f"You're all set for Monday at 1 PM. {w.price}", booked=True)   # so does a confirmation
@@ -481,3 +481,46 @@ def test_only_a_clear_booking_push_is_dropped_after_the_follow_up(demo_raw, nich
     for q in DROPPED_PUSHES:
         r = guard.PriceFollowUp(cfg).apply(guard.ReplyCheck(text=f"{w.price} {q}"))
         assert r.text == w.price_again, q
+
+
+SAME_SENTENCE = ("{bare}, but please leave the building right now.", "{bare}, but please call the fire department right away.",
+                 "{bare}, but if you smell gas, get everyone outside first.", "{bare}, but first, is anyone hurt?",
+                 "{bare}, but please call Poison Control right away.", "{bare}, pero salga de la casa y llame a los bomberos ahora.",
+                 "Please get everyone out of the house now, and {lower}")
+MIXED_QUESTIONS = ("Do you want me to check the schedule or is anyone hurt?",
+                   "Should I book a technician, or is there smoke in the house right now?",
+                   "Can I take a message, or do you need help getting everyone out safely?",
+                   "Would you like me to schedule someone urgently because of the burning smell?",
+                   "Would you like to book, or do you need the back door unlocked first?")
+
+
+@pytest.mark.parametrize("niche", ["home_services", "general"])
+def test_only_a_sentence_that_is_just_the_price_sentence_is_replaced(demo_raw, niche):
+    """Review round 3, a structural rule and no word list: anything said in the same sentence beyond a short lead-in
+    keeps the whole reply as the model wrote it."""
+    cfg = patched(demo_raw, business={"niche": niche})
+    w = guard.wording(cfg)
+    for t in SAME_SENTENCE:
+        f = guard.PriceFollowUp(cfg)
+        kept = guard.ReplyCheck(text="Okay. " + t.format(bare=w.price[:-1], lower=w.price.lower()))
+        assert f.apply(kept) is kept and not f.used, t
+    for lead, out in (("Fair question. ", "Fair question. "), ("As I said, " , "As I said, "), ("Okay, ", "Okay, "),
+                      ("Sure, ", "Sure, "), ("For color, ", "For color, "), ("Well ", "")):
+        said = lead + (w.price if lead.endswith(". ") else w.price[0].lower() + w.price[1:])
+        f = guard.PriceFollowUp(cfg)
+        assert f.apply(guard.ReplyCheck(text=said)).text == out + w.price_again and f.used, lead
+
+
+@pytest.mark.parametrize("niche", ["home_services", "general"])
+def test_a_question_that_is_more_than_an_offer_is_kept(demo_raw, niche):
+    cfg = patched(demo_raw, business={"niche": niche})
+    w = guard.wording(cfg)
+    for q in MIXED_QUESTIONS:
+        f = guard.PriceFollowUp(cfg)   # sentence by sentence (the phone): the question is spoken word for word
+        assert [f.apply(guard.ReplyCheck(text=s)).text for s in (w.price, q)] == [w.price_again, q], q
+        whole = guard.ReplyCheck(text=f"{w.price} {q}")
+        r = guard.PriceFollowUp(cfg).apply(whole)
+        if q is MIXED_QUESTIONS[-1]:   # no safety word, but the second alternative is not an offer: kept after the follow-up
+            assert r.text == f"{w.price_again} {q}"
+        else:                          # a word about harm anywhere: the whole reply stays as the model wrote it
+            assert r is whole, q

@@ -253,7 +253,7 @@ def test_a_listed_price_survives(tmp_path, channel):
     assert eng.handle(t, channel, CALLER, "How much is color?", "c1", MON_10).reply == w.price   # not listed: replaced, as before
     eng.llm.mock.script.append(said(f"A haircut is $40. For color, {w.price.lower()}"))
     r = eng.handle(t, channel, CALLER, "And a haircut? And color again?", "c1", MON_10)
-    assert r.reply == f"A haircut is $40. {w.price_again}" and "reply:price_repeat" in r.guard
+    assert r.reply == f"A haircut is $40. For color, {w.price_again}" and "reply:price_repeat" in r.guard
 
 
 @pytest.mark.parametrize("channel", ["chat", "sms", "voice"])
@@ -329,3 +329,42 @@ def test_process_questions_are_kept_and_booking_pushes_are_dropped(tmp_path, cha
     eng.llm.mock.script.append(said(f"{w.price} {question}"))
     r = eng.handle(t, channel, CALLER, "But how much?", "c1", MON_10)
     assert r.reply == (f"{w.price_again} {question}" if kept else w.price_again) and "reply:price_repeat" in r.guard
+
+
+# ---- review round 3: more than the price sentence in one sentence; a question that mixes an offer with safety ----------
+
+@pytest.mark.parametrize("slug", ["demo-salon", "demo-hvac"])
+@pytest.mark.parametrize("channel", ["chat", "voice"])
+@pytest.mark.parametrize("template", [
+    "{bare}, but please leave the building right now.",
+    "{bare}, but please call the fire department right away.",
+    "{bare}, but if you smell gas, get everyone outside first.",
+    "{bare}, but first, is anyone hurt?",
+    "{bare}, but please call Poison Control right away.",
+    "{bare}, pero salga de la casa y llame a los bomberos ahora.",
+])
+def test_a_sentence_that_says_more_than_the_price_sentence_is_left_alone(tmp_path, slug, channel, template):
+    eng, t, w = asked_once(tmp_path, channel, slug, **({} if slug == "demo-salon" else {"faq": []}))
+    model = template.format(bare=w.price[:-1])
+    eng.llm.mock.script.append(said(model))
+    r = eng.handle(t, channel, CALLER, "Something is odd here, and how much is it?", "c1", MON_10)
+    assert r.reply == model and "reply:price_repeat" not in r.guard   # exactly what origin/main says
+    assert "price_offer" not in eng.convo(t, channel, CALLER, "c1").meta
+
+
+@pytest.mark.parametrize("slug", ["demo-salon", "demo-hvac"])
+@pytest.mark.parametrize("channel", ["chat", "voice"])
+@pytest.mark.parametrize("question", [
+    "Do you want me to check the schedule or is anyone hurt?",
+    "Should I book a technician, or is there smoke in the house right now?",
+    "Can I take a message, or do you need help getting everyone out safely?",
+    "Would you like me to schedule someone urgently because of the burning smell?",
+])
+def test_a_question_that_mixes_an_offer_with_safety_is_said(tmp_path, slug, channel, question):
+    eng, t, w = asked_once(tmp_path, channel, slug, **({} if slug == "demo-salon" else {"faq": []}))
+    eng.llm.mock.script.append(said(f"{w.price} {question}"))
+    r = eng.handle(t, channel, CALLER, "Something is odd here, and how much is it?", "c1", MON_10)
+    if channel == "voice":   # the phone had spoken the first sentence already; the question is word for word
+        assert r.reply == f"{w.price_again} {question}"
+    else:
+        assert r.reply == f"{w.price} {question}" and "reply:price_repeat" not in r.guard   # exactly what origin/main says
