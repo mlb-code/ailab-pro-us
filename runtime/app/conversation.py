@@ -166,17 +166,17 @@ def plain_refusal(text: str) -> bool:
 
 
 def declined_pricing(c: "Convo", cfg: Any) -> bool:
-    """The assistant closed this conversation itself (end_conversation) right after the customer answered the price
-    follow-up or the price sentence: the customer's last turn was the reply to an assistant line that carried one of
-    them, that turn was a plain refusal (`plain_refusal`), and nothing but the assistant's closing turn came after it.
-    Only then is the owner told "did not book or leave
-    a message" (app.voice finalize); any other close without an outcome stays a call to return, since a model that
-    closes without taking a message must not hide a customer who wanted something."""
-    if not c.meta.get("closed_by_assistant"):
-        return False
+    """The customer's last turn answered an assistant line that carried the price follow-up or the price sentence, that
+    turn was a plain refusal (`plain_refusal`), and the conversation ended there: the assistant closed it itself
+    (end_conversation), or it said at most one more line that asks nothing (a goodbye written without the tool) before
+    the caller hung up. Only then is the owner told "did not book or leave a message" (app.voice finalize); any other
+    end without an outcome stays a call to return, since a model that closes without taking a message must not hide a
+    customer who wanted something, and a caller who hangs up on an open question may have been cut off."""
     last = max((i for i, t in enumerate(c.transcript) if t.get("who") == "customer"), default=0)
     before = c.transcript[last - 1] if last else {}
-    return (before.get("who") == "assistant" and guard.price_said(before.get("text") or "", cfg)
+    tail = c.transcript[last + 1:]
+    over = bool(c.meta.get("closed_by_assistant")) or (len(tail) <= 1 and not any("?" in (t.get("text") or "") for t in tail))
+    return (over and before.get("who") == "assistant" and guard.price_said(before.get("text") or "", cfg)
             and plain_refusal(c.transcript[last].get("text") or ""))
 
 

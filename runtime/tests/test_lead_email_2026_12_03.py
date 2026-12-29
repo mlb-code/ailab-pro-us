@@ -8,6 +8,8 @@ call-back number the caller gave was only in the summary text."""
 from __future__ import annotations
 
 import json
+
+import pytest
 from datetime import datetime
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
@@ -156,16 +158,16 @@ def test_hang_up_alert_is_a_missed_call(tmp_path):
     assert f"Phone: {CALLER}" in mail["text"]
 
 
-def _closed_call(tmp_path, turns):
+def _closed_call(tmp_path, turns, tool=True):
     """A phone call on demo-hvac with a scripted model: `turns` = (caller line, model reply); the last reply comes with
     end_conversation. Returns the owner's lead alert, the stored call and the alert e-mail."""
     script = []
     for n, (_, reply) in enumerate(turns):
         last = n == len(turns) - 1
         content = [{"type": "text", "text": reply}]
-        if last:
+        if last and tool:
             content.append({"type": "tool_use", "id": "end1", "name": "end_conversation", "input": {"outcome": "no_action"}})
-        script.append({"content": content, "stop_reason": "tool_use" if last else "end_turn"})
+        script.append({"content": content, "stop_reason": "tool_use" if last and tool else "end_turn"})
     script.append({"content": [], "stop_reason": "end_turn"})   # after the tool result the model writes nothing
     sim = harness.build(tmp_path, llm=LLMClient(harness.sim_settings(tmp_path), script=script, mode="mock"))
     q = hooks_b56.queue_for(sim.store, sim.client.app.state.rt.state)
@@ -175,7 +177,7 @@ def _closed_call(tmp_path, turns):
     sim.twilio.start_call(number, CALLER, "CAdone")
     for line, _ in turns:
         heard = sim.twilio.say(number, CALLER, "CAdone", line).text
-    assert "<Hangup" in heard and turns[-1][1].split(". ")[-1] in heard   # the assistant's own goodbye ended the call
+    assert ("<Hangup" in heard) is tool and turns[-1][1].split(". ")[-1] in heard   # with the tool the goodbye ends the call
     sim.twilio.status(number, CALLER, "CAdone", "completed", 40)
     assert sim.rt.drain(5)
     [lead] = [a for a in sim.rt.alert_log if a["kind"] == "lead"]
@@ -227,6 +229,30 @@ def test_a_price_question_early_in_a_call_does_not_make_a_later_request_a_declin
     assert mail["subject"].startswith("Missed call: ") and "Call ended" not in mail["subject"] + mail["text"]
 
 
+def test_a_goodbye_without_the_tool_then_a_hang_up_is_the_same_declined_call(tmp_path):
+    """The model said goodbye but did not call end_conversation, and the caller hung up."""
+    turns = [("How much is an AC repair?", PRICE), ("But how much does it cost?", PRICE),
+             ("No. Thanks. I do not want to book anything right now.", "Understood, thanks for calling. Have a good night.")]
+    lead, call, mail = _closed_call(tmp_path, turns, tool=False)
+    assert lead.get("closed") is True and "missed" not in lead
+    assert lead["summary"] == "Caller asked about pricing and did not book or leave a message"
+    assert mail["subject"].startswith("Call ended: ") and "Missed call" not in mail["subject"] + mail["text"]
+
+
+@pytest.mark.parametrize("turns", [
+    [("How much is an AC repair?", PRICE), ("But how much does it cost?", PRICE),
+     ("No thanks", "Okay. Is there anything else I can help you with today?")],          # hung up on an open question
+    [("How much is an AC repair?", PRICE), ("But how much does it cost?", PRICE),
+     ("No. Just tell Mike that Dana called", "Will do. Goodbye.")],                       # a request inside the "no"
+    [("My water heater is leaking, can someone come tomorrow?", "I can help. May I have your name?"),
+     ("Dana Miller", "Thanks Dana. Goodbye.")],                                          # no price line at all
+], ids=["open-question", "request", "no-price"])
+def test_a_hang_up_without_the_tool_is_otherwise_still_a_missed_call(tmp_path, turns):
+    lead, call, mail = _closed_call(tmp_path, turns, tool=False)
+    assert lead.get("missed") is True and "closed" not in lead and lead["summary"] == MISSED_SUMMARY
+    assert mail["subject"].startswith("Missed call: ")
+
+
 def test_a_no_with_a_new_request_in_it_is_still_a_call_to_return(tmp_path):
     lead, call, mail = _closed_call(tmp_path, [
         ("How much is an AC repair?", PRICE),
@@ -260,9 +286,16 @@ def test_the_closed_alert_text_and_its_condition():
     c = Convo(tenant_id="t", channel="voice", contact=CALLER, convo_id="c")
     c.transcript = [{"who": "assistant", "text": PRICE_AGAIN}, {"who": "customer", "text": "No thanks"},
                     {"who": "assistant", "text": "Goodbye."}]
-    assert not declined_pricing(c, cfg)            # the caller hung up, the assistant did not close the call
-    c.meta["closed_by_assistant"] = True
+    assert declined_pricing(c, cfg)                # a goodbye without end_conversation, then the caller hung up
+    c.transcript[2]["text"] = "Okay. Is there anything else I can help with?"
+    assert not declined_pricing(c, cfg)            # hung up on an open question: a call to return
+    c.transcript.append({"who": "assistant", "text": "Goodbye."})
+    assert not declined_pricing(c, cfg)
+    c.meta["closed_by_assistant"] = True           # the assistant closed the call itself: whatever its closing turn said
     assert declined_pricing(c, cfg)
+    c.transcript, c.meta = c.transcript[:2], {}
+    assert declined_pricing(c, cfg)                # hung up right after the "no"
+    c.transcript.append({"who": "assistant", "text": "Goodbye."})
     c.transcript[1]["text"] = "No thanks, just have someone call me"
     assert not declined_pricing(c, cfg)
     c.transcript[1]["text"] = "No thanks"
