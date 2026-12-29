@@ -394,7 +394,7 @@ class MockBrain:
         messaged = any(nm in ("take_message", "handoff") for nm, _ in results)
         need = next((t for t in customer if t.strip() and not GEN_GREETING.match(t)), "")
         last = messages[-1]["content"] if messages else []
-        # brain.DECLINED_RULE and the engine's note after guard.vary_price: once the caller said no to booking, or heard
+        # brain.DECLINED_RULE and the engine's note after guard.PriceFollowUp: once the caller said no to booking, or heard
         # the offer of a message with a call back about pricing, booking is not offered again unless they ask for it
         no_booking = ("the customer heard this instead" in ctx or
                       (any("book an appointment?" in t for t in said) and any(GEN_NO.match(t) for t in customer[1:])))

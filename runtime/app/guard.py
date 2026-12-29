@@ -953,15 +953,49 @@ def price_said(text: str, cfg: TenantConfig) -> bool:
     return not _carries(w.no_discount, text) and (_carries(w.price, text) or _carries(w.price_again, text))
 
 
-def vary_price(check: ReplyCheck, cfg: TenantConfig, said_before: bool) -> ReplyCheck:
-    """The price sentence is said as it is once per conversation. When `said_before` (an earlier reply of this
-    conversation already carried it, `price_said`), a reply that carries it again becomes the follow-up that offers a
-    message and a call back, and nothing else of that reply is said (rule `price_repeat`): in the tester's call the
-    words after it were a new offer to book, right after the caller had declined."""
-    w = wording(cfg)
-    if not said_before or not _carries(w.price, check.text) or _carries(w.no_discount, check.text):
-        return check
-    return ReplyCheck(text=w.price_again, violations=[*check.violations, "price_repeat"])
+# The offers that are dropped when they directly follow the replaced price sentence: a question about booking, times
+# or a visit ("Would you like me to check the available times?"), and a second offer of a message or a call back,
+# which the follow-up has just made ("Can I take a message for the team?").
+_BOOKING_OFFER = re.compile(r"\b(book\w*|schedul\w*|appointments?|availab\w+|openings?|times?|slots?|reserv\w*|visit|"
+                            r"technician out|come out|send (?:someone|a tech\w*)|take a message|call(?:s|ed)? (?:you )?back)\b",
+                            re.I)
+
+
+class PriceFollowUp:
+    """The price sentence is said as it is once per conversation. One of these lives for one turn of a conversation
+    whose earlier replies already carried it (`price_said`): `apply` swaps a sentence that carries it again for the
+    follow-up that offers a message and a call back (`Wording.price_again`), and drops a booking offer (or a second
+    offer of a message) that comes right after it (tester call 2026-12-28: the same line three times, each followed by a new push to book).
+    Everything else in the reply stays as it is. Never touched: a sentence with an amount, a 911 instruction, or a
+    booking / change claim, and a reply that would grow past the text limit. It adds no violation, so on the phone
+    the rest of the turn is still spoken. State is kept across calls because the phone checks sentence by sentence.
+    Real estate keeps its repeat as it was (the caller decides, `conversation._follow_up_ok`)."""
+
+    def __init__(self, cfg: TenantConfig):
+        self.w = wording(cfg)
+        self.used = False     # the follow-up was said in this turn
+        self._after = False   # the previous sentence was the replaced one
+
+    def apply(self, check: ReplyCheck) -> ReplyCheck:
+        out: list[str] = []
+        used, after, changed = self.used, self._after, False
+        for s in _SENTENCE_END.split(check.text):
+            was_after, after = after, False
+            if (_carries(self.w.price, s) and not _carries(self.w.no_discount, s) and not _MONEY.search(s)
+                    and not directs_to_911(s) and not _BOOKING_CLAIM.search(s) and not _ACTION_CLAIM.search(s)):
+                if not used:
+                    out.append(self.w.price_again)
+                used = after = changed = True
+            elif was_after and s.rstrip().endswith("?") and _BOOKING_OFFER.search(s) and not _MONEY.search(s):
+                changed = True
+            else:
+                out.append(s)
+        text = " ".join(out)
+        if not changed or len(text) > SMS_REPLY_MAX:
+            self._after = False
+            return check
+        self.used, self._after = used, after
+        return ReplyCheck(text=text, violations=list(check.violations))
 
 
 # ---- usage metering --------------------------------------------------------------------------

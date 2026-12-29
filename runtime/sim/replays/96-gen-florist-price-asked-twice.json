@@ -30,12 +30,12 @@
    }
   }
  },
- "3d3b21cf135908b83ee6325c": {
+ "54a798e20e1a13bb562456fd": {
   "request": {
    "last_message": {
     "content": [
      {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:02 AM. The business is open now. The customer's phone number is already known. Your last reply was replaced, and the customer heard this instead: \"I don't have that price in front of me. I can take a message and have the team call you back with pricing. Would you like that?\" If they agree, ask for their name and call take_message; do not offer booking again unless they ask.",
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:02 AM. The business is open now. The customer's phone number is already known. In your last reply the price sentence was replaced, and the customer heard this instead: \"I don't have that price in front of me. I can take a message and have the team call you back with pricing. Would you like that?\" If they agree, ask for their name and call take_message; do not offer booking again unless they ask.",
       "type": "text"
      },
      {
@@ -56,22 +56,19 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1427,
+    "input_tokens": 1433,
     "output_tokens": 25
    }
   }
  },
- "8a43a59bb22fd14ed1554d5e": {
+ "644713fdabc5cec0ac7c1a4e": {
   "request": {
    "last_message": {
     "content": [
      {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:03 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: This is Dana Miller",
-      "type": "text"
+      "content": "{\"ok\": true}",
+      "tool_use_id": "toolu_mock_009",
+      "type": "tool_result"
      }
     ],
     "role": "user"
@@ -81,18 +78,18 @@
   "response": {
    "content": [
     {
-     "text": "Thanks, Dana. Is this number the best one to call you back?",
+     "text": "Thanks, Dana. I've passed your message to the team, and someone will get back to you soon.",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1527,
-    "output_tokens": 22
+    "input_tokens": 1718,
+    "output_tokens": 30
    }
   }
  },
- "8a7593b08d58318db4dde723": {
+ "71a4c9374ec01fbd52bc24fe": {
   "request": {
    "last_message": {
     "content": [
@@ -126,19 +123,22 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1620,
+    "input_tokens": 1626,
     "output_tokens": 54
    }
   }
  },
- "9ea8b488c7f0b2428ae6204d": {
+ "7c309fc0165b8aebf1295bad": {
   "request": {
    "last_message": {
     "content": [
      {
-      "content": "{\"ok\": true}",
-      "tool_use_id": "toolu_mock_009",
-      "type": "tool_result"
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:03 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: This is Dana Miller",
+      "type": "text"
      }
     ],
     "role": "user"
@@ -148,14 +148,14 @@
   "response": {
    "content": [
     {
-     "text": "Thanks, Dana. I've passed your message to the team, and someone will get back to you soon.",
+     "text": "Thanks, Dana. Is this number the best one to call you back?",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1713,
-    "output_tokens": 30
+    "input_tokens": 1532,
+    "output_tokens": 22
    }
   }
  },

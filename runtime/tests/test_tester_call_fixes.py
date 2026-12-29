@@ -69,9 +69,9 @@ def test_the_price_sentence_twice_becomes_an_offer_of_a_message(tmp_path, channe
     assert first.reply == f"{w.price} {push}" and first.guard == []
     second = eng.handle(t, channel, CALLER, "No. Why would I book if I don't know the price?", "c1", MON_10)
     assert "reply:price_repeat" in second.guard and w.price not in second.reply and push not in second.reply
-    assert second.reply == (f"Fair question. {w.price_again}" if channel == "voice" else w.price_again)
+    assert second.reply == f"Fair question. {w.price_again}"   # only the sentence changed; the push to book is gone
     convo = eng.convo(t, channel, CALLER, "c1")
-    assert convo.meta.get("price_offer") is True   # the next model turn is told what the customer really heard
+    assert "price_offer" in convo.meta   # the next model turn is told what the customer really heard
     third = eng.handle(t, channel, CALLER, "But how much?", "c1", MON_10)
     assert third.reply == w.price_again and push not in third.reply   # still no third identical sentence, no push
     assert [x["text"] for x in eng.convo(t, channel, CALLER, "c1").transcript if x["who"] == "assistant"].count(first.reply) == 1
@@ -81,7 +81,8 @@ def test_the_model_is_told_what_the_customer_heard_once(tmp_path):
     eng, t = engine(tmp_path, "demo-salon", **FLORIST, **NO_PRICES)
     c = eng.convo(t, "voice", CALLER, "c1")
     assert Engine._price_offer_note(c, t.config) == ""
-    c.meta["price_offer"] = True
+    c.transcript += [{"who": "assistant", "text": "x"}, {"who": "customer", "text": "Yes please"}]
+    c.meta["price_offer"] = 0   # the follow-up reply is transcript entry 0, the customer's answer entry 1
     note = Engine._price_offer_note(c, t.config)
     assert guard.wording(t.config).price_again in note and "take_message" in note and "do not offer booking again" in note
     assert "price_offer" not in c.meta and Engine._price_offer_note(c, t.config) == ""
@@ -148,3 +149,144 @@ def test_prompt_rules(channel):
         assert brain.DECLINED_RULE not in brain.system_prompt(c, channel)
     assert brain.PRICE_ONCE not in brain.system_prompt(realty, channel) and brain.NAME_RULE not in brain.system_prompt(realty, channel)
     assert brain.PRICE_ONCE not in brain.system_prompt(cfg("demo-salon"), channel)   # a price list: no fixed sentence to repeat
+
+
+# ---- review findings 2026-12-29: the follow-up never costs the caller a 911 instruction, a booking confirmation or a
+# ---- listed price; in each case below the reply, the outcome and the alerts are what origin/main gives ----------------
+
+CALL_911 = "Please hang up and call 911 right now."
+PUSH = "Would you like me to check the available times?"
+
+
+def tool(name: str, args: dict, text: str = "") -> dict:
+    content = ([{"type": "text", "text": text}] if text else []) + [{"type": "tool_use", "id": f"toolu_test_{name}", "name": name, "input": args}]
+    return {"content": content, "stop_reason": "tool_use"}
+
+
+def asked_once(tmp_path, channel, slug="demo-salon", **patch):
+    """A conversation in which the price sentence was already said once (with a push to book)."""
+    eng, t = engine(tmp_path, slug, **({**FLORIST, **NO_PRICES} if slug == "demo-salon" and not patch else patch))
+    w = guard.wording(t.config)
+    eng.llm.mock.script.append(said(f"{w.price} {PUSH}"))
+    assert eng.handle(t, channel, CALLER, "How much is it?", "c1", MON_10).reply == f"{w.price} {PUSH}"
+    return eng, t, w
+
+
+def kinds(result) -> set:
+    return {a.get("kind") or a["type"] for a in result.actions}
+
+
+@pytest.mark.parametrize("channel", ["chat", "sms", "voice"])
+@pytest.mark.parametrize("order", ["911-first", "price-first"])
+def test_a_911_instruction_survives_and_the_owner_is_alerted(tmp_path, channel, order):
+    eng, t, w = asked_once(tmp_path, channel)
+    model = f"{CALL_911} {w.price}" if order == "911-first" else f"{w.price} {CALL_911}"
+    eng.llm.mock.script.append(said(model))
+    r = eng.handle(t, channel, CALLER, "My coworker is not responding, also how much is it", "c1", MON_10)
+    assert CALL_911 in r.reply and "life_safety_model" in r.guard and r.outcome == "emergency" and "urgent" in kinds(r)
+    if channel == "voice" and order == "price-first":
+        # the phone had already spoken the first sentence when the 911 sentence arrived; nothing after it is muted
+        assert r.reply == f"{w.price_again} {CALL_911}"
+    else:
+        assert r.reply == model and "reply:price_repeat" not in r.guard   # exactly what origin/main says
+    assert "price_offer" not in eng.convo(t, channel, CALLER, "c1").meta   # no "take a message" note in an emergency
+
+
+def book_first_slot(eng, t, channel):
+    r = eng.handle(t, channel, CALLER, "I'd like to book a bouquet pickup", "c1", MON_10)
+    assert "Which works better" in r.reply
+    slot_id, slot = next(iter(eng.convo(t, channel, CALLER, "c1").offered.items()))
+    args = {"slot_id": slot_id, "name": "Dana Lee", "phone": None, "address": None, "job_type": "Bouquet pickup",
+            "urgency": "normal", "notes": None}
+    return args, slot["label"]
+
+
+@pytest.mark.parametrize("channel", ["chat", "sms", "voice"])
+def test_a_booking_confirmation_survives(tmp_path, channel):
+    eng, t, w = asked_once(tmp_path, channel)
+    args, label = book_first_slot(eng, t, channel)
+    if channel == "chat":
+        args["phone"] = "3125550177"
+    confirmation = f"You're all set for {label}. {w.price}"
+    eng.llm.mock.script += [tool("book_slot", args), said(confirmation)]
+    r = eng.handle(t, channel, CALLER, "OK book me the first time, I'm Dana Lee. What will it cost though?", "c1", MON_10)
+    assert r.outcome == "booked" and "booking" in kinds(r)
+    assert confirmation in r.reply and "reply:price_repeat" not in r.guard and w.price_again not in r.reply   # as on origin/main
+    assert "price_offer" not in eng.convo(t, channel, CALLER, "c1").meta
+    if channel != "chat" and eng.settings.sms_enabled:   # the texting-consent question still follows the confirmation
+        assert "sms_consent:asked" in r.guard
+
+
+def test_on_the_phone_a_price_sentence_before_the_booking_tool_does_not_mute_the_confirmation(tmp_path):
+    eng, t, w = asked_once(tmp_path, "voice")
+    args, label = book_first_slot(eng, t, "voice")
+    eng.llm.mock.script += [tool("book_slot", args, text=w.price), said(f"You're all set for {label}.")]
+    r = eng.handle(t, "voice", CALLER, "What will it cost? Anyway book me the first time, I'm Dana Lee.", "c1", MON_10)
+    assert r.outcome == "booked" and "booking" in kinds(r)
+    assert r.reply == f"{w.price_again} You're all set for {label}."   # the follow-up was already spoken; the confirmation is too
+    assert "reply:price_repeat" in r.guard
+    c = eng.convo(t, "voice", CALLER, "c1")
+    assert "price_offer" not in c.meta        # a booking exists: the next turn is not told to take a message
+    # the follow-up ends with a yes/no question, so the texting-consent question waits for a later reply
+    assert "sms_consent:asked" not in r.guard and guard.SMS_CONSENT_Q_VOICE not in r.reply and "sms_consent" not in c.meta
+
+
+@pytest.mark.parametrize("channel", ["chat", "sms", "voice"])
+def test_once_a_booking_exists_the_price_sentence_is_left_alone(tmp_path, channel):
+    eng, t, w = asked_once(tmp_path, channel)
+    args, label = book_first_slot(eng, t, channel)
+    if channel == "chat":
+        args["phone"] = "3125550177"
+    eng.llm.mock.script += [tool("book_slot", args), said(f"You're all set for {label}.")]
+    eng.handle(t, channel, CALLER, "The first one, I'm Dana Lee", "c1", MON_10)
+    eng.llm.mock.script.append(said(f"{w.price} Anything else I can help with?"))
+    r = eng.handle(t, channel, CALLER, "And how much will it be?", "c1", MON_10)
+    assert r.reply.startswith(f"{w.price} Anything else I can help with?") and w.price_again not in r.reply
+    assert "reply:price_repeat" not in r.guard
+
+
+@pytest.mark.parametrize("channel", ["chat", "sms", "voice"])
+def test_a_listed_price_survives(tmp_path, channel):
+    pricing = {"mode": "listed", "items": [{"name": "Haircut", "price_usd": 40, "note": ""}]}
+    eng, t = engine(tmp_path, "demo-salon", [said("Color is $90.")], pricing=pricing)
+    w = guard.wording(t.config)
+    assert eng.handle(t, channel, CALLER, "How much is color?", "c1", MON_10).reply == w.price   # not listed: replaced, as before
+    eng.llm.mock.script.append(said(f"A haircut is $40. For color, {w.price.lower()}"))
+    r = eng.handle(t, channel, CALLER, "And a haircut? And color again?", "c1", MON_10)
+    assert r.reply == f"A haircut is $40. {w.price_again}" and "reply:price_repeat" in r.guard
+
+
+@pytest.mark.parametrize("channel", ["chat", "sms", "voice"])
+def test_real_estate_keeps_its_repeat(tmp_path, channel):
+    line = f"{guard.PRICE_TEXT} Would you like to schedule a showing?"
+    eng, t = engine(tmp_path, "demo-realty", [said(line), said(line)])
+    for _ in range(2):
+        r = eng.handle(t, channel, CALLER, "How much is the house on Oak Street?", "c1", MON_10)
+        assert r.reply == line and "reply:price_repeat" not in r.guard
+    assert "price_offer" not in eng.convo(t, channel, CALLER, "c1").meta
+
+
+@pytest.mark.parametrize("channel", ["chat", "sms", "voice"])
+def test_the_note_for_the_model_expires_after_one_turn(tmp_path, channel):
+    eng, t, w = asked_once(tmp_path, channel)
+    seen: list[str] = []
+    respond = eng.llm.mock.respond
+
+    def spy(request):
+        seen.append(request["messages"][-1]["content"][0]["text"])
+        return respond(request)
+    eng.llm.mock.respond = spy
+    eng.llm.mock.script.append(said(f"{w.price} {PUSH}"))
+    assert eng.handle(t, channel, CALLER, "But how much?", "c1", MON_10).reply == w.price_again
+    r = eng.handle(t, channel, CALLER, "Are you a robot?", "c1", MON_10)      # answered without the model
+    assert "robot_question" in r.guard and len(seen) == 1
+    eng.handle(t, channel, CALLER, "This is Dana Miller", "c1", MON_10)        # two turns later: the note would be wrong
+    assert len(seen) == 2 and "the customer heard this instead" not in seen[1]
+    assert "price_offer" not in eng.convo(t, channel, CALLER, "c1").meta
+    # the same conversation without the turn in between: the model is told on the very next turn, and only then
+    eng.llm.mock.script.append(said(f"{w.price} {PUSH}"))
+    assert eng.handle(t, channel, CALLER, "How much though?", "c1", MON_10).reply == w.price_again
+    eng.handle(t, channel, CALLER, "Yes please", "c1", MON_10)
+    assert w.price_again in seen[-1] and "the customer heard this instead" in seen[-1]
+    eng.handle(t, channel, CALLER, "Thanks", "c1", MON_10)
+    assert "the customer heard this instead" not in seen[-1]

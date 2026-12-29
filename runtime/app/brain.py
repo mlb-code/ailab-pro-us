@@ -90,7 +90,7 @@ def _hours_text(cfg: TenantConfig) -> str:
 
 # 2026-12-29 (tester calls): the price sentence once, then a next step; a detail is asked for plainly the first time
 # (a caller heard "I still need your name, please" before anyone had asked for it); after a "no" to booking, a general
-# account does not offer booking again. The repeat of the price sentence is also caught in code (guard.vary_price).
+# account does not offer booking again. The repeat of the price sentence is also caught in code (guard.PriceFollowUp).
 PRICE_ONCE = " Say it once: if they ask again, offer to take a message so the team can call back with pricing."
 NAME_RULE = ('- The first time you ask for a detail such as the name, ask plainly ("May I have your name?"). Never say '
              '"I still need..." about something you have not asked for before.')

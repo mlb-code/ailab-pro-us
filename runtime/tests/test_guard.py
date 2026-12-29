@@ -358,24 +358,85 @@ def test_a_note_lists_nothing_while_prices_are_off(demo_raw):
 @pytest.mark.parametrize("patch", [{}, {"business": {"niche": "general"}},
                                    {"business": {"niche": "general"}, "booking": {"enabled": False}}],
                          ids=["trade", "general", "general-messages-only"])
-def test_the_price_sentence_is_said_once_then_a_message_is_offered(demo_raw, patch):
+def test_the_price_sentence_again_becomes_an_offer_of_a_message(demo_raw, patch):
     cfg = patched(demo_raw, **patch)
     w = guard.wording(cfg)
+
+    def again(text, channel="sms", **kw):
+        f = guard.PriceFollowUp(cfg)
+        return f, f.apply(guard.check_reply(text, cfg, channel, **kw))
+
     first = guard.check_reply("That is $60.", cfg, "voice")
     assert first.text == w.price and guard.price_said(first.text, cfg)
-    assert guard.vary_price(first, cfg, said_before=False) is first               # the first time: the sentence as it is
-    again = guard.vary_price(guard.check_reply(w.price + " Want me to check the times?", cfg, "sms"), cfg, said_before=True)
-    assert again.text == w.price_again and again.violations == ["price_repeat"]   # the model's own repeat, booking push dropped
-    replaced = guard.vary_price(guard.check_reply("That is $60.", cfg, "voice"), cfg, said_before=True)
-    assert replaced.text == w.price_again and replaced.violations == ["unlisted_price", "price_repeat"]
+    f, r = again(w.price + " Want me to check the times?")            # the model's own repeat: the booking push is dropped
+    assert r.text == w.price_again and r.violations == [] and f.used
+    f, r = again("That is $60.", "voice")                             # put there by the reply check: the violation stays
+    assert r.text == w.price_again and r.violations == ["unlisted_price"] and f.used
+    f, r = again(f"Fair question. {w.price} Anything else I can help with?")   # only the sentence changes
+    assert r.text == f"Fair question. {w.price_again} Anything else I can help with?"
+    f, r = again(w.price + " Can I take a message for the team?")     # the follow-up already offers that
+    assert r.text == w.price_again
+    f, r = again(f"{w.price} {w.price}")                              # said twice in one reply: one follow-up
+    assert r.text == w.price_again
     assert "take a message" in w.price_again and "call you back with pricing" in w.price_again and w.price not in w.price_again
     assert guard.check_reply(w.price_again, cfg, "sms").violations == []          # the follow-up itself is a clean reply
     assert len(w.price_again) <= guard.SMS_REPLY_MAX and guard.price_said(w.price_again, cfg)
     other = guard.check_reply("What's the ZIP code?", cfg, "voice")
-    assert guard.vary_price(other, cfg, said_before=True) is other and not guard.price_said(other.text, cfg)
+    f = guard.PriceFollowUp(cfg)
+    assert f.apply(other) is other and not f.used and not guard.price_said(other.text, cfg)
     assert not guard.price_said("", cfg)
     # the refusal of a discount ends with the same words: it is neither counted nor replaced
     no = guard.check_reply("Sure, 10% off today.", cfg, "voice")
-    assert no.text == w.no_discount and not guard.price_said(no.text, cfg)
-    assert guard.vary_price(no, cfg, said_before=True) is no
+    f = guard.PriceFollowUp(cfg)
+    assert no.text == w.no_discount and not guard.price_said(no.text, cfg) and f.apply(no) is no and not f.used
     assert guard.price_said("fair question, " + w.price.lower(), cfg)             # the model's own casing
+
+
+def test_the_price_follow_up_never_removes_what_must_be_said(demo_raw):
+    cfg = patched(demo_raw, business={"niche": "general"},
+                  pricing={"mode": "listed", "items": [{"name": "Haircut", "price_usd": 40}]})
+    w = guard.wording(cfg)
+
+    def again(text, **kw):
+        f = guard.PriceFollowUp(cfg)
+        return f, f.apply(guard.check_reply(text, cfg, "sms", **kw))
+
+    f, r = again(f"A haircut is $40. For color, {w.price.lower()}")              # the listed price stays
+    assert r.text == f"A haircut is $40. {w.price_again}" and f.used
+    f, r = again(f"Please hang up and call 911 right now. {w.price}")            # the 911 sentence stays (the engine skips the whole reply)
+    assert r.text.startswith("Please hang up and call 911 right now.") and guard.directs_to_911(r.text)
+    f, r = again(f"You're all set for Monday at 1 PM. {w.price}", booked=True)   # so does a confirmation
+    assert r.text == f"You're all set for Monday at 1 PM. {w.price_again}"
+    one = f"{w.price[:-1]} and a haircut is $40."                                # one sentence with an amount: untouched
+    f, r = again(one)
+    assert r.text == one and not f.used
+    one = f"{w.price[:-1]}, and please call 911 right now."                      # one sentence with 911: untouched
+    f, r = again(one)
+    assert r.text == one and not f.used
+    one = f"{w.price[:-1]}, and you're booked for Monday."                       # one sentence with a booking claim
+    f, r = again(one, booked=True)
+    assert r.text == one and not f.used
+    one = f"{w.price[:-1]}, and I've cancelled it."                              # one sentence with a change claim
+    f, r = again(one, changed=True)
+    assert r.text == one and not f.used
+    f, r = again(f"{w.price} Would you like the $40 haircut booked?")            # a question with an amount is not dropped
+    assert r.text == f"{w.price_again} Would you like the $40 haircut booked?"
+    f, r = again(f"{w.price} What's your name?")                                 # nor a question that is not a booking offer
+    assert r.text == f"{w.price_again} What's your name?"
+    long = f"{w.price} " + "We are open on weekdays from nine to six. " * 6       # would pass the text limit: left as it was
+    f = guard.PriceFollowUp(cfg)
+    kept = guard.ReplyCheck(text=long.strip())
+    assert f.apply(kept) is kept and not f.used
+
+
+def test_the_price_follow_up_sentence_by_sentence(demo_raw):
+    """The phone checks one sentence at a time: the booking offer that comes right after the replaced sentence is
+    dropped, the sentences after it are spoken, and nothing is marked as a violation (the turn is not muted)."""
+    cfg = patched(demo_raw, business={"niche": "general"})
+    w = guard.wording(cfg)
+    f = guard.PriceFollowUp(cfg)
+    said = [f.apply(guard.check_reply(s, cfg, "voice")) for s in
+            ("Fair question.", w.price, "Would you like me to check the available times?", "Would you like to book?",
+             w.price, "Anything else?")]
+    assert [r.text for r in said] == ["Fair question.", w.price_again, "", "Would you like to book?", "", "Anything else?"]
+    assert all(r.violations == [] for r in said) and f.used

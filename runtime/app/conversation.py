@@ -138,8 +138,17 @@ def _clock(value: Any) -> dtime | None:
 
 
 def _price_said(c: "Convo", cfg: Any) -> bool:
-    """An earlier reply of this conversation already carried the "no price to give" sentence (guard.vary_price)."""
+    """An earlier reply of this conversation already carried the "no price to give" sentence (guard.PriceFollowUp)."""
     return any(t.get("who") == "assistant" and guard.price_said(t.get("text") or "", cfg) for t in c.transcript)
+
+
+def _follow_up_ok(c: "Convo", cfg: Any, reply: str) -> bool:
+    """Whether the price follow-up ("I can take a message ... Would you like that?") may stand in for a repeated price
+    sentence right now. Not for real estate (its repeat stays as it was), not once a booking exists or was moved or
+    cancelled in this conversation (offering a message then makes no sense), and never in an emergency: a reply that
+    sends the caller to 911 is left exactly as the model wrote it."""
+    return (cfg.business.niche != "real_estate" and c.booking is None and not (c.meta or {}).get("appt")
+            and not c.meta.get("emergency_911") and c.outcome != "emergency" and not guard.directs_to_911(reply))
 
 
 def _backing(c: "Convo") -> dict[str, bool]:
@@ -592,17 +601,20 @@ class Engine:
 
         c.messages = result.messages
         self._out_of_area_lead(c, actions, notes, text, cfg)
-        checked = guard.vary_price(guard.check_reply(result.text, cfg, channel, **_backing(c)), cfg, _price_said(c, cfg))
+        checked = guard.check_reply(result.text, cfg, channel, **_backing(c))
         notes.extend(f"reply:{v}" for v in checked.violations)
-        if "price_repeat" in checked.violations:
-            c.meta["price_offer"] = True
         if "unbacked_action" in checked.violations:
             self._alert(c, actions, "lead", "Customer asked for a change the assistant cannot make")
             c.set_outcome("message")
-        self._model_emergency(c, actions, notes, checked.text)
+        self._model_emergency(c, actions, notes, checked.text)  # on the reply as checked, before the price follow-up
         dialing = any(a["type"] == "dial" for a in actions)
         reply = checked.text
-        if sms and self._should_ask_consent(ts, c):  # by text the reply is the confirmation; ask only about the reminder
+        follow = guard.PriceFollowUp(cfg)
+        if _price_said(c, cfg) and _follow_up_ok(c, cfg, reply):
+            reply = follow.apply(checked).text
+        self._price_follow_up_used(c, cfg, follow, notes, reply)
+        # the follow-up ends with a yes/no question: no second one (texting consent) in the same reply
+        if sms and not follow.used and self._should_ask_consent(ts, c):  # by text the reply is the confirmation; ask only about the reminder
             notes.append("sms_consent:asked")
             c.meta["sms_consent"] = "asked"
             w = guard.wording(cfg)
@@ -695,8 +707,16 @@ class Engine:
         call_start = [0.0]
         fillers = TOOL_FILLERS_ES if "es" in cfg.voice.languages and c.meta.get("lang") == "es" else TOOL_FILLERS
         price_said = _price_said(c, cfg)  # earlier replies of this call; this turn's own sentences are not in the transcript yet
-        speaker = Speaker(lambda s: guard.vary_price(guard.check_reply(s, cfg, channel, **_backing(c)), cfg, price_said),
-                          on_sentence, fillers=fillers if self.settings.voice_fillers else None)
+        follow = guard.PriceFollowUp(cfg)
+
+        def check(sentence: str) -> guard.ReplyCheck:
+            """The reply check of one sentence, then the price follow-up (it adds no violation: the turn goes on)."""
+            checked = guard.check_reply(sentence, cfg, channel, **_backing(c))
+            if price_said and _follow_up_ok(c, cfg, f"{speaker.text} {checked.text}"):
+                return follow.apply(checked)
+            return checked
+
+        speaker = Speaker(check, on_sentence, fillers=fillers if self.settings.voice_fillers else None)
         first_llm: list[float] = []
 
         def on_call() -> None:
@@ -738,8 +758,6 @@ class Engine:
             return done(speaker.text, **kw, **extra)
 
         notes.extend(f"reply:{v}" for v in speaker.violations)
-        if "price_repeat" in speaker.violations:
-            c.meta["price_offer"] = True
         if "unbacked_action" in speaker.violations:
             self._alert(c, actions, "lead", "Customer asked for a change the assistant cannot make")
             c.set_outcome("message")
@@ -763,9 +781,11 @@ class Engine:
             if "unbacked_action" in late:
                 self._alert(c, actions, "lead", "Customer asked for a change the assistant cannot make")
                 c.set_outcome("message")
-        self._model_emergency(c, actions, notes, speaker.text)
+        self._model_emergency(c, actions, notes, speaker.text)  # a 911 sentence is never replaced, so it is still in the text
+        self._price_follow_up_used(c, cfg, follow, notes, speaker.text)
         dialing = any(a["type"] == "dial" for a in actions)
-        if not dialing and self._should_ask_consent(ts, c):
+        # the follow-up ends with a yes/no question: no second one (texting consent) in the same reply
+        if not dialing and not follow.used and self._should_ask_consent(ts, c):
             # SA §8 item 3b: no confirmation or reminder text without a yes; the question follows the confirmation,
             # and the call stays open for the answer (even if Claude already called end_conversation).
             notes.append("sms_consent:asked")
@@ -841,13 +861,27 @@ class Engine:
         return [{"type": "text", "text": ctx}, {"type": "text", "text": "Customer: " + guard.as_data(text)}]
 
     @staticmethod
+    def _price_follow_up_used(c: Convo, cfg: Any, follow: Any, notes: list[str], reply: str) -> None:
+        """The price follow-up was said in this turn: logged (`reply:price_repeat`), and remembered for the very next
+        turn (`_price_offer_note`) unless this turn ended with a booking, a change or an emergency after all."""
+        if not follow.used:
+            return
+        notes.append("reply:price_repeat")
+        if _follow_up_ok(c, cfg, reply):
+            c.meta["price_offer"] = len(c.transcript)   # where this reply goes in the transcript
+
+    @staticmethod
     def _price_offer_note(c: Convo, cfg: Any) -> str:
-        """Context for the Claude turn after a reply was replaced by the price follow-up (guard.vary_price): the model's
-        own history still holds what it wrote, so it is told what the customer really heard and what to do with a yes."""
-        if not c.meta.pop("price_offer", None):
+        """Context for the Claude turn right after a reply carried the price follow-up (guard.PriceFollowUp): the model's
+        own history still holds what it wrote, so it is told what the customer really heard and what to do with a yes.
+        Only on the very next turn: when something else was said in between (a fixed reply to a robot question, a
+        consent answer, a silence) the note would be wrong, so it expires."""
+        at = c.meta.pop("price_offer", None)
+        if at is None or len(c.transcript) != at + 2:   # the follow-up reply, then the customer's answer
             return ""
-        return (f" Your last reply was replaced, and the customer heard this instead: \"{guard.wording(cfg).price_again}\" "
-                "If they agree, ask for their name and call take_message; do not offer booking again unless they ask.")
+        return (f" In your last reply the price sentence was replaced, and the customer heard this instead: "
+                f"\"{guard.wording(cfg).price_again}\" If they agree, ask for their name and call take_message; do not "
+                "offer booking again unless they ask.")
 
     # --- appointment manager (2026-10-23; booking.self_service / booking.recognize_callers) ------------------
     def _caller_context(self, tenant: TenantRecord, ts: TenantStore, c: Convo, now: datetime) -> str:
