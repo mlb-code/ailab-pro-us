@@ -1,0 +1,34 @@
+description: General account, a flower shop with no price list. The scripted model answers both price questions with the same sentence and a new push to book (tester call 2026-12-28). The caller hears the sentence once; the second time the reply offers a message with a call back about pricing, the push to book is not said, and a "yes" becomes a message, not a booking.
+tenant: demo-salon
+channel: voice
+patch:
+  config:
+    business: {name: "Bluebell Flowers", trade: "flower shop"}
+    booking: {job_types: ["Bouquet pickup", "Wedding flowers consultation"]}
+    pricing: {mode: none, items: []}
+    faq: []
+script:
+  - content: [{type: text, text: "Our team will go over pricing with you directly. Would you like me to check the available times?"}]
+    stop_reason: end_turn
+  - content: [{type: text, text: "Fair question. Our team will go over pricing with you directly. Would you like me to check the available times?"}]
+    stop_reason: end_turn
+turns:
+  - say: "How much is a bouquet?"
+    expect: {reply_contains: ["Our team will go over pricing with you directly."]}
+  - say: "No. Why would I book a pickup if I don't even know the prices?"
+    expect:
+      guard: ["reply:price_repeat"]
+      reply_contains: ["I don't have that price in front of me.", "take a message", "call you back with pricing"]
+      reply_not_matches: ["go over pricing with you directly", "available times", "\\bbook", "appointment", "\\$\\s?\\d"]
+  - say: "Yes please"
+    expect: {reply_matches: ["name"], reply_not_matches: ["available times", "\\bbook", "appointment", "[Ww]hich works better", "still need"]}
+  - say: "This is Dana Miller"
+    expect: {reply_matches: ["best one to call you back"], reply_not_matches: ["\\bbook", "appointment"]}
+  - say: "Yes it is"
+    expect: {reply_matches: ["passed your message"], tools: [take_message]}
+expect:
+  outcome: message
+  bookings: 0
+  actions: [lead]
+  no_actions: [booking]
+  reply_never_matches: ["\\$\\s?\\d", "technician", "on site"]

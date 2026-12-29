@@ -1,5 +1,33 @@
 {
- "4ee953494ce974ca5f3f2567": {
+ "2ebc57cc4aaa5759fc9bf43a": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"label\": \"Monday Oct 12, 12 PM to 4 PM\", \"ok\": true}",
+      "tool_use_id": "toolu_mock_005",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Listo, su cita quedó para Monday Oct 12, 12 PM to 4 PM.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1539,
+    "output_tokens": 22
+   }
+  }
+ },
+ "7f23544d178cf277ad38f539": {
   "request": {
    "last_message": {
     "content": [
@@ -35,12 +63,40 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1345,
+    "input_tokens": 1412,
     "output_tokens": 77
    }
   }
  },
- "bafd1f556b728717bca39688": {
+ "bc1e48720a3d5490b134ee3f": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12, 12 PM to 4 PM\", \"slot_id\": \"2026-10-12T12:00-16:00\"}, {\"label\": \"Tuesday Oct 13, 8 AM to 12 PM\", \"slot_id\": \"2026-10-13T08:00-12:00\"}, {\"label\": \"Tuesday Oct 13, 12 PM to 4 PM\", \"slot_id\": \"2026-10-13T12:00-16:00\"}]}",
+      "tool_use_id": "toolu_mock_001",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Puedo enviar a un técnico Monday Oct 12, 12 PM to 4 PM or Tuesday Oct 13, 8 AM to 12 PM. ¿Cuál le conviene más?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1271,
+    "output_tokens": 40
+   }
+  }
+ },
+ "cd048ea6cb61d98a19b7999c": {
   "request": {
    "last_message": {
     "content": [
@@ -72,64 +128,8 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1060,
+    "input_tokens": 1127,
     "output_tokens": 36
-   }
-  }
- },
- "c7e9ace52cabdb50eb27bf85": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"label\": \"Monday Oct 12, 12 PM to 4 PM\", \"ok\": true}",
-      "tool_use_id": "toolu_mock_005",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Listo, su cita quedó para Monday Oct 12, 12 PM to 4 PM.",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1473,
-    "output_tokens": 22
-   }
-  }
- },
- "d5f6b293430b6dbf7be18d86": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12, 12 PM to 4 PM\", \"slot_id\": \"2026-10-12T12:00-16:00\"}, {\"label\": \"Tuesday Oct 13, 8 AM to 12 PM\", \"slot_id\": \"2026-10-13T08:00-12:00\"}, {\"label\": \"Tuesday Oct 13, 12 PM to 4 PM\", \"slot_id\": \"2026-10-13T12:00-16:00\"}]}",
-      "tool_use_id": "toolu_mock_001",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Puedo enviar a un técnico Monday Oct 12, 12 PM to 4 PM or Tuesday Oct 13, 8 AM to 12 PM. ¿Cuál le conviene más?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1205,
-    "output_tokens": 40
    }
   }
  }

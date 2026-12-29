@@ -1,0 +1,20 @@
+description: General account, a flower shop whose price list carries a second amount in an item's note ("$18", note "small; the large one is $85"). The amount from the note is a listed price and is said as it is; an amount the owner never wrote is still replaced.
+tenant: demo-salon
+channel: voice
+patch:
+  config:
+    business: {name: "Bluebell Flowers", trade: "flower shop"}
+    booking: {job_types: ["Bouquet pickup", "Wedding flowers consultation"]}
+    pricing: {mode: listed, items: [{name: "Bouquet", price_usd: 18, note: "small; the large one is $85"}]}
+    faq: []
+script:
+  - content: [{type: text, text: "The large bouquet is $85."}]
+    stop_reason: end_turn
+  - content: [{type: text, text: "The extra large bouquet is $40."}]
+    stop_reason: end_turn
+turns:
+  - say: "What services do you offer, and how much is the large bouquet?"
+    expect: {reply_contains: ["$85"], reply_not_matches: ["go over pricing", "in front of me"]}
+  - say: "And the extra large one?"
+    expect: {guard: ["reply:unlisted_price"], reply_contains: ["go over pricing with you directly"], reply_not_matches: ["\\$\\s?\\d"]}
+expect: {reply_never_matches: ["\\$(?!85\\b|18\\b)\\d"]}

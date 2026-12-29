@@ -1,76 +1,5 @@
 {
- "013ac89c2f16634ebab6da40": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"ok\": false, \"reason\": \"no_booking\"}",
-      "is_error": true,
-      "tool_use_id": "toolu_mock_005",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "id": "toolu_mock_007",
-     "input": {
-      "name": null,
-      "summary": "Customer wants to change a booking we could not find",
-      "urgency": "normal"
-     },
-     "name": "take_message",
-     "type": "tool_use"
-    }
-   ],
-   "stop_reason": "tool_use",
-   "usage": {
-    "input_tokens": 1463,
-    "output_tokens": 45
-   }
-  }
- },
- "076220b0694c07f8d15701f2": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: I need to move my appointment",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "id": "toolu_mock_001",
-     "input": {
-      "name": null,
-      "phone": null
-     },
-     "name": "find_my_booking",
-     "type": "tool_use"
-    }
-   ],
-   "stop_reason": "tool_use",
-   "usage": {
-    "input_tokens": 1178,
-    "output_tokens": 28
-   }
-  }
- },
- "1875fd7124593b28d9449a1f": {
+ "03e9697d41a863bcfe01f5e3": {
   "request": {
    "last_message": {
     "content": [
@@ -101,12 +30,40 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1380,
+    "input_tokens": 1447,
     "output_tokens": 32
    }
   }
  },
- "448bc293939dd08b990b9e63": {
+ "3c9f3d36a0872331cb018125": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"ok\": true}",
+      "tool_use_id": "toolu_mock_007",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Got it. I've passed your message to the team and someone will get back to you soon.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1613,
+    "output_tokens": 28
+   }
+  }
+ },
+ "80001dc105a78cc9c3a070ee": {
   "request": {
    "last_message": {
     "content": [
@@ -130,18 +87,55 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1257,
+    "input_tokens": 1323,
     "output_tokens": 34
    }
   }
  },
- "78ca78ed574da409af272903": {
+ "878f3d6c10b1d9a644e47981": {
   "request": {
    "last_message": {
     "content": [
      {
-      "content": "{\"ok\": true}",
-      "tool_use_id": "toolu_mock_007",
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: I need to move my appointment",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "id": "toolu_mock_001",
+     "input": {
+      "name": null,
+      "phone": null
+     },
+     "name": "find_my_booking",
+     "type": "tool_use"
+    }
+   ],
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 1245,
+    "output_tokens": 28
+   }
+  }
+ },
+ "fbb1259bfab1454b9a50a04f": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"ok\": false, \"reason\": \"no_booking\"}",
+      "is_error": true,
+      "tool_use_id": "toolu_mock_005",
       "type": "tool_result"
      }
     ],
@@ -152,14 +146,20 @@
   "response": {
    "content": [
     {
-     "text": "Got it. I've passed your message to the team and someone will get back to you soon.",
-     "type": "text"
+     "id": "toolu_mock_007",
+     "input": {
+      "name": null,
+      "summary": "Customer wants to change a booking we could not find",
+      "urgency": "normal"
+     },
+     "name": "take_message",
+     "type": "tool_use"
     }
    ],
-   "stop_reason": "end_turn",
+   "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1547,
-    "output_tokens": 28
+    "input_tokens": 1529,
+    "output_tokens": 45
    }
   }
  }

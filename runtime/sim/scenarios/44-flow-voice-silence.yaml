@@ -4,7 +4,7 @@ channel: voice
 steps:
   - call: {}
   - silence: true
-    expect: {reply_contains: ["didn't catch"]}
+    expect: {reply_contains: ["I'm here. How can I help?"], reply_not_matches: ["didn't catch"]}
   - silence: true
     expect: {end: true}
   - hangup: {}

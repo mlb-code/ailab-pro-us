@@ -1,36 +1,5 @@
 {
- "1884b1b4959a2a3a32ab2d7e": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: The first one works",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Great. What name should I put the booking under?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1405,
-    "output_tokens": 19
-   }
-  }
- },
- "6c77c8d1f8de851694c86fa8": {
+ "13de0f4fb40ce9da1b5d4db2": {
   "request": {
    "last_message": {
     "content": [
@@ -62,43 +31,12 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1152,
+    "input_tokens": 1219,
     "output_tokens": 36
    }
   }
  },
- "908eb376546f549f86943a8b": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: Hi, my AC is blowing warm air",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Sorry to hear that. I can get a technician out. What's the ZIP code for the service address?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1052,
-    "output_tokens": 30
-   }
-  }
- },
- "cb56fedc51cfc5afa64f71d0": {
+ "140b2fa06fd312042b81f6e7": {
   "request": {
    "last_message": {
     "content": [
@@ -121,40 +59,12 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1297,
+    "input_tokens": 1363,
     "output_tokens": 34
    }
   }
  },
- "d3b68cf9466e36ff84091e10": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"label\": \"Monday Oct 12, 12 PM to 4 PM\", \"ok\": true}",
-      "tool_use_id": "toolu_mock_011",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "You're all set for Monday Oct 12, 12 PM to 4 PM.",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1716,
-    "output_tokens": 19
-   }
-  }
- },
- "e2c1b1793248ec21e8dcedb1": {
+ "36e62429a9143cc12aefc2cc": {
   "request": {
    "last_message": {
     "content": [
@@ -180,12 +90,12 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1498,
+    "input_tokens": 1565,
     "output_tokens": 21
    }
   }
  },
- "e8a493c91aab985be421a22c": {
+ "3b6bca9c18b5f162bb73506a": {
   "request": {
    "last_message": {
     "content": [
@@ -221,8 +131,98 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1595,
+    "input_tokens": 1662,
     "output_tokens": 71
+   }
+  }
+ },
+ "62dc58a04126dd6abcdd19a2": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: The first one works",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Great. What name should I put the booking under?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1471,
+    "output_tokens": 19
+   }
+  }
+ },
+ "a860f2e0772b53587c20eab7": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: Hi, my AC is blowing warm air",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Sorry to hear that. I can get a technician out. What's the ZIP code for the service address?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1119,
+    "output_tokens": 30
+   }
+  }
+ },
+ "bc58034727d2287b4ad1b98a": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"label\": \"Monday Oct 12, 12 PM to 4 PM\", \"ok\": true}",
+      "tool_use_id": "toolu_mock_011",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "You're all set for Monday Oct 12, 12 PM to 4 PM.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1783,
+    "output_tokens": 19
    }
   }
  }

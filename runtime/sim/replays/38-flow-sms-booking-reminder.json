@@ -1,5 +1,132 @@
 {
- "15ebe2644683d4ac1cb7510c": {
+ "0104dc2728a04e8f23c9996f": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"ok\": true, \"slots\": [{\"label\": \"Tuesday Oct 13, 12 PM to 4 PM\", \"slot_id\": \"2026-10-13T12:00-16:00\"}, {\"label\": \"Wednesday Oct 14, 8 AM to 12 PM\", \"slot_id\": \"2026-10-14T08:00-12:00\"}, {\"label\": \"Wednesday Oct 14, 12 PM to 4 PM\", \"slot_id\": \"2026-10-14T12:00-16:00\"}]}",
+      "tool_use_id": "toolu_mock_003",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "I can get a technician out Tuesday Oct 13, 12 PM to 4 PM or Wednesday Oct 14, 8 AM to 12 PM. Which works better?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1365,
+    "output_tokens": 35
+   }
+  }
+ },
+ "13de0f4fb40ce9da1b5d4db2": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: 77005",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "id": "toolu_mock_003",
+     "input": {
+      "date_from": null,
+      "job_type": "AC repair",
+      "zip": "77005"
+     },
+     "name": "get_availability",
+     "type": "tool_use"
+    }
+   ],
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 1219,
+    "output_tokens": 36
+   }
+  }
+ },
+ "20eec0d7f3692dc027765bd0": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: The first one works",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Great. What name should I put the booking under?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1473,
+    "output_tokens": 19
+   }
+  }
+ },
+ "3a2fae85bd663f8d8e84b9ca": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: My name is Dana Miller",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Thanks, Dana. What's the street address for the visit?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1567,
+    "output_tokens": 21
+   }
+  }
+ },
+ "5f06021d7ddcd1e7392021ab": {
   "request": {
    "last_message": {
     "content": [
@@ -35,18 +162,18 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1597,
+    "input_tokens": 1664,
     "output_tokens": 71
    }
   }
  },
- "5471adcbc7f4844a49f6a934": {
+ "8e1aaacb9b5b928d58f86f53": {
   "request": {
    "last_message": {
     "content": [
      {
-      "content": "{\"ok\": true, \"slots\": [{\"label\": \"Tuesday Oct 13, 12 PM to 4 PM\", \"slot_id\": \"2026-10-13T12:00-16:00\"}, {\"label\": \"Wednesday Oct 14, 8 AM to 12 PM\", \"slot_id\": \"2026-10-14T08:00-12:00\"}, {\"label\": \"Wednesday Oct 14, 12 PM to 4 PM\", \"slot_id\": \"2026-10-14T12:00-16:00\"}]}",
-      "tool_use_id": "toolu_mock_003",
+      "content": "{\"label\": \"Tuesday Oct 13, 12 PM to 4 PM\", \"ok\": true}",
+      "tool_use_id": "toolu_mock_011",
       "type": "tool_result"
      }
     ],
@@ -57,117 +184,18 @@
   "response": {
    "content": [
     {
-     "text": "I can get a technician out Tuesday Oct 13, 12 PM to 4 PM or Wednesday Oct 14, 8 AM to 12 PM. Which works better?",
+     "text": "You're all set for Tuesday Oct 13, 12 PM to 4 PM.",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1298,
-    "output_tokens": 35
-   }
-  }
- },
- "681553a702dfa435074f3c7a": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: My name is Dana Miller",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Thanks, Dana. What's the street address for the visit?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1500,
-    "output_tokens": 21
-   }
-  }
- },
- "6c77c8d1f8de851694c86fa8": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: 77005",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "id": "toolu_mock_003",
-     "input": {
-      "date_from": null,
-      "job_type": "AC repair",
-      "zip": "77005"
-     },
-     "name": "get_availability",
-     "type": "tool_use"
-    }
-   ],
-   "stop_reason": "tool_use",
-   "usage": {
-    "input_tokens": 1152,
-    "output_tokens": 36
-   }
-  }
- },
- "8eb729b0f60114a2ed84821b": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: The first one works",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Great. What name should I put the booking under?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1407,
+    "input_tokens": 1785,
     "output_tokens": 19
    }
   }
  },
- "908eb376546f549f86943a8b": {
+ "a860f2e0772b53587c20eab7": {
   "request": {
    "last_message": {
     "content": [
@@ -193,36 +221,8 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1052,
+    "input_tokens": 1119,
     "output_tokens": 30
-   }
-  }
- },
- "90f03222d2a92be698b64ef3": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"label\": \"Tuesday Oct 13, 12 PM to 4 PM\", \"ok\": true}",
-      "tool_use_id": "toolu_mock_011",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "You're all set for Tuesday Oct 13, 12 PM to 4 PM.",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1718,
-    "output_tokens": 19
    }
   }
  }

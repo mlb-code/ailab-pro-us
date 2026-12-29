@@ -1,5 +1,33 @@
 {
- "421b38d09a49ee3da4d7107c": {
+ "4059ff5f36b7d3ad8fef47a8": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"label\": \"Monday Oct 12, 12 PM to 4 PM\", \"ok\": true}",
+      "tool_use_id": "toolu_mock_005",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Done. Your visit Monday Oct 12, 12 PM to 4 PM has been cancelled.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1622,
+    "output_tokens": 23
+   }
+  }
+ },
+ "52735b11090624372ccb7e33": {
   "request": {
    "last_message": {
     "content": [
@@ -30,12 +58,12 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1275,
+    "input_tokens": 1342,
     "output_tokens": 28
    }
   }
  },
- "6a3f6ec14d74ca86e002c5db": {
+ "7c5b52f63378c078692fd85d": {
   "request": {
    "last_message": {
     "content": [
@@ -66,40 +94,12 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1476,
+    "input_tokens": 1543,
     "output_tokens": 29
    }
   }
  },
- "771cf95c544a71865982340b": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"label\": \"Monday Oct 12, 12 PM to 4 PM\", \"ok\": true}",
-      "tool_use_id": "toolu_mock_005",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Done. Your visit Monday Oct 12, 12 PM to 4 PM has been cancelled.",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1556,
-    "output_tokens": 23
-   }
-  }
- },
- "db6c132fcd14eb8451a5225d": {
+ "c9036e0ad601ea7b7ebc138c": {
   "request": {
    "last_message": {
     "content": [
@@ -122,7 +122,7 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1376,
+    "input_tokens": 1442,
     "output_tokens": 29
    }
   }

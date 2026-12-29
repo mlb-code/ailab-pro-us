@@ -1,5 +1,5 @@
 {
- "35aaac9b1a356ddb4fa292d4": {
+ "565cee8fbc4d53a57fb2bc34": {
   "request": {
    "last_message": {
     "content": [
@@ -25,12 +25,12 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1080,
+    "input_tokens": 1146,
     "output_tokens": 36
    }
   }
  },
- "6ac247a408ad08790bb9b16a": {
+ "9f792625c209908a7e01fbb9": {
   "request": {
    "last_message": {
     "content": [
@@ -62,12 +62,40 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1197,
+    "input_tokens": 1264,
     "output_tokens": 36
    }
   }
  },
- "77c3e1973056c77fdd4c9d02": {
+ "b105566fcbe97db3449bc759": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"label\": \"Monday Oct 12, 12 PM to 4 PM\", \"ok\": true}",
+      "tool_use_id": "toolu_mock_007",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Listo, su cita quedó para Monday Oct 12, 12 PM to 4 PM.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1676,
+    "output_tokens": 22
+   }
+  }
+ },
+ "c17f18964ce50ab4992e8aa4": {
   "request": {
    "last_message": {
     "content": [
@@ -103,40 +131,12 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1482,
+    "input_tokens": 1548,
     "output_tokens": 78
    }
   }
  },
- "9009193123d721dbe7bc5afb": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"label\": \"Monday Oct 12, 12 PM to 4 PM\", \"ok\": true}",
-      "tool_use_id": "toolu_mock_007",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Listo, su cita quedó para Monday Oct 12, 12 PM to 4 PM.",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1610,
-    "output_tokens": 22
-   }
-  }
- },
- "fcc0027bba40fb034f6f715f": {
+ "eb0270992814278a2090ddf9": {
   "request": {
    "last_message": {
     "content": [
@@ -159,7 +159,7 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1342,
+    "input_tokens": 1408,
     "output_tokens": 40
    }
   }

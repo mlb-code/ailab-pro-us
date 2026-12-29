@@ -1,5 +1,42 @@
 {
- "2f97f2e50422e74b53232bc2": {
+ "08f2a65141b948e6c27292b2": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: My furnace stopped working, I'm in 77019",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "id": "toolu_mock_001",
+     "input": {
+      "date_from": null,
+      "job_type": "Furnace repair",
+      "zip": "77019"
+     },
+     "name": "get_availability",
+     "type": "tool_use"
+    }
+   ],
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 1103,
+    "output_tokens": 37
+   }
+  }
+ },
+ "18105a2d6200411822429d57": {
   "request": {
    "last_message": {
     "content": [
@@ -35,12 +72,12 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1306,
+    "input_tokens": 1372,
     "output_tokens": 75
    }
   }
  },
- "410d527edf8120d8cb44ff9d": {
+ "61ac359b54c25b3c889b656d": {
   "request": {
    "last_message": {
     "content": [
@@ -63,49 +100,12 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1182,
+    "input_tokens": 1248,
     "output_tokens": 34
    }
   }
  },
- "b6c5d484834542a50b823557": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: My furnace stopped working, I'm in 77019",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "id": "toolu_mock_001",
-     "input": {
-      "date_from": null,
-      "job_type": "Furnace repair",
-      "zip": "77019"
-     },
-     "name": "get_availability",
-     "type": "tool_use"
-    }
-   ],
-   "stop_reason": "tool_use",
-   "usage": {
-    "input_tokens": 1036,
-    "output_tokens": 37
-   }
-  }
- },
- "c2ac542582533037820da6f5": {
+ "e820e3459b447e3ca221bde4": {
   "request": {
    "last_message": {
     "content": [
@@ -128,7 +128,7 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1431,
+    "input_tokens": 1498,
     "output_tokens": 19
    }
   }

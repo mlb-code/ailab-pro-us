@@ -1,42 +1,5 @@
 {
- "13e2c472b9e8c63104fb6312": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: Hi, I'd like to book a haircut",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "id": "toolu_mock_001",
-     "input": {
-      "date_from": null,
-      "job_type": "Haircut",
-      "time": null
-     },
-     "name": "get_availability",
-     "type": "tool_use"
-    }
-   ],
-   "stop_reason": "tool_use",
-   "usage": {
-    "input_tokens": 1151,
-    "output_tokens": 35
-   }
-  }
- },
- "1a2f8e46bc24497a46677e32": {
+ "5825e56f731259ec2d9f04b2": {
   "request": {
    "last_message": {
     "content": [
@@ -71,18 +34,18 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1533,
+    "input_tokens": 1612,
     "output_tokens": 59
    }
   }
  },
- "1d17b8501f9ed1b8cab4cc2d": {
+ "92db476c171682d4cef8169f": {
   "request": {
    "last_message": {
     "content": [
      {
-      "content": "{\"label\": \"Monday Oct 12 at 11 AM\", \"ok\": true}",
-      "tool_use_id": "toolu_mock_007",
+      "content": "{\"note\": \"Exact start times: say them as written, never as a range. Other times may be free: if the customer asks for another day or time of day, call get_availability again with date_from and time.\", \"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12 at 11 AM\", \"slot_id\": \"2026-10-12T11:00-11:30\"}, {\"label\": \"Monday Oct 12 at 1 PM\", \"slot_id\": \"2026-10-12T13:00-13:30\"}, {\"label\": \"Tuesday Oct 13 at 9 AM\", \"slot_id\": \"2026-10-13T09:00-09:30\"}]}",
+      "tool_use_id": "toolu_mock_001",
       "type": "tool_result"
      }
     ],
@@ -93,18 +56,55 @@
   "response": {
    "content": [
     {
-     "text": "You're all set for Monday Oct 12 at 11 AM.",
+     "text": "I have Monday Oct 12 at 11 AM or Monday Oct 12 at 1 PM. Which works better?",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1641,
-    "output_tokens": 18
+    "input_tokens": 1419,
+    "output_tokens": 26
    }
   }
  },
- "7a9353e17aaa704f5e29b2e9": {
+ "a77181dd85bf0f774b63c60d": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: Hi, I'd like to book a haircut",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "id": "toolu_mock_001",
+     "input": {
+      "date_from": null,
+      "job_type": "Haircut",
+      "time": null
+     },
+     "name": "get_availability",
+     "type": "tool_use"
+    }
+   ],
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 1230,
+    "output_tokens": 35
+   }
+  }
+ },
+ "b7972ac1d1fe25924c2c750e": {
   "request": {
    "last_message": {
     "content": [
@@ -130,18 +130,18 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1438,
+    "input_tokens": 1517,
     "output_tokens": 20
    }
   }
  },
- "cdc5bb047db57f351ed6bf3b": {
+ "c540a95d44384a606040cc38": {
   "request": {
    "last_message": {
     "content": [
      {
-      "content": "{\"note\": \"Exact start times: say them as written, never as a range. Other times may be free: if the customer asks for another day or time of day, call get_availability again with date_from and time.\", \"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12 at 11 AM\", \"slot_id\": \"2026-10-12T11:00-11:30\"}, {\"label\": \"Monday Oct 12 at 1 PM\", \"slot_id\": \"2026-10-12T13:00-13:30\"}, {\"label\": \"Tuesday Oct 13 at 9 AM\", \"slot_id\": \"2026-10-13T09:00-09:30\"}]}",
-      "tool_use_id": "toolu_mock_001",
+      "content": "{\"label\": \"Monday Oct 12 at 11 AM\", \"ok\": true}",
+      "tool_use_id": "toolu_mock_007",
       "type": "tool_result"
      }
     ],
@@ -152,14 +152,14 @@
   "response": {
    "content": [
     {
-     "text": "I have Monday Oct 12 at 11 AM or Monday Oct 12 at 1 PM. Which works better?",
+     "text": "You're all set for Monday Oct 12 at 11 AM.",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1340,
-    "output_tokens": 26
+    "input_tokens": 1720,
+    "output_tokens": 18
    }
   }
  }

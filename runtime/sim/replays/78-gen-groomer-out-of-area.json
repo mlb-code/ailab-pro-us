@@ -1,42 +1,5 @@
 {
- "5a12c6de9f8f88577ca1135c": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: I need a bath and brush for my poodle, I'm in 90210",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "id": "toolu_mock_001",
-     "input": {
-      "date_from": null,
-      "job_type": "Bath and brush",
-      "zip": "90210"
-     },
-     "name": "get_availability",
-     "type": "tool_use"
-    }
-   ],
-   "stop_reason": "tool_use",
-   "usage": {
-    "input_tokens": 1098,
-    "output_tokens": 37
-   }
-  }
- },
- "92ee763a8bab2f2ff22abe1c": {
+ "0bf7a57db0066d25c70d6a4a": {
   "request": {
    "last_message": {
     "content": [
@@ -59,12 +22,12 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1304,
+    "input_tokens": 1407,
     "output_tokens": 29
    }
   }
  },
- "aa6c3a261a764dc06bf429c6": {
+ "1358d33db525a53e3489b921": {
   "request": {
    "last_message": {
     "content": [
@@ -97,8 +60,45 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1186,
+    "input_tokens": 1289,
     "output_tokens": 72
+   }
+  }
+ },
+ "3192b4f2496a5ae3ed4307b5": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: I need a bath and brush for my poodle, I'm in 90210",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "id": "toolu_mock_001",
+     "input": {
+      "date_from": null,
+      "job_type": "Bath and brush",
+      "zip": "90210"
+     },
+     "name": "get_availability",
+     "type": "tool_use"
+    }
+   ],
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 1201,
+    "output_tokens": 37
    }
   }
  }

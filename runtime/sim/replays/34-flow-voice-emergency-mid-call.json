@@ -1,36 +1,5 @@
 {
- "308c628badc7213f6601e1f1": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer reported an urgent issue; the owner was alerted. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: No, everyone went outside, we're fine",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Sorry to hear that. I can get a technician out. What's the ZIP code for the service address?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1158,
-    "output_tokens": 30
-   }
-  }
- },
- "5032310f195889d51335e5c7": {
+ "776ffa4ff0aa6cf2045ca540": {
   "request": {
    "last_message": {
     "content": [
@@ -56,7 +25,38 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1033,
+    "input_tokens": 1100,
+    "output_tokens": 30
+   }
+  }
+ },
+ "a619debac016a1b57f6428dc": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer reported an urgent issue; the owner was alerted. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: No, everyone went outside, we're fine",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Sorry to hear that. I can get a technician out. What's the ZIP code for the service address?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1224,
     "output_tokens": 30
    }
   }

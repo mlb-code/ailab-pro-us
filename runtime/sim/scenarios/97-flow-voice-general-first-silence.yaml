@@ -1,0 +1,27 @@
+description: A whole call to a general account where the caller says nothing right after the greeting -> "I'm here." and the greeting's question, never "Sorry, I didn't catch that" (nothing was said). A later silence, after the caller has spoken, still repeats the open question the old way.
+kind: flow
+tenant: demo-salon
+channel: voice
+from: "+13125550188"
+patch:
+  config:
+    business: {name: "Bluebell Flowers", trade: "flower shop"}
+    booking: {job_types: ["Bouquet pickup", "Wedding flowers consultation"]}
+    faq: []
+steps:
+  - call: {}
+    expect: {reply_contains: ["Thanks for calling Bluebell Flowers", "speaking with an AI assistant", "How can I help?"]}
+  - silence: true
+    advance_seconds: 7
+    expect: {reply_contains: ["I'm here. How can I help?"], reply_not_matches: ["didn't catch", "[Ss]orry"], end: false}
+  - say: "Hi, I'd like to book a bouquet pickup"
+    advance_seconds: 10
+    expect: {reply_matches: ["[Ww]hich works better"]}
+  - silence: true
+    advance_seconds: 7
+    expect: {reply_contains: ["Sorry, I didn't catch that.", "Which works better?"], end: false}
+  - hangup: {}
+    advance_seconds: 5
+expect:
+  bookings: 0
+  claude_calls_max: 2
