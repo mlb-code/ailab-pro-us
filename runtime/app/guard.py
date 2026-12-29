@@ -953,12 +953,25 @@ def price_said(text: str, cfg: TenantConfig) -> bool:
     return not _carries(w.no_discount, text) and (_carries(w.price, text) or _carries(w.price_again, text))
 
 
-# The offers that are dropped when they directly follow the replaced price sentence: a question about booking, times
-# or a visit ("Would you like me to check the available times?"), and a second offer of a message or a call back,
-# which the follow-up has just made ("Can I take a message for the team?").
-_BOOKING_OFFER = re.compile(r"\b(book\w*|schedul\w*|appointments?|availab\w+|openings?|times?|slots?|reserv\w*|visit|"
-                            r"technician out|come out|send (?:someone|a tech\w*)|take a message|call(?:s|ed)? (?:you )?back)\b",
-                            re.I)
+# The questions that are dropped when they directly follow the replaced price sentence: a clear offer to book or
+# schedule ("Would you like me to check the available times?", "What day works for you?") and a second offer of a
+# message, which the follow-up has just made ("Can I take a message for the team?"). Deliberately narrow: a question
+# about the process or about safety is kept ("Is this the best number to call you back?", "What's the address for the
+# visit?", "Is anyone in danger at this time?").
+_BOOKING_OFFER = re.compile(
+    r"\b(?:would you like|do you want|want|shall i|should i|can i|could i|may i|let me|i can)\b[^.?!]*\b(?:"
+    r"book\w*|schedul\w*|reserv\w*|"
+    r"check (?:the |our |on )?(?:availab\w+|available \w+|schedule|calendar|(?:\w+ )?times)|"
+    r"set (?:that|you|it|something) up|get (?:you|a technician|someone) (?:on the schedule|booked|out)|"
+    r"take a message)\b|"
+    r"\b(?:what|which) (?:day|time|date)s? works?\b", re.I)
+# Any word about danger: a reply with one of these is never changed by the follow-up, whether or not `directs_to_911`
+# reads it as an instruction ("if anyone is in danger please call 911", "Is anyone in danger at this time?").
+_SAFETY_WORDS = re.compile(r"\b911\b|\bnine[- ]one[- ]one\b|emergenc|danger|peligro", re.I)
+
+
+def _about_safety(text: str) -> bool:
+    return bool(_SAFETY_WORDS.search(text) or _DANGER_QUESTION.search(text))
 
 
 class PriceFollowUp:
@@ -967,7 +980,8 @@ class PriceFollowUp:
     follow-up that offers a message and a call back (`Wording.price_again`), and drops a booking offer (or a second
     offer of a message) that comes right after it (tester call 2026-12-28: the same line three times, each followed by a new push to book).
     Everything else in the reply stays as it is. Never touched: a sentence with an amount, a 911 instruction, or a
-    booking / change claim, and a reply that would grow past the text limit. It adds no violation, so on the phone
+    booking / change claim, a reply that would grow past the text limit, and any reply (on the phone: any sentence)
+    with a word about danger or an emergency (`_about_safety`), which is left exactly as it was. It adds no violation, so on the phone
     the rest of the turn is still spoken. State is kept across calls because the phone checks sentence by sentence.
     Real estate keeps its repeat as it was (the caller decides, `conversation._follow_up_ok`)."""
 
@@ -977,12 +991,15 @@ class PriceFollowUp:
         self._after = False   # the previous sentence was the replaced one
 
     def apply(self, check: ReplyCheck) -> ReplyCheck:
+        if _about_safety(check.text):
+            self._after = False
+            return check
         out: list[str] = []
         used, after, changed = self.used, self._after, False
         for s in _SENTENCE_END.split(check.text):
             was_after, after = after, False
             if (_carries(self.w.price, s) and not _carries(self.w.no_discount, s) and not _MONEY.search(s)
-                    and not directs_to_911(s) and not _BOOKING_CLAIM.search(s) and not _ACTION_CLAIM.search(s)):
+                    and not _BOOKING_CLAIM.search(s) and not _ACTION_CLAIM.search(s)):
                 if not used:
                     out.append(self.w.price_again)
                 used = after = changed = True

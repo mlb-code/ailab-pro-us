@@ -440,3 +440,44 @@ def test_the_price_follow_up_sentence_by_sentence(demo_raw):
              w.price, "Anything else?")]
     assert [r.text for r in said] == ["Fair question.", w.price_again, "", "Would you like to book?", "", "Anything else?"]
     assert all(r.violations == [] for r in said) and f.used
+
+
+SAFETY_AFTER = ("Is anyone in danger at this time?", "Have you called 911, or should I send someone?")
+SAFETY_INSIDE = ("{price}, and if anyone is in danger please call 911.",
+                 "{price}, but this sounds like an emergency so please call emergency services now.",
+                 "{price}, y si hay peligro llame al nine one one.")
+KEPT_QUESTIONS = ("Is this the best number to call you back?", "What's the address for the visit?", "May I have your name?",
+                  "Do you have time to hold?", "Should I send someone the details?", "Anything else I can help with?",
+                  "Which works better: Monday at 1 PM or Tuesday at 9 AM?")
+DROPPED_PUSHES = ("Would you like me to check available times for a delivery appointment, or is there anything else I can help with?",
+                  "Is there anything else I can help you with today, or would you like to book a delivery appointment?",
+                  "Would you like me to check the available times?", "Would you like to book an appointment?",
+                  "Want me to get a technician out?", "Want me to get you on the schedule?", "Shall I schedule that for you?",
+                  "Should I check availability?", "Can I set that up for you?", "What day works for you?",
+                  "What time works?", "Can I take a message for the team?")
+
+
+@pytest.mark.parametrize("niche", ["home_services", "general"])
+def test_the_price_follow_up_leaves_every_safety_sentence_alone(demo_raw, niche):
+    """Review round 2: a reply with any word about danger is left exactly as the model wrote it."""
+    cfg = patched(demo_raw, business={"niche": niche})
+    w = guard.wording(cfg)
+    for reply in [f"{w.price} {q}" for q in SAFETY_AFTER] + [t.format(price=w.price[:-1]) for t in SAFETY_INSIDE]:
+        f = guard.PriceFollowUp(cfg)
+        kept = guard.ReplyCheck(text=reply)
+        assert f.apply(kept) is kept and not f.used, reply
+    for q in SAFETY_AFTER:   # sentence by sentence (the phone): the question after the replaced sentence is spoken
+        f = guard.PriceFollowUp(cfg)
+        assert [f.apply(guard.ReplyCheck(text=s)).text for s in (w.price, q, "Anything else?")] == [w.price_again, q, "Anything else?"]
+
+
+@pytest.mark.parametrize("niche", ["home_services", "general"])
+def test_only_a_clear_booking_push_is_dropped_after_the_follow_up(demo_raw, niche):
+    cfg = patched(demo_raw, business={"niche": niche})
+    w = guard.wording(cfg)
+    for q in KEPT_QUESTIONS:
+        r = guard.PriceFollowUp(cfg).apply(guard.ReplyCheck(text=f"{w.price} {q}"))
+        assert r.text == f"{w.price_again} {q}", q
+    for q in DROPPED_PUSHES:
+        r = guard.PriceFollowUp(cfg).apply(guard.ReplyCheck(text=f"{w.price} {q}"))
+        assert r.text == w.price_again, q

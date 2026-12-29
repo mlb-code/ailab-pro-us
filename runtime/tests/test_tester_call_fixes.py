@@ -290,3 +290,42 @@ def test_the_note_for_the_model_expires_after_one_turn(tmp_path, channel):
     assert w.price_again in seen[-1] and "the customer heard this instead" in seen[-1]
     eng.handle(t, channel, CALLER, "Thanks", "c1", MON_10)
     assert "the customer heard this instead" not in seen[-1]
+
+
+# ---- review round 2: safety sentences next to (or inside) the repeated price sentence -----------------------------------
+
+@pytest.mark.parametrize("slug", ["demo-salon", "demo-hvac"])
+@pytest.mark.parametrize("channel", ["chat", "voice"])
+@pytest.mark.parametrize("template", [
+    "{price} Is anyone in danger at this time?",
+    "{price} Have you called 911, or should I send someone?",
+    "{bare}, and if anyone is in danger please call 911.",
+    "{bare}, but this sounds like an emergency so please call emergency services now.",
+])
+def test_a_safety_sentence_next_to_the_price_sentence_is_always_said(tmp_path, slug, channel, template):
+    eng, t, w = asked_once(tmp_path, channel, slug, **({} if slug == "demo-salon" else {"faq": []}))
+    model = template.format(price=w.price, bare=w.price[:-1])
+    eng.llm.mock.script.append(said(model))
+    r = eng.handle(t, channel, CALLER, "Something smells odd here, and how much is it?", "c1", MON_10)
+    safety = model.split(". ", 1)[1] if template.startswith("{price}") else model
+    assert safety in r.reply
+    if channel == "voice" and template.startswith("{price}"):
+        # the phone had spoken the first sentence before the question arrived; the question itself is untouched
+        assert r.reply == f"{w.price_again} {safety}"
+    else:
+        assert r.reply == model and "reply:price_repeat" not in r.guard   # exactly what origin/main says
+        assert "price_offer" not in eng.convo(t, channel, CALLER, "c1").meta
+
+
+@pytest.mark.parametrize("channel", ["chat", "voice"])
+@pytest.mark.parametrize("question,kept", [
+    ("Is this the best number to call you back?", True), ("What's the address for the visit?", True),
+    ("May I have your name?", True),
+    ("Would you like me to check available times for a delivery appointment, or is there anything else I can help with?", False),
+    ("Is there anything else I can help you with today, or would you like to book a delivery appointment?", False),
+])
+def test_process_questions_are_kept_and_booking_pushes_are_dropped(tmp_path, channel, question, kept):
+    eng, t, w = asked_once(tmp_path, channel)
+    eng.llm.mock.script.append(said(f"{w.price} {question}"))
+    r = eng.handle(t, channel, CALLER, "But how much?", "c1", MON_10)
+    assert r.reply == (f"{w.price_again} {question}" if kept else w.price_again) and "reply:price_repeat" in r.guard
