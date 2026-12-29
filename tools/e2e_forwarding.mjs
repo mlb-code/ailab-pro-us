@@ -272,7 +272,19 @@ async function main() {
     ok(/AT&T doesn’t publish a code for this\. Try this one\. We check right after whether it worked\./.test(await fwText(page)) && (await page.$eval('#fw_code', e => e.textContent)) === '**61*' + n2 + '#', 'AT&T on an iPhone: an unpublished code is "try this", then the check');
     ok(!/Tap the button\. Your phone calls a short code/.test(await fwText(page)), 'never worded as certain');
     ok((await page.$$eval('#fw .btn-row', r => r[0].firstElementChild.id))  === 'fw_code_copy' && await page.$eval('#fw_code_copy', e => e.classList.contains('btn--primary')), 'iPhone: Copy comes first');
-    ok(!(await page.$eval('#fw_hint', e => e.hidden)) && /An iPhone may block the button/.test(await fwText(page)), 'iPhone: said up front that the button may be blocked');
+    ok((await page.$eval('#fw_code_copy', e => e.textContent)) === 'Copy the code' && (await page.$$eval('#fw_code_ios li', l => l.map(x => x.textContent).join(' | '))) === 'Tap Copy the code. | Open the Phone app and tap Keypad. | Paste the code and tap the green call button.',
+      'iPhone: the way is Copy, then paste in the Phone app, as three numbered steps');
+    ok(/An iPhone may block dialing this code from a web page, so copying it is the sure way\./.test(await fwText(page)) && (await page.$eval('#fw_code_dial', e => e.textContent)) === 'Try dialing from here anyway' &&
+      !(await page.$eval('#fw_code_dial', e => e.classList.contains('btn'))) && !/Turn it on\s*$/m.test(await page.$eval('#fw .btn-row', e => e.innerText)), 'iPhone: the dial link is a small "try anyway", not a button that is expected to work');
+    ok((await page.$eval('#fw_switch_warn', e => e.textContent)) === 'Don’t use the Call Forwarding switch in your iPhone’s Settings for this. It sends every call to your receptionist, and your phone stops ringing.',
+      'AT&T iPhone: the Settings switch is named as the thing that forwards every call');
+    ok((await page.$eval('#fw_nowork summary', e => e.textContent)) === 'The code didn’t work?' && (await page.$eval('#fw_alt', e => e.textContent)) === '**004*' + n2 + '#' &&
+      /it sends every call to your receptionist, and your phone will not ring while it is on\. Choose it only if that is what you want\./.test(await page.$eval('#fw_every_note', e => e.textContent)) &&
+      await has(page, '#fw_nowork [data-fw="every"]') && await has(page, '#fw_nowork [data-fw="help"]'), '"The code didn’t work?": the other code, then every call as a choice made knowingly, and help');
+    await page.$eval('#fw_nowork', e => { e.open = true; }); await overflow(page, 'AT&T iPhone, the code didn’t work'); await shot(page, '8b-iphone-dial');
+    await page.evaluate(() => { navigator.clipboard.writeText = t => { window.__copied = t; return Promise.resolve(); }; });
+    await click(page, '#fw_code_copy');
+    ok((await page.evaluate(() => window.__copied)) === '**61*' + n2 + '#' && (await page.$eval('#fw_code_copy', e => e.textContent)) === 'Copied', 'iPhone: Copy puts the exact code on the clipboard');
     ok(!(await has(page, '#fw_qr')), 'on a phone: no QR code');
     await copyCheck(page, 'AT&T iPhone'); await overflow(page, 'AT&T iPhone');
     await probe(page, 'answered_elsewhere'); await click(page, '#ob_test');
@@ -290,6 +302,7 @@ async function main() {
     ok(/Google Fi can’t send only the calls you miss\./.test(await fwText(page)) && await has(page, '#fw [data-fw="every"]'), 'a company without missed-calls forwarding says so and offers every call');
     await click(page, '#fw [data-fw="every"]'); await sleep(300);
     ok(/Always forward/.test(await page.$eval('#fw_steps', e => e.innerText)) && (await page.$eval('#fw_portal', e => e.getAttribute('href'))) === 'https://fi.google.com/' && !(await has(page, '#fw_code_dial')), 'Google Fi: steps and a link to its own site, no dial code');
+    ok((await page.$eval('#fw_allnote', e => e.textContent)) === 'With this on, your phone doesn’t ring. Your receptionist answers every call.', 'every call: the steps say the phone will not ring');
     await click(page, '#fw [data-fw="change"]'); await click(page, '#fw [data-fw="notcar"]'); await click(page, '#fw [data-fw="allcars"]');
     await page.select('#ob_car', 'ringcentral'); await sleep(200);
     await click(page, '#fw [data-fw-mode="missed"]'); await sleep(300);

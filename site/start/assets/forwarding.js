@@ -127,11 +127,34 @@
     return h + bizBlock(d, it);
   }
 
+  // An iPhone blocks links that turn on call forwarding (carriers.json iphone.dial_links), and the tester of 2026-12-28 ended up
+  // in the phone's Settings switch, which forwards every call. So on an iPhone the way is Copy, then paste in the Phone app,
+  // as numbered steps; the dial link stays only as a small "try it anyway".
+  const IOS_STEPS = ['Tap **Copy the code**.', 'Open the **Phone** app and tap **Keypad**.', 'Paste the code and tap the green call button.'];
   function codeBlock(code, id) {
-    const p = platform();
+    const p = platform(), show = '<p class="fw-code mono" id="' + id + '">' + esc(code.dial) + '</p>';
+    if (p === 'ios') {
+      return show + '<div class="btn-row">' + btn('Copy the code', 'id="' + id + '_copy" data-fw="copy" data-copy="' + esc(code.dial) + '"', 'btn--primary') + '</div>' +
+        '<ol class="how" id="' + id + '_ios">' + IOS_STEPS.map(x => '<li>' + bold(x) + '</li>').join('') + '</ol>' +
+        '<p class="small muted">An iPhone may block dialing this code from a web page, so copying it is the sure way. ' +
+        '<a class="linkbtn" id="' + id + '_dial" href="' + esc(code.tel) + '" data-fw="dial">Try dialing from here anyway</a></p>';
+    }
     const dial = '<a class="btn btn--primary" id="' + id + '_dial" href="' + esc(code.tel) + '" data-fw="dial">Turn it on</a>';
-    const copy = btn('Copy', 'id="' + id + '_copy" data-fw="copy" data-copy="' + esc(code.dial) + '"', p === 'ios' ? 'btn--primary' : 'btn--ghost');
-    return '<p class="fw-code mono" id="' + id + '">' + esc(code.dial) + '</p><div class="btn-row">' + (p === 'ios' ? copy + dial : dial + copy) + '</div>';
+    return show + '<div class="btn-row">' + dial + btn('Copy', 'id="' + id + '_copy" data-fw="copy" data-copy="' + esc(code.dial) + '"') + '</div>';
+  }
+  /** This company's "Every call" way on an iPhone is the phone's own Call Forwarding switch (read from its steps in carriers.json) */
+  const iphoneSwitch = all => platform() === 'ios' && !!all && all.kind === 'steps' && all.steps.some(x => /iPhone/.test(x)) && all.steps.some(x => /\*\*Call Forwarding\*\*/.test(x));
+  const SWITCH_WARN = 'Don’t use the Call Forwarding switch in your iPhone’s Settings for this. It sends every call to your receptionist, and your phone stops ringing.';
+  /** "The code didn't work?": the other code where there is one, then the ways that always work, with what "every call" means */
+  function noWorkHtml(p, all, hasRetryAbove) {
+    let h = '<details class="fw-more" id="fw_nowork"><summary>The code didn’t work?</summary>';
+    if (p.retry && !hasRetryAbove) h += '<p>Try this other code the same way, then check again.</p>' + codeBlock(p.retry, 'fw_alt');
+    else if (!p.retry) h += '<p>Dial the code again, wait for it to finish, then check again.</p>';
+    if (p.mode !== 'all' && all && all.kind !== 'none' && !all.needsHelp) {
+      h += '<p id="fw_every_note">' + (iphoneSwitch(all) ? 'Your iPhone’s own switch (Settings, Apps, Phone, Call Forwarding) is a different thing: it sends <b>every</b> call to your receptionist, and your phone will not ring while it is on. Choose it only if that is what you want.'
+        : 'You can also send <b>every</b> call to your receptionist. Your phone will not ring while that is on.') + '</p>';
+    }
+    return h + '<div class="btn-row">' + (p.mode !== 'all' && all && all.kind !== 'none' && !all.needsHelp ? btn('Send every call instead', 'data-fw="every"') : '') + btn('Do it with me', 'data-fw="help"') + '</div></details>';
   }
   function qrBlock(code) {
     if (onPhone() || !window.QR) return '';
@@ -188,7 +211,8 @@
     // twice without success: the two ways that always work
     if ((data.check_fails || 0) >= 2 && ['answered_elsewhere', 'no_answer', 'busy'].indexOf(out) !== -1) {
       h += '<div class="fw-stuck" id="fw_stuck"><p><b>Still not working?</b> Two ways to get your calls answered today:</p><div class="btn-row">' +
-        (p && p.mode !== 'all' ? btn('Send every call to the receptionist for now', 'data-fw="every"', 'btn--primary') : '') + btn('Do it with me', 'data-fw="help"') + '</div></div>';
+        (p && p.mode !== 'all' ? btn('Send every call to the receptionist for now', 'data-fw="every"', 'btn--primary') : '') + btn('Do it with me', 'data-fw="help"') + '</div>' +
+        (p && p.mode !== 'all' ? '<p class="small" id="fw_stuck_note">Sending every call means your phone will not ring while it is on.</p>' : '') + '</div>';
     }
     return h;
   }
@@ -197,10 +221,10 @@
   function dialHtml(it, d) {
     const data = it.data || {}, num = numberOf(d);
     const p = F.plan(DATA, data.carrier, modeOf(data) || 'missed', num, platform());
+    const all = p.mode === 'all' ? null : F.plan(DATA, data.carrier, 'all', num, platform());
     let h = '<p class="fw-lead" id="fw_choice"><b>' + esc(p.carrier.key === 'other' ? 'Your line' : p.carrier.label) + '</b> · ' + esc(F.MODE_LABEL[p.mode]) + ' ' + link('Change', 'change') + '</p>';
     if (p.needsHelp || p.kind === 'none') {
       h += S.msgHtml(p.why || 'This phone system needs a few extra steps on its side.', 'info') + '<div class="btn-row">';
-      const all = F.plan(DATA, data.carrier, 'all', num, platform());
       if (p.mode === 'missed' && all.kind !== 'none' && !p.needsHelp) h += btn('Send every call instead', 'data-fw="every"', 'btn--primary');
       h += btn('Do it with me', 'data-fw="help"', p.needsHelp ? 'btn--primary' : 'btn--ghost') + '</div>';
       return h;
@@ -210,19 +234,21 @@
       h += '<h3 class="h-sub">Turn it on</h3>';
       if (!here) h += '<p>Pick up the office phone your customers call, wait for the dial tone, and dial this code.</p><p class="fw-code mono" id="fw_code">' + esc(p.code.dial) + '</p><div class="btn-row">' + btn('Copy', 'id="fw_code_copy" data-fw="copy" data-copy="' + esc(p.code.dial) + '"') + '</div>';
       else {
-        h += '<p>' + (p.certain ? (onPhone() ? 'Tap the button. Your phone calls a short code and hangs up by itself.' : 'Dial this code on the phone your customers call. It hangs up by itself.')
+        h += '<p>' + (p.certain ? (platform() === 'ios' ? 'Dial this code from this phone. It hangs up by itself.' : onPhone() ? 'Tap the button. Your phone calls a short code and hangs up by itself.' : 'Dial this code on the phone your customers call. It hangs up by itself.')
           : esc(p.silent && p.carrier.key !== 'other' ? p.carrier.label + ' doesn’t publish a code for this. Try this one.' : 'Try this code.') + ' We check right after whether it worked.') + '</p>' + codeBlock(p.code, 'fw_code');
-        h += '<p class="small fw-hint" id="fw_hint"' + (ui.dialled || platform() === 'ios' ? '' : ' hidden') + '>' + (platform() === 'ios' && !ui.dialled ? 'An iPhone may block the button. If nothing happens, tap Copy, open the Phone app, paste the code and call.'
-          : 'Nothing happened? Tap Copy, open your Phone app, paste, and call.') + '</p>' + qrBlock(p.code);
+        h += '<p class="small fw-hint" id="fw_hint"' + (ui.dialled ? '' : ' hidden') + '>Nothing happened? Tap Copy, open your Phone app, paste, and call.</p>' + qrBlock(p.code);
       }
       if (p.hears) h += '<p class="small muted" id="fw_hears">' + esc(p.hears) + '</p>';
+      if (here && p.mode !== 'all' && iphoneSwitch(all)) h += '<p class="small fw-hint" id="fw_switch_warn">' + esc(SWITCH_WARN) + '</p>';
     } else {
-      h += '<h3 class="h-sub">Turn it on</h3><ol class="how" id="fw_steps">' + p.steps.map(s => '<li>' + bold(s) + '</li>').join('') + '</ol>';
+      h += '<h3 class="h-sub">Turn it on</h3>' + (p.mode === 'all' ? '<p id="fw_allnote">With this on, your phone doesn’t ring. Your receptionist answers every call.</p>' : '') +
+        '<ol class="how" id="fw_steps">' + p.steps.map(s => '<li>' + bold(s) + '</li>').join('') + '</ol>';
       if (p.portal) h += '<div class="btn-row"><a class="btn btn--ghost btn--sm" id="fw_portal" href="' + esc(p.portal.url) + '" target="_blank" rel="noopener">Open ' + esc(p.portal.label) + '</a></div>' + (p.portal.who ? '<p class="small muted">Who can do this: ' + esc(p.portal.who) + '</p>' : '');
     }
     const res = resultHtml(d, it, p);
     h += '<div id="msg_forward_calls" aria-live="polite">' + res + '</div>';
     if (!ui.checking) h += checkBlock(d, it, p, !!res);
+    if (p.kind === 'code' && p.carrier.dial_from === 'this_phone' && !ui.checking) h += noWorkHtml(p, all, /id="fw_retry"/.test(res));
     const off = F.offSentence(p);
     if (off) h += '<p class="small muted" id="fw_off">' + esc(off) + '</p>';
     return h;
@@ -440,7 +466,8 @@
       if (act === 'copy') {
         const text = t.dataset.copy || '';
         try { await navigator.clipboard.writeText(text); } catch (er) { const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.className = 'sr-only'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e2) { /* shown as text anyway */ } ta.remove(); }
-        t.textContent = 'Copied'; S.toast('Copied. Open your Phone app, paste, and call.'); setTimeout(() => { if (t.isConnected) t.textContent = 'Copy'; }, 2500); return;
+        const was = t.dataset.label || t.textContent; t.dataset.label = was;
+        t.textContent = 'Copied'; S.toast('Copied. Open your Phone app, paste, and call.'); setTimeout(() => { if (t.isConnected) t.textContent = was; }, 2500); return;
       }
       if (act === 'notcar') { ui.askOthers = true; ui.askAll = false; ui.picked = ''; ui.changing = true; repaint(); return; }
       if (act === 'allcars') { ui.askAll = true; repaint(); const s = S.$('#ob_car'); if (s) s.focus(); return; }
