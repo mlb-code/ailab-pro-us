@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Any, Callable
 
-from .guard import GENERAL_PRICE_TEXT, SMS_REPLY_MAX, is_general, profession_rules
+from .guard import CALLBACK_ASK, CALLBACK_OFFERS, GENERAL_PRICE_TEXT, SMS_REPLY_MAX, is_general, profession_rules
 from .llm import LLMClient, LLMError
 from .tenants import DAYS, TenantConfig, exact_times, meeting_kind, visits_customer
 
@@ -93,10 +93,10 @@ def _hours_text(cfg: TenantConfig) -> str:
 # account does not offer booking again. The repeat of the price sentence is also caught in code (guard.PriceFollowUp).
 # General accounts (tester suggestion 2026-12-29, "an option to ... schedule a call back"): whenever a question cannot be
 # answered, not only a price, the offer of a message is worded as what the customer gets from it.
-CALLBACK_RULE_VOICE = ('- Whenever you cannot answer a question, say so and offer the call back in the same reply: "I can have someone '
-                       'from the team call you back about that. Would you like that?" If they agree, get their name and call take_message.')
-CALLBACK_RULE_TEXT = ('- Whenever you cannot answer a question, say so and offer the follow-up in the same reply: "I can have someone '
-                      'from the team get back to you about that. Would you like that?" If they agree, get their name and call take_message.')
+CALLBACK_RULE_VOICE = ("- Whenever you cannot answer a question, say so and offer the call back in the same reply: "
+                       f'"{CALLBACK_OFFERS[0]} {CALLBACK_ASK}" If they agree, get their name and call take_message.')
+CALLBACK_RULE_TEXT = ("- Whenever you cannot answer a question, say so and offer the follow-up in the same reply: "
+                      f'"{CALLBACK_OFFERS[1]} {CALLBACK_ASK}" If they agree, get their name and call take_message.')
 PRICE_ONCE = " Say it once: if they ask again, offer to take a message so the team can call back with pricing."
 NAME_RULE = ('- The first time you ask for a detail such as the name, ask plainly ("May I have your name?"). Never say '
              '"I still need..." about something you have not asked for before.')

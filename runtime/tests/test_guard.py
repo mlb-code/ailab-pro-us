@@ -549,3 +549,26 @@ def test_a_question_that_is_more_than_an_offer_is_kept(demo_raw, niche):
             assert r.text == f"{w.price_again} {q}"
         else:                          # a word about harm anywhere: the whole reply stays as the model wrote it
             assert r is whole, q
+
+
+@pytest.mark.parametrize("niche", ["home_services", "general"])
+def test_the_call_back_offer_after_the_follow_up_is_heard_once(demo_raw, niche):
+    """Review 2026-12-29: the model's own call-back offer (brain.CALLBACK_RULE_*) right after a repeated price sentence
+    would be a second offer next to the follow-up."""
+    cfg = patched(demo_raw, business={"niche": niche})
+    w = guard.wording(cfg)
+    for offer in guard.CALLBACK_OFFERS:
+        said = f"{w.price} {offer} {guard.CALLBACK_ASK}"
+        assert guard.PriceFollowUp(cfg).apply(guard.ReplyCheck(text=said)).text == w.price_again
+        f = guard.PriceFollowUp(cfg)   # sentence by sentence (the phone)
+        assert [f.apply(guard.ReplyCheck(text=x)).text for x in (w.price, offer, guard.CALLBACK_ASK)] == [w.price_again, "", ""]
+        # only the fixed pair right after the replaced sentence goes; anything else is said
+        assert guard.PriceFollowUp(cfg).apply(guard.ReplyCheck(text=f"{w.price} {offer} What is your name?")).text \
+            == f"{w.price_again} What is your name?"
+        assert guard.PriceFollowUp(cfg).apply(guard.ReplyCheck(text=f"{w.price} Our hours are 9 to 5. {offer} {guard.CALLBACK_ASK}")).text \
+            == f"{w.price_again} Our hours are 9 to 5. {offer} {guard.CALLBACK_ASK}"
+        danger = guard.ReplyCheck(text=f"{w.price} {offer} {guard.CALLBACK_ASK} If you smell gas, leave the house.")
+        assert guard.PriceFollowUp(cfg).apply(danger) is danger
+    from app import brain
+    assert brain.CALLBACK_RULE_VOICE.count(f'"{guard.CALLBACK_OFFERS[0]} {guard.CALLBACK_ASK}"') == 1
+    assert brain.CALLBACK_RULE_TEXT.count(f'"{guard.CALLBACK_OFFERS[1]} {guard.CALLBACK_ASK}"') == 1

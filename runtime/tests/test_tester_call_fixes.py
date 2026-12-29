@@ -413,3 +413,12 @@ def test_a_general_account_offers_a_call_back_for_any_question_it_cannot_answer(
         for channel in ("voice", "sms", "chat"):
             prompt = brain.system_prompt(t.config, channel)
             assert "Whenever you cannot answer a question" not in prompt, (slug, channel)
+
+
+@pytest.mark.parametrize("channel", ["chat", "voice"])
+def test_the_models_call_back_offer_is_not_said_next_to_the_follow_up(tmp_path, channel):
+    eng, t, w = asked_once(tmp_path, channel, "demo-salon")
+    offer = guard.CALLBACK_OFFERS[0 if channel == "voice" else 1]
+    eng.llm.mock.script.append(said(f"{w.price} {offer} {guard.CALLBACK_ASK}"))
+    r = eng.handle(t, channel, CALLER, "But how much is it?", "c1", MON_10)
+    assert r.reply == w.price_again and "reply:price_repeat" in r.guard

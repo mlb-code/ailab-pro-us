@@ -983,6 +983,16 @@ _GENERIC_CLOSER = re.compile(r"\banything else\b", re.I)
 _LEAD_IN_WORDS = 3  # "Fair question,", "As I said,", "For color,": more than this next to the price sentence is content
 
 
+# The call-back offer a general account's prompt gives the model word for word (brain.CALLBACK_RULE_VOICE / _TEXT)
+CALLBACK_OFFERS = ("I can have someone from the team call you back about that.",
+                   "I can have someone from the team get back to you about that.")
+CALLBACK_ASK = "Would you like that?"
+
+
+def _same(a: str, b: str) -> bool:
+    return a.strip().casefold() == b.strip().casefold()
+
+
 def _pure_offer(question: str) -> bool:
     parts = _OFFER_ALTERNATIVES.split(question)
     return (not _MONEY.search(question)   # a question with a safety word never gets here (`apply` returns first)
@@ -1009,16 +1019,17 @@ class PriceFollowUp:
         self.w = wording(cfg)
         self.used = False     # the follow-up was said in this turn
         self._after = False   # the previous sentence was the replaced one
+        self._pair = False    # the previous sentence was a dropped call-back offer: its "Would you like that?" goes too
 
     def apply(self, check: ReplyCheck) -> ReplyCheck:
         if _about_safety(check.text) or _OFFER_KEEP.search(check.text):
-            self._after = False
+            self._after = self._pair = False
             return check
         out: list[str] = []
-        used, after, changed = self.used, self._after, False
+        used, after, pair, changed = self.used, self._after, self._pair, False
         core = re.compile(re.escape(self.w.price.rstrip(".")), re.I)
         for s in _SENTENCE_END.split(check.text):
-            was_after, after = after, False
+            was_after, after, was_pair, pair = after, False, pair, False
             m = None if _carries(self.w.no_discount, s) else core.search(s)
             if m:
                 lead, rest = s[:m.start()], s[m.end():]
@@ -1028,20 +1039,24 @@ class PriceFollowUp:
                 if (words > _LEAD_IN_WORDS or (words and (used or not lead.rstrip().endswith((",", ":"))))
                         or re.search(r"\w", rest)
                         or _MONEY.search(s) or _BOOKING_CLAIM.search(s) or _ACTION_CLAIM.search(s)):
-                    self._after = False
+                    self._after = self._pair = False
                     return check   # the sentence says more than the price sentence: the reply stays as it was
                 if not used:
                     out.append(lead + self.w.price_again)
                 used = after = changed = True
             elif was_after and s.rstrip().endswith("?") and _pure_offer(s):
                 changed = True
+            elif was_after and any(_same(s, offer) for offer in CALLBACK_OFFERS):
+                pair = changed = True   # the follow-up already offers the call back: the caller hears one offer
+            elif was_pair and _same(s, CALLBACK_ASK):
+                changed = True
             else:
                 out.append(s)
         text = " ".join(out)
         if not changed or len(text) > SMS_REPLY_MAX:
-            self._after = False
+            self._after = self._pair = False
             return check
-        self.used, self._after = used, after
+        self.used, self._after, self._pair = used, after, pair
         return ReplyCheck(text=text, violations=list(check.violations))
 
 
