@@ -42,19 +42,22 @@ FALLBACK_TEXT = ("Sorry, I'm having trouble on my end. I've passed your message 
                  "and someone will get back to you soon.")
 PAUSED_TEXT = "Thanks for reaching out. Our team will get back to you soon."
 REPROMPT_TEXT = "Sorry, I didn't catch that. Could you say that again?"
+FIRST_REPROMPT_TEXT = "I'm here. How can I help?"
 _QUESTION = re.compile(r"[^.?!]*\?")
 
 
-def reprompt_for(transcript: list[dict]) -> str:
+def reprompt_for(transcript: list[dict], first: bool = False) -> str:
     """Silence reprompt that repeats the assistant's last open question (e.g. the ZIP), so a caller who pauses
-    to look something up is not sent back to "what can we help you with?"; generic ask when there was none."""
+    to look something up is not sent back to "what can we help you with?"; generic ask when there was none.
+    `first` = the caller has not said anything yet in this call (silence right after the greeting): nothing was
+    missed, so no "Sorry, I didn't catch that", only "I'm here." and the greeting's own question."""
     for turn in reversed(transcript or []):
         if turn.get("who") == "assistant":
             qs = _QUESTION.findall(turn.get("text") or "")
             if qs and qs[-1].strip():
-                return "Sorry, I didn't catch that. " + qs[-1].strip()
+                return ("I'm here. " if first else "Sorry, I didn't catch that. ") + qs[-1].strip()
             break
-    return REPROMPT_TEXT
+    return FIRST_REPROMPT_TEXT if first else REPROMPT_TEXT
 SILENT_END_TEXT = "Sorry, I can't hear you. Someone from our team will call you back. Goodbye."
 CONFIRMED_DANGER_TEXT = guard.CONFIRMED_DANGER_TEXT
 URGENT_DIAL_TEXT = guard.URGENT_DIAL_TEXT  # home services / real estate; a general account: guard.wording(cfg).urgent_dial
@@ -132,6 +135,11 @@ def _clock(value: Any) -> dtime | None:
             return None
         hour = hour % 12 + (12 if m.group(3) == "p" else 0)
     return dtime(hour, minute) if hour < 24 and minute < 60 else None
+
+
+def _price_said(c: "Convo", cfg: Any) -> bool:
+    """An earlier reply of this conversation already carried the "no price to give" sentence (guard.vary_price)."""
+    return any(t.get("who") == "assistant" and guard.price_said(t.get("text") or "", cfg) for t in c.transcript)
 
 
 def _backing(c: "Convo") -> dict[str, bool]:
@@ -442,6 +450,8 @@ class Engine:
             policy = guard.silence_policy(c.silent_in_a_row, c.ever_spoke)
             notes.append(f"silence:{policy}")
             if policy == "reprompt":
+                if not c.ever_spoke:  # silence right after the greeting: nothing was said, so nothing was missed
+                    return done(guard.FIRST_REPROMPT_TEXT_ES if es() else reprompt_for(c.transcript, first=True))
                 return done(guard.REPROMPT_TEXT_ES if es() else reprompt_for(c.transcript))
             if policy == "end_spam":
                 return done("", end=True, outcome="spam")
@@ -561,7 +571,7 @@ class Engine:
         policy = guard.after_hours_policy(cfg, now)
         if not cfg.booking.enabled and policy in ("open", "book_next_day"):
             policy = "no_booking"  # the client chose "take messages only, no booking" (no calendar connected)
-        caller_ctx = self._caller_context(tenant, ts, c, now)
+        caller_ctx = self._caller_context(tenant, ts, c, now) + self._price_offer_note(c, cfg)
         if not typed:
             return self._voice_claude(tenant, ts, c, channel, now, policy, actions, notes, text, day, done,
                                       on_sentence, t_start, caller_ctx)
@@ -582,8 +592,10 @@ class Engine:
 
         c.messages = result.messages
         self._out_of_area_lead(c, actions, notes, text, cfg)
-        checked = guard.check_reply(result.text, cfg, channel, **_backing(c))
+        checked = guard.vary_price(guard.check_reply(result.text, cfg, channel, **_backing(c)), cfg, _price_said(c, cfg))
         notes.extend(f"reply:{v}" for v in checked.violations)
+        if "price_repeat" in checked.violations:
+            c.meta["price_offer"] = True
         if "unbacked_action" in checked.violations:
             self._alert(c, actions, "lead", "Customer asked for a change the assistant cannot make")
             c.set_outcome("message")
@@ -682,8 +694,9 @@ class Engine:
         llm_done = [0.0]   # Claude seconds of finished calls (for the server share of time-to-first-sentence)
         call_start = [0.0]
         fillers = TOOL_FILLERS_ES if "es" in cfg.voice.languages and c.meta.get("lang") == "es" else TOOL_FILLERS
-        speaker = Speaker(lambda s: guard.check_reply(s, cfg, channel, **_backing(c)), on_sentence,
-                          fillers=fillers if self.settings.voice_fillers else None)
+        price_said = _price_said(c, cfg)  # earlier replies of this call; this turn's own sentences are not in the transcript yet
+        speaker = Speaker(lambda s: guard.vary_price(guard.check_reply(s, cfg, channel, **_backing(c)), cfg, price_said),
+                          on_sentence, fillers=fillers if self.settings.voice_fillers else None)
         first_llm: list[float] = []
 
         def on_call() -> None:
@@ -725,6 +738,8 @@ class Engine:
             return done(speaker.text, **kw, **extra)
 
         notes.extend(f"reply:{v}" for v in speaker.violations)
+        if "price_repeat" in speaker.violations:
+            c.meta["price_offer"] = True
         if "unbacked_action" in speaker.violations:
             self._alert(c, actions, "lead", "Customer asked for a change the assistant cannot make")
             c.set_outcome("message")
@@ -824,6 +839,15 @@ class Engine:
         ctx = (f"[context] Channel: {channel}. Local time: {local:%A %b} {local.day} {local.year}, {local:%I:%M %p}. "
                f"{hours}{urgent} {known}{lang}{prior}{extra}")
         return [{"type": "text", "text": ctx}, {"type": "text", "text": "Customer: " + guard.as_data(text)}]
+
+    @staticmethod
+    def _price_offer_note(c: Convo, cfg: Any) -> str:
+        """Context for the Claude turn after a reply was replaced by the price follow-up (guard.vary_price): the model's
+        own history still holds what it wrote, so it is told what the customer really heard and what to do with a yes."""
+        if not c.meta.pop("price_offer", None):
+            return ""
+        return (f" Your last reply was replaced, and the customer heard this instead: \"{guard.wording(cfg).price_again}\" "
+                "If they agree, ask for their name and call take_message; do not offer booking again unless they ask.")
 
     # --- appointment manager (2026-10-23; booking.self_service / booking.recognize_callers) ------------------
     def _caller_context(self, tenant: TenantRecord, ts: TenantStore, c: Convo, now: datetime) -> str:

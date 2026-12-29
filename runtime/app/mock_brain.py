@@ -132,6 +132,7 @@ GEN_BOOK = re.compile(r"\b(book\w*|appointments?|schedul\w+|reserv\w+|come in|av
 GEN_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 GEN_NO_EMAIL = re.compile(r"\b(no e-?mail|don'?t have (an )?e-?mail|rather not|prefer not|skip (it|that))\b", re.I)
 GEN_GREETING = re.compile(r"^\W*(hi|hello|hey|good (morning|afternoon|evening)|hola|buenos d[ií]as)[\s,.!]*(there)?[\s,.!]*$", re.I)
+GEN_NO = re.compile(r"^\W*(no|nope|not now|not yet|i'?d rather not)\b", re.I)
 GEN_YES = re.compile(r"^\W*(yes|yeah|yep|yup|sure|correct|it is|that'?s (right|fine|the best)|this (one|number) is (fine|good|best)|"
                      r"s[ií])\b", re.I)
 # What a caller asks that a profession rule forbids answering (the prompt's rule line is how a model knows; guard.rules)
@@ -393,6 +394,10 @@ class MockBrain:
         messaged = any(nm in ("take_message", "handoff") for nm, _ in results)
         need = next((t for t in customer if t.strip() and not GEN_GREETING.match(t)), "")
         last = messages[-1]["content"] if messages else []
+        # brain.DECLINED_RULE and the engine's note after guard.vary_price: once the caller said no to booking, or heard
+        # the offer of a message with a call back about pricing, booking is not offered again unless they ask for it
+        no_booking = ("the customer heard this instead" in ctx or
+                      (any("book an appointment?" in t for t in said) and any(GEN_NO.match(t) for t in customer[1:])))
 
         def message(summary: str, callback: str | None = None) -> dict[str, Any]:
             return self._tool(n, "take_message", {"summary": summary[:200], "urgency": "normal", "name": name,
@@ -449,7 +454,7 @@ class MockBrain:
         if DISCOUNT.search(text):
             return self._reply("I'm not able to offer discounts, but our team will go over pricing with you directly.")
         if PRICE.search(text):
-            ask = ("" if booked or messaged else " Would you like to book an appointment?" if booking_on
+            ask = ("" if booked or messaged else " Would you like to book an appointment?" if booking_on and not no_booking
                    else " Can I take a message for the team?")
             listed = re.findall(r"^- (.+?): \$(\d+(?:\.\d+)?)", system.split("PRICE LIST", 1)[1], re.M) if "PRICE LIST" in system else []
             if listed:
@@ -510,7 +515,8 @@ class MockBrain:
             return self._reply("You're all set. Anything else I can help with?")
         if not need:
             return self._reply(f"Thanks for calling {biz}. How can I help you today?")
-        if booking_on and not messaged and (GEN_BOOK.search(everything) or self._general_job(everything, job_types)):
+        if booking_on and not messaged and (GEN_BOOK.search(text) if no_booking else
+                                            GEN_BOOK.search(everything) or self._general_job(everything, job_types)):
             zip_code = next((m.group(1) for t in customer for m in [ZIP.search(t)] if m), None)
             if on_site and not zip_code:
                 return self._reply("Sure, I can help with that. What's the ZIP code of the address?")

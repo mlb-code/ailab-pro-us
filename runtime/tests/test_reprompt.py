@@ -1,5 +1,5 @@
 """Silence reprompt repeats the last open question instead of restarting the conversation (live test call 21.10)."""
-from app.conversation import REPROMPT_TEXT, reprompt_for
+from app.conversation import FIRST_REPROMPT_TEXT, REPROMPT_TEXT, reprompt_for
 
 
 def t(*turns):
@@ -31,3 +31,14 @@ def test_greeting_question_and_empty():
 def test_repeated_reprompt_keeps_the_question():
     tr = t(("assistant", "What ZIP code is the home in?"), ("assistant", "Sorry, I didn't catch that. What ZIP code is the home in?"))
     assert reprompt_for(tr) == "Sorry, I didn't catch that. What ZIP code is the home in?"
+
+
+def test_first_silence_after_the_greeting_has_no_apology():
+    """Tester calls 2026-12-28: the caller had said nothing yet and heard "Sorry, I didn't catch that"."""
+    greeting = t(("assistant", "Thanks for calling Copperleaf. You're speaking with an AI assistant. How can I help?"))
+    assert reprompt_for(greeting, first=True) == "I'm here. How can I help?" == FIRST_REPROMPT_TEXT
+    assert reprompt_for(t(("assistant", "Hi, this is the assistant. What are you calling about?")), first=True) == \
+        "I'm here. What are you calling about?"
+    assert reprompt_for([], first=True) == FIRST_REPROMPT_TEXT
+    assert reprompt_for(t(("assistant", "Thanks for calling.")), first=True) == FIRST_REPROMPT_TEXT
+    assert "catch" not in reprompt_for(greeting, first=True) and "Sorry" not in reprompt_for(greeting, first=True)

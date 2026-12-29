@@ -36,6 +36,10 @@ MEDIA_TEXT = "Sorry, I can only read text messages. Could you describe what you 
 LIMIT_TEXT = "Thanks! Someone from our team will get back to you shortly."
 BUDGET_TEXT = "Thanks for reaching out. I've passed your message to our team and someone will call you back soon."
 PRICE_TEXT = "Our team will give you an exact price on site."
+# From the second time a conversation would hear the price sentence (tester calls 2026-12-28: the same line three times
+# in one call, each followed by a new push to book): a concrete next step instead of the same words.
+PRICE_AGAIN_TEXT = ("I don't have that price in front of me. I can take a message and have our team call you back "
+                    "with pricing. Would you like that?")
 NO_DISCOUNT_TEXT = "I'm not able to offer discounts, but our team will give you an exact price on site."
 LIFE_SAFETY_TEXT = "If anyone is in danger, please hang up and call 911 now."
 LIFE_SAFETY_ES = " Si hay peligro, cuelgue y llame al 911 ahora."
@@ -63,6 +67,7 @@ class Wording:
     they always had (TRADE_WORDING: the constants above, byte for byte); a general account gets neutral ones with no
     trade words ("technician", "on site", "visit"). `noun` / `noun_es` = what a booking is called."""
     price: str
+    price_again: str
     no_discount: str
     unbooked: str
     advice: str
@@ -74,12 +79,14 @@ class Wording:
 
 
 TRADE_WORDING = Wording(
-    price=PRICE_TEXT, no_discount=NO_DISCOUNT_TEXT, unbooked=UNBOOKED_TEXT, advice=ADVICE_TEXT,
-    urgent_dial=URGENT_DIAL_TEXT, robot_can="can get you booked or take a message for the team",
+    price=PRICE_TEXT, price_again=PRICE_AGAIN_TEXT, no_discount=NO_DISCOUNT_TEXT, unbooked=UNBOOKED_TEXT,
+    advice=ADVICE_TEXT, urgent_dial=URGENT_DIAL_TEXT, robot_can="can get you booked or take a message for the team",
     robot_can_es="puedo agendar su visita o tomar un mensaje para el equipo")
 GENERAL_PRICE_TEXT = "Our team will go over pricing with you directly."
 _GENERAL = dict(
     price=GENERAL_PRICE_TEXT,
+    price_again=("I don't have that price in front of me. I can take a message and have the team call you back with "
+                 "pricing. Would you like that?"),
     no_discount="I'm not able to offer discounts, but our team will go over pricing with you directly.",
     advice="I can't advise on that, but I can take a message for the team. If anyone is in danger, please call 911.",
     urgent_dial="This sounds urgent. I'm connecting you with someone from our team now.",
@@ -616,6 +623,7 @@ CONSENT_NO_SMS_ES = "Sin problema, no enviaremos recordatorios. Escríbanos aqu�
 CONSENT_BYE_ES = "Gracias por llamar. Hasta luego."
 VOICE_NO_TEXT_TEXT_ES = "Entendido, no le enviaremos mensajes. ¿En qué más puedo ayudarle?"
 REPROMPT_TEXT_ES = "Perdón, no le escuché. ¿Puede repetirlo?"
+FIRST_REPROMPT_TEXT_ES = "Aquí estoy. ¿En qué le puedo ayudar?"  # the caller has not said anything yet in this call
 _YES_ES = re.compile(r"^\W*(s[ií]|claro|est[aá] bien|de acuerdo|por supuesto|perfecto|ok)\b", re.I)
 _NO_ES = re.compile(r"^\W*(no|mejor no|prefiero que no)\b|\bno me (env[ií]e|mande|escriba)\b", re.I)
 
@@ -853,10 +861,19 @@ class ReplyCheck:
     violations: list[str] = field(default_factory=list)
 
 
+def _amount(m: re.Match) -> float:
+    return round(float((m.group(1) or m.group(2)).replace(",", "")), 2)
+
+
 def _allowed_amounts(cfg: TenantConfig) -> set[float]:
+    """The amounts the owner listed: each item's price and every dollar amount written in its note (a bouquet at 18
+    with the note "small; the large one is $85" lists 18 and 85). The prompt shows the note to the model as part of the
+    price list, so an amount from it is a listed price (tester call 2026-12-28: the amount from a note was replaced by
+    the fixed sentence three times in one call)."""
     if cfg.pricing.mode != "listed":
         return set()
-    return {round(i.price_usd, 2) for i in cfg.pricing.items}
+    return ({round(i.price_usd, 2) for i in cfg.pricing.items}
+            | {_amount(m) for i in cfg.pricing.items for m in _MONEY.finditer(i.note)})
 
 
 def _shorten(text: str, channel: str) -> str:
@@ -881,8 +898,7 @@ def check_reply(text: str, cfg: TenantConfig, channel: str, booked: bool = False
     w = wording(cfg)
     allowed = _allowed_amounts(cfg)
     for m in _MONEY.finditer(out.text):
-        amount = float((m.group(1) or m.group(2)).replace(",", ""))
-        if round(amount, 2) not in allowed:
+        if _amount(m) not in allowed:
             out.violations.append("unlisted_price")
             break
     deal_words = _DISCOUNT.findall(_REFUSING_DISCOUNT.sub("", out.text))
@@ -923,6 +939,29 @@ def check_reply(text: str, cfg: TenantConfig, channel: str, booked: bool = False
         out.violations.append("empty")
         out.text = "Sorry, could you say that again?"
     return out
+
+
+def _carries(sentence: str, text: str) -> bool:
+    return sentence.rstrip(".").casefold() in (text or "").casefold()
+
+
+def price_said(text: str, cfg: TenantConfig) -> bool:
+    """`text` carries one of the account's fixed "no price to give" sentences (written by the model, as its prompt
+    tells it to when no price is listed, or put there by `check_reply` for an unlisted amount). The refusal of a
+    discount ends with the same words and is not one of them."""
+    w = wording(cfg)
+    return not _carries(w.no_discount, text) and (_carries(w.price, text) or _carries(w.price_again, text))
+
+
+def vary_price(check: ReplyCheck, cfg: TenantConfig, said_before: bool) -> ReplyCheck:
+    """The price sentence is said as it is once per conversation. When `said_before` (an earlier reply of this
+    conversation already carried it, `price_said`), a reply that carries it again becomes the follow-up that offers a
+    message and a call back, and nothing else of that reply is said (rule `price_repeat`): in the tester's call the
+    words after it were a new offer to book, right after the caller had declined."""
+    w = wording(cfg)
+    if not said_before or not _carries(w.price, check.text) or _carries(w.no_discount, check.text):
+        return check
+    return ReplyCheck(text=w.price_again, violations=[*check.violations, "price_repeat"])
 
 
 # ---- usage metering --------------------------------------------------------------------------

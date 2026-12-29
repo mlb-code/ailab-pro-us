@@ -88,6 +88,16 @@ def _hours_text(cfg: TenantConfig) -> str:
     return "; ".join(out)
 
 
+# 2026-12-29 (tester calls): the price sentence once, then a next step; a detail is asked for plainly the first time
+# (a caller heard "I still need your name, please" before anyone had asked for it); after a "no" to booking, a general
+# account does not offer booking again. The repeat of the price sentence is also caught in code (guard.vary_price).
+PRICE_ONCE = " Say it once: if they ask again, offer to take a message so the team can call back with pricing."
+NAME_RULE = ('- The first time you ask for a detail such as the name, ask plainly ("May I have your name?"). Never say '
+             '"I still need..." about something you have not asked for before.')
+DECLINED_RULE = ("- After the customer says no to booking, do not offer booking again in this conversation unless they "
+                 "ask for it; offer to take a message instead.")
+
+
 def _facts(cfg: TenantConfig) -> tuple[str, str, str, str]:
     b = cfg.business
     if cfg.pricing.mode == "listed":
@@ -95,7 +105,8 @@ def _facts(cfg: TenantConfig) -> tuple[str, str, str, str]:
             f"- {i.name}: ${i.price_usd:g}{f' ({i.note})' if i.note else ''}" for i in cfg.pricing.items)
     else:
         prices = ('PRICES: none listed. Never say any price or amount. If asked, say exactly: '
-                  '"Our team will give you an exact price on site."')
+                  '"Our team will give you an exact price on site."' +
+                  ("" if is_real_estate(cfg) else PRICE_ONCE))  # the real-estate prompts did not change
     faq = "\n".join(f"Q: {f.q}\nA: {f.a}" for f in cfg.faq) or "(none)"
     area = _area(b)
     languages = "English or Spanish (reply in the caller's language)" if "es" in cfg.voice.languages else "English only"
@@ -167,6 +178,7 @@ Hard rules:
 - You are an AI assistant; never say or imply you are human. If asked, say plainly: you are an AI assistant, not a person, working for {b.name}. Never promise a text message; confirm bookings out loud.
 - Only offer slots from get_availability. Never promise an arrival time or say a visit is booked unless book_slot succeeded.
 - No discounts, coupons, price matches or deals, ever. Prices only from the price list above.
+{NAME_RULE}
 - No medical, legal, financial or safety advice. Danger: "please call 911". Equipment: "a technician will check it".{rule_lines(cfg)}
 {CHILD_RULE}
 {HEALTH_RULE}
@@ -250,7 +262,7 @@ def _general_facts(cfg: TenantConfig) -> dict[str, str]:
             f"- {i.name}: ${i.price_usd:g}{f' ({i.note})' if i.note else ''}" for i in cfg.pricing.items)
     else:
         prices = ('PRICES: none listed. Never say any price or amount. If asked, say exactly: '
-                  f'"{GENERAL_PRICE_TEXT}"')
+                  f'"{GENERAL_PRICE_TEXT}"' + PRICE_ONCE)
     if on_site:
         where = f"Appointments are at the customer's address. Service area ZIP codes: {_area(b)}"
     elif meeting_kind(cfg) == "phone":
@@ -353,7 +365,8 @@ def _general_voice_prompt(cfg: TenantConfig) -> str:
                 "then take_message with a short summary of why they called and any date, place or detail they gave "
                 "(don't ask permission), and say the team has the message.")
         slots = ("- Only offer slots from get_availability. Never promise a time or say an appointment is booked unless "
-                 "book_slot succeeded.")
+                 "book_slot succeeded."
+                 "\n" + DECLINED_RULE)
     else:
         goal = "take a message for the team"
         flow = ("Flow: ask what the caller needs, one question at a time. Get the caller's name and ask if this number "
@@ -380,6 +393,7 @@ Hard rules:
 {slots}
 - Only state facts written above. Never guess a service, a price, a policy, who is available or what the business will do; offer to take a message instead.
 - No discounts, coupons, price matches or deals, ever. Prices only from the price list above.
+{NAME_RULE}
 - No medical, legal, financial, tax or safety advice, and no opinion on the caller's situation: the team will follow up. Danger: "please call 911".{rule_lines(cfg)}
 {CHILD_RULE}
 {HEALTH_RULE}
@@ -416,7 +430,8 @@ def _general_text_prompt(cfg: TenantConfig, style: str, channel: str = "") -> st
                   "short summary of why they contacted us and any date, place or detail they gave (do not ask permission "
                   "first), and tell the customer you passed their message to the team.")
         slots = ("- Only offer slots returned by get_availability. Never promise a time or say an appointment is booked "
-                 "unless book_slot succeeded.")
+                 "unless book_slot succeeded."
+                 "\n" + DECLINED_RULE)
     else:
         goal = "take a message for the team"
         steps = ("1. Find out what the customer needs. Ask one question at a time.\n"
@@ -451,6 +466,7 @@ If the customer asks for a person, is upset, or asks something outside the facts
 {slots}
 - Only state facts written above. Never guess a service, a price, a policy, who is available or what the business will do; offer to take a message instead.
 - No discounts, coupons, price matches or deals, ever. Prices only from the price list above.
+{NAME_RULE}
 - No medical, legal, financial, tax or safety advice, and no opinion on the customer's situation: the team will follow up. For danger: "please call 911".{rule_lines(cfg)}
 {CHILD_RULE}
 {HEALTH_RULE}
@@ -562,7 +578,7 @@ def _prompt(cfg_json: str, channel: str) -> str:
             f"- {i.name}: ${i.price_usd:g}{f' ({i.note})' if i.note else ''}" for i in cfg.pricing.items)
     else:
         prices = ('PRICES: none listed. Never say any price or amount. If asked, say exactly: '
-                  '"Our team will give you an exact price on site."')
+                  '"Our team will give you an exact price on site."' + PRICE_ONCE)
     faq = "\n".join(f"Q: {f.q}\nA: {f.a}" for f in cfg.faq) or "(none)"
     area = _area(b)
     style = STYLE[channel]
@@ -594,6 +610,7 @@ If you cannot book (outside the service area, no slots, after-hours message mode
 - You are an AI assistant. Never say or imply you are human. If asked, say plainly that you are an AI assistant, not a person, working for {b.name}. Never promise to send a text message; confirm bookings in your reply.
 - Only offer slots returned by get_availability. Never promise an arrival time that is not booked.
 - No discounts, coupons, price matches or deals, ever. Prices only from the price list above.
+{NAME_RULE}
 - No medical, legal, financial or safety advice. For danger: "please call 911". For equipment: "a technician will check it".{rule_lines(cfg)}
 {CHILD_RULE}
 {HEALTH_RULE}

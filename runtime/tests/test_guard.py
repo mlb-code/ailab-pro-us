@@ -328,3 +328,54 @@ def test_911_line_present_danger_mode(demo_raw):
     assert guard.detect_emergency("we had a fire in the kitchen last month", back) == "life_safety"
     assert guard.detect_emergency("there is smoke", back) == "life_safety"
     assert guard.detect_emergency("the basement is flooding", chosen) == "urgent"   # a trade in this mode keeps its urgent situations
+
+
+# ---- tester calls 2026-12-28: amounts in a price item's note, and the price sentence said once -----------------------
+
+GENERAL_PRICED = {"business": {"niche": "general", "trade": "flower shop"},
+                  "pricing": {"mode": "listed", "items": [
+                      {"name": "Bouquet", "price_usd": 25, "note": "small; $100 for the large one, 1,250 dollars a wedding"},
+                      {"name": "Delivery", "price_usd": 8}]}}
+
+
+@pytest.mark.parametrize("patch", [{"pricing": GENERAL_PRICED["pricing"]}, GENERAL_PRICED], ids=["trade", "general"])
+def test_amounts_in_a_price_note_are_listed_prices(demo_raw, patch):
+    cfg = patched(demo_raw, **patch)
+    for said in ("The large bouquet is $100.", "A bouquet is $25 and delivery is $8.", "A wedding is $1,250.",
+                 "That is 100 dollars."):
+        ok = guard.check_reply(said, cfg, "voice")
+        assert ok.violations == [] and ok.text == said
+    for said in ("The large bouquet is $60.", "It is $100 for the large one and $60 for the medium."):
+        bad = guard.check_reply(said, cfg, "voice")   # an amount the owner never wrote is still replaced
+        assert bad.violations == ["unlisted_price"] and bad.text == guard.wording(cfg).price and "$" not in bad.text
+
+
+def test_a_note_lists_nothing_while_prices_are_off(demo_raw):
+    cfg = patched(demo_raw, pricing={"mode": "none", "items": GENERAL_PRICED["pricing"]["items"]})
+    assert guard.check_reply("The large bouquet is $100.", cfg, "sms").violations == ["unlisted_price"]
+
+
+@pytest.mark.parametrize("patch", [{}, {"business": {"niche": "general"}},
+                                   {"business": {"niche": "general"}, "booking": {"enabled": False}}],
+                         ids=["trade", "general", "general-messages-only"])
+def test_the_price_sentence_is_said_once_then_a_message_is_offered(demo_raw, patch):
+    cfg = patched(demo_raw, **patch)
+    w = guard.wording(cfg)
+    first = guard.check_reply("That is $60.", cfg, "voice")
+    assert first.text == w.price and guard.price_said(first.text, cfg)
+    assert guard.vary_price(first, cfg, said_before=False) is first               # the first time: the sentence as it is
+    again = guard.vary_price(guard.check_reply(w.price + " Want me to check the times?", cfg, "sms"), cfg, said_before=True)
+    assert again.text == w.price_again and again.violations == ["price_repeat"]   # the model's own repeat, booking push dropped
+    replaced = guard.vary_price(guard.check_reply("That is $60.", cfg, "voice"), cfg, said_before=True)
+    assert replaced.text == w.price_again and replaced.violations == ["unlisted_price", "price_repeat"]
+    assert "take a message" in w.price_again and "call you back with pricing" in w.price_again and w.price not in w.price_again
+    assert guard.check_reply(w.price_again, cfg, "sms").violations == []          # the follow-up itself is a clean reply
+    assert len(w.price_again) <= guard.SMS_REPLY_MAX and guard.price_said(w.price_again, cfg)
+    other = guard.check_reply("What's the ZIP code?", cfg, "voice")
+    assert guard.vary_price(other, cfg, said_before=True) is other and not guard.price_said(other.text, cfg)
+    assert not guard.price_said("", cfg)
+    # the refusal of a discount ends with the same words: it is neither counted nor replaced
+    no = guard.check_reply("Sure, 10% off today.", cfg, "voice")
+    assert no.text == w.no_discount and not guard.price_said(no.text, cfg)
+    assert guard.vary_price(no, cfg, said_before=True) is no
+    assert guard.price_said("fair question, " + w.price.lower(), cfg)             # the model's own casing

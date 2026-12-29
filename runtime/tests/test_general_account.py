@@ -107,12 +107,14 @@ def test_where_appointments_happen():
 
 # sha256 of the system prompt and of the tool list (json, sorted keys) of the two demo tenants, taken from the code at
 # 020c38d (before the general account type). Any change to what an existing tenant's model reads fails here.
+# 2026-12-29: the three demo-hvac prompts were re-hashed on purpose (brain.PRICE_ONCE and brain.NAME_RULE, tester calls);
+# the tools and every demo-realty entry did not move.
 BEFORE = {
-    "demo-hvac:voice:prompt": "718c9b01b9530c2b87fd1b693532fe59b7a3c40bf2f54462a3b02ea3cf32a7ea",
+    "demo-hvac:voice:prompt": "e40cf6fd2dd8062e697fc20a91b71bedbedc583d1a2c83957f3d2860f32c5eda",
     "demo-hvac:voice:tools": "1615f928fcea6f7b65df4a2a76fa41284da615f9ef9c074a90accb929e74c39f",
-    "demo-hvac:sms:prompt": "e5b3b1b5a7d3944a249ff10d96d448de075d7794641c39ac89f2624734d3e996",
+    "demo-hvac:sms:prompt": "9064e1a652bee80c3fbeae6e6ae81e0a5a6019ac84fd5cf88943c5346c9f0de2",
     "demo-hvac:sms:tools": "25547050fa8ca6042700e0261ea1de53594be71d10ae38e7fdba5078a0b00319",
-    "demo-hvac:chat:prompt": "b0f57a2bd705dd79241003d046d079e25a3e194a527b0219f6a8a49e1caa5119",
+    "demo-hvac:chat:prompt": "dabe615730a07ef9bb9f4990b6bb4a70e012840e55c447a3a0a22831d3241e61",
     "demo-hvac:chat:tools": "bdb362e75cd2b46e1470d5562a3b3dc510be59169deb1ab803537281c37ede5b",
     "demo-realty:voice:prompt": "d574c5b0a3e25719b9d00fd63fe7c43e712b283bedd8f67d41033ca12dba5c98",
     "demo-realty:voice:tools": "712a077dc9dc1a8943426fb129b1e677eefb0080debf815f986103b2d41873c4",
