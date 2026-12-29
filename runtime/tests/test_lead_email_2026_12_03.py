@@ -263,6 +263,18 @@ def test_a_no_to_another_question_on_the_price_line_is_a_missed_call(tmp_path):
     assert mail["subject"].startswith("Missed call: ")
 
 
+def test_a_no_after_details_were_collected_is_a_missed_call(tmp_path):
+    """Review 2026-12-29: a job and a ZIP were collected (get_availability) before the "no" to the booking offer."""
+    turns = [("My AC is not cooling, I am in 77002. How much is it?", f"{PRICE} Want me to get a technician out?"),
+             ("No thanks", "Okay. Goodbye.")]
+    lead, call, mail = _closed_call(tmp_path, turns, tool=False,
+                                    first_tool=("get_availability", {"job_type": "AC repair", "zip": "77002", "date_from": None}))
+    assert lead.get("missed") is True and "closed" not in lead and lead["summary"] == MISSED_SUMMARY
+    assert mail["subject"].startswith("Missed call: AC repair")
+    lead, call, mail = _closed_call(tmp_path / "plain", turns, tool=False)   # the same call with nothing collected
+    assert lead.get("closed") is True and mail["subject"].startswith("Call ended: ")
+
+
 def test_a_no_with_a_new_request_in_it_is_still_a_call_to_return(tmp_path):
     lead, call, mail = _closed_call(tmp_path, [
         ("How much is an AC repair?", PRICE),
@@ -312,6 +324,11 @@ def test_the_closed_alert_text_and_its_condition():
                      (f"{PRICE_AGAIN} What is the address?", False), (PRICE_AGAIN, True)):
         c.transcript[0]["text"] = line
         assert declined_pricing(c, cfg) is ok, line
+    for field_, value in (("collected", {"name": "Dana"}), ("meta", {**c.meta, "lead": {"intent": "buyer"}})):
+        kept = getattr(c, field_)
+        setattr(c, field_, value)
+        assert not declined_pricing(c, cfg), field_   # details were given: someone to call back
+        setattr(c, field_, kept)
     c.transcript[1]["text"] = "No thanks, just have someone call me"
     assert not declined_pricing(c, cfg)
     c.transcript[1]["text"] = "No thanks"

@@ -169,13 +169,16 @@ def declined_pricing(c: "Convo", cfg: Any) -> bool:
     """The customer's last turn answered an assistant line that carried the price follow-up or the price sentence, that
     turn was a plain refusal (`plain_refusal`), and the conversation ended there: the assistant closed it itself
     (end_conversation), or it said at most one more line that asks nothing (a goodbye written without the tool) before
-    the caller hung up. Only then is the owner told "did not book or leave a message" (app.voice finalize); any other
-    end without an outcome stays a call to return, since a model that closes without taking a message must not hide a
+    the caller hung up. The price line asked nothing but the offer itself (`guard.only_offers_asked`), and nothing was
+    collected in the conversation (a name, an address, a job, screening answers). Only then is the owner told "did not
+    book or leave a message" (app.voice finalize); any other end without an outcome stays a call to return, since a model that closes without taking a message must not hide a
     customer who wanted something, and a caller who hangs up on an open question may have been cut off."""
     last = max((i for i, t in enumerate(c.transcript) if t.get("who") == "customer"), default=0)
     before = c.transcript[last - 1] if last else {}
     tail = c.transcript[last + 1:]
     over = bool(c.meta.get("closed_by_assistant")) or (len(tail) <= 1 and not any("?" in (t.get("text") or "") for t in tail))
+    if c.collected or c.meta.get("lead"):   # a name, an address, a job or screening answers were given: someone to call back
+        return False
     line = before.get("text") or ""
     return (over and before.get("who") == "assistant" and guard.price_said(line, cfg)
             and guard.only_offers_asked(line, cfg)   # the "no" answered the offer, not another question on that line
