@@ -287,6 +287,7 @@ begin
     raise exception 'FAIL busy account: notice after 3 business days'; end if; c := c + 1;
   -- own-number accounts and accounts that are not connected are never told
   update public.clients set status = 'live' where id = cb;
+  delete from public.calls where tenant_id = tb;   -- the own-number call above was made at now(): the result must not depend on today's date
   insert into public.calls (tenant_id, call_sid, from_e164, started_at)
     select tb, 'CA-fp-o' || g, '+12815550100', timestamptz '2026-12-07 16:00+00' - make_interval(hours => g * 12) from generate_series(0, 39) g;
   delete from private.email_outbox where template = 'forwarding_quiet'; update public.onboarding_items set data = data - 'quiet_alert_at' where id = ic;
