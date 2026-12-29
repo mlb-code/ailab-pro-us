@@ -399,3 +399,17 @@ def test_a_filler_lead_in_still_gets_the_follow_up(tmp_path, slug, channel, lead
     eng.llm.mock.script.append(said(lead + (w.price if lead.endswith(". ") else w.price[0].lower() + w.price[1:])))
     r = eng.handle(t, channel, CALLER, "But how much is it?", "c1", MON_10)
     assert r.reply == lead + w.price_again and "reply:price_repeat" in r.guard
+
+
+def test_a_general_account_offers_a_call_back_for_any_question_it_cannot_answer(tmp_path):
+    """Tester suggestion 2026-12-29. The rule is in the general prompts only; home services and real estate are unchanged."""
+    _, salon = engine(tmp_path, "demo-salon")
+    assert brain.CALLBACK_RULE_VOICE in brain.system_prompt(salon.config, "voice")
+    for channel in ("sms", "chat"):
+        assert brain.CALLBACK_RULE_TEXT in brain.system_prompt(salon.config, channel)
+    assert "call you back about that" in brain.CALLBACK_RULE_VOICE and "get back to you about that" in brain.CALLBACK_RULE_TEXT
+    for slug in ("demo-hvac", "demo-realty"):
+        _, t = engine(tmp_path / slug, slug)
+        for channel in ("voice", "sms", "chat"):
+            prompt = brain.system_prompt(t.config, channel)
+            assert "Whenever you cannot answer a question" not in prompt, (slug, channel)

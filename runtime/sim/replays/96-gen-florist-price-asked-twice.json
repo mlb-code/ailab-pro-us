@@ -1,95 +1,5 @@
 {
- "36d4076ee87c8c4339122e66": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: No. Why would I book a pickup if I don't even know the prices?",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Fair question. Our team will go over pricing with you directly. Would you like me to check the available times?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1245,
-    "output_tokens": 35
-   }
-  }
- },
- "54a798e20e1a13bb562456fd": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:02 AM. The business is open now. The customer's phone number is already known. In your last reply the price sentence was replaced, and the customer heard this instead: \"I don't have that price in front of me. I can take a message and have the team call you back with pricing. Would you like that?\" If they agree, ask for their name and call take_message; do not offer booking again unless they ask.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: Yes please",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "I'll pass that to the team so they can get back to you. What's your name?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1433,
-    "output_tokens": 25
-   }
-  }
- },
- "644713fdabc5cec0ac7c1a4e": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"ok\": true}",
-      "tool_use_id": "toolu_mock_009",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Thanks, Dana. I've passed your message to the team, and someone will get back to you soon.",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1718,
-    "output_tokens": 30
-   }
-  }
- },
- "71a4c9374ec01fbd52bc24fe": {
+ "24ed8c882079168692117001": {
   "request": {
    "last_message": {
     "content": [
@@ -123,21 +33,21 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1626,
+    "input_tokens": 1682,
     "output_tokens": 54
    }
   }
  },
- "7c309fc0165b8aebf1295bad": {
+ "6941455d5b0748566de19909": {
   "request": {
    "last_message": {
     "content": [
      {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:03 AM. The business is open now. The customer's phone number is already known.",
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known.",
       "type": "text"
      },
      {
-      "text": "Customer: This is Dana Miller",
+      "text": "Customer: No. Why would I book a pickup if I don't even know the prices?",
       "type": "text"
      }
     ],
@@ -148,18 +58,49 @@
   "response": {
    "content": [
     {
-     "text": "Thanks, Dana. Is this number the best one to call you back?",
+     "text": "Fair question. Our team will go over pricing with you directly. Would you like me to check the available times?",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1532,
-    "output_tokens": 22
+    "input_tokens": 1302,
+    "output_tokens": 35
    }
   }
  },
- "a8ba3adbc8a4376934a4625b": {
+ "6fe3ff966b33a1bae431b489": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:02 AM. The business is open now. The customer's phone number is already known. In your last reply the price sentence was replaced, and the customer heard this instead: \"I don't have that price in front of me. I can take a message and have the team call you back with pricing. Would you like that?\" If they agree, ask for their name and call take_message; do not offer booking again unless they ask.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: Yes please",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "I'll pass that to the team so they can get back to you. What's your name?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1489,
+    "output_tokens": 25
+   }
+  }
+ },
+ "a74a5b81ec2f9c8dee43570c": {
   "request": {
    "last_message": {
     "content": [
@@ -185,8 +126,67 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1129,
+    "input_tokens": 1186,
     "output_tokens": 31
+   }
+  }
+ },
+ "be90436bfb70064ad1afc28f": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"ok\": true}",
+      "tool_use_id": "toolu_mock_009",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Thanks, Dana. I've passed your message to the team, and someone will get back to you soon.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1775,
+    "output_tokens": 30
+   }
+  }
+ },
+ "fb79a59a6bd76286a695cf60": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:03 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: This is Dana Miller",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Thanks, Dana. Is this number the best one to call you back?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1589,
+    "output_tokens": 22
    }
   }
  }

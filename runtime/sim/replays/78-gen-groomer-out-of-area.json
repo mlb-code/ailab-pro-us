@@ -1,33 +1,5 @@
 {
- "0bf7a57db0066d25c70d6a4a": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"ok\": true, \"reason\": \"out_of_area\"}",
-      "tool_use_id": "toolu_mock_003",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Sorry, that address is outside our service area. I've passed your details to the team.",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1407,
-    "output_tokens": 29
-   }
-  }
- },
- "1358d33db525a53e3489b921": {
+ "00179184fb1f32f229f1f6d6": {
   "request": {
    "last_message": {
     "content": [
@@ -60,12 +32,40 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1289,
+    "input_tokens": 1346,
     "output_tokens": 72
    }
   }
  },
- "3192b4f2496a5ae3ed4307b5": {
+ "61ebc09c252d043df08c3b67": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"ok\": true, \"reason\": \"out_of_area\"}",
+      "tool_use_id": "toolu_mock_003",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Sorry, that address is outside our service area. I've passed your details to the team.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1464,
+    "output_tokens": 29
+   }
+  }
+ },
+ "ec78b3551191386598ef3bf6": {
   "request": {
    "last_message": {
     "content": [
@@ -97,7 +97,7 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1201,
+    "input_tokens": 1258,
     "output_tokens": 37
    }
   }

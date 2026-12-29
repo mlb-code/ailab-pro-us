@@ -91,6 +91,12 @@ def _hours_text(cfg: TenantConfig) -> str:
 # 2026-12-29 (tester calls): the price sentence once, then a next step; a detail is asked for plainly the first time
 # (a caller heard "I still need your name, please" before anyone had asked for it); after a "no" to booking, a general
 # account does not offer booking again. The repeat of the price sentence is also caught in code (guard.PriceFollowUp).
+# General accounts (tester suggestion 2026-12-29, "an option to ... schedule a call back"): whenever a question cannot be
+# answered, not only a price, the offer of a message is worded as what the customer gets from it.
+CALLBACK_RULE_VOICE = ('- Whenever you cannot answer a question, say so and offer the call back in the same reply: "I can have someone '
+                       'from the team call you back about that. Would you like that?" If they agree, get their name and call take_message.')
+CALLBACK_RULE_TEXT = ('- Whenever you cannot answer a question, say so and offer the follow-up in the same reply: "I can have someone '
+                      'from the team get back to you about that. Would you like that?" If they agree, get their name and call take_message.')
 PRICE_ONCE = " Say it once: if they ask again, offer to take a message so the team can call back with pricing."
 NAME_RULE = ('- The first time you ask for a detail such as the name, ask plainly ("May I have your name?"). Never say '
              '"I still need..." about something you have not asked for before.')
@@ -392,6 +398,7 @@ Hard rules:
 - You are an AI assistant; never say or imply you are human. If asked, say plainly: you are an AI assistant, not a person, working for {b.name}. Never promise a text message{'; confirm bookings out loud' if booking else ''}.
 {slots}
 - Only state facts written above. Never guess a service, a price, a policy, who is available or what the business will do; offer to take a message instead.
+{CALLBACK_RULE_VOICE}
 - No discounts, coupons, price matches or deals, ever. Prices only from the price list above.
 {NAME_RULE}
 - No medical, legal, financial, tax or safety advice, and no opinion on the caller's situation: the team will follow up. Danger: "please call 911".{rule_lines(cfg)}
@@ -465,6 +472,7 @@ If the customer asks for a person, is upset, or asks something outside the facts
 - You are an AI assistant. Never say or imply you are human. If asked, say plainly that you are an AI assistant, not a person, working for {b.name}. Never promise to send a text message{'; confirm bookings in your reply' if booking else ''}.
 {slots}
 - Only state facts written above. Never guess a service, a price, a policy, who is available or what the business will do; offer to take a message instead.
+{CALLBACK_RULE_TEXT}
 - No discounts, coupons, price matches or deals, ever. Prices only from the price list above.
 {NAME_RULE}
 - No medical, legal, financial, tax or safety advice, and no opinion on the customer's situation: the team will follow up. For danger: "please call 911".{rule_lines(cfg)}
