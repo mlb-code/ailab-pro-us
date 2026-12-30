@@ -276,3 +276,35 @@ def test_the_prompt_says_a_number_has_ten_digits_and_is_read_back(tmp_path, chan
     _eng, t = engine(tmp_path, "demo-salon", **TUTOR)
     assert ("- A different number to call back: a US phone number has 10 digits. Read it back digit by digit before you "
             "save it; if it is not 10 digits, ask for the full number.") in brain.system_prompt(t.config, channel)
+
+
+# --- 7: a spelled-out name is saved as one word -------------------------------------------------------------------------------
+@pytest.mark.parametrize("given, saved", [
+    ("S T S T", "Stst"), ("s t s t", "Stst"), ("S-T-S-T", "Stst"), ("S. T. S. T.", "Stst"), ("Dana L E E", "Dana Lee"),
+    ("D A N A  L E E", "Danalee"), ("M A R Y Ann Smith", "Mary Ann Smith"),
+    ("Dana Lee", "Dana Lee"), ("J R Smith", "J R Smith"), ("J. R. Smith", "J. R. Smith"), ("Mary J Blige", "Mary J Blige"),
+    ("O'Neil", "O'Neil"), ("Jean-Luc Picard", "Jean-Luc Picard"), ("", ""), (None, ""),
+])
+def test_join_spelled(given, saved):
+    assert guard.join_spelled(given) == saved
+
+
+def test_the_spelled_name_from_the_call_is_saved_and_alerted_as_one_word(tmp_path):
+    eng, t = engine(tmp_path, "demo-salon", [msg(None, name="S T S T"), said("Thanks, the team has your message.")], **TUTOR)
+    r = eng.handle(t, "voice", CALLER, "It's S T S T", "c1", MON_10)
+    c = eng.convo(t, "voice", CALLER, "c1")
+    assert c.collected["name"] == "Stst" and c.message["name"] == "Stst" and leads(r.actions)
+
+
+def test_a_spelled_name_in_a_booking_is_one_word_too(tmp_path):
+    from test_tester_call_fixes import book_first_slot  # noqa: F401
+    eng, t = engine(tmp_path, "demo-salon", **{"business__name": "Bluebell Flowers", "faq": [],
+                                                 "booking__job_types": ["Bouquet pickup"]})
+    r = eng.handle(t, "sms", CALLER, "I'd like to book a bouquet pickup", "c1", MON_10)
+    slot_id = next(iter(eng.convo(t, "sms", CALLER, "c1").offered))
+    eng.llm.mock.script.append(tool("book_slot", {"slot_id": slot_id, "name": "D A N A Lee", "phone": None, "address": None,
+                                                  "job_type": "Bouquet pickup", "urgency": "normal", "notes": None}))
+    eng.llm.mock.script.append(said("You're booked."))
+    eng.handle(t, "sms", CALLER, "the first one, D A N A Lee", "c1", MON_10)
+    c = eng.convo(t, "sms", CALLER, "c1")
+    assert c.booking and c.collected["name"] == "Dana Lee", (r.reply, c.booking)

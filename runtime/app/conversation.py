@@ -1202,6 +1202,8 @@ class Engine:
         cfg = tenant.config
         # a card or Social Security number the model pieced together (given over several turns) is not saved or sent on
         args = guard.scrub_sensitive_deep(args or {}, guard.payment_context(*c.transcript[-3:]))
+        if isinstance(args.get("name"), str):   # a spelled-out name ("S T S T") is saved as one word, wherever it goes
+            args = {**args, "name": guard.join_spelled(args["name"])}
         if name == "get_availability":
             if args.get("job_type") in cfg.booking.job_types:
                 c.collect(job_type=args.get("job_type"))

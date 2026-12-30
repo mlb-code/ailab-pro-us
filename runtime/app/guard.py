@@ -1992,6 +1992,14 @@ def incomplete_number_line(digits: str) -> str:
     return INCOMPLETE_NUMBER_LINE.format(digits=digits) if digits else INCOMPLETE_NUMBER_LINE_BARE
 
 
+# A name the caller spelled out ("S T S T", "S-T-S-T") is kept as one word ("Stst"); two letters may be initials ("J R").
+_SPELLED = re.compile(r"(?<![A-Za-z])[A-Za-z](?:[\s.\-]+[A-Za-z](?![A-Za-z])){2,}\.?")
+
+
+def join_spelled(name: str | None) -> str:
+    return _SPELLED.sub(lambda m: re.sub(r"[^A-Za-z]", "", m.group(0)).capitalize(), str(name or "")).strip()
+
+
 def find_email(text: str) -> str | None:
     m = _EMAIL.search(text or "")
     return m.group(0).lower() if m else None
