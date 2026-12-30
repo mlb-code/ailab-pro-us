@@ -410,7 +410,7 @@ PD_PERSON = re.compile(
     r"(?:is|are|'s|'re) (?:attacking|stabbing|threatening|breaking in|trying to break in|robbing)|"
     r"being (?:robbed|attacked|assaulted|stabbed|shot|threatened)|suicid\w+|kill (?:myself|himself|herself|themselves))\b", re.I)
 # Owner-approved, 30.12.2026: "won't wake up" / "can't wake him" in the present tense are "now" markers too ("he fainted a
-# while ago and won't wake up"), unless a habit follows ("won't wake up early / for school / before noon"). "not responding"
+# while ago and won't wake up"), unless a habit follows ("won't wake up early / for school / on time / at night"). "not responding"
 # is one only when tied to a collapse in the same message: after "collapsed / passed out / fainted", within ten words, then
 # "and" / a comma / "now", an optional single person (`_PD_ONE`) and the marker; not when somebody else came in between
 # ("... and the insurer got my claim and is not responding"), and not when it is about answering or about a treatment
@@ -423,7 +423,7 @@ PD_NOW = re.compile(
     r"(?:is|'s|are|'re|i'm|we're|it's) (?:\w+ ){0,3}?(?:on fire|burning|smoking|sparking|coming|pouring|filling|spreading|"
     r"leaking|going off|sounding|bleeding|choking|not breathing|unconscious|unresponsive)|"
     r"(?:(?:won'?t|will not) wake up|(?:not|isn'?t|aren'?t) waking up|(?:can'?t|cannot) wake (?:him|her|them)(?: up)?)"
-    r"(?! (?:up|early|for school|for work|before|on time|at night|anymore|until|till)\b)|"
+    r"(?! (?:up|early|for school|for work|on time|at night)\b)|"
     r"(?:collapsed|passed out|fainted)(?:,? (?!and (?:the|my|our|their|his|her|a|an|i|we|they|it)\b)[\w'-]+){0,10}?"
     r"(?: and|,| now)(?: now)?"
     rf"(?: {_PD_ONE})?(?:'s| is)?(?: still| now){{0,2}} "

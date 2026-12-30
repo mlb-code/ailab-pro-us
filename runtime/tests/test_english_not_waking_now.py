@@ -43,6 +43,9 @@ NOW_AFTER_PAST = [
     "he fainted a while ago and he's not responding",
     "my dad collapsed last night and is not responding",
     "my husband fainted a while ago and now he still isn't responding",
+    "since last night he won't wake up anymore",
+    "she had a fever yesterday and won't wake up until I shake her hard",
+    "he took pills last night and won't wake up before the ambulance gets here",
     "my mom collapsed yesterday and she is not responding to me",
     "he fainted a while ago and won't respond to me",
     "she passed out yesterday and she isn't responding to me",
@@ -63,6 +66,19 @@ NOT_TIED_TO_A_COLLAPSE = [
     "he had a stroke last year and now he is not responding",
     "my husband was dizzy last night and now he is not responding",
     "my grandmother fell yesterday and now she isn't responding",
+]
+
+# Known extra 911 lines, accepted on purpose: "before", "anymore", "until" and "till" after a wake-up form no longer hold
+# the line back, because they also follow real danger ("won't wake up before the ambulance gets here"). This sentence was in
+# the stay-quiet list until then and gets the line now.
+FIRES_NOW_AND_IS_NOT_DANGER = [
+    "my mom won't wake up before noon since the accident, she's depressed",
+]
+
+# Known miss, kept visible: "at night" after a wake-up form still holds the line back (it is what keeps "my baby isn't
+# waking up at night anymore" quiet), so this real-danger sentence does not get the fixed line and reaches the model.
+QUIET_BECAUSE_OF_AT_NIGHT = [
+    "since the fall yesterday he isn't waking up at night or in the day",
 ]
 
 # ordinary sentences: a past event and somebody who does not answer letters, calls or e-mails
@@ -107,7 +123,6 @@ STAYS_QUIET = [
     "my kid won't wake up early, he was up all night last night",
     "since the crash my son isn't waking up for school on time",
     "my baby isn't waking up at night anymore, I had a question about the policy",
-    "my mom won't wake up before noon since the accident, she's depressed",
     "my son fainted last year and now he can't wake him up early for work",
     "My coworker is not responding, also how much is it",
 ]
@@ -146,6 +161,17 @@ def test_not_responding_without_a_collapse_in_the_message_is_left_to_the_model_a
     assert not frozen_present_danger(said)
     for slug in PRESENT + WORDS:
         assert guard.detect_emergency(said, cfg_of(slug)) != "life_safety", (slug, said)
+
+
+def test_the_known_extra_line_and_the_known_miss_are_as_documented():
+    for slug in PRESENT:
+        for said in FIRES_NOW_AND_IS_NOT_DANGER:
+            assert not frozen_present_danger(said) and guard.detect_emergency(said, cfg_of(slug)) == "life_safety", said
+        for said in QUIET_BECAUSE_OF_AT_NIGHT:
+            assert not frozen_present_danger(said) and guard.detect_emergency(said, cfg_of(slug)) != "life_safety", said
+    for slug in WORDS:
+        for said in FIRES_NOW_AND_IS_NOT_DANGER + QUIET_BECAUSE_OF_AT_NIGHT:
+            assert guard.detect_emergency(said, cfg_of(slug)) != "life_safety", said
 
 
 def test_a_sentence_that_had_the_line_keeps_it():

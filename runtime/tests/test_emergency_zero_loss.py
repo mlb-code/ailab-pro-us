@@ -90,7 +90,7 @@ def frozen_words(text: str) -> bool:
 
 # Owner-approved change of 30.12.2026: the English "now" markers also hold the present-tense forms of not waking and not
 # responding, so "he fainted a while ago and won't wake up" gets the 911 line. They are "now" markers only (a sentence still
-# needs a hazard). The wake-up forms do not count before a habit ("early", "for school", "before noon", ...). The
+# needs a hazard). The wake-up forms do not count before a habit ("early", "for school", "for work", "on time", "at night"). The
 # "responding" forms count only tied to a collapse in the same message ("collapsed / passed out / fainted", up to ten words,
 # "and" / comma / "now", an optional single person) and not when they are about answering or a treatment ("to my calls",
 # "about", "on Slack", "in the chat", "well"). F_PD_NOW above stays the d7c0119 baseline for the zero-loss
@@ -99,7 +99,7 @@ PINNED_PD_ONE = (r"(?:he|she|(?:(?:my|the) )?(?:someone|somebody|man|woman|perso
                  r"husband|wife|son|daughter|friend|co-?worker|grand\w+))")
 ADDED_TO_PD_NOW = (
     r"(?:(?:won'?t|will not) wake up|(?:not|isn'?t|aren'?t) waking up|(?:can'?t|cannot) wake (?:him|her|them)(?: up)?)"
-    r"(?! (?:up|early|for school|for work|before|on time|at night|anymore|until|till)\b)|"
+    r"(?! (?:up|early|for school|for work|on time|at night)\b)|"
     r"(?:collapsed|passed out|fainted)(?:,? (?!and (?:the|my|our|their|his|her|a|an|i|we|they|it)\b)[\w'-]+){0,10}?"
     r"(?: and|,| now)(?: now)?"
     rf"(?: {PINNED_PD_ONE})?(?:'s| is)?(?: still| now){{0,2}} "
