@@ -318,3 +318,17 @@ def test_v2_3_apple_calendar_says_what_the_system_does():
     assert "we also add one short test event, dated the day before, and delete it right away" in text   # apple.py _write_check
     assert "The setup assistant chat never asks for it; if it is typed there, the chat removes it" in text
     assert "it is never typed into the setup assistant chat" not in text
+
+
+# --- 2026-12-30: law-firm intake keeps injury and treatment details (approved by the owner; version stays 2.4) -----------
+def test_legal_intake_exception_is_stated_next_to_the_health_sentences():
+    sa, privacy = _doc("service-agreement"), _doc("privacy")
+    assert ("the assistant is set to note only that a matter is urgent, not the health detail itself. "
+            "If we set up your account for legal intake at your request, the assistant instead asks callers about their "
+            "injuries and medical treatment and passes what they say on to you. You are responsible for any consumer "
+            "health data privacy notice") in sa
+    assert ("Our services are not designed to collect health, financial-account or government-ID information. "
+            "The one exception is a law firm that asks us to enable legal intake: for that firm the assistant records what "
+            "callers say about their injuries and treatment. We do not act as a HIPAA business associate") in privacy
+    for text in (sa, privacy):
+        assert text.count("legal intake") == 1
