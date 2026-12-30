@@ -285,6 +285,12 @@ def test_v2_4_provider_terms_and_sensitive_numbers():
             "to keep their services secure and prevent abuse). We have not opted in to any such program and will not do "
             "so.") in sa
     assert "our service providers process it under their own terms, which limit how they may use it." not in sa
+    privacy = _doc("privacy")   # the same wording, approved for the Privacy Policy the same day
+    assert ("do not use it to train AI models. Our speech and AI service providers process it under their own terms. "
+            "Under those terms as published today, they do not use call content to train or improve their speech or AI "
+            "models unless a customer opts in (they may process it to keep their services secure and prevent abuse). We "
+            "have not opted in to any such program and will not do so (section 6).") in privacy
+    assert "under their contract terms, which limit how they may use it." in privacy   # section 6 itself: unchanged
     assert ("The assistant is set not to ask for or accept payment card numbers, bank details or "
             "Social Security numbers. The service removes card and Social Security numbers it detects from transcripts, "
             "summaries and alerts. Detection is automatic and may miss some, so do not ask callers to give these details "
