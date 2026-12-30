@@ -1260,19 +1260,24 @@ def scrub_health(text: str | None) -> str:
 
 
 # ---- payment card and Social Security numbers (2026-12-30) ----------------------------------------------------------------
-# A caller may read out a card number or an SSN although nobody asked (brain.PAYMENT_RULE tells the model never to ask).
+# A caller may read out a card number or an SSN although nobody asked (brain.payment_rule tells the model never to ask).
 # `scrub_sensitive` takes them out of the caller's words where those enter a conversation, so they are never stored,
 # never sent to the model, never shown in the portal and never quoted in an alert, an e-mail or a tool call.
 # A phone number that fails to reach the owner is far worse than a missed card, so the rules are narrow:
-#   card  = 13 to 19 digits that start with 2 to 6 and pass the Luhn check, written as digits (one run or groups) or as spoken digit words,
-#           and never a run that holds a phone-shaped part (3-3-4, 3-7, 6-4 or a group of 7+ digits next to others);
-#   SSN   = 3-2-4 digits with separators, or 9 digits right after "social security" / "SSN" / "social".
-# Not covered (said in the tests): a number split across several turns, a card whose digits the speech-to-text got
-# wrong (the Luhn check then fails), number words other than single digits ("forty-one eleven").
+#   card, written the way cards are written (16 digits in one piece or 4-4-4-4, 4-4-4-4-3, 4-6-5, a real network prefix,
+#       Luhn-valid): removed wherever it stands, unless a word such as "order", "policy" or "IMEI" names it as something else;
+#   card, any other way (spoken digit by digit, other groupings, 13 to 19 digits, Luhn-valid): removed only when a payment
+#       word ("card", "visa", "tarjeta"...) is next to it in the same message or was said in the turn before. A spoken
+#       phone number followed by a ZIP code or an extension is 13 to 19 digits too, and one in fifteen passes Luhn;
+#   SSN: NNN-NN-NNNN (dashes or full stops), or 9 digits in any form right after "social security" / "SSN".
+# Not covered (said in the tests): a number split across several turns, a spoken card with no payment word near it, a
+# spoken card whose digits the speech-to-text got wrong unless it follows "card number is", number words other than
+# single digits ("forty-one eleven"), bank account and routing numbers.
 CARD_REMOVED = "[card number removed]"
 SSN_REMOVED = "[SSN removed]"
 SENSITIVE_REMOVED = (CARD_REMOVED, SSN_REMOVED)
-# What the receptionist says when a customer starts to give such a number (brain.PAYMENT_RULE; customer-facing copy)
+# What the receptionist says when a customer starts to give such a number (brain.payment_rule; customer-facing copy,
+# approved by the owner 2026-12-30)
 PAYMENT_STOP_TEXT = ("Please don't share card, bank or Social Security numbers here. "
                      "The team will handle payment with you directly.")
 PAYMENT_STOP_TEXT_ES = ("Por favor, no comparta aquí números de tarjeta, de banco ni de Seguro Social. "
@@ -1281,16 +1286,33 @@ _DIGIT_WORDS = {"zero": "0", "oh": "0", "o": "0", "one": "1", "two": "2", "three
                 "six": "6", "seven": "7", "eight": "8", "nine": "9", "cero": "0", "uno": "1", "dos": "2", "tres": "3",
                 "cuatro": "4", "cinco": "5", "seis": "6", "siete": "7", "ocho": "8", "nueve": "9"}
 _WORD = "(?:" + "|".join(sorted(_DIGIT_WORDS, key=len, reverse=True)) + ")"
-_DIGIT_ITEM = rf"(?:\d+|(?:double|triple)[ -]{_WORD}|{_WORD})"
-# digit groups and spoken digits in a row, with at most a space, a dash, a comma or a full stop between them
-_DIGIT_RUN = re.compile(rf"(?<![\w$/:.])(?<![\w$/:.]-){_DIGIT_ITEM}(?:(?:[ -]|[,.] ){_DIGIT_ITEM})*(?![\w/:]|\.\d)", re.I)
-_DIGIT_ITEM_RE = re.compile(_DIGIT_ITEM, re.I)
-_SSN_SHAPE = re.compile(r"(?<![\w-])\d{3}[- ]\d{2}[- ]\d{4}(?![\w-])")
-_SSN_WORD = re.compile(r"\b(?:social security(?: number)?|ssn|social|seguro social)\b[^\d]{0,30}$", re.I)
+# one digit group or one spoken digit; a group glued to a letter, "_" or "$" is part of another token (A12, $450)
+_DIGIT_ITEM_RE = re.compile(rf"(?<![A-Za-z$])\d+(?![A-Za-z])|\b(?:double|triple)[ -]{_WORD}\b|\b{_WORD}\b", re.I)
+# what may stand between two groups of one number: spaces or a line break, or one of - . _ , / with spaces around it
+_DIGIT_GAP = re.compile(r"\s{1,3}|\s{0,2}[-._,/]\s{0,2}")
+_SENTENCE_GAP = re.compile(r"\s*[.,]\s+|\s*\n\s*")
+_PAY_WORDS = (r"cards?|visa|master ?card|amex|american express|discover|credit|debit|tarjetas?|cr[eé]dito|d[eé]bito|"
+              r"cvv2?|cvc2?|security code|expir\w*|vence|vencimiento")
+_PAY_WORD = re.compile(rf"\b(?:{_PAY_WORDS})\b", re.I)
+# words that name a long number as something else (an IMEI always passes Luhn)
+_LABEL_WORD = re.compile(r"\b(?:imei|policy|p[oó]liza|claim|account|acct|cuenta|member|order|orden|pedido|tracking|serial|"
+                         r"loan|vin|confirmation|confirmaci[oó]n|reference|ref|invoice|factura|license|licencia|ticket|"
+                         r"routing)\b", re.I)
+_PHONE_WORD = re.compile(r"\b(?:phone|cell|mobile|call(?: me)?(?: back)?|callback|reach me|text me|my number|zip|"
+                         r"tel[eé]fono|celular|ll[aá]m\w+|mi n[uú]mero|c[oó]digo postal)\b", re.I)
+_CARD_INTRO = re.compile(r"\b(?:cards?|tarjeta|visa|master ?card|amex|american express|discover)"
+                         r"(?: (?:number|no\.?|num|n[uú]mero))?(?: (?:is|es))?[ :#-]{0,3}$", re.I)
+_SSN_DASHED = re.compile(r"(?<![\w.-])(\d{3})([-.])(\d{2})\2(\d{4})(?![\w-]|\.\d)")
+_SSN_WORD = re.compile(r"\b(?:social security|ssn|seguro social)\b[^\d]{0,30}$", re.I)
+_SSN_SOCIAL = re.compile(r"\bsocial(?: (?:number|no\.?|n[uú]mero))?(?: (?:is|es))?[ :#-]{0,3}$", re.I)   # "my social is"
+_SSN_LABEL = re.compile(r"\b(?:ref|reference|order|code|c[oó]digo|confirmation|invoice|tracking|serial|claim|policy|"
+                        r"account|acct|member|ticket|phone|tel)\b[^\d]{0,12}$", re.I)
 _CARD_EXTRA = re.compile(r"(\b(?:cvv2?|cvc2?|security code|expir\w*|exp(?: date)?|vence|vencimiento)\b[^\d\n]{0,20}?)"
                          r"(?:\d{1,2} ?[/-] ?\d{2,4}|\d{3,4})\b", re.I)
-_CARD_EXPIRY_NEXT = re.compile(rf"({re.escape(CARD_REMOVED)}[ ,.]{{0,3}})\d{{1,2}} ?/ ?\d{{2,4}}\b")
-_PHONE_SHAPES = ((3, 3, 4), (3, 7), (6, 4))
+_CARD_NEXT = re.compile(rf"({re.escape(CARD_REMOVED)})(?:([ ,./]{{0,3}})\d{{1,2}} ?/ ?\d{{2,4}}\b(?:([ ,/]{{1,2}})\d{{3,4}}\b)?"
+                        rf"|/\d{{3,4}}\b)")
+_CARD_LAYOUTS = ((16,), (4, 4, 4, 4), (4, 4, 4, 4, 3), (4, 6, 5))
+_LAYOUT_SIZES = (1, 3, 4, 5)
 
 
 def _luhn(digits: str) -> bool:
@@ -1303,68 +1325,123 @@ def _luhn(digits: str) -> bool:
     return total % 10 == 0
 
 
-def _digit_items(run: "re.Match[str]") -> list[tuple[int, int, str]]:
-    """(start, end, digits) of each group or spoken digit of a run"""
-    out = []
-    for m in _DIGIT_ITEM_RE.finditer(run.group(0)):
-        t = m.group(0).lower()
-        if t[0].isdigit():
-            d = t
-        elif t.startswith(("double", "triple")):
-            d = _DIGIT_WORDS[re.split(r"[ -]", t)[1]] * (2 if t.startswith("double") else 3)
+def _network(digits: str) -> bool:
+    """The number starts the way a payment card of its length does (Visa, Mastercard, American Express, Discover, JCB,
+    UnionPay). 15 digits = American Express only."""
+    n, two, four = len(digits), int(digits[:2]), int(digits[:4])
+    if n == 15:
+        return two in (34, 37)
+    return (digits[0] == "4" or 51 <= two <= 55 or 2221 <= four <= 2720 or four == 6011 or two in (65, 62)
+            or 644 <= int(digits[:3]) <= 649 or 3528 <= four <= 3589)
+
+
+def _digits_of(token: str) -> str:
+    t = token.lower()
+    if t[0].isdigit():
+        return t
+    if t.startswith(("double", "triple")):
+        return _DIGIT_WORDS[re.split(r"[ -]", t)[1]] * (2 if t.startswith("double") else 3)
+    return _DIGIT_WORDS[t]
+
+
+def _digit_runs(t: str) -> list[list[tuple[int, int, str, bool]]]:
+    """Digit groups and spoken digits that follow each other: lists of (start, end, digits, typed as digits)"""
+    runs: list[list[tuple[int, int, str, bool]]] = []
+    prev_end = -1
+    for m in _DIGIT_ITEM_RE.finditer(t):
+        item = (m.start(), m.end(), _digits_of(m.group(0)), m.group(0)[0].isdigit())
+        if runs and _DIGIT_GAP.fullmatch(t, prev_end, m.start()):
+            runs[-1].append(item)
         else:
-            d = _DIGIT_WORDS[t]
-        out.append((run.start() + m.start(), run.start() + m.end(), d))
+            runs.append([item])
+        prev_end = m.end()
+    return runs
+
+
+def _valid(digits: str) -> bool:
+    return 13 <= len(digits) <= 19 and digits[0] in "23456" and len(set(digits)) > 1 and _luhn(digits)
+
+
+def _layout_cards(items: list[tuple[int, int, str, bool]]) -> list[tuple[int, int]]:
+    """Parts of a run written the way a card is written: (first item, one past the last item)"""
+    out, i = [], 0
+    while i < len(items):
+        for n in _LAYOUT_SIZES:
+            part = items[i:i + n]
+            digits = "".join(d for _, _, d, _ in part)
+            if len(part) == n and all(typed for _, _, _, typed in part) \
+                    and tuple(len(d) for _, _, d, _ in part) in _CARD_LAYOUTS and _valid(digits) and _network(digits):
+                out.append((i, i + n))
+                i += n - 1
+                break
+        i += 1
     return out
 
 
-def _card_shaped(groups: list[str]) -> bool:
-    """13 to 19 digits that pass Luhn and hold nothing shaped like a phone number"""
-    digits = "".join(groups)
-    # card numbers start with 2 to 6 (the networks' ranges); that also leaves most long reference numbers alone
-    if not 13 <= len(digits) <= 19 or digits[0] not in "23456" or not _luhn(digits) or len(set(digits)) == 1:
-        return False
-    if len(groups) == 1:
-        return True
-    sizes = [len(g) for g in groups]
-    if max(sizes) > 6:
-        return False
-    return not any(tuple(sizes[i:i + len(shape)]) == shape for shape in _PHONE_SHAPES for i in range(len(sizes)))
+def _named(t: str, start: int, end: int, context: bool) -> bool:
+    """A digit run that is not written like a card is one only when the words say so: the nearest payment, label or
+    phone word before it decides; with none, a payment word right after it, or one said in the turn before."""
+    before = t[max(0, start - 60):start]
+    last = {kind: max((m.end() for m in rx.finditer(before)), default=-1)
+            for kind, rx in (("pay", _PAY_WORD), ("label", _LABEL_WORD), ("phone", _PHONE_WORD))}
+    if max(last.values()) >= 0:
+        return last["pay"] > max(last["label"], last["phone"])
+    return bool(_PAY_WORD.search(t[end:end + 30])) or context
 
 
-def _card_span(items: list[tuple[int, int, str]]) -> tuple[int, int] | None:
-    """The part of a digit run that is a card number: the whole run, or inside a longer run only the plain layouts
-    (one group of 13 to 19 digits, 4-4-4-4, 4-4-4-4-3, 4-6-5)."""
-    if _card_shaped([d for _, _, d in items]):
-        return items[0][0], items[-1][1]
-    for i in range(len(items)):
-        for n in (1, 3, 4, 5):
-            part = items[i:i + n]
-            sizes = tuple(len(d) for _, _, d in part)
-            if len(part) == n and (n == 1 or sizes in ((4, 4, 4, 4), (4, 4, 4, 4, 3), (4, 6, 5))) \
-                    and _card_shaped([d for _, _, d in part]):
-                return part[0][0], part[-1][1]
-    return None
+def payment_context(*texts: str | None) -> bool:
+    """A payment word was said in these lines (the turn before): a number that follows may be a card number"""
+    return any(_PAY_WORD.search(x or "") for x in texts)
 
 
-def scrub_sensitive(text: str | None) -> str:
+def scrub_sensitive(text: str | None, context: bool = False) -> str:
     """`text` with payment card numbers and Social Security numbers replaced by CARD_REMOVED / SSN_REMOVED (and, next
-    to a removed card, its security code or expiry date when it is named). Everything else is returned as it was:
-    phone numbers, ZIP codes, addresses, dates, times, prices and reference numbers are never touched."""
+    to a removed card, its security code or expiry date). `context` = a payment word was said in the turn before
+    (`payment_context`). Everything else is returned as it was: phone numbers, ZIP codes, addresses, dates, times,
+    prices and reference numbers are never touched."""
     t = str(text or "")
-    if sum(ch.isdigit() for ch in t) < 9 and not re.search(_WORD, t, re.I):
+    if sum(ch.isdigit() for ch in t) < 9 and not re.search(rf"\b{_WORD}\b", t, re.I):
         return t
     spans: list[tuple[int, int, str]] = []
-    for m in _SSN_SHAPE.finditer(t):
-        spans.append((m.start(), m.end(), SSN_REMOVED))
-    for run in _DIGIT_RUN.finditer(t):
-        items = _digit_items(run)
-        if any(a < e and s < b for a, b, _ in spans for s, e in [(run.start(), run.end())]):
+
+    def free(start: int, end: int) -> bool:
+        return not any(a < end and start < b for a, b, _ in spans)
+
+    for m in _SSN_DASHED.finditer(t):
+        area, group, serial = m.group(1), m.group(3), m.group(4)
+        real = area not in ("000", "666") and area[0] != "9" and group != "00" and serial != "0000"
+        before = t[max(0, m.start() - 60):m.start()]
+        if _SSN_WORD.search(before) or _SSN_SOCIAL.search(before) or (real and not _SSN_LABEL.search(before)):
+            spans.append((m.start(), m.end(), SSN_REMOVED))
+    for run in _digit_runs(t):
+        start, end = run[0][0], run[-1][1]
+        if not free(start, end):
             continue
-        if sum(len(d) for _, _, d in items) == 9 and _SSN_WORD.search(t[:run.start()]):
-            spans.append((run.start(), run.end(), SSN_REMOVED))
-        elif (span := _card_span(items)) is not None:
-            spans.append((span[0], span[1], CARD_REMOVED))
+        before = t[max(0, start - 60):start]
+        if sum(len(d) for _, _, d, _ in run) == 9 and (_SSN_WORD.search(before) or _SSN_SOCIAL.search(before)):
+            spans.append((start, end, SSN_REMOVED))
+            continue
+        label = _LABEL_WORD.search(before[-30:])
+        cards = [] if label and not _PAY_WORD.search(before[-30:][label.end():]) else _layout_cards(run)
+        for i, j in cards:
+            spans.append((run[i][0], run[j - 1][1], CARD_REMOVED))
+        if cards:
+            continue
+        # not written like a card: the whole run, or each sentence of it, when the words name it as a card
+        parts, part = [], [run[0]]
+        for prev, item in zip(run, run[1:]):
+            if _SENTENCE_GAP.fullmatch(t, prev[1], item[0]):
+                parts.append(part)
+                part = []
+            part.append(item)
+        parts.append(part)
+        for part in ([run] if len(parts) == 1 else [run, *parts]):
+            digits = "".join(d for _, _, d, _ in part)
+            a, b = part[0][0], part[-1][1]
+            if not free(a, b):
+                continue
+            if (_valid(digits) and _named(t, a, b, context)) or (len(digits) in (15, 16) and _CARD_INTRO.search(t[max(0, a - 40):a])):
+                spans.append((a, b, CARD_REMOVED))
     if not spans:
         return t
     out, at = [], 0
@@ -1372,10 +1449,22 @@ def scrub_sensitive(text: str | None) -> str:
         out += [t[at:start], token]
         at = end
     t = "".join(out) + t[at:]
-    if CARD_REMOVED in t:   # the card's security code / expiry, only when named or written as a date right after it
+    if CARD_REMOVED in t:   # the card's security code / expiry: when named, or written right after the number
         t = _CARD_EXTRA.sub(r"\1[removed]", t)
-        t = _CARD_EXPIRY_NEXT.sub(r"\1[removed]", t)
+        t = _CARD_NEXT.sub(lambda m: m.group(1) + (m.group(2) or "/") + "[removed]"
+                           + ((m.group(3) + "[removed]") if m.group(3) else ""), t)
     return t
+
+
+def scrub_sensitive_deep(value: Any, context: bool = False) -> Any:
+    """`scrub_sensitive` on every string inside a tool argument (lists and objects included)"""
+    if isinstance(value, str):
+        return scrub_sensitive(value, context)
+    if isinstance(value, dict):
+        return {k: scrub_sensitive_deep(v, context) for k, v in value.items()}
+    if isinstance(value, list):
+        return [scrub_sensitive_deep(v, context) for v in value]
+    return value
 
 
 def has_sensitive_removed(text: str | None) -> bool:

@@ -65,7 +65,7 @@ EMERGENCY_SUMMARY = "Possible life-safety emergency reported"  # the owner's urg
 CLOSED_PRICE_SUMMARY = "Caller asked about pricing and did not book or leave a message"
 # what the model is told when a card / Social Security number was taken out of the customer's message (guard.scrub_sensitive)
 SENSITIVE_NOTE = (" The customer's message held a card or Social Security number; it was removed and you cannot see it. "
-                  'Do not ask for it. Tell them: "')
+                  'Do not ask for it. Any safety or 911 instruction comes first; otherwise tell them: "')
 OUTCOME_RANK = {"booked": 6, "emergency": 5, "handoff": 4, "message": 3, "spam": 2, "abandoned": 1}
 TEXT_CHANNELS = ("sms", "chat")  # "chat" = ADD-CHAT, the chat box on the client's website (app.chat_widget)
 CHAT_CHANNEL = "chat"
@@ -387,7 +387,7 @@ class Engine:
         actions: list[dict[str, Any]] = []
         notes: list[str] = []
         # card and Social Security numbers never enter the conversation: not the transcript, not the model, not an alert
-        text = guard.scrub_sensitive(text or "")
+        text = guard.scrub_sensitive(text or "", guard.payment_context(*(t.get("text") for t in c.transcript[-2:])))
         day = self.local_day(tenant, now)
         sms = channel == "sms"
         typed = channel in TEXT_CHANNELS  # SMS and the website chat box share the text rules; only SMS is metered/keyworded
@@ -1085,7 +1085,7 @@ class Engine:
                  actions: list, name: str, args: dict[str, Any]) -> dict[str, Any]:
         cfg = tenant.config
         # a card or Social Security number the model pieced together (given over several turns) is not saved or sent on
-        args = {k: guard.scrub_sensitive(v) if isinstance(v, str) else v for k, v in (args or {}).items()}
+        args = guard.scrub_sensitive_deep(args or {}, guard.payment_context(*(t.get("text") for t in c.transcript[-3:])))
         if name == "get_availability":
             if args.get("job_type") in cfg.booking.job_types:
                 c.collect(job_type=args.get("job_type"))

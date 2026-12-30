@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import copy
 import json
+import random
+import time
 
 import pytest
 
@@ -23,29 +25,49 @@ SPOKEN = "four one one one one one one one one one one one one one one one"
 
 # --- the scrubber ---------------------------------------------------------------------------------------------------------
 @pytest.mark.parametrize("raw,want", [
+    # written the way a card is written: removed wherever it stands, whatever is glued to it
     (f"my card is {VISA} thanks", f"my card is {CARD} thanks"),
-    ("4111111111111111", CARD),
+    ("4111111111111111", CARD), ("6011111111111117", CARD), ("5555555555554444", CARD), ("2223003122003222", CARD),
     ("it's 4111-1111-1111-1111.", f"it's {CARD}."),
-    ("amex 3782 822463 10005", f"amex {CARD}"),                       # 15 digits, 4-6-5
+    ("amex 3782 822463 10005", f"amex {CARD}"), ("3782 822463 10005", CARD),            # 15 digits, 4-6-5
     ("card #5500 0000 0000 0004", f"card #{CARD}"),
-    (f"the number is {SPOKEN}", f"the number is {CARD}"),             # speech-to-text wrote the digits as words
-    ("4 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1", CARD),
-    ("four double one, double one, double one, double one, double one, double one, double one one", CARD),
-    ("cuatro uno uno uno uno uno uno uno uno uno uno uno uno uno uno uno", CARD),
+    ("card:4111111111111111", f"card:{CARD}"), ("card:4111 1111 1111 1111", f"card:{CARD}"),
+    ("visa-4111111111111111", f"visa-{CARD}"), ("(4111111111111111)", f"({CARD})"), ("#4111111111111111", f"#{CARD}"),
+    ("4111.1111.1111.1111", CARD), ("4111_1111_1111_1111", CARD), ("4111,1111,1111,1111", CARD),
+    ("4111  1111  1111  1111", CARD), ("4111\n1111\n1111\n1111", CARD),
+    (f"{VISA} {VISA}", f"{CARD} {CARD}"),                                               # two cards in one run
     (f"my zip is 77002 {VISA}", f"my zip is 77002 {CARD}"),
     (f"{VISA}. Call me at 713-555-0142", f"{CARD}. Call me at 713-555-0142"),
+    (f"555 123 4567 {VISA}", f"555 123 4567 {CARD}"), (f"{VISA} 555 123 4567", f"{CARD} 555 123 4567"),
+    ("card 4111111111111111 phone 5551234567", f"card {CARD} phone 5551234567"),
+    # said digit by digit, or grouped another way: removed when a payment word names it
+    (f"the card number is {SPOKEN}", f"the card number is {CARD}"),
+    ("my visa is 4 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1", f"my visa is {CARD}"),
+    ("credit card four double one, double one, double one, double one, double one, double one, double one one",
+     f"credit card {CARD}"),
+    ("tarjeta cuatro uno uno uno uno uno uno uno uno uno uno uno uno uno uno uno", f"tarjeta {CARD}"),
+    ("four one one one, one one one one, one one one one, one one one one is my debit card", f"{CARD} is my debit card"),
+    ("my amex is 378282246310005", f"my amex is {CARD}"),
+    ("my card number is 4111 1111 1111 1112", f"my card number is {CARD}"),            # one digit heard wrong: still a card
 ])
 def test_card_numbers_are_removed(raw, want):
     assert guard.scrub_sensitive(raw) == want and guard.has_sensitive_removed(want)
 
 
+def test_a_payment_word_in_the_turn_before_counts():
+    assert guard.payment_context("Can I pay by credit card?", None) and not guard.payment_context("My AC is out", "")
+    assert guard.scrub_sensitive(f"sure, it's {SPOKEN}", True) == f"sure, it's {CARD}"
+    assert guard.scrub_sensitive(f"sure, it's {SPOKEN}") == f"sure, it's {SPOKEN}"      # no payment word anywhere: left
+    phone = "my number is two five six one seven four eight three three eight oh one four one two"   # Luhn-valid
+    assert guard.scrub_sensitive(phone, True) == phone                                  # "my number" says what it is
+
+
 @pytest.mark.parametrize("raw,want", [
-    ("my social is 078-05-1120", f"my social is {SSN}"),
-    ("078 05 1120", SSN),
-    ("SSN 078051120", f"SSN {SSN}"),
-    ("social security number is zero seven eight zero five one one two zero",
-     f"social security number is {SSN}"),
-    ("mi seguro social es 078051120", f"mi seguro social es {SSN}"),
+    ("my social is 078-05-1120", f"my social is {SSN}"), ("078-05-1120", SSN), ("078.05.1120", SSN),
+    ("SSN:078-05-1120", f"SSN:{SSN}"), ("SSN 078051120", f"SSN {SSN}"), ("my social: 078051120", f"my social: {SSN}"),
+    ("social security number is zero seven eight zero five one one two zero", f"social security number is {SSN}"),
+    ("mi seguro social es 078 05 1120", f"mi seguro social es {SSN}"),
+    ("mi número de seguro social es cero siete ocho cero cinco uno uno dos cero", f"mi número de seguro social es {SSN}"),
 ])
 def test_social_security_numbers_are_removed(raw, want):
     assert guard.scrub_sensitive(raw) == want
@@ -54,25 +76,94 @@ def test_social_security_numbers_are_removed(raw, want):
 def test_expiry_and_security_code_said_with_the_card_go_too():
     got = guard.scrub_sensitive(f"card {VISA}, expires 04/29 and the cvv is 123")
     assert VISA not in got and "04/29" not in got and "123" not in got and CARD in got
+    assert guard.scrub_sensitive("4111111111111111/123") == f"{CARD}/[removed]"
+    assert guard.scrub_sensitive(f"{VISA}/12/27") == f"{CARD}/[removed]"
+    assert guard.scrub_sensitive("4111-1111-1111-1111 12/27 123") == f"{CARD} [removed] [removed]"
     assert guard.scrub_sensitive("the security code is 123") == "the security code is 123"   # no card: left alone
+    assert guard.scrub_sensitive("expires 12/26 cvv 123") == "expires 12/26 cvv 123"
 
 
 @pytest.mark.parametrize("text", [
     "713-555-0142", "(713) 555-0142", "713 555 0142", "7135550142", "+1 713 555 0142", "17135550142", "713.555.0142",
-    "1-713-555-0142", "call 713 555 0142 or 832 555 0199",                       # phone numbers, any formatting
+    "1-713-555-0142", "call 713 555 0142 or 832 555 0199", "es 555 123 4567 o 555 987 6543",   # phone numbers
+    "call (555) 123-4567 ext 4421", "1-555-123-4567 zip 90210", "555 123 4567 90210", "5551234567 90210", "555 1234567",
     "seven one three five five five zero one four two",                          # a spoken phone number
-    "my number is 713 555 0142 and the zip is 77002",
-    "77002", "77002-1234", "1234 Main Street Apt 5, Houston TX 77002",           # ZIP codes and addresses
-    "12/30/2026", "2026-12-30", "December 30th 2026 at 3:30 PM", "between 8 and 10 tomorrow",
-    "$1,250.00", "is it $89 or $129?", "1500 dollars",
-    "order 123456789012", "invoice 20261230001", "confirmation 4111111111",      # under 13 digits
+    "my number is two five six one seven four eight three three eight oh one four one two",   # + ZIP; passes Luhn
+    "five five five, one two three, four five six seven. nine oh two one oh",
+    "my zip is 9 0 2 1 0 and phone 5 5 5 1 2 3 4 5 6 7", "4 5 2 1 Oak", "unit 4 2 3, gate code 1 9 8 4, zip 6 0 6 1 4",
+    "my number is 713 555 0142 and the zip is 77002", "4521 Oak Street, 90210, 555 123 4567", "I'm at 4521 90210 555 123 4567",
+    "77002", "77002-1234", "1234 Main Street Apt 5, Houston TX 77002", "4521 N Oak St Apt 12, Chicago, IL 60614-1234",
+    "12/30/2026", "2026-12-30", "December 30th 2026 at 3:30 PM", "between 8 and 10 tomorrow", "2026-12-30 15:30",
+    "2026-12-31T09:00:00-05:00", "+13125550177", "slot_2026-12-31T09:00", "Tue Dec 31, 9:00 AM - 11:00 AM",
+    "$1,250.00", "is it $89 or $129?", "1500 dollars", "$4,500 or 4,500 dollars, 1,250,000",
+    "order 123456789012", "invoice 20261230001", "confirmation 4111111111", "order 1234567890123",
+    "confirmation 20261230153000", "VIN 1HGCM82633A004352", "plate 7ABC123", "License #1040123456789",
+    # long numbers that are named as something else (an IMEI always passes Luhn)
+    "policy number 4000123412341234", "loan 3000 1234 5678 90", "IMEI 356938035643809", "my IMEI is 35 693803 564380 9",
+    "tracking 420902109400111899223344556677", "member id 6011000990139424", "acct 2223000048400011",
+    "routing 021000021 account 123456789012",
     "account 078051120",                                                          # 9 digits, nothing says Social Security
-    "4111 1111 1111 1112", "1234567812345678", "1234 5678 9012 3456",            # 16 digits that fail the card checksum
-    "0000 0000 0000 0000",
-    "Tuesday the 5th at 2 works, it's a 3 ton unit from 2014",
+    "078 05 1120", "born 123 45 6789", "ref 123-45-6789", "phone 555 123 45 6789", "555 12 3456 is my gate code",
+    "I saw you on social media, zip 90210 1234", "the social worker is at 310 555 0199",
+    "1234567812345678", "1234 5678 9012 3456", "0000 0000 0000 0000",            # no card starts or checks like this
+    "4111 1111 1111 1112",                                                        # fails the checksum, nothing names it
+    "Tuesday the 5th at 2 works, it's a 3 ton unit from 2014", "one two-ton unit and two three-ton units",
+    "call 1 800 555 0199 option 2 then 4 5 1", "I have one or two questions", "o sea, uno o dos",
+    "security code 4421 for the gate",
 ])
 def test_everything_else_is_left_alone(text):
     assert guard.scrub_sensitive(text) == text and not guard.has_sensitive_removed(text)
+
+
+WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"]
+
+
+def _say(digits: str, oh: bool = False) -> str:
+    return " ".join("oh" if oh and ch == "0" else WORDS[int(ch)] for ch in digits)
+
+
+PHONE_FORMS = {   # (phone, zip, extension, house number) -> what a caller says; 13 to 19 digits in a row each time
+    "spoken phone + spoken zip": lambda p, z, e, h: f"my number is {_say(p)} {_say(z, True)}",
+    "spoken phone, zip (comma)": lambda p, z, e, h: f"{_say(p[:3])}, {_say(p[3:6])}, {_say(p[6:])}. {_say(z)}",
+    "spaced digits phone + zip": lambda p, z, e, h: f"{' '.join(p)} {' '.join(z)}",
+    "spaced digits phone + ext": lambda p, z, e, h: f"{' '.join(p)} {' '.join(e)}",
+    "house no + spaced phone": lambda p, z, e, h: f"{' '.join(h)} {' '.join(p)}",
+    "spoken phone + ext spoken": lambda p, z, e, h: f"{_say(p)} {_say(e)}",
+    "joined phone+zip": lambda p, z, e, h: f"{p}{z}",
+    "phone 3-3-2-2 + zip": lambda p, z, e, h: f"{p[:3]} {p[3:6]} {p[6:8]} {p[8:]} {z}",
+    "phone 3-3-4 + zip": lambda p, z, e, h: f"{p[:3]} {p[3:6]} {p[6:]} {z}",
+    "phone 3-3-4, house": lambda p, z, e, h: f"{h} {p[:3]}-{p[3:6]}-{p[6:]}",
+    "phone 3 + spoken rest + zip": lambda p, z, e, h: f"{p[:3]} {_say(p[3:])} {z}",
+    "phone 3-3-4 x2": lambda p, z, e, h: f"{p[:3]} {p[3:6]} {p[6:]} {p[:3]} {p[3:6]} {p[6:]}",
+    "phone 3-4-3 + zip": lambda p, z, e, h: f"{p[:3]} {p[3:7]} {p[7:]} {z}",
+    "phone 2-2-2-2-2 + zip": lambda p, z, e, h: " ".join(p[i:i + 2] for i in range(0, 10, 2)) + " " + z,
+    "phone 4-3-3 + ext": lambda p, z, e, h: f"{p[:4]} {p[4:7]} {p[7:]} {e}",
+    "phone 3-3-4 zip dash4": lambda p, z, e, h: f"{p[:3]}-{p[3:6]}-{p[6:]} {z}-{e}",
+}
+
+
+@pytest.mark.parametrize("form", sorted(PHONE_FORMS))
+def test_no_phone_number_is_ever_taken_for_a_card(form):
+    """Review 2026-12-30: said digit by digit, a phone number with a ZIP code, an extension or a house number is 13 to
+    19 digits and about one in fifteen passes the card checksum. 1,000 random numbers per form, none may change."""
+    rnd = random.Random(7)
+    for _ in range(1000):
+        p = str(rnd.randint(2, 9)) + "".join(rnd.choice("0123456789") for _ in range(9))
+        z, e = ("".join(rnd.choice("0123456789") for _ in range(n)) for n in (5, 4))
+        text = PHONE_FORMS[form](p, z, e, str(rnd.randint(100, 9999)))
+        assert guard.scrub_sensitive(text) == text
+
+
+def test_long_input_stays_fast():
+    for text in ("123456789 x " * 1600, "1 " * 20000 + "a", "1-" * 8000, "oh " * 5000 + "x", "4111 " * 4000):
+        t0 = time.perf_counter()
+        guard.scrub_sensitive(text)
+        assert time.perf_counter() - t0 < 2
+
+
+def test_nested_tool_arguments_are_cleaned():
+    args = {"name": "Dana", "answers": {"pay": f"card {VISA}", "list": [f"{VISA}", 7]}, "n": 3}
+    assert guard.scrub_sensitive_deep(args) == {"name": "Dana", "answers": {"pay": f"card {CARD}", "list": [CARD, 7]}, "n": 3}
 
 
 def test_empty_and_none():
@@ -198,3 +289,49 @@ def test_safe_mode_keeps_no_card_number(tmp_path, demo_raw):
         == voice_safe.SAFE_SMS_REPLY
     stored = json.dumps([sim.store.select("calls"), sim.store.select("sms_messages"), sim.store.select("events")])
     assert "4111" not in stored and CARD in stored and "713 555 0123" in stored
+
+
+def test_a_card_number_across_the_cut_of_a_long_message_is_removed_before_the_cut(tmp_path, demo_raw):
+    """message-only mode keeps 500 characters and safe mode 300: the number is removed first, so no half stays"""
+    raw = copy.deepcopy(demo_raw)
+    raw["config"]["plan"] = {"code": "FR_STARTER", "status": "canceled", "period_start": "2026-11-10",
+                             "period_end": "2026-12-10T00:00:00+00:00", "service": "message_only",
+                             "service_reason": "canceled"}
+    sim = harness.build(tmp_path / "a", VOICE_MODE="gather")
+    rec = sim.store.upsert_tenant(load_record(raw))
+    call = sim.call(rec.slug)
+    call.start()
+    call.say("This is Dana. " + "please " * 68 + f"my card is {VISA}")          # the number starts before character 500
+    call.hangup(30)
+    assert "4111" not in json.dumps([sim.store.select("calls"), sim.store.select("events"), sim.rt.alert_log])
+
+    safe = harness.build(tmp_path / "b", VOICE_MODE="gather")
+    row = safe.store.select("tenants", slug="demo-hvac")[0]
+    safe.store.update("tenants", row["id"], {"config": {**demo_raw["config"], "hours": {"mon": ["9", "5"]}}})
+    call = safe.call()
+    call.start()
+    call.say("This is Dana. " + "please " * 39 + f"my card is {VISA}")          # ... before character 300
+    call.hangup(25)
+    assert "4111" not in json.dumps([safe.store.select("calls"), safe.store.select("events")])
+
+
+def test_a_safety_instruction_comes_before_the_stop_sentence(tmp_path):
+    from app import conversation
+    assert "Any safety or 911 instruction comes first" in conversation.SENSITIVE_NOTE
+    sim = harness.build(tmp_path)
+    number = sim.store.select("tenants", slug="demo-hvac")[0]["twilio_number"]
+    sim.twilio.start_call(number, harness.CALLER, "CA911")
+    heard = parse_twiml(sim.twilio.say(number, harness.CALLER, "CA911", f"my chest hurts, my card is {VISA}").text).text
+    assert "911" in heard and guard.PAYMENT_STOP_TEXT not in heard
+
+
+def test_a_card_said_digit_by_digit_after_a_payment_question_is_removed(tmp_path):
+    sim = harness.build(tmp_path)
+    number = sim.store.select("tenants", slug="demo-hvac")[0]["twilio_number"]
+    sim.twilio.start_call(number, harness.CALLER, "CActx")
+    sim.twilio.say(number, harness.CALLER, "CActx", "Can I pay the deposit with my credit card?")
+    sim.twilio.say(number, harness.CALLER, "CActx", f"OK it is {SPOKEN}")     # no payment word in this turn
+    sim.twilio.status(number, harness.CALLER, "CActx", "completed", 30)
+    assert sim.rt.drain(5)
+    [call] = sim.store.select("calls", call_sid="CActx")
+    assert [t["text"] for t in call["transcript"] if t["who"] == "customer"][-1] == f"OK it is {CARD}"

@@ -141,7 +141,7 @@ class SafeMode:
     def voice_message(self, bt: BrokenTenant, call_sid: str, caller: str, speech: str, now: datetime) -> str:
         ts = self.rt.store.for_tenant(bt.id)
         rows = ts.select("calls", call_sid=call_sid)
-        said = guard.scrub_sensitive((speech or "").strip()[:300])   # no card / Social Security number is kept
+        said = guard.scrub_sensitive((speech or "").strip())[:300]   # no card / Social Security number is kept
         if rows:
             notice_completed(ts, rows[0], now)  # this turn comes only after the <Say> with the notice
             transcript = list(rows[0].get("transcript") or [])

@@ -15,7 +15,7 @@ from functools import lru_cache
 from typing import Any, Callable
 
 from .guard import (CALLBACK_ASK, CALLBACK_OFFERS, GENERAL_PRICE_TEXT, PAYMENT_STOP_TEXT, PAYMENT_STOP_TEXT_ES, SMS_REPLY_MAX,
-                    is_general, profession_rules, scrub_sensitive)
+                    is_general, profession_rules, scrub_sensitive, scrub_sensitive_deep)
 from .llm import LLMClient, LLMError
 from .tenants import DAYS, TenantConfig, exact_times, meeting_kind, visits_customer
 
@@ -905,7 +905,7 @@ def _no_sensitive(block: dict[str, Any]) -> dict[str, Any]:
     if block.get("type") == "text" and scrub_sensitive(block.get("text")) != (block.get("text") or ""):
         return {**block, "text": scrub_sensitive(block.get("text"))}
     if block.get("type") == "tool_use" and isinstance(block.get("input"), dict):
-        clean = {k: scrub_sensitive(v) if isinstance(v, str) else v for k, v in block["input"].items()}
+        clean = scrub_sensitive_deep(block["input"])
         return block if clean == block["input"] else {**block, "input": clean}
     return block
 
