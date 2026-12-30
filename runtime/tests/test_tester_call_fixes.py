@@ -182,7 +182,10 @@ def test_a_911_instruction_survives_and_the_owner_is_alerted(tmp_path, channel, 
     eng, t, w = asked_once(tmp_path, channel)
     model = f"{CALL_911} {w.price}" if order == "911-first" else f"{w.price} {CALL_911}"
     eng.llm.mock.script.append(said(model))
-    r = eng.handle(t, channel, CALLER, "My coworker is not responding, also how much is it", "c1", MON_10)
+    # a sentence the fixed 911 line does not catch, so the model's own instruction is what is tested here. Until the
+    # owner-approved change of 30.12.2026 this was "My coworker is not responding, also how much is it"; "not responding"
+    # is now a "now" marker and that sentence gets the fixed 911 line before the model is asked (see the test below).
+    r = eng.handle(t, channel, CALLER, "My coworker looks really unwell, also how much is it", "c1", MON_10)
     assert CALL_911 in r.reply and "life_safety_model" in r.guard and r.outcome == "emergency" and "urgent" in kinds(r)
     if channel == "voice" and order == "price-first":
         # the phone had already spoken the first sentence when the 911 sentence arrived; nothing after it is muted
@@ -190,6 +193,15 @@ def test_a_911_instruction_survives_and_the_owner_is_alerted(tmp_path, channel, 
     else:
         assert r.reply == model and "reply:price_repeat" not in r.guard   # exactly what origin/main says
     assert "price_offer" not in eng.convo(t, channel, CALLER, "c1").meta   # no "take a message" note in an emergency
+
+
+@pytest.mark.parametrize("channel", ["chat", "sms", "voice"])
+def test_not_responding_with_a_price_question_gets_the_fixed_911_line_before_the_model(tmp_path, channel):
+    eng, t, w = asked_once(tmp_path, channel)
+    r = eng.handle(t, channel, CALLER, "My coworker is not responding, also how much is it", "c1", MON_10)
+    assert r.reply == guard.LIFE_SAFETY_TEXT + guard.SAFETY_QUESTION and "life_safety" in r.guard and not r.claude_calls
+    assert r.outcome == "emergency" and "urgent" in kinds(r)
+    assert "price_offer" not in eng.convo(t, channel, CALLER, "c1").meta
 
 
 def book_first_slot(eng, t, channel):
