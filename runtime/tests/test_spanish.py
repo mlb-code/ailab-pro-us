@@ -130,3 +130,33 @@ def test_without_the_addon_nothing_changes(tmp_path, demo_raw):
     assert "PARAR" in guard.STOP_WORDS_ES  # keywords are honoured for everyone (carriers do too), the reply is English
     r2 = sim.rt.engine.handle(tenant, "sms", "+17135550124", "PARAR", "s2", MON_9)
     assert "unsubscribed" in r2.reply
+
+
+# --- 2026-12-30: Spanish callers who do not open with a greeting (injury, legal and general intake words) ----------------
+@pytest.mark.parametrize("text", [
+    "Tuve un accidente de carro ayer", "Me chocaron en la camioneta la semana pasada", "Busco un abogado",
+    "Me caí en el trabajo y me lastimé la espalda", "Mi esposo está herido", "Quería hablar con alguien de mi caso",
+    "El seguro no quiere pagar", "Me duele el cuello desde el choque", "Llamo porque la policía hizo un reporte",
+    "Fui al médico anoche", "Es para una demanda", "Ocupo información",
+])
+def test_first_turn_spanish_without_a_greeting(text):
+    assert guard.detect_language(text) == "es"
+
+
+@pytest.mark.parametrize("text", [
+    "No", "No, the doctor said to wait", "I was at the hospital", "My doctor is at General Hospital",
+    "What color is it? No idea", "In general no", "No doctor, no hospital", "Doctor Garcia in Los Angeles",
+    "I had a car accident yesterday and I need a lawyer", "The police came and my insurance will not pay",
+    "It was in Las Vegas at El Camino hospital", "Una is my name", "soy milk, bueno", "Call me, I work at the hospital", "No pain, the doctor was general",
+])
+def test_english_with_words_that_look_spanish_stays_english(text):
+    assert guard.detect_language(text) != "es"
+    assert not guard.SPANISH_MORE.search(text)
+
+
+def test_the_new_words_do_not_change_the_english_only_reply(demo_raw):
+    from app.tenants import load_record
+    cfg = load_record(demo_raw).config     # no Spanish on this account
+    assert "es" not in cfg.voice.languages
+    for text in ("accidente", "doctor", "abogado", "caso"):
+        assert guard.language_fixed_reply(text, cfg) == ""

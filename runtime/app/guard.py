@@ -576,6 +576,17 @@ SPANISH = re.compile(r"\b(hola|necesito|ayuda|gracias|por favor|aire acondiciona
                      r"caliente|fr[ií]o|agua|fuga|t[eé]cnico|servicio|direcci[oó]n|nombre|tel[eé]fono|mensaje)\b", re.I)
 ENGLISH = re.compile(r"\b(the|my|is|and|you|your|can|need|please|what|when|where|how|yes|thanks|hi|hello|broken|"
                      r"working|appointment|schedule|house|home|sell|buy|rent)\b", re.I)
+# More Spanish, for `detect_language` only (2026-12-30): callers who do not open with a greeting, with the words of an
+# injury, legal or general intake call. Not in SPANISH on purpose: that list also decides the "English only" reply of
+# an account without Spanish. No word here is an English word or a common name: "no", "doctor", "hospital", "general",
+# "color", "me", "con", "los", "las", "el", "auto", "soy", "una", "bueno" are left out so they never turn an English call to Spanish.
+SPANISH_MORE = re.compile(
+    r"\b(accidente|choque|chocaron|choc[oó]|choqu[eé]|abogad[oa]s?|lesi[oó]n|lesiones|lastim[eé]|lastimad[oa]|herid[oa]s?|"
+    r"seguro|aseguranza|demanda|demandar|caso|trabajo|me ca[ií]|ca[ií]da|resbal[eé]|m[eé]dico|ayer|anoche|semana|carro|"
+    r"coche|camioneta|troca|polic[ií]a|pagar|hablar con alguien|alguien|usted|ustedes|estoy|tuve|fue|pas[oó]|"
+    r"porque|pero|que|muy|mucho|dolor|duele|espalda|cuello|pierna|brazo|cabeza|golpe|golpearon|peg[oó]|ambulancia|"
+    r"emergencia|ayudar|ay[uú]denme|ahora|aqu[ií]|tambi[eé]n|esposo|esposa|hijo|hija|hermano|"
+    r"hermana|mam[aá]|pap[aá]|due[ñn]o|informaci[oó]n|consulta|pregunta|quer[ií]a|llamo|llamando|ocupo)\b", re.I)
 SPANISH_LANG = "es-US"
 ENGLISH_LANG = "en-US"
 
@@ -584,7 +595,7 @@ def detect_language(text: str) -> str | None:
     """'es' when the customer clearly uses Spanish, 'en' when clearly English, None when unsure (keep the current one).
     Mixed messages count as whichever language has more markers; ties keep the current language."""
     t = text or ""
-    es, en = len(SPANISH.findall(t)), len(ENGLISH.findall(t))
+    es, en = len(SPANISH.findall(t)) + len(SPANISH_MORE.findall(t)), len(ENGLISH.findall(t))
     if es and es > en:
         return "es"
     if en and en > es:
