@@ -269,10 +269,26 @@ def test_no_old_wording_is_left():
     # v2.3 (2026-12-01): the version and the effective date come from config/brand.json (agreement_version,
     # agreement_effective_date: the ONE place to change the date), stamped into every legal page by tools/build_landing.py
     brand = json.loads((LEGAL.parents[1] / "config" / "brand.json").read_text(encoding="utf-8"))
-    assert brand["agreement_version"] == "2.3" and re.fullmatch(r"[A-Z][a-z]+ \d{1,2}, 20\d\d", brand["agreement_effective_date"])
+    # v2.4 (2026-12-30): provider-terms wording in section 8 and the card / Social Security sentence in section 7
+    assert brand["agreement_version"] == "2.4" and re.fullmatch(r"[A-Z][a-z]+ \d{1,2}, 20\d\d", brand["agreement_effective_date"])
     for doc in ("terms", "service-agreement", "privacy", "refund"):
-        assert (f"Version 2.3 · Effective date: {brand['agreement_effective_date']} · Last updated: December 1, 2026 · "
-                "Previous version 2.2 effective November 27, 2026") in _doc(doc), doc
+        assert (f"Version 2.4 · Effective date: {brand['agreement_effective_date']} · Last updated: December 30, 2026 · "
+                "Previous version 2.3 effective December 3, 2026") in _doc(doc), doc
+
+
+# --- v2.4 (2026-12-30): owner-approved copy ------------------------------------------------------------------------------
+def test_v2_4_provider_terms_and_sensitive_numbers():
+    sa = _doc("service-agreement")
+    assert ("We process call content only to provide the service to you and do not use it to train AI models. Our speech "
+            "and AI service providers process it under their own terms. Under those terms as published today, they do not "
+            "use call content to train or improve their speech or AI models unless a customer opts in (they may process it "
+            "to keep their services secure and prevent abuse). We have not opted in to any such program and will not do "
+            "so.") in sa
+    assert "our service providers process it under their own terms, which limit how they may use it." not in sa
+    assert ("The assistant is set not to ask for or accept payment card numbers, bank details or "
+            "Social Security numbers. The service removes card and Social Security numbers it detects from transcripts, "
+            "summaries and alerts. Detection is automatic and may miss some, so do not ask callers to give these details "
+            "to the assistant.") in sa
 
 
 # --- v2.3 (2026-12-01): the copy review ----------------------------------------------------------------------------------
