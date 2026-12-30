@@ -1,36 +1,5 @@
 {
- "06e5b0e5774af28d63976ee2": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:02 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: 4512 Berkman Dr, Austin 78723",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Are you already working with an agent?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1808,
-    "output_tokens": 17
-   }
-  }
- },
- "42357e4db862b9eb5239dde8": {
+ "46b03437a835630b6c2a07e3": {
   "request": {
    "last_message": {
     "content": [
@@ -59,40 +28,12 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 2045,
+    "input_tokens": 2152,
     "output_tokens": 39
    }
   }
  },
- "4ca6a2635a77b35831a1e990": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12, 1 PM to 3 PM\", \"slot_id\": \"2026-10-12T13:00-15:00\"}, {\"label\": \"Monday Oct 12, 3 PM to 5 PM\", \"slot_id\": \"2026-10-12T15:00-17:00\"}, {\"label\": \"Tuesday Oct 13, 10 AM to 12 PM\", \"slot_id\": \"2026-10-13T10:00-12:00\"}]}",
-      "tool_use_id": "toolu_mock_009",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Jenna can meet Monday Oct 12, 1 PM to 3 PM or Monday Oct 12, 3 PM to 5 PM. Which works better?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 2192,
-    "output_tokens": 31
-   }
-  }
- },
- "7cf5731d4e98a3e99f94f2e9": {
+ "46dfed8d1629d30ea942febb": {
   "request": {
    "last_message": {
     "content": [
@@ -118,22 +59,19 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1615,
+    "input_tokens": 1722,
     "output_tokens": 22
    }
   }
  },
- "81128d5bc0224521c7766e1d": {
+ "8bf200d1f1ba57a704be2d42": {
   "request": {
    "last_message": {
     "content": [
      {
-      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:04 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: The second one please, my name is Linda Torres",
-      "type": "text"
+      "content": "{\"label\": \"Monday Oct 12, 3 PM to 5 PM\", \"ok\": true}",
+      "tool_use_id": "toolu_mock_013",
+      "type": "tool_result"
      }
     ],
     "role": "user"
@@ -143,28 +81,18 @@
   "response": {
    "content": [
     {
-     "id": "toolu_mock_013",
-     "input": {
-      "address": "4512 Berkman Dr, Austin 78723. No agent yet. The second one please, my name is Linda Torres",
-      "job_type": "Listing consultation",
-      "name": "Linda Torres",
-      "notes": "I'm thinking about selling my home in Mueller",
-      "phone": null,
-      "slot_id": "2026-10-12T15:00-17:00",
-      "urgency": "normal"
-     },
-     "name": "book_slot",
-     "type": "tool_use"
+     "text": "You're all set for Monday Oct 12, 3 PM to 5 PM. Jenna will see you then.",
+     "type": "text"
     }
    ],
-   "stop_reason": "tool_use",
+   "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 2303,
-    "output_tokens": 93
+    "input_tokens": 2553,
+    "output_tokens": 25
    }
   }
  },
- "b16ea80925a149937252363f": {
+ "a27b5fc90d083536e5788274": {
   "request": {
    "last_message": {
     "content": [
@@ -202,18 +130,18 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1897,
+    "input_tokens": 2004,
     "output_tokens": 77
    }
   }
  },
- "d9a12520406aeef13a5b3fad": {
+ "bf489fdd863ba48773696dee": {
   "request": {
    "last_message": {
     "content": [
      {
-      "content": "{\"label\": \"Monday Oct 12, 3 PM to 5 PM\", \"ok\": true}",
-      "tool_use_id": "toolu_mock_013",
+      "content": "{\"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12, 1 PM to 3 PM\", \"slot_id\": \"2026-10-12T13:00-15:00\"}, {\"label\": \"Monday Oct 12, 3 PM to 5 PM\", \"slot_id\": \"2026-10-12T15:00-17:00\"}, {\"label\": \"Tuesday Oct 13, 10 AM to 12 PM\", \"slot_id\": \"2026-10-13T10:00-12:00\"}]}",
+      "tool_use_id": "toolu_mock_009",
       "type": "tool_result"
      }
     ],
@@ -224,18 +152,49 @@
   "response": {
    "content": [
     {
-     "text": "You're all set for Monday Oct 12, 3 PM to 5 PM. Jenna will see you then.",
+     "text": "Jenna can meet Monday Oct 12, 1 PM to 3 PM or Monday Oct 12, 3 PM to 5 PM. Which works better?",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 2446,
-    "output_tokens": 25
+    "input_tokens": 2299,
+    "output_tokens": 31
    }
   }
  },
- "ec525a8dfde673dfdd4aa951": {
+ "cdbae2a4b1a41bddb13bed05": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:02 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: 4512 Berkman Dr, Austin 78723",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Are you already working with an agent?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1915,
+    "output_tokens": 17
+   }
+  }
+ },
+ "d7709b56b4d98d01e9375284": {
   "request": {
    "last_message": {
     "content": [
@@ -261,8 +220,49 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1716,
+    "input_tokens": 1823,
     "output_tokens": 16
+   }
+  }
+ },
+ "fc0613f605e68b4bf76f2210": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:04 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: The second one please, my name is Linda Torres",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "id": "toolu_mock_013",
+     "input": {
+      "address": "4512 Berkman Dr, Austin 78723. No agent yet. The second one please, my name is Linda Torres",
+      "job_type": "Listing consultation",
+      "name": "Linda Torres",
+      "notes": "I'm thinking about selling my home in Mueller",
+      "phone": null,
+      "slot_id": "2026-10-12T15:00-17:00",
+      "urgency": "normal"
+     },
+     "name": "book_slot",
+     "type": "tool_use"
+    }
+   ],
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2410,
+    "output_tokens": 93
    }
   }
  }

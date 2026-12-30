@@ -1,42 +1,14 @@
 {
- "3eb6d30cdb20d480cedca278": {
+ "1a0516af69feb426e597adea": {
   "request": {
    "last_message": {
     "content": [
      {
-      "content": "{\"ok\": true}",
-      "tool_use_id": "toolu_mock_005",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Thanks, Dana. I've passed your message to the team, and someone will get back to you soon.",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1463,
-    "output_tokens": 30
-   }
-  }
- },
- "43fa29f3d5f237f1fec1a053": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:04 AM. This business does not book appointments here: never offer times; take a message for the team. The customer's phone number is already known.",
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. This business does not book appointments here: never offer times; take a message for the team. The customer's phone number is already known.",
       "type": "text"
      },
      {
-      "text": "Customer: And do you send a custom quote?",
+      "text": "Customer: This is Dana Miller",
       "type": "text"
      }
     ],
@@ -47,18 +19,49 @@
   "response": {
    "content": [
     {
-     "text": "Tell us your date and location, and we send a custom quote within one business day.",
+     "text": "Thanks, Dana. Is this number the best one to call you back?",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1699,
-    "output_tokens": 28
+    "input_tokens": 1357,
+    "output_tokens": 22
    }
   }
  },
- "4bcaa4ded738f70926b45afa": {
+ "5f2143fc06277b7741212adf": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:03 AM. This business does not book appointments here: never offer times; take a message for the team. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: How much do you charge?",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Our team will go over pricing with you directly.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1692,
+    "output_tokens": 19
+   }
+  }
+ },
+ "6ee569d4e8b77006afb6f559": {
   "request": {
    "last_message": {
     "content": [
@@ -84,12 +87,12 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1133,
+    "input_tokens": 1240,
     "output_tokens": 25
    }
   }
  },
- "4d02e5cd54842992d6103338": {
+ "82863e8df3231261d9bcb180": {
   "request": {
    "last_message": {
     "content": [
@@ -123,22 +126,19 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1361,
+    "input_tokens": 1467,
     "output_tokens": 64
    }
   }
  },
- "8e9b45828362bb98a04aee99": {
+ "aa695eff7fb6681d7dc35ae6": {
   "request": {
    "last_message": {
     "content": [
      {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:03 AM. This business does not book appointments here: never offer times; take a message for the team. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: How much do you charge?",
-      "type": "text"
+      "content": "{\"ok\": true}",
+      "tool_use_id": "toolu_mock_005",
+      "type": "tool_result"
      }
     ],
     "role": "user"
@@ -148,27 +148,27 @@
   "response": {
    "content": [
     {
-     "text": "Our team will go over pricing with you directly.",
+     "text": "Thanks, Dana. I've passed your message to the team, and someone will get back to you soon.",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1585,
-    "output_tokens": 19
+    "input_tokens": 1570,
+    "output_tokens": 30
    }
   }
  },
- "edea9351a42693b168a0bb8a": {
+ "d455999c2b43b60430970536": {
   "request": {
    "last_message": {
     "content": [
      {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. This business does not book appointments here: never offer times; take a message for the team. The customer's phone number is already known.",
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:04 AM. This business does not book appointments here: never offer times; take a message for the team. The customer's phone number is already known.",
       "type": "text"
      },
      {
-      "text": "Customer: This is Dana Miller",
+      "text": "Customer: And do you send a custom quote?",
       "type": "text"
      }
     ],
@@ -179,14 +179,14 @@
   "response": {
    "content": [
     {
-     "text": "Thanks, Dana. Is this number the best one to call you back?",
+     "text": "Tell us your date and location, and we send a custom quote within one business day.",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1250,
-    "output_tokens": 22
+    "input_tokens": 1805,
+    "output_tokens": 28
    }
   }
  }

@@ -109,18 +109,20 @@ def test_where_appointments_happen():
 # 020c38d (before the general account type). Any change to what an existing tenant's model reads fails here.
 # 2026-12-29: the three demo-hvac prompts were re-hashed on purpose (brain.PRICE_ONCE and brain.NAME_RULE, tester calls);
 # the tools and every demo-realty entry did not move.
+# 2026-12-30: all six prompts were re-hashed on purpose: one added line, brain.payment_rule (never take card, bank or
+# Social Security numbers); checked that removing that line gives the previous hashes. The tools did not move.
 BEFORE = {
-    "demo-hvac:voice:prompt": "e40cf6fd2dd8062e697fc20a91b71bedbedc583d1a2c83957f3d2860f32c5eda",
+    "demo-hvac:voice:prompt": "97e14ec73bb9ae1890e3518c68085dfba263cc9ec6adb5e622bca8e597aa3841",
     "demo-hvac:voice:tools": "1615f928fcea6f7b65df4a2a76fa41284da615f9ef9c074a90accb929e74c39f",
-    "demo-hvac:sms:prompt": "9064e1a652bee80c3fbeae6e6ae81e0a5a6019ac84fd5cf88943c5346c9f0de2",
+    "demo-hvac:sms:prompt": "b899406ac38375e70c5f31f0c03dcdd11efd231f7eb7c5df7e2ff2f2a313d349",
     "demo-hvac:sms:tools": "25547050fa8ca6042700e0261ea1de53594be71d10ae38e7fdba5078a0b00319",
-    "demo-hvac:chat:prompt": "dabe615730a07ef9bb9f4990b6bb4a70e012840e55c447a3a0a22831d3241e61",
+    "demo-hvac:chat:prompt": "8de8b1f257fe37250087166b7259567f14e7560bce2cb55361c9ff8833808cea",
     "demo-hvac:chat:tools": "bdb362e75cd2b46e1470d5562a3b3dc510be59169deb1ab803537281c37ede5b",
-    "demo-realty:voice:prompt": "d574c5b0a3e25719b9d00fd63fe7c43e712b283bedd8f67d41033ca12dba5c98",
+    "demo-realty:voice:prompt": "494942390ce23340e4726820d23b548e9c814464a7bc5c800babec482be8e413",
     "demo-realty:voice:tools": "712a077dc9dc1a8943426fb129b1e677eefb0080debf815f986103b2d41873c4",
-    "demo-realty:sms:prompt": "a2992b04f805ddc3458b45eecebad1112c20e05d4c964cc567780686ed9079b2",
+    "demo-realty:sms:prompt": "70ddacd3bd6bc355c42ed2848cec3d4397abfd6e7a2fbcc55ec0d3d73374cdfa",
     "demo-realty:sms:tools": "daeab6fccbb869baa5ff7a16a54da756495000c8dfe1888a94ca30e17f4310a3",
-    "demo-realty:chat:prompt": "5dbe4ad20851474c60fa9409480058b8ebcd286df01d26ee3d81db4fd68b3f47",
+    "demo-realty:chat:prompt": "b3146705d99424abc733ae87945bc9ffdb133459b1f914c6b7181e58e8cbd7a4",
     "demo-realty:chat:tools": "0848675673918a59169a3c58a43fcc0a699038a602fa3d4cff5a3e9ae4f04b66",
 }
 

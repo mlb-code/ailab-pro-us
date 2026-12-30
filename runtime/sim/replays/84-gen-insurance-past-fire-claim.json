@@ -1,42 +1,14 @@
 {
- "27824137b01f385ec9fb40ee": {
+ "4343358009d1285405068e47": {
   "request": {
    "last_message": {
     "content": [
      {
-      "content": "{\"ok\": true}",
-      "tool_use_id": "toolu_mock_007",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Thanks, Alex. I've passed your message to the team, and someone will get back to you soon.",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1810,
-    "output_tokens": 30
-   }
-  }
- },
- "3e86c9879a7f8a1a533e559b": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:02 AM. The business is open now. The customer's phone number is already known.",
       "type": "text"
      },
      {
-      "text": "Customer: We had a fire in the kitchen last month and I need to file a claim",
+      "text": "Customer: My name is Alex Kim",
       "type": "text"
      }
     ],
@@ -47,18 +19,18 @@
   "response": {
    "content": [
     {
-     "text": "I'll pass that to the team so they can get back to you. What's your name?",
+     "text": "Thanks, Alex. Is this number the best one to call you back?",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1403,
-    "output_tokens": 25
+    "input_tokens": 1724,
+    "output_tokens": 22
    }
   }
  },
- "497780aacbc6f367741a206e": {
+ "73c6aaa5bef62071b5b538d2": {
   "request": {
    "last_message": {
     "content": [
@@ -92,43 +64,12 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1710,
+    "input_tokens": 1817,
     "output_tokens": 61
    }
   }
  },
- "a40e2e59915752bb5878b08d": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:02 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: My name is Alex Kim",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Thanks, Alex. Is this number the best one to call you back?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1617,
-    "output_tokens": 22
-   }
-  }
- },
- "a8f88a38240fde62533c880d": {
+ "7d323e409cad286dff01f191": {
   "request": {
    "last_message": {
     "content": [
@@ -154,8 +95,67 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1517,
+    "input_tokens": 1624,
     "output_tokens": 25
+   }
+  }
+ },
+ "8014f3208199c938dd55fc27": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: We had a fire in the kitchen last month and I need to file a claim",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "I'll pass that to the team so they can get back to you. What's your name?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1509,
+    "output_tokens": 25
+   }
+  }
+ },
+ "d878162c6b5e49adda9280b4": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"ok\": true}",
+      "tool_use_id": "toolu_mock_007",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Thanks, Alex. I've passed your message to the team, and someone will get back to you soon.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1917,
+    "output_tokens": 30
    }
   }
  }

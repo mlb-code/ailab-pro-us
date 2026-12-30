@@ -1,33 +1,5 @@
 {
- "2532c9273fb44e14939717e3": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12, 1 PM to 5 PM\", \"slot_id\": \"2026-10-12T13:00-17:00\"}, {\"label\": \"Tuesday Oct 13, 9 AM to 12 PM\", \"slot_id\": \"2026-10-13T09:00-12:00\"}, {\"label\": \"Tuesday Oct 13, 1 PM to 5 PM\", \"slot_id\": \"2026-10-13T13:00-17:00\"}]}",
-      "tool_use_id": "toolu_mock_001",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "I have Monday Oct 12, 1 PM to 5 PM or Tuesday Oct 13, 9 AM to 12 PM. Which works better?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1298,
-    "output_tokens": 29
-   }
-  }
- },
- "4d889658a3136acf840974d9": {
+ "40f1aff86ad0040710e89f8b": {
   "request": {
    "last_message": {
     "content": [
@@ -58,8 +30,36 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1157,
+    "input_tokens": 1264,
     "output_tokens": 33
+   }
+  }
+ },
+ "8482fcfc84d012886516cf55": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12, 1 PM to 5 PM\", \"slot_id\": \"2026-10-12T13:00-17:00\"}, {\"label\": \"Tuesday Oct 13, 9 AM to 12 PM\", \"slot_id\": \"2026-10-13T09:00-12:00\"}, {\"label\": \"Tuesday Oct 13, 1 PM to 5 PM\", \"slot_id\": \"2026-10-13T13:00-17:00\"}]}",
+      "tool_use_id": "toolu_mock_001",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "I have Monday Oct 12, 1 PM to 5 PM or Tuesday Oct 13, 9 AM to 12 PM. Which works better?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1405,
+    "output_tokens": 29
    }
   }
  }

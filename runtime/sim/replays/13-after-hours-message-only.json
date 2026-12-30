@@ -1,40 +1,5 @@
 {
- "27ec4ae9fb5d3e88f8aa31af": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"ok\": false, \"reason\": \"after_hours_message_only\"}",
-      "is_error": true,
-      "tool_use_id": "toolu_mock_001",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "id": "toolu_mock_003",
-     "input": {
-      "name": null,
-      "summary": "Customer needs service: AC not working, 77002",
-      "urgency": "normal"
-     },
-     "name": "take_message",
-     "type": "tool_use"
-    }
-   ],
-   "stop_reason": "tool_use",
-   "usage": {
-    "input_tokens": 1214,
-    "output_tokens": 44
-   }
-  }
- },
- "6ae9c5100f371293cb8373a0": {
+ "3a262861eb3dce15560a827f": {
   "request": {
    "last_message": {
     "content": [
@@ -57,12 +22,12 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1297,
+    "input_tokens": 1404,
     "output_tokens": 28
    }
   }
  },
- "b97db3204a5c02a303af7b6c": {
+ "4f38265c07d253e4665e6bdf": {
   "request": {
    "last_message": {
     "content": [
@@ -94,8 +59,43 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1124,
+    "input_tokens": 1231,
     "output_tokens": 36
+   }
+  }
+ },
+ "9c436f25c7e1efc8860ee9b4": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"ok\": false, \"reason\": \"after_hours_message_only\"}",
+      "is_error": true,
+      "tool_use_id": "toolu_mock_001",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "id": "toolu_mock_003",
+     "input": {
+      "name": null,
+      "summary": "Customer needs service: AC not working, 77002",
+      "urgency": "normal"
+     },
+     "name": "take_message",
+     "type": "tool_use"
+    }
+   ],
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 1321,
+    "output_tokens": 44
    }
   }
  }

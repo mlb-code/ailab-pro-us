@@ -1,41 +1,5 @@
 {
- "03e9697d41a863bcfe01f5e3": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: It's under [phone number the customer sent: 713-555-0177], the name is Paul Jones",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "id": "toolu_mock_005",
-     "input": {
-      "name": "Paul Jones",
-      "phone": "7135550177"
-     },
-     "name": "find_my_booking",
-     "type": "tool_use"
-    }
-   ],
-   "stop_reason": "tool_use",
-   "usage": {
-    "input_tokens": 1447,
-    "output_tokens": 32
-   }
-  }
- },
- "3c9f3d36a0872331cb018125": {
+ "000bd20d48d7536bfcd2a41d": {
   "request": {
    "last_message": {
     "content": [
@@ -58,19 +22,19 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1613,
+    "input_tokens": 1720,
     "output_tokens": 28
    }
   }
  },
- "80001dc105a78cc9c3a070ee": {
+ "1acb422f41aa0057205b0fcc": {
   "request": {
    "last_message": {
     "content": [
      {
       "content": "{\"ok\": false, \"reason\": \"no_booking\"}",
       "is_error": true,
-      "tool_use_id": "toolu_mock_001",
+      "tool_use_id": "toolu_mock_005",
       "type": "tool_result"
      }
     ],
@@ -81,18 +45,24 @@
   "response": {
    "content": [
     {
-     "text": "I can't find a booking for this number. What phone number is the booking under, and what name is it under?",
-     "type": "text"
+     "id": "toolu_mock_007",
+     "input": {
+      "name": null,
+      "summary": "Customer wants to change a booking we could not find",
+      "urgency": "normal"
+     },
+     "name": "take_message",
+     "type": "tool_use"
     }
    ],
-   "stop_reason": "end_turn",
+   "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1323,
-    "output_tokens": 34
+    "input_tokens": 1636,
+    "output_tokens": 45
    }
   }
  },
- "878f3d6c10b1d9a644e47981": {
+ "35f64549b437b6d0001a1cbb": {
   "request": {
    "last_message": {
     "content": [
@@ -123,19 +93,19 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1245,
+    "input_tokens": 1352,
     "output_tokens": 28
    }
   }
  },
- "fbb1259bfab1454b9a50a04f": {
+ "4bf6b40e43987538d7fa7f56": {
   "request": {
    "last_message": {
     "content": [
      {
       "content": "{\"ok\": false, \"reason\": \"no_booking\"}",
       "is_error": true,
-      "tool_use_id": "toolu_mock_005",
+      "tool_use_id": "toolu_mock_001",
       "type": "tool_result"
      }
     ],
@@ -146,20 +116,50 @@
   "response": {
    "content": [
     {
-     "id": "toolu_mock_007",
-     "input": {
-      "name": null,
-      "summary": "Customer wants to change a booking we could not find",
-      "urgency": "normal"
+     "text": "I can't find a booking for this number. What phone number is the booking under, and what name is it under?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1430,
+    "output_tokens": 34
+   }
+  }
+ },
+ "f52e673df906b11e1b5766c0": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
      },
-     "name": "take_message",
+     {
+      "text": "Customer: It's under [phone number the customer sent: 713-555-0177], the name is Paul Jones",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "id": "toolu_mock_005",
+     "input": {
+      "name": "Paul Jones",
+      "phone": "7135550177"
+     },
+     "name": "find_my_booking",
      "type": "tool_use"
     }
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1529,
-    "output_tokens": 45
+    "input_tokens": 1553,
+    "output_tokens": 32
    }
   }
  }

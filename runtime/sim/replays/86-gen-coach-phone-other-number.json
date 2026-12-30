@@ -1,5 +1,5 @@
 {
- "047381738429c39dbcc5003e": {
+ "00126888a615654a89c6f24f": {
   "request": {
    "last_message": {
     "content": [
@@ -34,12 +34,12 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1832,
+    "input_tokens": 1939,
     "output_tokens": 64
    }
   }
  },
- "27f1026b05ba9a965ac23731": {
+ "865bbbfe6bc35537a053e6c3": {
   "request": {
    "last_message": {
     "content": [
@@ -71,12 +71,12 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1331,
+    "input_tokens": 1438,
     "output_tokens": 37
    }
   }
  },
- "75bdb79962daadf792f1add2": {
+ "893c41ba2ddec5a06547cd1f": {
   "request": {
    "last_message": {
     "content": [
@@ -99,71 +99,12 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1972,
+    "input_tokens": 2079,
     "output_tokens": 33
    }
   }
  },
- "95948b543415e4e4cd48df12": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"note\": \"Exact start times: say them as written, never as a range. Other times may be free: if the customer asks for another day or time of day, call get_availability again with date_from and time.\", \"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12 at 11 AM\", \"slot_id\": \"2026-10-12T11:00-11:30\"}, {\"label\": \"Monday Oct 12 at 1 PM\", \"slot_id\": \"2026-10-12T13:00-13:30\"}, {\"label\": \"Tuesday Oct 13 at 9 AM\", \"slot_id\": \"2026-10-13T09:00-09:30\"}]}",
-      "tool_use_id": "toolu_mock_001",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "I have Monday Oct 12 at 11 AM or Monday Oct 12 at 1 PM. Which works better?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1523,
-    "output_tokens": 26
-   }
-  }
- },
- "c52de22b2c5c9f8af8da102e": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known: (713) 555-0123.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: The second one",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Great. What name should I put the appointment under?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1625,
-    "output_tokens": 20
-   }
-  }
- },
- "ced122c046addd98b3798d0e": {
+ "d190f22927dbc9c12df90bbc": {
   "request": {
    "last_message": {
     "content": [
@@ -189,7 +130,66 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1722,
+    "input_tokens": 1829,
+    "output_tokens": 20
+   }
+  }
+ },
+ "d78449db69516ab1c7b881e6": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"note\": \"Exact start times: say them as written, never as a range. Other times may be free: if the customer asks for another day or time of day, call get_availability again with date_from and time.\", \"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12 at 11 AM\", \"slot_id\": \"2026-10-12T11:00-11:30\"}, {\"label\": \"Monday Oct 12 at 1 PM\", \"slot_id\": \"2026-10-12T13:00-13:30\"}, {\"label\": \"Tuesday Oct 13 at 9 AM\", \"slot_id\": \"2026-10-13T09:00-09:30\"}]}",
+      "tool_use_id": "toolu_mock_001",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "I have Monday Oct 12 at 11 AM or Monday Oct 12 at 1 PM. Which works better?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1630,
+    "output_tokens": 26
+   }
+  }
+ },
+ "fc8aee30016b887dc2044c6f": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known: (713) 555-0123.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: The second one",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Great. What name should I put the appointment under?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1732,
     "output_tokens": 20
    }
   }

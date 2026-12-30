@@ -1,11 +1,12 @@
 {
- "1a4b83649c87033c951ad34e": {
+ "0fba6c7acc9419287ad62c8c": {
   "request": {
    "last_message": {
     "content": [
      {
-      "content": "{\"meeting_type\": \"Buyer consultation\", \"ok\": true, \"saved\": [\"area\", \"has_agent\", \"intent\", \"pre_approval\", \"price_range\", \"timeline\"]}",
-      "tool_use_id": "toolu_mock_001",
+      "content": "{\"ok\": false, \"reason\": \"out_of_area\"}",
+      "is_error": true,
+      "tool_use_id": "toolu_mock_003",
       "type": "tool_result"
      }
     ],
@@ -16,24 +17,26 @@
   "response": {
    "content": [
     {
-     "id": "toolu_mock_003",
+     "id": "toolu_mock_005",
      "input": {
-      "date_from": null,
-      "job_type": "Buyer consultation",
-      "zip": "76101"
+      "address": "76101",
+      "job_type": null,
+      "name": null,
+      "summary": "Lead outside the service area: buyer, 76101",
+      "urgency": "normal"
      },
-     "name": "get_availability",
+     "name": "take_message",
      "type": "tool_use"
     }
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1767,
-    "output_tokens": 38
+    "input_tokens": 1963,
+    "output_tokens": 53
    }
   }
  },
- "357f1615c522774a6cf87630": {
+ "9c08de86c10117ce9eb81bbf": {
   "request": {
    "last_message": {
     "content": [
@@ -71,12 +74,46 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1625,
+    "input_tokens": 1731,
     "output_tokens": 68
    }
   }
  },
- "43a5afb84502472f79c181e0": {
+ "d7415e35e051a66613e8a829": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"meeting_type\": \"Buyer consultation\", \"ok\": true, \"saved\": [\"area\", \"has_agent\", \"intent\", \"pre_approval\", \"price_range\", \"timeline\"]}",
+      "tool_use_id": "toolu_mock_001",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "id": "toolu_mock_003",
+     "input": {
+      "date_from": null,
+      "job_type": "Buyer consultation",
+      "zip": "76101"
+     },
+     "name": "get_availability",
+     "type": "tool_use"
+    }
+   ],
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 1874,
+    "output_tokens": 38
+   }
+  }
+ },
+ "d9f2002c5419d31771138ef6": {
   "request": {
    "last_message": {
     "content": [
@@ -99,45 +136,8 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1955,
+    "input_tokens": 2062,
     "output_tokens": 25
-   }
-  }
- },
- "f31d8b8fec556b7dec7d2e27": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"ok\": false, \"reason\": \"out_of_area\"}",
-      "is_error": true,
-      "tool_use_id": "toolu_mock_003",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "id": "toolu_mock_005",
-     "input": {
-      "address": "76101",
-      "job_type": null,
-      "name": null,
-      "summary": "Lead outside the service area: buyer, 76101",
-      "urgency": "normal"
-     },
-     "name": "take_message",
-     "type": "tool_use"
-    }
-   ],
-   "stop_reason": "tool_use",
-   "usage": {
-    "input_tokens": 1856,
-    "output_tokens": 53
    }
   }
  }

@@ -1,5 +1,5 @@
 {
- "3ca473fe394d0326abcfc3f8": {
+ "1860d4e93037d63280fb1a10": {
   "request": {
    "last_message": {
     "content": [
@@ -22,12 +22,43 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1475,
+    "input_tokens": 1582,
     "output_tokens": 26
    }
   }
  },
- "546097289c05985e6435449b": {
+ "2e8f8dda998e4e889e7dcb56": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: The second one",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Great. What name should I put the appointment under?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1681,
+    "output_tokens": 20
+   }
+  }
+ },
+ "b46f3258cb2dcbbb67beb9ba": {
   "request": {
    "last_message": {
     "content": [
@@ -59,40 +90,12 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1286,
+    "input_tokens": 1393,
     "output_tokens": 35
    }
   }
  },
- "598bc9233b0c4e562a7ec015": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"label\": \"Monday Oct 12 at 1 PM\", \"ok\": true}",
-      "tool_use_id": "toolu_mock_007",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "You're all set for Monday Oct 12 at 1 PM.",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1777,
-    "output_tokens": 17
-   }
-  }
- },
- "86a5ddf1cb523c51134c92ac": {
+ "bc23bb56399adebd87694195": {
   "request": {
    "last_message": {
     "content": [
@@ -127,22 +130,19 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1669,
+    "input_tokens": 1776,
     "output_tokens": 59
    }
   }
  },
- "99f18d0e32f8846bbb79e8f0": {
+ "ed903d401a158af1bb27e201": {
   "request": {
    "last_message": {
     "content": [
      {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: The second one",
-      "type": "text"
+      "content": "{\"label\": \"Monday Oct 12 at 1 PM\", \"ok\": true}",
+      "tool_use_id": "toolu_mock_007",
+      "type": "tool_result"
      }
     ],
     "role": "user"
@@ -152,14 +152,14 @@
   "response": {
    "content": [
     {
-     "text": "Great. What name should I put the appointment under?",
+     "text": "You're all set for Monday Oct 12 at 1 PM.",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1574,
-    "output_tokens": 20
+    "input_tokens": 1883,
+    "output_tokens": 17
    }
   }
  }

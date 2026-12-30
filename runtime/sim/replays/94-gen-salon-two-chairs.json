@@ -1,5 +1,5 @@
 {
- "3ca473fe394d0326abcfc3f8": {
+ "1860d4e93037d63280fb1a10": {
   "request": {
    "last_message": {
     "content": [
@@ -22,22 +22,19 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1475,
+    "input_tokens": 1582,
     "output_tokens": 26
    }
   }
  },
- "546097289c05985e6435449b": {
+ "385b279b09d4cc5c296ab134": {
   "request": {
    "last_message": {
     "content": [
      {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: Hi, I'd like to book a haircut",
-      "type": "text"
+      "content": "{\"label\": \"Monday Oct 12 at 11 AM\", \"ok\": true}",
+      "tool_use_id": "toolu_mock_007",
+      "type": "tool_result"
      }
     ],
     "role": "user"
@@ -47,24 +44,18 @@
   "response": {
    "content": [
     {
-     "id": "toolu_mock_001",
-     "input": {
-      "date_from": null,
-      "job_type": "Haircut",
-      "time": null
-     },
-     "name": "get_availability",
-     "type": "tool_use"
+     "text": "You're all set for Monday Oct 12 at 11 AM.",
+     "type": "text"
     }
    ],
-   "stop_reason": "tool_use",
+   "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1286,
-    "output_tokens": 35
+    "input_tokens": 1883,
+    "output_tokens": 18
    }
   }
  },
- "5e5a313a2eddffe6a76e6a7b": {
+ "a71bb53e869d9b592e12a983": {
   "request": {
    "last_message": {
     "content": [
@@ -99,19 +90,22 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1669,
+    "input_tokens": 1775,
     "output_tokens": 59
    }
   }
  },
- "c4ec171065869c118e7aa4dd": {
+ "b46f3258cb2dcbbb67beb9ba": {
   "request": {
    "last_message": {
     "content": [
      {
-      "content": "{\"label\": \"Monday Oct 12 at 11 AM\", \"ok\": true}",
-      "tool_use_id": "toolu_mock_007",
-      "type": "tool_result"
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: Hi, I'd like to book a haircut",
+      "type": "text"
      }
     ],
     "role": "user"
@@ -121,18 +115,24 @@
   "response": {
    "content": [
     {
-     "text": "You're all set for Monday Oct 12 at 11 AM.",
-     "type": "text"
+     "id": "toolu_mock_001",
+     "input": {
+      "date_from": null,
+      "job_type": "Haircut",
+      "time": null
+     },
+     "name": "get_availability",
+     "type": "tool_use"
     }
    ],
-   "stop_reason": "end_turn",
+   "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1777,
-    "output_tokens": 18
+    "input_tokens": 1393,
+    "output_tokens": 35
    }
   }
  },
- "decab8084fe079e9de85cedf": {
+ "d9f5b04a65382078912668f1": {
   "request": {
    "last_message": {
     "content": [
@@ -158,7 +158,7 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1574,
+    "input_tokens": 1681,
     "output_tokens": 20
    }
   }

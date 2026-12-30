@@ -1,5 +1,105 @@
 {
- "32a8461bb4de555faa8dc488": {
+ "173fa71694eba697804327b4": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: Can I see 1420 Oak Ridge this weekend? Zip 78704",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "What's your timeline, roughly when would you like to move?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1723,
+    "output_tokens": 22
+   }
+  }
+ },
+ "1ca56d12247bdf0f99313868": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:05 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: Sure, the first one. I'm Marcus Reed",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "id": "toolu_mock_015",
+     "input": {
+      "address": "78704",
+      "job_type": "Buyer consultation",
+      "name": "Marcus Reed",
+      "notes": "Can I see 1420 Oak Ridge this weekend? Zip 78704",
+      "phone": null,
+      "slot_id": "2026-10-12T13:00-15:00",
+      "urgency": "normal"
+     },
+     "name": "book_slot",
+     "type": "tool_use"
+    }
+   ],
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2492,
+    "output_tokens": 72
+   }
+  }
+ },
+ "4acdaae7743d6909d03f642d": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12, 1 PM to 3 PM\", \"slot_id\": \"2026-10-12T13:00-15:00\"}, {\"label\": \"Monday Oct 12, 3 PM to 5 PM\", \"slot_id\": \"2026-10-12T15:00-17:00\"}, {\"label\": \"Tuesday Oct 13, 10 AM to 12 PM\", \"slot_id\": \"2026-10-13T10:00-12:00\"}]}",
+      "tool_use_id": "toolu_mock_011",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Jenna can meet Monday Oct 12, 1 PM to 3 PM or Monday Oct 12, 3 PM to 5 PM. Which works better?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 2384,
+    "output_tokens": 31
+   }
+  }
+ },
+ "6b5a38c5a53e3e2139e43bb0": {
   "request": {
    "last_message": {
     "content": [
@@ -22,12 +122,74 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 2507,
+    "input_tokens": 2614,
     "output_tokens": 25
    }
   }
  },
- "4029923a86de9e56b1324c06": {
+ "798125f871aa4d5187128a34": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:03 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: Not yet, we haven't talked to a lender",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Are you already working with an agent?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 2007,
+    "output_tokens": 17
+   }
+  }
+ },
+ "cebff0440afa8b0058970abe": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: As soon as possible",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Do you have a price range in mind?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1818,
+    "output_tokens": 16
+   }
+  }
+ },
+ "cfc04817b7e98aaad9c6f5b3": {
   "request": {
    "last_message": {
     "content": [
@@ -53,12 +215,12 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1798,
+    "input_tokens": 1905,
     "output_tokens": 24
    }
   }
  },
- "413994ffb29961738d7803aa": {
+ "ddfafcb5f43d0d87cea908a6": {
   "request": {
    "last_message": {
     "content": [
@@ -96,105 +258,12 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1987,
+    "input_tokens": 2093,
     "output_tokens": 70
    }
   }
  },
- "64049525fdb04758f0a73450": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:03 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: Not yet, we haven't talked to a lender",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Are you already working with an agent?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1901,
-    "output_tokens": 17
-   }
-  }
- },
- "73f6ed3e43c28aea4158c226": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: Can I see 1420 Oak Ridge this weekend? Zip 78704",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "What's your timeline, roughly when would you like to move?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1616,
-    "output_tokens": 22
-   }
-  }
- },
- "8eb3bdfd99527d10f7bdedab": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: As soon as possible",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Do you have a price range in mind?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1711,
-    "output_tokens": 16
-   }
-  }
- },
- "ae634a8aafcd0a32f343eeb9": {
+ "e075f1dda87edca9325c945d": {
   "request": {
    "last_message": {
     "content": [
@@ -223,77 +292,8 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 2131,
+    "input_tokens": 2238,
     "output_tokens": 38
-   }
-  }
- },
- "df3e932fd75d1cfcb41a2f92": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12, 1 PM to 3 PM\", \"slot_id\": \"2026-10-12T13:00-15:00\"}, {\"label\": \"Monday Oct 12, 3 PM to 5 PM\", \"slot_id\": \"2026-10-12T15:00-17:00\"}, {\"label\": \"Tuesday Oct 13, 10 AM to 12 PM\", \"slot_id\": \"2026-10-13T10:00-12:00\"}]}",
-      "tool_use_id": "toolu_mock_011",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Jenna can meet Monday Oct 12, 1 PM to 3 PM or Monday Oct 12, 3 PM to 5 PM. Which works better?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 2277,
-    "output_tokens": 31
-   }
-  }
- },
- "fff5f18eb6e73c560990ce12": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:05 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: Sure, the first one. I'm Marcus Reed",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "id": "toolu_mock_015",
-     "input": {
-      "address": "78704",
-      "job_type": "Buyer consultation",
-      "name": "Marcus Reed",
-      "notes": "Can I see 1420 Oak Ridge this weekend? Zip 78704",
-      "phone": null,
-      "slot_id": "2026-10-12T13:00-15:00",
-      "urgency": "normal"
-     },
-     "name": "book_slot",
-     "type": "tool_use"
-    }
-   ],
-   "stop_reason": "tool_use",
-   "usage": {
-    "input_tokens": 2386,
-    "output_tokens": 72
    }
   }
  }

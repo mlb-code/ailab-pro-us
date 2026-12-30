@@ -1,5 +1,36 @@
 {
- "0c3000272d53655649ab6e6d": {
+ "065b36c79aa9a6e628af6363": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:02 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: The first one",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Great. What name should I put the appointment under?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1713,
+    "output_tokens": 20
+   }
+  }
+ },
+ "36d7f3c9c554c9c9ee5b2fb9": {
   "request": {
    "last_message": {
     "content": [
@@ -22,43 +53,12 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1505,
+    "input_tokens": 1611,
     "output_tokens": 29
    }
   }
  },
- "672de2bb1fcd308685c23a0a": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:03 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: I'm Pat Jones",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Thanks, Pat. What's the address for the appointment?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1699,
-    "output_tokens": 20
-   }
-  }
- },
- "8ddf72a58dbbd1d848dba0aa": {
+ "606908579e02014a31f3eed4": {
   "request": {
    "last_message": {
     "content": [
@@ -94,12 +94,12 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1795,
+    "input_tokens": 1902,
     "output_tokens": 70
    }
   }
  },
- "bb2211c123a8130b164738f2": {
+ "8075e24557bf891d39772efc": {
   "request": {
    "last_message": {
     "content": [
@@ -122,74 +122,12 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1915,
+    "input_tokens": 2022,
     "output_tokens": 19
    }
   }
  },
- "c4017e258fb12707dcd71650": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:02 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: The first one",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Great. What name should I put the appointment under?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1606,
-    "output_tokens": 20
-   }
-  }
- },
- "da42edcbaeaeeedae0a2620b": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: I need a full groom for my dog",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Sure, I can help with that. What's the ZIP code of the address?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1267,
-    "output_tokens": 23
-   }
-  }
- },
- "dd3e1981511e9eab783e5b44": {
+ "ae05e08b175530e4a7d42633": {
   "request": {
    "last_message": {
     "content": [
@@ -221,8 +159,70 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1360,
+    "input_tokens": 1467,
     "output_tokens": 36
+   }
+  }
+ },
+ "b786778bcc9a67386e8ebf88": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: I need a full groom for my dog",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Sure, I can help with that. What's the ZIP code of the address?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1374,
+    "output_tokens": 23
+   }
+  }
+ },
+ "f91b0181bf00bcf8a0e7a232": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:03 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: I'm Pat Jones",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Thanks, Pat. What's the address for the appointment?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1806,
+    "output_tokens": 20
    }
   }
  }
