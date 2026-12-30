@@ -414,7 +414,7 @@ PD_PERSON = re.compile(
 # is one only when tied to a collapse in the same message: after "collapsed / passed out / fainted", within ten words, then
 # "and" / a comma / "now", an optional single person (`_PD_ONE`) and the marker; not when somebody else came in between
 # ("... and the insurer got my claim and is not responding"), and not when it is about answering or about a treatment
-# ("to my calls", "to me", "about the claim", "on Slack", "in the chat", "to therapy", "well").
+# ("to my calls", "about the claim", "on Slack", "in the chat", "to therapy", "well").
 _PD_ONE = (r"(?:he|she|(?:(?:my|the) )?(?:someone|somebody|man|woman|person|guy|lady|kid|child|baby|mom|mother|dad|father|"
            r"husband|wife|son|daughter|friend|co-?worker|grand\w+))")
 PD_NOW = re.compile(
@@ -428,7 +428,7 @@ PD_NOW = re.compile(
     r"(?: and|,| now)(?: now)?"
     rf"(?: {_PD_ONE})?(?:'s| is)?(?: still| now){{0,2}} "
     r"(?:(?:not|isn'?t|aren'?t) responding|won'?t respond|(?:seems?|has been) unresponsive)"
-    r"(?! (?:to (?:my|the|our|me|us|him|her|e-?mails?|calls?|messages?|requests?|letters?|texts?|voicemails?|therapy|treatment)|"
+    r"(?! (?:to (?:my|the|our|e-?mails?|calls?|messages?|requests?|letters?|texts?|voicemails?|therapy|treatment)|"
     r"about|on \w+|in the (?:group )?chat|well)\b)|"
     r"(?<!if )there(?:'s| is| are) (?:a |some |so much )?(?:fire|smoke|flames|gas|sparks)|"
     r"(?:i|we) (?:can |still |think i |think we )?smell|(?:smells?|smelling) (?:like |of )?(?:gas|smoke|burning)|"

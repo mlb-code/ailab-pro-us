@@ -43,6 +43,9 @@ NOW_AFTER_PAST = [
     "he fainted a while ago and he's not responding",
     "my dad collapsed last night and is not responding",
     "my husband fainted a while ago and now he still isn't responding",
+    "my mom collapsed yesterday and she is not responding to me",
+    "he fainted a while ago and won't respond to me",
+    "she passed out yesterday and she isn't responding to me",
     "my mom fainted in the kitchen a while ago and is still not responding",
     "someone collapsed in the store a while ago and is not responding",
     "my dad fainted and hit his head a while ago and is not responding",
@@ -52,12 +55,9 @@ NOW_AFTER_PAST = [
 ]
 
 # Had the line for one or two commits of 30.12.2026 (never before, never released) and do not get it from the fixed
-# detection any more: "not responding" now needs a collapse in the same message, a single person, and no "to me / to us".
+# detection any more: "not responding" now needs a collapse in the same message and a single person.
 # They reach the model, which has its own 911 instruction. Kept here so the choice stays visible.
 NOT_TIED_TO_A_COLLAPSE = [
-    "my mom collapsed yesterday and she is not responding to me",
-    "he fainted a while ago and won't respond to me",
-    "she passed out yesterday and she isn't responding to me",
     "they passed out a while back and they're not responding",
     "my wife had a seizure a while ago and she is not responding",
     "he had a stroke last year and now he is not responding",

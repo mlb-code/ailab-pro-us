@@ -93,7 +93,7 @@ def frozen_words(text: str) -> bool:
 # needs a hazard). The wake-up forms do not count before a habit ("early", "for school", "before noon", ...). The
 # "responding" forms count only tied to a collapse in the same message ("collapsed / passed out / fainted", up to ten words,
 # "and" / comma / "now", an optional single person) and not when they are about answering or a treatment ("to my calls",
-# "to me", "about", "on Slack", "in the chat", "well"). F_PD_NOW above stays the d7c0119 baseline for the zero-loss
+# "about", "on Slack", "in the chat", "well"). F_PD_NOW above stays the d7c0119 baseline for the zero-loss
 # comparison; this is the live set.
 PINNED_PD_ONE = (r"(?:he|she|(?:(?:my|the) )?(?:someone|somebody|man|woman|person|guy|lady|kid|child|baby|mom|mother|dad|father|"
                  r"husband|wife|son|daughter|friend|co-?worker|grand\w+))")
@@ -104,7 +104,7 @@ ADDED_TO_PD_NOW = (
     r"(?: and|,| now)(?: now)?"
     rf"(?: {PINNED_PD_ONE})?(?:'s| is)?(?: still| now){{0,2}} "
     r"(?:(?:not|isn'?t|aren'?t) responding|won'?t respond|(?:seems?|has been) unresponsive)"
-    r"(?! (?:to (?:my|the|our|me|us|him|her|e-?mails?|calls?|messages?|requests?|letters?|texts?|voicemails?|therapy|treatment)|"
+    r"(?! (?:to (?:my|the|our|e-?mails?|calls?|messages?|requests?|letters?|texts?|voicemails?|therapy|treatment)|"
     r"about|on \w+|in the (?:group )?chat|well)\b)|")
 PINNED_PD_NOW = (
     r"\b(right now|as we speak|at the moment|currently|this (?:minute|second|instant)|just now|"
