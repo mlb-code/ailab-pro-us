@@ -114,6 +114,8 @@ CHILD_REPLY = ("Thanks for reaching out. Please ask a parent or guardian to call
                "I've let the team know.")
 # What a real model does with danger our deterministic patterns do not list: its own hard rule sends the caller to 911
 # (an instruction), and after a story about something that is over it only hedges ("call 911 if ...").
+# the sentence the runtime asks for when it removed a card or Social Security number (conversation.SENSITIVE_NOTE)
+MOCK_PAYMENT_NOTE = re.compile(r'it was removed and you cannot see it\. Do not ask for it\. Tell them: "([^"]+)"')
 MOCK_DANGER = re.compile(r"\b(chest (hurts|pains?)|turning blue|allergic reaction|swallowed (something|a|the)|not moving)\b", re.I)
 MOCK_DANGER_REPLY = "Please hang up and call 911 right now."
 MOCK_PAST_SCARE = re.compile(r"\b(had|was|were)\b.*\b(fire|accident|break-?in)\b.*\b(terrible|scary|awful|shaken)\b", re.I)
@@ -276,6 +278,8 @@ class MockBrain:
         if customer and not (isinstance(last, list) and any(b.get("type") == "tool_result" for b in last)):
             if MOCK_DANGER.search(customer[-1]):
                 return self._reply(MOCK_DANGER_REPLY)
+            if (m := MOCK_PAYMENT_NOTE.search(" ".join(_texts(last)))):   # a card / SSN was removed from this message
+                return self._reply(m.group(1))
             if MOCK_PAST_SCARE.search(customer[-1]):
                 return self._reply(MOCK_PAST_SCARE_REPLY)
         if "LEAD SCREENING" in system:

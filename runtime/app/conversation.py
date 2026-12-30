@@ -63,6 +63,9 @@ CONFIRMED_DANGER_TEXT = guard.CONFIRMED_DANGER_TEXT
 URGENT_DIAL_TEXT = guard.URGENT_DIAL_TEXT  # home services / real estate; a general account: guard.wording(cfg).urgent_dial
 EMERGENCY_SUMMARY = "Possible life-safety emergency reported"  # the owner's urgent alert, both 911 paths
 CLOSED_PRICE_SUMMARY = "Caller asked about pricing and did not book or leave a message"
+# what the model is told when a card / Social Security number was taken out of the customer's message (guard.scrub_sensitive)
+SENSITIVE_NOTE = (" The customer's message held a card or Social Security number; it was removed and you cannot see it. "
+                  'Do not ask for it. Tell them: "')
 OUTCOME_RANK = {"booked": 6, "emergency": 5, "handoff": 4, "message": 3, "spam": 2, "abandoned": 1}
 TEXT_CHANNELS = ("sms", "chat")  # "chat" = ADD-CHAT, the chat box on the client's website (app.chat_widget)
 CHAT_CHANNEL = "chat"
@@ -383,7 +386,8 @@ class Engine:
         c = self.convo(tenant, channel, contact, convo_id)
         actions: list[dict[str, Any]] = []
         notes: list[str] = []
-        text = text or ""
+        # card and Social Security numbers never enter the conversation: not the transcript, not the model, not an alert
+        text = guard.scrub_sensitive(text or "")
         day = self.local_day(tenant, now)
         sms = channel == "sms"
         typed = channel in TEXT_CHANNELS  # SMS and the website chat box share the text rules; only SMS is metered/keyworded
@@ -401,7 +405,7 @@ class Engine:
                 c.set_outcome(outcome)
             c.ended = c.ended or end
             if reply:
-                c.transcript.append({"who": "assistant", "text": reply})
+                c.transcript.append({"who": "assistant", "text": guard.scrub_sensitive(reply)})
                 # voice is capped per call and per caller in app.voice; its replies do not use the typed-channel limit
                 if counted and channel != "voice" and (typed or kw.get("claude_calls")):
                     self.save_limit_state(tenant, contact, guard.record_reply(self.limit_state(tenant, contact), now, day))
@@ -624,6 +628,8 @@ class Engine:
         if not cfg.booking.enabled and policy in ("open", "book_next_day"):
             policy = "no_booking"  # the client chose "take messages only, no booking" (no calendar connected)
         caller_ctx = self._caller_context(tenant, ts, c, now) + self._price_offer_note(c, cfg)
+        if guard.has_sensitive_removed(text):
+            caller_ctx += SENSITIVE_NOTE + (guard.PAYMENT_STOP_TEXT_ES if es() else guard.PAYMENT_STOP_TEXT) + '"'
         if not typed:
             return self._voice_claude(tenant, ts, c, channel, now, policy, actions, notes, text, day, done,
                                       on_sentence, t_start, caller_ctx)
@@ -1078,6 +1084,8 @@ class Engine:
     def _execute(self, tenant: TenantRecord, ts: TenantStore, c: Convo, channel: str, now: datetime, policy: str,
                  actions: list, name: str, args: dict[str, Any]) -> dict[str, Any]:
         cfg = tenant.config
+        # a card or Social Security number the model pieced together (given over several turns) is not saved or sent on
+        args = {k: guard.scrub_sensitive(v) if isinstance(v, str) else v for k, v in (args or {}).items()}
         if name == "get_availability":
             if args.get("job_type") in cfg.booking.job_types:
                 c.collect(job_type=args.get("job_type"))

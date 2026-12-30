@@ -47,6 +47,7 @@ def handle_inbound(rt: Runtime, form: dict[str, str]) -> str:
         return ""
     ts = rt.store.for_tenant(tenant.id)
     contact, sid, body = form.get("From", ""), form.get("MessageSid", ""), form.get("Body", "") or ""
+    body = guard.scrub_sensitive(body)  # card / Social Security numbers are not stored, alerted or sent to the model
     if sid and ts.select("sms_messages", twilio_sid=sid):
         return ""  # Twilio retry of a message we already handled
     hooks.record_sms(rt.store, rt.state, tenant, twilio_sid=sid or None, contact_e164=contact, direction="inbound",

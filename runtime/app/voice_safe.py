@@ -141,7 +141,7 @@ class SafeMode:
     def voice_message(self, bt: BrokenTenant, call_sid: str, caller: str, speech: str, now: datetime) -> str:
         ts = self.rt.store.for_tenant(bt.id)
         rows = ts.select("calls", call_sid=call_sid)
-        said = (speech or "").strip()[:300]
+        said = guard.scrub_sensitive((speech or "").strip()[:300])   # no card / Social Security number is kept
         if rows:
             notice_completed(ts, rows[0], now)  # this turn comes only after the <Say> with the notice
             transcript = list(rows[0].get("transcript") or [])
@@ -210,6 +210,7 @@ class SafeMode:
         self.report(bt, "sms", now)
         ts = self.rt.store.for_tenant(bt.id)
         contact, sid, body = form.get("From", ""), form.get("MessageSid", ""), form.get("Body", "") or ""
+        body = guard.scrub_sensitive(body)   # no card / Social Security number is kept
         if sid and ts.select("sms_messages", twilio_sid=sid):
             return ""
         ts.insert("sms_messages", {"contact_e164": contact, "direction": "inbound", "body": body[:2000],

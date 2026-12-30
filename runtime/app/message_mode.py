@@ -91,7 +91,7 @@ class MessageMode:
 
     def voice_message(self, tenant: Any, call_sid: str, caller: str, speech: str, now: datetime) -> str:
         ts = self.rt.store.for_tenant(tenant.id)
-        said = (speech or "").strip()[:500]
+        said = guard.scrub_sensitive((speech or "").strip()[:500])   # no card / Social Security number is kept
         flag = self.rt.state.get(_flag(call_sid)) or {}
         retry = not said and not (isinstance(flag, dict) and flag.get("retried"))  # nothing heard: ask once more
         reply = THANKS if said else RETRY if retry else NO_MESSAGE
