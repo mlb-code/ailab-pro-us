@@ -43,7 +43,9 @@
   const keyOf = (t, cid) => t ? t.id : 'new-' + cid;
   // guard.rules values (runtime/app/tenant_schema.json Guard.rules), in the runtime's order
   const CALL_RULES = [['fair_housing', 'Fair housing', 'rentals, property management'], ['lending', 'Lending', 'no rates, APR or approvals'],
-    ['insurance', 'Insurance', 'no coverage, binding or claim outcomes'], ['tax_financial', 'Tax and financial', 'no tax or financial advice']];
+    ['insurance', 'Insurance', 'no coverage, binding or claim outcomes'], ['tax_financial', 'Tax and financial', 'no tax or financial advice'],
+    // admin only: the owner's checklist and the setup assistant can never add this one (20261230100000_us_legal_call_rule.sql)
+    ['legal', 'Legal intake', 'law firms only: turns on questions about injuries and treatment, which are kept for the firm, and the "not a lawyer" notice']];
   const rulesOf = t => ((t && t.config && t.config.guard && Array.isArray(t.config.guard.rules)) ? t.config.guard.rules : []);
   const ruleName = r => (CALL_RULES.find(x => x[0] === r) || [r, r])[1];
   function callRulesHtml(t) {

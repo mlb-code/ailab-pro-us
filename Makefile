@@ -164,6 +164,7 @@ qa-sql:
 	$(DENO_RUN) supabase/tests/offline/call_notice_record_run.ts
 	$(DENO_RUN) supabase/tests/offline/setup_agent_run.ts
 	$(DENO_RUN) supabase/tests/offline/general_account_run.ts
+	$(DENO_RUN) supabase/tests/offline/legal_call_rule_run.ts
 	$(DENO_RUN) supabase/tests/offline/setup_agent_playbooks_run.ts
 	$(DENO_RUN) supabase/tests/offline/meeting_type_run.ts
 	$(DENO_RUN) supabase/tests/offline/apple_calendar_run.ts

@@ -1429,12 +1429,12 @@
         });
       },
       // public.admin_set_call_rules (20261201100200_us_general_account.sql): admin only; the list is checked like the SQL (only the
-      // four rules, no repeats, up to 8), set exactly on guard.rules, copied into the client's Services step when it has call_rules,
+      // five rules, no repeats, up to 8), set exactly on guard.rules, copied into the client's Services step when it has call_rules,
       // and logged as the admin-only event call_rules_set_by_admin {from, to}
       adminSetCallRules(tenantId, rules) {
         return run(x => {
           if (!isAdmin(x)) throw err('not_admin');
-          const ok = ['fair_housing', 'lending', 'insurance', 'tax_financial'];
+          const ok = ['fair_housing', 'lending', 'insurance', 'tax_financial', 'legal'];
           if (!Array.isArray(rules) || rules.length > 8 || rules.some(r => typeof r !== 'string' || ok.indexOf(r) === -1) || new Set(rules).size !== rules.length) throw err('invalid_setting:guard.rules');
           const t = x.db.tenants.find(y => y.id === tenantId);
           if (!t) throw err('tenant_missing');

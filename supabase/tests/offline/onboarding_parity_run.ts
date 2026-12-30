@@ -55,6 +55,13 @@ const CASES: Array<[string, unknown, unknown?]> = [
   ["alerts", { urgent_number: "+17135550177" }], ["alerts", { handoff_number: "+17135550166", urgent_number: null }, gen],
   ["faq", { call_rules: [] }, gen], ["faq", { call_rules: ["lending"] }, gen], ["faq", { call_rules: ["tax_financial", "insurance", "lending"] }, gen],
   ["faq", { call_rules: ["lending"] }, { ...gen, guard: { rules: "x" } }],
+  // 'legal' is the admin's alone (20261230100000_us_legal_call_rule.sql): refused unless the account already has it
+  ["faq", { call_rules: ["legal"] }, gen], ["faq", { call_rules: ["legal"] }, bare], ["faq", { call_rules: ["insurance", "legal"] }, gen],
+  ["faq", { call_rules: ["legal"] }, { ...gen, guard: { rules: ["legal"] } }], ["faq", { call_rules: [] }, { ...gen, guard: { rules: ["legal"] } }],
+  ["faq", { call_rules: ["legal", "insurance"], services: ["Free case review"] }, { ...gen, guard: { rules: ["legal"] } }],
+  ["faq", { call_rules: ["insurance", "legal"] }, { ...gen, guard: { rules: ["lending", "legal"] } }],
+  ["faq", { call_rules: ["legal", "legal"] }, { ...gen, guard: { rules: ["legal"] } }], ["faq", { call_rules: ["legal"] }, { ...gen, guard: { rules: "legal" } }],
+  ["faq", { services: ["Callback"] }, { ...gen, guard: { rules: ["legal"] } }],
   ["alerts", { life_safety: "words" }, gen], ["alerts", { life_safety: "present_danger" }], ["alerts", { life_safety: null }, gen],
   ["alerts", { life_safety: "off" }], ["alerts", { life_safety: false }], ["alerts", { life_safety: "" }],
   ["alerts", { handoff_number: "713" }], ["alerts", { urgent_number: "+447700900123" }], ["hours", { niche: "general", trade: "x" }],

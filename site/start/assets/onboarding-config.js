@@ -1,6 +1,6 @@
 /* Setup checklist data -> tenant config, the browser copy of private.onboarding_patch / parse_price_lines /
    parse_service_area (supabase/migrations/20261125100000_us_subscriptions.sql, and the general-account keys of
-   20261201100200_us_general_account.sql: trade, niche, location_mode, call_rules (add-only), handoff_number, urgent_number, life_safety;
+   20261201100200_us_general_account.sql: trade, niche, location_mode, call_rules (add-only; 'legal' only as a copy of what an admin set), handoff_number, urgent_number, life_safety;
    location_mode phone | video: 20261201100500_us_meeting_type.sql). Same rules, same error codes
    (invalid_setting:<path>); supabase/tests/offline/onboarding_parity_run.ts runs both on the same inputs and compares.
    Used by: the mock backend (every checklist save of a FirstRing plan client goes straight into the live config, like the
@@ -114,9 +114,12 @@
       }
       if ('call_rules' in d) {
         const v = d.call_rules, known = ['fair_housing', 'lending', 'insurance', 'tax_financial'];
-        if (!Array.isArray(v) || v.length > 8 || v.some(x => known.indexOf(x) === -1) || v.some((x, i) => v.indexOf(x) !== i)) fail('guard.rules');
         // add-only (profession rules are locked for the owner; an admin removes one with admin_set_call_rules)
         const had = Array.isArray((cfg.guard || {}).rules) ? cfg.guard.rules : [];
+        // 'legal' (law-firm intake) is the admin's alone: the step may repeat it when the account has it, never add it
+        // (20261230100000_us_legal_call_rule.sql)
+        const ok = x => known.indexOf(x) !== -1 || (x === 'legal' && had.indexOf('legal') !== -1);
+        if (!Array.isArray(v) || v.length > 8 || v.some(x => !ok(x)) || v.some((x, i) => v.indexOf(x) !== i)) fail('guard.rules');
         sub('guard').rules = had.concat(v.filter(x => had.indexOf(x) === -1));
       }
       if ('location_mode' in d) sub('booking').location_mode = d.location_mode;

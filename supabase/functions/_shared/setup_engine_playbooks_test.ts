@@ -413,6 +413,22 @@ Deno.test("account mapping: a failed profession write is retried on the next tur
   eq(t.cfg().guard.rules, ["insurance"], "written on the next turn, before anything else");
 });
 
+Deno.test("account mapping: a playbook can never turn on an admin-only call rule (legal)", async () => {
+  const OC = (await import("./setup_fixtures_test.ts")).onboardingConfig();
+  const pb = { id: "law", niche: "general", label: "Law firm", call_rules: ["legal"], topics: {} };
+  let msg = "";
+  try { accountPlan(pb, "general"); } catch (e) { msg = e instanceof Error ? e.message : String(e); }
+  assert(/playbook law: call rule legal is set by an admin only/.test(msg), "accountPlan refuses loudly: " + msg);
+  for (const p of PLAYBOOKS as any[]) assert(!(p.call_rules ?? []).includes("legal"), `${p.id}: no playbook lists the legal rule`);
+  // an account that already has the rule (an admin set it): the step's copy goes back unchanged and the rule stays
+  const cfg = { ...world({ niche: "general" }).cfg(), guard: { rules: ["legal"] } };
+  eq(OC.patch("faq", { call_rules: ["legal"], services: ["Free case review"] }, cfg).guard.rules, ["legal"], "the copy is accepted");
+  eq(OC.patch("faq", { call_rules: [] }, cfg).guard.rules, ["legal"], "[] removes nothing");
+  let refused = "";
+  try { OC.patch("faq", { call_rules: ["legal"] }, world({ niche: "general" }).cfg()); } catch (e) { refused = String((e as any).code ?? (e as any).message ?? e); }
+  assert(/guard\.rules/.test(refused), "the owner cannot add it: " + refused);
+});
+
 Deno.test("account mapping: what each kind of business is written as (accountPlan)", () => {
   const salon = playbookById("salon_barber"), plumbing = playbookById("plumbing"), ins = playbookById("insurance_agent"), re = playbookById("property_manager"),
     generic = playbookById("generic"), auto = playbookById("auto_repair");

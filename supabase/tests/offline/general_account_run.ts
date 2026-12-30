@@ -22,9 +22,10 @@ async function run(db: PGlite): Promise<string> {
   try { await db.exec(test); return "did not raise"; } catch (e) { return e instanceof Error ? e.message : String(e); }
 }
 // "onboarding_patch" = the wrapper that holds the text (a later wrapper renames the previous one: since
-// 20261201100500_us_meeting_type.sql the general-account keys are in private.onboarding_patch_before_meeting_type)
+// 20261201100500_us_meeting_type.sql the general-account keys are in private.onboarding_patch_before_meeting_type, and since
+// 20261230100000_us_legal_call_rule.sql in private.onboarding_patch_general_keys)
 const where = (fn: string, from: string) => fn === "onboarding_patch"
-  ? `proname in ('onboarding_patch', 'onboarding_patch_before_meeting_type') and position($q$${from}$q$ in prosrc) > 0`
+  ? `proname in ('onboarding_patch', 'onboarding_patch_before_meeting_type', 'onboarding_patch_general_keys') and position($q$${from}$q$ in prosrc) > 0`
   : `proname = '${fn}'`;
 const patch = (fn: string, from: string, to: string) =>
   `update pg_catalog.pg_proc set prosrc = replace(prosrc, $q$${from}$q$, $q$${to}$q$) where ${where(fn, from)} and pronamespace = 'private'::regnamespace;`;

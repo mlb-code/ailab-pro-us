@@ -40,6 +40,10 @@ export const SUPPORT_TODAY: AccountSupport = SUPPORT_GENERAL;
 export const LIFE_SAFETY_MODES = ["words", "present_danger"] as const;
 export const LOCATION_MODES = ["auto", "customer_site", "business_site", "remote", "phone", "video"] as const;
 export const CALL_RULE_IDS = ["fair_housing", "lending", "insurance", "tax_financial"] as const;
+/** Rules only an admin turns on (public.admin_set_call_rules), never the setup chat: "legal" changes what the assistant
+ *  asks and keeps (injury and treatment details). A playbook that lists one is a mistake in the playbook: accountPlan
+ *  throws, and setup_playbooks_test.ts fails, instead of quietly setting up the account without the rule. */
+export const ADMIN_ONLY_CALL_RULES = ["legal"] as const;
 
 export interface AccountFacts {
   /** business.trade in the live config (the owner's sign-up words, or what an earlier write saved) */
@@ -82,6 +86,8 @@ export function accountPlan(pb: any | null, niche: Niche, support: AccountSuppor
     if (trade && trade !== current) faqExtra[support.trade_key] = trade.slice(0, 60);
   }
   if (target === "general" && (LOCATION_MODES as readonly string[]).includes(pb.location_mode)) faqExtra[support.location_mode_key] = pb.location_mode;
+  const adminOnly = (Array.isArray(pb.call_rules) ? pb.call_rules : []).filter((r: string) => (ADMIN_ONLY_CALL_RULES as readonly string[]).includes(r));
+  if (adminOnly.length) throw new Error(`playbook ${pb.id}: call rule ${adminOnly.join(", ")} is set by an admin only, not by a playbook`);
   const callRules = (Array.isArray(pb.call_rules) ? pb.call_rules : []).filter((r: string) => (CALL_RULE_IDS as readonly string[]).includes(r));
   if (callRules.length) faqExtra[support.call_rules_key] = [...callRules];
   const alertsExtra: Record<string, unknown> = {};
