@@ -439,11 +439,7 @@ PD_NOT_NOW = re.compile(
 #                  tense ("no respira", "tiene un arma", "me duele el pecho"). Spanish shows the tense in the verb, so a
 #                  past time in the same turn does not withhold the line ("tuvo un accidente y no despierta"); only a
 #                  price / cover / service question with no NOW marker does ("¿qué pasa si alguien tiene un arma?").
-#   ES_SOFT        present tense as well, but the same words describe a condition that has lasted since an old injury
-#                  ("me duele el pecho", "no puede respirar", "no se mueve", "tiene convulsiones", "no deja de sangrar"):
-#                  withheld when an ES_ONGOING marker says so ("desde el accidente", "cada vez que", "bien", "a la terapia")
-#                  and there is no NOW marker. ES_SOFT_NOUN ("dolor de pecho") also follows the past markers.
-#   ES_PERSON_ANY  the same hazards, and ES_CAUGHT_FIRE "se incendió" (like PD_FIRE "caught fire"), in a form that does not show when
+#   ES_PERSON_ANY  the same hazards, and "se incendió" (like PD_FIRE "caught fire"), in a form that does not show when
 #                  ("se desmayó", "inconsciente", "sobredosis", "con un cuchillo"): step 3 decides, with the Spanish markers ES_NOW / ES_NOT_NOW next to the English ones.
 # Rules that keep this safe (second review, 2026-12-30):
 #   - what the English patterns and the old Spanish words (fuego, incendio, humo, chispas, huele a gas, olor a gas, fuga de
@@ -473,22 +469,22 @@ ES_LIFE = re.compile(
     rf"se estan? quemando|{_ES_PLACE} se quema|se quema (?:la|el|mi) {_ES_PLACE}|en llamas|"
     r"se estan? incendiando|(?:huele|olor) a quemado|"
     r"huele (?:mucho|muy fuerte|bastante|demasiado|fuerte) a gas)\b", re.I)
-_ES_AS_USUAL = r"(?: (?:muy )?(?:bien|profundo|igual|como antes|normal|temprano))"   # "no respira bien": a lasting condition
-_ES_PRESENT = (   # sharp: happening now by itself
-    # breathing, choking ("me estoy ahogando en trabajo / con las cuentas" is an idiom)
-    rf"no (?:estan? )?respira(?:n|ndo)?(?!{_ES_AS_USUAL})|no respiro(?!{_ES_AS_USUAL})|"
-    r"(?:se estan?|me estoy|nos estamos) ahogando(?! (?:en|de|con) (?:el |la |las |los |mis |tantas? )?"
-    r"(?:trabajo|deudas|tareas?|papeles|pendientes|cuentas|gastos|facturas|un vaso))|"
+_ES_PRESENT = (
+    # breathing, choking ("me estoy ahogando en trabajo" is an idiom)
+    r"no (?:puedo|puede|pueden|podemos) respirar|no (?:estan? )?respira(?:n|ndo)?|no respiro|"
+    r"(?:se estan?|me estoy|nos estamos) ahogando(?! (?:en|de|con) (?:el )?(?:trabajo|deudas|tareas?|papeles|pendientes|cuentas|un vaso))|"
     r"se ahoga|(?:se estan?|me estoy) atragantando|"
     # bleeding
-    rf"(?:se estan?|me estoy) desangrando|se desangra|(?:esta|estan|estoy) sangrando {_ES_MUCH}|"
-    r"pierde mucha sangre|(?:esta|estan|estoy) perdiendo mucha sangre|"
+    rf"(?:se estan?|me estoy) desangrando|se desangra|sangran? {_ES_MUCH}|(?:esta|estan|estoy) sangrando {_ES_MUCH}|"
+    r"pierde mucha sangre|(?:esta|estan|estoy) perdiendo mucha sangre|no (?:deja|para) de sangrar|"
     # consciousness
     r"(?:esta|estan) (?:inconscientes?|inconsientes?|desmayad[oa]s?)|se acaban? de desmayar|"
-    rf"no (?:se )?despierta(?!{_ES_AS_USUAL})|no quiere despertar|"
-    # heart, stroke, seizure
+    r"no (?:se )?despierta|no quiere despertar|"
+    rf"{_ES_WHO} (?:ya )?no (?:se mueve|responde|reacciona)|"
+    # chest, heart, stroke, seizure
+    r"(?:me|le) duele (?:mucho )?el pecho|(?:siento|siente|tengo|tiene) (?:una |mucha )?(?:presion|opresion) en el pecho|"
     rf"(?:tiene|tienen|tengo|estan? teniendo|estan? sufriendo|estan? dando|acaba de dar) un {_ES_HEART}|"
-    r"estan? convulsionando|"
+    r"(?:tiene|tienen|estan? teniendo|estan? sufriendo|estan? dando) (?:una convulsion|convulsiones)|estan? convulsionando|"
     r"estan? (?:dando|teniendo) un ataque(?! de (?:panico|ansiedad|nervios|risa|tos|ira|celos|histeria|asma|alergia))|"
     # violence in progress
     rf"(?:tiene|tienen|trae|traen) (?:un|una) (?:arma|pistola|cuchillo|navaja){_ES_NOT_A_TOOL}|"
@@ -500,39 +496,22 @@ _ES_PRESENT = (   # sharp: happening now by itself
     r"me (?:quiero|voy a) matar|se (?:quiere|va a) matar|(?:quiero|voy a) matarme|(?:quiere|va a) matarse|"
     r"me (?:quiero|voy a) quitar la vida|se (?:quiere|va a) quitar la vida|(?:quiero|voy a) (?:quitarme la vida|suicidarme)|"
     r"(?:quiere|va a) (?:quitarse la vida|suicidarse)|me (?:quiero|voy a) suicidar|se (?:quiere|va a) suicidar")
-_ES_SOFT = (      # present tense too, but also how a lasting condition after an old injury is described
-    r"no (?:puedo|puede|pueden|podemos) respirar|no (?:estan? )?respira(?:n|ndo)?|no respiro|"
-    rf"sangran? {_ES_MUCH}|no (?:deja|para) de sangrar|"
-    rf"{_ES_WHO} (?:ya )?no (?:se mueve|responde|reacciona)|"
-    r"(?:me|le) duele (?:mucho )?el pecho|(?:siento|siente|tengo|tiene) (?:una |mucha )?(?:presion|opresion) en el pecho|"
-    r"(?:tiene|tienen|estan? teniendo|estan? sufriendo|estan? dando) (?:una convulsion|convulsiones)")
-_ES_SOFT_NOUN = r"dolor(?:es)? (?:\w+ ){0,2}?(?:de|en el|en mi|en su) pecho|(?:presion|opresion) en el pecho"
 _ES_ANY_TIME = (
-    r"dej(?:o|aron) de respirar|se atraganto|"
+    r"se incendi(?:o|aron)|dej(?:o|aron) de respirar|se atraganto|"
     rf"sangrando {_ES_MUCH}|perdiendo mucha sangre|"
     r"inconscientes?|inconsientes?|(?:se|me) (?:acaba de |acabo de )?desmay(?:o|e|aron)|se desplom(?:o|aron)|perdio el conocimiento|"
-    rf"(?:teniendo|sufriendo|dando) un {_ES_HEART}|convulsionando|sobredosis|"
+    r"dolor(?:es)? (?:\w+ ){0,2}?(?:de|en el|en mi|en su) pecho|(?:presion|opresion) en el pecho|"
+    rf"(?:teniendo|sufriendo|dando) un {_ES_HEART}|(?:teniendo|sufriendo|dando) (?:una convulsion|convulsiones)|"
+    r"convulsionando|sobredosis|"
     rf"(?:saco|sacaron|con) (?:un|una) (?:arma|pistola|cuchillo|navaja){_ES_NOT_A_TOOL}|tirador activo|"
     r"suicidar(?:me|se)|suicidio|quitar(?:me|se) la vida")
 ES_PRESENT = re.compile(rf"\b({_ES_PRESENT})\b", re.I)
-ES_SOFT = re.compile(rf"\b({_ES_SOFT})\b", re.I)
-ES_SOFT_NOUN = re.compile(rf"\b({_ES_SOFT_NOUN})\b", re.I)
 ES_PERSON_ANY = re.compile(rf"\b({_ES_ANY_TIME})\b", re.I)
-ES_CAUGHT_FIRE = re.compile(r"\bse incendi(?:o|aron)\b", re.I)   # like PD_FIRE "caught fire"
-_ES_MONTH = "(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)"
-ES_FIRE_PAST = re.compile(rf"\b(?:despues del? (?:choque|accidente)|fue en|en {_ES_MONTH}|por un defecto)\b", re.I)
-# a lasting condition, not a danger of this minute (third review): only the soft forms are withheld by these
-ES_ONGOING = re.compile(
-    r"\b(desde (?:el|la|los|las|que|mi|su)|desde hace (?:\w+ ){1,2}?(?:semanas?|mes(?:es)?|anos?)|cada vez|a veces|"
-    r"cada (?:dia|noche|semana|rato)|todos los dias|cronic[oa]s?|"
-    r"(?:respirar|respira\w*|respiro|mueven?|responden?|reaccionan?)(?: (?:muy )?(?:bien|profundo|igual|como antes|normal)| sol[oa]s?)|"
-    r"(?:al|a la|a los|a las) (?:tratamiento|terapia|medicamentos?|medicinas?|rehabilitacion)|"
-    r"de(?:l| la) (?:cama|sillon|sofa|silla))\b", re.I)
 ES_NOW = re.compile(
     r"\b(ahora(?: mismo)?|ahorita|en este (?:momento|instante|minuto)|en estos momentos|actualmente|acaban? de|de repente|"
     r"apurense|apurese|rapido|de prisa|emergencia|ayud(?:e|en)(?:me|nos)|auxilio|manden ayuda|"
     rf"(?:se )?(?:esta|estan|estoy|estamos) (?:\w+ ){{0,3}}?{_ES_GERUND_DANGER}|"
-    rf"no (?:estan? )?respira(?:n|ndo)?(?!{_ES_AS_USUAL})|"
+    r"no (?:puedo|puede|pueden|podemos) respirar|no (?:estan? )?respira(?:n|ndo)?|"
     r"hay (?:un |una |mucho |mucha )?(?:fuego|humo|llamas|gas|chispas|incendio|fuga)|"
     r"huelo|olemos|huele a (?:gas|humo|quemado)|"
     r"(?:todavia|aun|sigue|siguen) (?:\w+ ){0,2}?(?:ardiendo|quemando\w*|saliendo|oliendo|huele|hay|sangrando|humeando))\b", re.I)
@@ -547,8 +526,7 @@ _ES_PAST = (
     r"tuve|tuvo|tuvimos|tuvieron|hubo|estuve|estuvo|estuvimos|estuvieron|"
     # a past verb on the hazard itself
     r"qued(?:e|o|amos|aron) (?:inconscientes?|inconsientes?)|"
-    r"estaban? (?:\w+ )?(?:sangrando|desangrando\w*|inconscientes?|inconsientes?|convulsionando|ahogando\w*|atragantando\w*|"
-    r"teniendo|sufriendo)")
+    r"estaban? (?:\w+ )?(?:sangrando|desangrando\w*|inconscientes?|inconsientes?|convulsionando|ahogando\w*|atragantando\w*)")
 _ES_BUSINESS = (
     # insurance, price, service questions
     r"reclamos?|reclamacion(?:es)?|ajustador(?:es)?|polizas?|cobertura|cubiert[oa]s?|cotizacion(?:es)?|presupuestos?|"
@@ -565,8 +543,7 @@ ES_NOT_NOW = re.compile(rf"(?:\b(?:{_ES_PAST}|{_ES_BUSINESS})\b|{_ES_ASKS})", re
 
 def _es_person(es: str) -> bool:
     """A Spanish person-in-danger wording in the folded text (present-danger accounts; see ES_PRESENT / ES_PERSON_ANY)"""
-    return bool(ES_PRESENT.search(es) or ES_SOFT.search(es) or ES_SOFT_NOUN.search(es) or ES_PERSON_ANY.search(es)
-                or ES_CAUGHT_FIRE.search(es))
+    return bool(ES_PRESENT.search(es) or ES_PERSON_ANY.search(es))
 
 
 def _es_fold(text: str) -> str:
@@ -588,15 +565,8 @@ def present_danger(text: str) -> bool:
         return True   # the English patterns and the old Spanish words, decided exactly as before the Spanish parity
     es = _es_fold(t)
     now = bool(PD_NOW.search(t) or ES_NOW.search(es))
-    if ES_PRESENT.search(es):   # sharp present tense: happening now, unless it is only a price or cover question
-        if now or not ES_BUSINESS.search(es):
-            return True
-    if ES_SOFT.search(es) and (now or not (ES_ONGOING.search(es) or ES_BUSINESS.search(es))):
-        return True             # soft present tense: also not when it is told as a lasting condition
-    if ES_SOFT_NOUN.search(es) and (now or not (ES_ONGOING.search(es) or ES_NOT_NOW.search(es))):
-        return True
-    if ES_CAUGHT_FIRE.search(es) and (now or not (ES_NOT_NOW.search(es) or ES_FIRE_PAST.search(es))):
-        return True
+    if ES_PRESENT.search(es):   # Spanish present tense: happening now, unless it is only a price or cover question
+        return now or not ES_BUSINESS.search(es)
     if not (ES_LIFE.search(es) or ES_PERSON_ANY.search(es)):
         return False
     return now or not (PD_NOT_NOW.search(t) or ES_NOT_NOW.search(es))

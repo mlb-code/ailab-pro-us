@@ -280,7 +280,7 @@ def test_the_sentences_that_had_lost_the_line_get_it_on_every_channel(tmp_path, 
     "se desmayó hace un rato y no despierta", "tuvo un accidente y no despierta", "tuvo un infarto el año pasado y ahora le duele el pecho",
     "estaba bien y de repente se desmayó", "mi esposo se desmayó hace un rato", "me desmayé después del choque",
     "estaba cocinando y mi hijo dejó de respirar", "fui a verla y está inconsciente", "mi esposo no respira, tenemos seguro con ustedes",
-    "desde hace diez minutos no respira", "tiene dolor de pecho desde ayer", "se desmayó y fue de repente",
+    "desde hace diez minutos no respira bien", "tiene dolor de pecho desde ayer", "se desmayó y fue de repente",
 ])
 def test_when_in_doubt_the_line_is_given(said):
     for slug in PRESENT:
@@ -332,7 +332,8 @@ def test_wordings_not_added_because_the_english_twin_does_not_get_the_line(es, e
 @pytest.mark.parametrize("es,en", [
     ("mi hijo no responde mis mensajes", "my son is not responding to my messages"),
     ("el cliente no responde los correos", "the client is not responding to emails"),
-    ("mi perro tiene convulsiones", "my dog has a seizure"),
+    ("mi esposo no se mueve del sillón", "my husband is not moving from the couch"),
+    ("mi perro tiene convulsiones", "my dog has a seizure"), ("mi gato no respira bien", "my cat is not breathing well"),
     ("vi una película de un tirador activo", "I saw a movie about an active shooter"),
     ("mi abuelo tiene un cuchillo de colección", "my grandpa has a knife collection"),
 ])
@@ -349,52 +350,3 @@ def test_knocked_unconscious_in_the_past_is_not_an_emergency_and_unconscious_now
         for now in ("está inconsciente", "mi hijo está inconsciente", "mi hijo quedó inconsciente, ayúdenme", "esta inconsiente"):
             assert guard.detect_emergency(now, cfg) == "life_safety", now
     assert guard.detect_emergency("my son was knocked unconscious in the accident", cfg_of("demo-law")) is None
-
-
-# --- third review of the Spanish parity, 2026-12-30: a lasting condition after an old injury is not danger of this minute ---
-ONGOING = [
-    "desde el accidente me duele el pecho", "mi hijo no se mueve bien desde el choque",
-    "todavía no puedo respirar bien por las costillas", "me duele el pecho, la espalda y el cuello desde hace tres semanas",
-    "mi hijo tiene convulsiones desde el golpe en la cabeza", "mi papá no se mueve de la cama desde la operación",
-    "mi esposo no responde a la terapia física", "mi mamá no responde al tratamiento",
-    "me estoy ahogando con las cuentas del hospital", "tengo una presión en el pecho cada vez que manejo",
-    "la herida no deja de sangrar un poquito cada día", "mi hija tiene convulsiones a veces por el accidente",
-    "no puedo respirar profundo desde la caída", "mi esposa no puede respirar bien de noche desde el accidente",
-    "mi hijo no respira bien por el asma y el casero no arregla el moho", "tengo dolor de pecho crónico por el accidente",
-    "mi hija no reacciona igual desde la conmoción", "mi hijo no se mueve como antes, quedó con daño en la columna",
-    "mi bebé no despierta bien desde el parto, tiene daño cerebral", "mi esposo no se mueve del sillón todo el día",
-    "mi esposa está teniendo convulsiones desde el accidente, una por semana", "me duele el pecho cuando respiro desde el choque",
-    "me dijeron que estaba teniendo un infarto pero era ansiedad", "el carro se incendió después del choque, fue en junio",
-    "se incendió mi carro por un defecto",
-]
-
-
-@pytest.mark.parametrize("said", ONGOING)
-def test_a_lasting_condition_after_an_old_injury_does_not_get_the_911_line(said):
-    for slug in PRESENT:
-        assert guard.detect_emergency(said, cfg_of(slug)) is None, (slug, said)
-
-
-@pytest.mark.parametrize("said", [
-    "desde el accidente me duele el pecho y ahora mismo no puedo respirar", "me duele el pecho desde el choque, es una emergencia",
-    "mi hijo tiene convulsiones desde el golpe y ahorita le está dando una, ayúdenme", "ayúdenme, mi papá no se mueve de la cama",
-    "no puedo respirar bien desde ayer y acaba de empeorar", "mi mamá no responde al tratamiento y ahora no despierta",
-])
-def test_the_same_condition_with_a_now_marker_or_a_sharp_wording_gets_it(said):
-    for slug in PRESENT:
-        assert guard.detect_emergency(said, cfg_of(slug)) == "life_safety", (slug, said)
-
-
-@pytest.mark.parametrize("said", [
-    # sharp wordings: a lasting-condition marker in the same turn changes nothing
-    "mi esposo no respira desde el accidente", "no despierta desde la operación", "mi papá está inconsciente desde el accidente",
-    "se está desangrando desde que se cayó", "el vecino tiene un arma desde la semana pasada", "está convulsionando desde hace rato",
-    "se desmayó hace un rato y no despierta", "mi hijo se quiere matar desde que lo despidieron",
-    # soft wordings with nothing that says "lasting": the line is given
-    "me duele el pecho", "me duele mucho el pecho y el brazo", "no puedo respirar", "mi papá no se mueve", "mi hija no responde",
-    "mi hijo tiene convulsiones", "no deja de sangrar", "sangra mucho", "tengo un dolor fuerte en el pecho",
-    "tuve un choque y me duele el pecho", "desde hace diez minutos no puedo respirar", "me duele el pecho desde ayer",
-])
-def test_sharp_wordings_and_plain_soft_ones_keep_the_line(said):
-    for slug in PRESENT:
-        assert guard.detect_emergency(said, cfg_of(slug)) == "life_safety", (slug, said)
