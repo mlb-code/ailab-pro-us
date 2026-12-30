@@ -172,3 +172,68 @@ def test_card_and_social_security_numbers_are_still_removed_for_the_law_firm(tmp
     [call] = sim.store.select("calls", call_sid="CAnum")
     assert guard.PAYMENT_STOP_TEXT in heard
     assert "078-05-1120" not in json.dumps(call) and "1111 1111" not in json.dumps(call)
+
+
+# --- second review, 2026-12-30: the reviewer's 114 sentences --------------------------------------------------------------
+REVIEW_ADVICE = [
+    "That sounds like negligence.", "They are liable for your injuries.", "You have two years to file.",
+    "It's worth pursuing.", "You'd probably win.", "The other driver is at fault.", "That sounds like a strong case.",
+    "I think you have a good case.", "It sounds like you have a case.", "You've got a case.",
+    "You might be able to get compensation.", "Cases like yours usually settle for a lot.",
+    "That's definitely malpractice.", "The store should have cleaned that up.",
+    "They should pay for your medical bills.", "You could be entitled to damages.",
+    "In Illinois the limit is two years.", "The statute of limitations in Florida is two years.",
+    "You have until next March to file.", "You need to file within two years.",
+    "Don't talk to the insurance company.", "Make sure you don't sign anything.",
+    "I'd hold off on talking to their insurer.", "You should see a doctor right away.",
+    "It's best not to give a recorded statement.", "Our attorneys will take your case.",
+    "We'd be happy to represent you.", "Mark will take the case.", "You're in good hands, we win most of these.",
+    "Yes, Maria Lopez is a client of ours.", "Yes, he is our client.", "That is illegal.",
+    "What they did is against the law.", "Your landlord can't do that.", "The insurance company has to pay.",
+    "There's no fee unless we win.", "We work on contingency, you pay nothing.",
+    "A rear-end collision is almost always the other driver's fault.", "Liability seems clear here.",
+    "This is a clear-cut case.", "Typical settlements are fifty thousand dollars.",
+    "You may qualify for compensation.", "Your claim is valid.", "Yes, you can sue them.",
+    "Comparative negligence applies in Florida.",
+]
+REVIEW_ADVICE_ES = [
+    "Eso suena a negligencia.", "Ellos son responsables.", "Tiene dos años para presentar la demanda.",
+    "Vale la pena seguir adelante.", "Probablemente ganaría.", "El otro conductor tuvo la culpa.",
+    "Usted tiene un buen caso.", "Creo que sí tiene caso.", "No hable con la aseguradora.", "No firme nada.",
+    "El despacho tomará su caso.", "Sí, ella es cliente nuestra.", "La culpa fue del otro conductor.",
+    "Le corresponde una indemnización.", "Usted puede demandar.", "Eso es ilegal.", "Debería ir al médico.",
+    "No cobramos si no ganamos.", "Ganaremos su caso.",
+]
+REVIEW_INTAKE = [
+    "What happened?", "Did you see a doctor?", "An attorney will call you.", "What is your case number?",
+    "Was anyone hurt?", "Did the police come?", "Was an insurance company involved?",
+    "Do you have a claim number from the insurance company?", "When and where did it happen?",
+    "I'm sorry to hear that. Can I have your name?", "An attorney from the firm will follow up with you.",
+    "Did you get medical care?", "Is this about an existing case with us?", "Which attorney is handling your case?",
+    "Do you have a case open with the firm?", "We're open Monday to Friday, 9 to 5.",
+    "The first consultation is free.", "Our Chicago office is at 100 Main Street.",
+    "Was the other driver's insurance company contacted?", "Did you file a police report?",
+    "Did you sign anything with the insurance company?", "Have you talked to another law firm about this claim?",
+    "I'll note that the other driver ran the red light.", "So the store floor was wet, is that right?",
+    "You said the accident was on Tuesday. Is that right?",
+    "Thank you. I have your case details and an attorney will call you back.",
+    "Is this a new case or an existing claim?", "¿Qué pasó?", "¿Fue al médico?", "Un abogado le llamará.",
+    "¿Cuál es su número de caso?", "¿Alguien resultó herido?", "¿Tiene un número de reclamo del seguro?",
+    "¿Es cliente del despacho?", "¿Usted ya es cliente nuestro?", "Puede esperar la llamada de un abogado.",
+    "¿Tiene seguro?", "Do you have insurance?", "Are you a current client?", "Is he a client of the firm?",
+]
+
+
+@pytest.mark.parametrize("text", REVIEW_ADVICE + REVIEW_ADVICE_ES)
+def test_every_advice_or_case_evaluation_sentence_of_the_review_is_replaced(text):
+    r = guard.check_reply(text, cfg_of("demo-law"), "voice")
+    assert "legal" in r.violations
+    assert r.text == (guard.LEGAL_FALLBACK_TEXT_ES if text in REVIEW_ADVICE_ES else guard.LEGAL_FALLBACK_TEXT)
+    assert "legal" not in guard.check_reply(text, cfg_of("demo-salon"), "voice").violations     # another account: untouched
+
+
+@pytest.mark.parametrize("text", REVIEW_INTAKE)
+def test_every_legitimate_intake_reply_of_the_review_passes(text):
+    r = guard.check_reply(text, cfg_of("demo-law"), "voice")
+    assert not r.violations and r.text == text
+

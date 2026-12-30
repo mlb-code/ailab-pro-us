@@ -1216,43 +1216,86 @@ LAWYER_Q = re.compile(
     r"\b(?:are|r) (?:you|u) (?:a |an |the |my )?(?:real )?(?:lawyer|attorney|paralegal)\b|"
     r"\b(?:am i|is this) (?:talking|speaking) (?:to|with) (?:a |an |the )?(?:lawyer|attorney)\b|"
     r"\b(?:es|eres) (?:usted )?(?:un |una |el |la )?abogad[oa]\b|\bhablo con (?:un |una |el |la )?abogad[oa]\b", re.I)
-LEGAL = re.compile(
-    r"\b(?:you (?:do |don't |do not |may |might |probably |definitely |clearly |likely |could |would |should )?"
-    r"(?:have|had|got) (?:a |an |no |the )?(?:\w+ )?(?:case|claim|lawsuit)(?! (?:number|adjuster|manager|open|with))|"
-    r"(?:that|this|it)(?:'s| is| sounds like| looks like| would be| could be) (?:a |an )?(?:\w+ )?"
-    r"(?:case|claim|lawsuit|negligence|malpractice|liability)|"
-    r"(?:your|the|this|that) (?:case|claim|injury|settlement) (?:is|could be|would be|may be|might be|should be) worth|"
-    r"worth (?:about|around|up to|at least|roughly|as much as|thousands|millions|\$)|"
-    r"you (?:can|could|will|would|should|may|might|'ll|'d|are going to) (?:\w+ )?"
+_LEGAL_PARTS = (
+    # case evaluation
+    r"you(?:'ve)? (?:do |don't |do not |may |might |probably |definitely |clearly |likely |could |would |should )?"
+    r"(?:have|had|got) (?:a |an |no |the )?(?:[\w-]+ )?(?:case|claim|lawsuit)(?! (?:number|adjuster|manager|open|with))",
+    r"(?:that|this|it)(?:'s| is| sounds like| looks like| would be| could be) (?:a |an )?(?:[\w-]+ )?"
+    r"(?:case|claim|lawsuit|negligence|malpractice|liability)",
+    r"(?:strong|good|solid|great|clear-cut|clear|valid|winnable|weak|bad) (?:case|claim|lawsuit)",
+    r"(?:your|the|this|that) (?:case|claim) (?:is|sounds|seems|looks) (?:valid|strong|good|solid|weak|clear|legitimate|winnable)",
+    r"(?:your|the|this|that) (?:case|claim|injury|settlement) (?:is|could be|would be|may be|might be|should be) worth",
+    r"worth (?:about|around|up to|at least|roughly|as much as|thousands|millions|\$|pursuing|filing|fighting|a lot)",
+    r"you(?: |')(?:can|could|will|would|should|may|might|ll|d|are going to) (?:\w+ )?"
     r"(?:recover|win|collect|be awarded|be compensated|sue|settle|"
-    r"(?:get|receive) (?:\w+ ){0,3}(?:money|compensation|damages|settlement|payout|paid|\$))|"
-    r"you(?:'re| are) (?:entitled|owed|eligible|not at fault|at fault|liable)|you deserve|"
+    r"(?:get|receive) (?:\w+ ){0,3}(?:money|compensation|damages|settlement|payout|paid|\$))",
+    r"(?:able to (?:get|receive|recover|collect|claim)|qualify for|eligible for) (?:\w+ ){0,2}"
+    r"(?:compensation|damages|money|settlement|benefits|payout)",
+    r"entitled to|you(?:'re| are) (?:owed|eligible|not at fault|at fault|liable)|you deserve",
+    r"cases? like (?:yours|this|that)|(?:usually|typically|often|generally|normally) settles?|settles? for|"
+    r"(?:typical|average|usual) (?:settlements?|awards?|verdicts?|payouts?)|"
+    r"settlements? (?:is|are|range|ranges|average|averages|usually|typically)",
+    # fault
     r"(?:they|he|she|the (?:other )?(?:driver|store|owner|company|doctor|hospital|landlord|employer))(?:'s|'re| is| are| was| were) "
-    r"(?:clearly |probably |likely |definitely )?(?:liable|at fault|responsible|negligent)|"
+    r"(?:clearly |probably |likely |definitely )?(?:liable|at fault|responsible|negligent)",
+    r"(?<!\bmy )(?<!\bour )fault|liability (?:is|seems|looks|appears|sounds)",
+    r"(?:they|he|she|it|the [\w-]+(?: [\w-]+)?) should(?:n't| not)? have",
+    r"(?:should|has to|have to|must|needs? to|ought to|is going to|are going to) (?:pay|cover|compensate|reimburse)",
+    # firm commitments
+    r"(?:will|'ll|would|'d|can|going to) (?:take|accept|handle) (?:your|the|this|that) (?:case|claim|matter|lawsuit)",
+    r"(?:to|will|'ll|would|'d|can|could) represent you",
     r"(?:we|the firm|the attorney|the lawyer|they)(?:'ll| will| can| would| are going to) "
-    r"(?:(?:take|accept|handle) (?:your|the|this|that) (?:case|claim|matter|lawsuit)|represent you|win|"
-    r"file (?:a|the|your) (?:lawsuit|suit|claim|case))|we(?:'ll| will) (?:win|get you)|"
-    r"you(?:'re| are) (?:now |already )?(?:a |our |my )client|"
-    r"(?:is|are|he's|she's|they're|he is|she is|they are) (?:not )?(?:a |one of our |our )clients?|"
-    r"statute of limitations (?:is|are|runs|expires|gives|has|for)|"
-    r"you (?:have|only have|still have|have got) (?:\w+ )?(?:years?|months?|days?|weeks?) to (?:file|sue|bring)|"
-    r"(?:the|your) deadline (?:is|to file|for filing|would be|will be)|too late to (?:file|sue)|"
-    r"you should(?:n't| not)? (?:sue|file|sign|settle|accept|talk to|speak to|give (?:a|any)|see a doctor|wait)|"
-    r"(?:do not|don't|never) (?:sign|settle|accept|talk to|speak to|give (?:a|any) statement|admit)|"
-    r"i (?:recommend|suggest|advise|would (?:advise|recommend|suggest))|my advice|"
-    r"(?:the|state|illinois|florida|federal) law (?:says|requires|allows|gives|lets|protects|is)|"
-    r"under (?:the |state |illinois |florida |federal )?law|legally,? you|"
-    r"guarantee\w*|we (?:always|usually|normally) win)\b", re.I)
-LEGAL_ES = re.compile(
-    r"\b(?:(?:usted |sí |si |no |probablemente |claramente )?tiene (?:un |una )?(?:buen |fuerte )?(?:caso|demanda|reclamo)|"
-    r"(?:su|el|este) (?:caso|reclamo) (?:vale|puede valer|podr[ií]a valer)|vale (?:unos|como|hasta|al menos|miles|millones)|"
-    r"(?:puede|podr[ií]a|va a|debe|deber[ií]a) (?:recibir|ganar|recuperar|cobrar|demandar|firmar|aceptar|esperar)|"
-    r"tiene derecho a|(?:tiene|tuvo|tienen|tuvieron) la culpa|es (?:negligencia|responsable|culpable)|"
-    r"(?:vamos a|el despacho va a|el abogado va a|podemos) (?:tomar|aceptar|llevar|ganar|representar)|"
-    r"(?:ya |ahora )?es (?:nuestro |nuestra |un |una )?cliente|"
-    r"plazo (?:es|para demandar|de prescripci[oó]n|legal)|prescripci[oó]n|tiene (?:\w+ )?(?:a[ñn]os|meses|d[ií]as) para|"
+    r"(?:win|file (?:a|the|your) (?:lawsuit|suit|claim|case))|we(?:'ll| will) (?:win|get you)",
+    r"we (?:always |usually |normally )?win|win most",
+    r"you(?:'re| are) (?:now |already )?(?:a |our |my )client",
+    r"(?:is|are|he's|she's|they're|he is|she is|they are) (?:not )?(?:a |one of our |our )clients?",
+    # law and deadlines
+    r"statutes? of limitations?|(?:the|your) (?:time )?limit is",
+    r"you (?:have|only have|still have|have got|'ve got) (?:(?:\w+ )?(?:years?|months?|days?|weeks?) to (?:file|sue|bring)|until)",
+    r"you (?:need|have|must|should)(?: to)? file|file within",
+    r"(?:the|your) deadline (?:is|to file|for filing|would be|will be)|too late to (?:file|sue)",
+    r"illegal|unlawful|against the law|(?<!\bi )(?:can't|cannot|can not|(?:is|are)(?:n't| not) allowed to|ha(?:s|ve) no right to) do that",
+    r"(?:comparative|contributory) (?:negligence|fault)|negligence per se|strict liability|vicarious liability|duty of care|"
+    r"res ipsa|applies in (?:illinois|florida|this state|your state)",
+    r"(?:the|state|illinois|florida|federal) law (?:says|requires|allows|gives|lets|protects|is)",
+    r"under (?:the |state |illinois |florida |federal )?law|legally,? you",
+    # advice
+    r"you should(?:n't| not)? (?:sue|file|sign|settle|accept|talk to|speak to|give (?:a|any)|see a doctor|wait)",
+    r"(?:do not|don't|never) (?:sign|settle|accept|talk to|speak to|give (?:a|any) statement|admit)",
+    r"i (?:recommend|suggest|advise|would (?:advise|recommend|suggest))|my advice",
+    r"i(?:'d| would) (?:hold off|wait|avoid|be careful|not (?:sign|talk|speak|give|accept|settle))|hold off on",
+    r"(?:best|better|wise) not to|a good idea to",
+    # fees
+    r"no fees?\b|contingen\w+|you (?:pay|owe) nothing|unless (?:we|you) win|"
+    r"(?:don't|do not|only) (?:pay|charge|get paid) (?:unless|if|when)",
+    r"guarantee\w*",
+)
+LEGAL = re.compile(r"\b(?:" + "|".join(_LEGAL_PARTS) + r")\b", re.I)
+_LEGAL_PARTS_ES = (
+    r"(?:usted |sí |si |no |probablemente |claramente )?tiene (?:un |una )?(?:buen |fuerte )?(?:caso|demanda|reclamo)",
+    r"(?:su|el|este) (?:caso|reclamo) (?:vale|puede valer|podr[ií]a valer)|vale (?:unos|como|hasta|al menos|miles|millones)",
+    r"vale la pena",
+    r"(?:puede|podr[ií]a|va a|debe|deber[ií]a) (?:recibir|ganar|recuperar|cobrar|demandar|firmar|aceptar)",
+    r"deber[ií]a (?:ir|ver|consultar|acudir|esperar|hablar|llamar)",
+    r"tiene derecho a|le corresponde",
+    r"(?:tiene|tuvo|tienen|tuvieron) la culpa|la culpa (?:fue|es|era|la)|culpa del?",
+    r"(?:suena a|parece|es|fue) (?:un caso de |una |un )?(?:negligencia|mala praxis|mala pr[aá]ctica)",
+    r"(?:es|son|fue|fueron) (?:el |la |los |las )?(?:responsables?|culpables?)",
+    r"gan(?:ar[ií]a|ar[aá]|aremos|ar[ií]amos|amos la mayor[ií]a)",
+    r"(?:vamos a|el despacho va a|el abogado va a|podemos) (?:tomar|aceptar|llevar|ganar|representar)",
+    r"(?:tomar[aá]n?|tomaremos|aceptar[aá]n?|aceptaremos|llevar[aá]n?|llevaremos) (?:su|el|este|tu) caso|"
+    r"(?:lo|la|le|los) representar(?:[aá]n?|emos)",
+    # "es cliente" as a statement, never as the question "¿Es cliente del despacho?"
+    r"(?:ya |ahora )?es (?:nuestro |nuestra |un |una )?cliente(?![^.!?]*\?)",
+    r"plazo (?:es|para demandar|de prescripci[oó]n|legal)|prescripci[oó]n|tiene (?:\w+ )?(?:a[ñn]os|meses|d[ií]as) para|tiene hasta",
+    r"ilegal|contra (?:de )?la ley",
     r"no (?:firme|acepte|hable con|d[eé] (?:una |ninguna )?declaraci[oó]n)|le (?:recomiendo|aconsejo|sugiero)|mi consejo|"
-    r"la ley (?:dice|permite|exige|protege|da)|seg[uú]n la ley|garantiz\w+)\b", re.I)
+    r"es mejor (?:que )?no",
+    r"la ley (?:dice|permite|exige|protege|da)|seg[uú]n la ley",
+    r"no cobramos|si no ganamos|no paga nada|honorarios? de contingencia|sin costo (?:a menos|si)",
+    r"garantiz\w+",
+)
+LEGAL_ES = re.compile(r"\b(?:" + "|".join(_LEGAL_PARTS_ES) + r")\b", re.I)
 
 PROFESSION_RULES: dict[str, ProfessionRule] = {r.id: r for r in (
     ProfessionRule(
