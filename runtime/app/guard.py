@@ -409,20 +409,27 @@ PD_PERSON = re.compile(
     r"active shooter|shots? fired|shooting at (?:us|me|people|him|her|them)|"
     r"(?:is|are|'s|'re) (?:attacking|stabbing|threatening|breaking in|trying to break in|robbing)|"
     r"being (?:robbed|attacked|assaulted|stabbed|shot|threatened)|suicid\w+|kill (?:myself|himself|herself|themselves))\b", re.I)
-# "won't wake up" / "not responding" in the present tense are "now" markers too (owner-approved, 30.12.2026): "he fainted a
-# while ago and won't wake up". "not responding" counts only right after a person (the list above, without "boss") or an
-# "and" within a few words of "collapsed / passed out / fainted", so "their insurance is not responding" does not; and
-# not when "to my / to the / to our / to emails, calls, messages, requests, letters" follows.
+# Owner-approved, 30.12.2026: "won't wake up" / "can't wake him" in the present tense are "now" markers too ("he fainted a
+# while ago and won't wake up"), unless a habit follows ("won't wake up early / for school / before noon"). "not responding"
+# is one only when tied to a collapse in the same message: after "collapsed / passed out / fainted", within ten words, then
+# "and" / a comma / "now", an optional single person (`_PD_ONE`) and the marker; not when somebody else came in between
+# ("... and the insurer got my claim and is not responding"), and not when it is about answering or about a treatment
+# ("to my calls", "to me", "about the claim", "on Slack", "in the chat", "to therapy", "well").
+_PD_ONE = (r"(?:he|she|(?:(?:my|the) )?(?:someone|somebody|man|woman|person|guy|lady|kid|child|baby|mom|mother|dad|father|"
+           r"husband|wife|son|daughter|friend|co-?worker|grand\w+))")
 PD_NOW = re.compile(
     r"\b(right now|as we speak|at the moment|currently|this (?:minute|second|instant)|just now|"
     r"(?:just|suddenly) (?:started|caught|happened|broke out|collapsed)|hurry|emergency|911|help (?:me|us)|send help|"
     r"(?:is|'s|are|'re|i'm|we're|it's) (?:\w+ ){0,3}?(?:on fire|burning|smoking|sparking|coming|pouring|filling|spreading|"
     r"leaking|going off|sounding|bleeding|choking|not breathing|unconscious|unresponsive)|"
-    r"(?:won'?t|will not) wake up|(?:not|isn'?t|aren'?t) waking up|(?:can'?t|cannot) wake (?:him|her|them)(?: up)?|"
-    rf"(?:(?!boss\b){_PD_WHO}(?:'s|'re| is| are)?|"
-    r"(?:collapsed|passed out|fainted)(?: \w+){0,5} and(?: is| are)?)(?: now| still)? "
-    r"(?:(?:not|isn'?t|aren'?t) responding|won'?t respond|(?:seems?|has been|have been) unresponsive)"
-    r"(?! to (?:my|the|our|e-?mails?|calls?|messages?|requests?|letters?)\b)|"
+    r"(?:(?:won'?t|will not) wake up|(?:not|isn'?t|aren'?t) waking up|(?:can'?t|cannot) wake (?:him|her|them)(?: up)?)"
+    r"(?! (?:up|early|for school|for work|before|on time|at night|anymore|until|till)\b)|"
+    r"(?:collapsed|passed out|fainted)(?:,? (?!and (?:the|my|our|their|his|her|a|an|i|we|they|it)\b)[\w'-]+){0,10}?"
+    r"(?: and|,| now)(?: now)?"
+    rf"(?: {_PD_ONE})?(?:'s| is)?(?: still| now){{0,2}} "
+    r"(?:(?:not|isn'?t|aren'?t) responding|won'?t respond|(?:seems?|has been) unresponsive)"
+    r"(?! (?:to (?:my|the|our|me|us|him|her|e-?mails?|calls?|messages?|requests?|letters?|texts?|voicemails?|therapy|treatment)|"
+    r"about|on \w+|in the (?:group )?chat|well)\b)|"
     r"(?<!if )there(?:'s| is| are) (?:a |some |so much )?(?:fire|smoke|flames|gas|sparks)|"
     r"(?:i|we) (?:can |still |think i |think we )?smell|(?:smells?|smelling) (?:like |of )?(?:gas|smoke|burning)|"
     r"still (?:on fire|burning|smoking|smell\w*)|huele a gas|hay (?:fuego|humo|un incendio))\b", re.I)

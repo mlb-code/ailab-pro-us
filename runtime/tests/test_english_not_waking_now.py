@@ -37,16 +37,32 @@ NOW_AFTER_PAST = [
     "they fainted after the game and we can't wake them up",
     "he fainted a while ago and is not responding",
     "my wife passed out a while ago and isn't responding",
-    "my mom collapsed yesterday and she is not responding to me",
     "he fainted a while back and seems unresponsive",
     "my baby fainted a while ago and has been unresponsive since",
     "she passed out after the fall and won't respond",
-    "he fainted a while ago and won't respond to me",
     "he fainted a while ago and he's not responding",
     "my dad collapsed last night and is not responding",
-    "she passed out yesterday and she isn't responding to me",
     "my husband fainted a while ago and now he still isn't responding",
+    "my mom fainted in the kitchen a while ago and is still not responding",
+    "someone collapsed in the store a while ago and is not responding",
+    "my dad fainted and hit his head a while ago and is not responding",
+    "my dad collapsed last night, he is still not responding",
+    "the man collapsed outside a while ago and seems unresponsive",
+    "my husband had a heart attack last year and now he collapsed and won't respond",
+]
+
+# Had the line for one or two commits of 30.12.2026 (never before, never released) and do not get it from the fixed
+# detection any more: "not responding" now needs a collapse in the same message, a single person, and no "to me / to us".
+# They reach the model, which has its own 911 instruction. Kept here so the choice stays visible.
+NOT_TIED_TO_A_COLLAPSE = [
+    "my mom collapsed yesterday and she is not responding to me",
+    "he fainted a while ago and won't respond to me",
+    "she passed out yesterday and she isn't responding to me",
     "they passed out a while back and they're not responding",
+    "my wife had a seizure a while ago and she is not responding",
+    "he had a stroke last year and now he is not responding",
+    "my husband was dizzy last night and now he is not responding",
+    "my grandmother fell yesterday and now she isn't responding",
 ]
 
 # ordinary sentences: a past event and somebody who does not answer letters, calls or e-mails
@@ -76,6 +92,24 @@ STAYS_QUIET = [
     "my wife collapsed two years ago and the insurer got my claim and is not responding",
     "after the accident I was unconscious and the landlord aren't responding to anyone",
     "he was bleeding heavily after the crash last month and the doctor is not responding to me",
+    # complaints and habits (the reviewer's list of 30.12.2026)
+    "I filed a claim last month and they are not responding",
+    "I emailed my agent yesterday and she is not responding",
+    "my client is not responding about the renewal, I had sent it last week",
+    "my coworker is not responding on Slack, I had a question",
+    "my daughter is not responding well to the braces she had put on last month",
+    "he has been unresponsive to therapy since the accident last year",
+    "my wife is not responding to the treatment she had started last month",
+    "my husband is still not responding to me after the fight we had yesterday",
+    "he hit my car yesterday and now he isn't responding",
+    "I fainted at the gym last year and they are not responding",
+    "my wife fainted at the store last month and they aren't responding about the video",
+    "my kid won't wake up early, he was up all night last night",
+    "since the crash my son isn't waking up for school on time",
+    "my baby isn't waking up at night anymore, I had a question about the policy",
+    "my mom won't wake up before noon since the accident, she's depressed",
+    "my son fainted last year and now he can't wake him up early for work",
+    "My coworker is not responding, also how much is it",
 ]
 
 # got the line before the change and still does (zero loss): "is ... unresponsive" was a "now" marker already
@@ -103,6 +137,13 @@ def test_accounts_that_go_by_wording_are_as_they_were(said):
 
 @pytest.mark.parametrize("said", STAYS_QUIET)
 def test_ordinary_sentences_stay_quiet(said):
+    for slug in PRESENT + WORDS:
+        assert guard.detect_emergency(said, cfg_of(slug)) != "life_safety", (slug, said)
+
+
+@pytest.mark.parametrize("said", NOT_TIED_TO_A_COLLAPSE)
+def test_not_responding_without_a_collapse_in_the_message_is_left_to_the_model_as_before_the_change(said):
+    assert not frozen_present_danger(said)
     for slug in PRESENT + WORDS:
         assert guard.detect_emergency(said, cfg_of(slug)) != "life_safety", (slug, said)
 
