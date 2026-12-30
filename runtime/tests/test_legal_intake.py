@@ -237,3 +237,173 @@ def test_every_legitimate_intake_reply_of_the_review_passes(text):
     r = guard.check_reply(text, cfg_of("demo-law"), "voice")
     assert not r.violations and r.text == text
 
+
+# --- second review, 2026-12-30: the notice on every way in, and the represented question asked by code --------------------
+import copy  # noqa: E402
+from datetime import datetime  # noqa: E402
+from zoneinfo import ZoneInfo  # noqa: E402
+
+from app import message_mode, voice_safe  # noqa: E402
+from app.conversation import Engine  # noqa: E402
+from app.llm import LLMClient  # noqa: E402
+from app.store import JsonStore  # noqa: E402
+from app.tenants import load_record  # noqa: E402
+from sim.fake_calendar import FakeCalendar  # noqa: E402
+
+MON = datetime(2026, 10, 12, 10, 0, tzinfo=ZoneInfo("America/Chicago"))
+FACTS = "Rear-ended on Lake Shore Drive last Tuesday, whiplash"
+
+
+def _said(text):
+    return {"content": [{"type": "text", "text": text}], "stop_reason": "end_turn"}
+
+
+def _message(**kw):
+    args = {"summary": FACTS, "urgency": "normal", "name": "Dana Miller", "callback_phone": None, "address": None,
+            "job_type": None, "contact": None, **kw}
+    return {"content": [{"type": "tool_use", "id": "m1", "name": "take_message", "input": args}], "stop_reason": "tool_use"}
+
+
+class _Spy(LLMClient):
+    def __init__(self, *a, **kw):
+        super().__init__(*a, **kw)
+        self.requests: list[str] = []
+
+    def create(self, system, messages, tools, *a, **kw):
+        self.requests.append(json.dumps(messages, ensure_ascii=False))
+        return super().create(system, messages, tools, *a, **kw)
+
+
+def _engine(tmp_path, script=None, slug="demo-law", patch=None):
+    raw = json.loads(harness.tenant_path(slug).read_text())
+    for path, value in (patch or {}).items():
+        section, key = path.split(".")
+        raw["config"].setdefault(section, {})[key] = value
+    settings = harness.sim_settings(tmp_path)
+    store = JsonStore(tmp_path)
+    tenant = store.upsert_tenant(load_record(raw))
+    llm = _Spy(settings, script=script, mode="mock")
+    return Engine(store, llm, FakeCalendar(), settings), tenant, llm
+
+
+def _leads(result):
+    return [a for a in result.actions if a.get("type") == "alert" and a.get("kind") == "lead"]
+
+
+def test_message_only_and_safe_mode_greetings_say_not_a_lawyer_for_a_law_firm_only(demo_raw):
+    for plain, legal in ((message_mode.greeting("Lakeshore"), message_mode.greeting("Lakeshore", legal=True)),
+                         (voice_safe.safe_greeting("Lakeshore"), voice_safe.safe_greeting("Lakeshore", legal=True))):
+        assert "lawyer" not in plain and legal.count(guard.LEGAL_NOTICE_TEXT) == 1
+        assert legal.replace(guard.LEGAL_NOTICE_TEXT + " ", "") == plain                # nothing else changed
+        assert legal.index(guard.DISCLOSURE_NO_SMS) < legal.index(guard.LEGAL_NOTICE_TEXT) < legal.index("Please say")
+
+
+def test_safe_mode_reads_the_rule_from_a_config_it_cannot_load(tmp_path):
+    sim = harness.build(tmp_path, general=True)
+    for slug, want in (("demo-law", True), ("demo-insurance", False)):
+        row = sim.store.select("tenants", slug=slug)[0]
+        broken = copy.deepcopy(row["config"])
+        broken["business"]["timezone"] = "Mars/Olympus"                                 # no longer a valid config
+        sim.store.update("tenants", row["id"], {"config": broken})
+        bt = voice_safe.broken_tenant(sim.rt, row["twilio_number"])
+        assert bt is not None and bt.problems and bt.legal is want
+
+
+def test_the_chat_greeting_carries_the_notice_in_spanish_too_and_the_prompt_does_not_ask_for_it_again(tmp_path):
+    _e, law, _ = _engine(tmp_path / "a")
+    hello = chat_widget.greeting(law)
+    assert hello.count(guard.LEGAL_NOTICE_TEXT) == 1 and hello.count(guard.LEGAL_NOTICE_TEXT_ES) == 1
+    assert hello.endswith("?") and hello.index(guard.LEGAL_NOTICE_TEXT) < hello.index(guard.LEGAL_NOTICE_TEXT_ES)
+    _e, english, _ = _engine(tmp_path / "b", patch={"voice.languages": ["en"]})
+    assert guard.LEGAL_NOTICE_TEXT in chat_widget.greeting(english) and "abogado" not in chat_widget.greeting(english)
+    for channel in ("voice", "sms", "chat"):
+        prompt = brain.system_prompt(law.config, channel)
+        assert "do not say it again unless asked" in prompt and "in your first reply" not in prompt
+
+
+def test_the_first_text_reply_opens_with_the_notice_once(tmp_path):
+    e, law, _ = _engine(tmp_path)
+    first = e.handle(law, "sms", "+13125550177", "I was rear-ended on Lake Shore Drive", "s1", MON)
+    assert first.reply.startswith(guard.LEGAL_NOTICE_TEXT + " ") and first.reply.count(guard.LEGAL_NOTICE_TEXT) == 1
+    second = e.handle(law, "sms", "+13125550177", "Last Tuesday in Chicago", "s1", MON)
+    assert second.reply and "not a lawyer" not in second.reply
+    chat = e.handle(law, "chat", "web-1", "I was rear-ended on Lake Shore Drive", "w1", MON)   # the chat greeting carried it
+    assert "not a lawyer" not in chat.reply
+
+
+def test_the_first_text_reply_in_spanish_and_never_in_front_of_a_911_instruction(tmp_path):
+    e, law, _ = _engine(tmp_path / "es")
+    es = e.handle(law, "sms", "+13125550178", "Hola, tuve un accidente ayer en el trabajo", "s2", MON)
+    assert es.reply.startswith(guard.LEGAL_NOTICE_TEXT_ES + " ")
+    e, law, _ = _engine(tmp_path / "911", script=[_said("Please hang up and call 911 right now."), _said("Okay. What happened?")])
+    urgent = e.handle(law, "sms", "+13125550179", "my friend looks really unwell after the crash", "s3", MON)
+    assert urgent.reply.startswith("Please hang up and call 911")
+    e.handle(law, "sms", "+13125550179", "she is fine now", "s3", MON)                   # the fixed "glad everyone is safe"
+    later = e.handle(law, "sms", "+13125550179", "It was a crash on Tuesday", "s3", MON)
+    assert later.reply.count(guard.LEGAL_NOTICE_TEXT) == 1                               # the next ordinary reply carries it
+
+
+def test_on_a_call_the_question_is_asked_by_code_and_the_firm_gets_the_message_with_the_answer(tmp_path):
+    """The model skips the question, takes the message and says goodbye. The runtime asks, waits, writes the answer."""
+    script = [_message(), {"content": [{"type": "tool_use", "id": "e1", "name": "end_conversation", "input": {}}],
+                           "stop_reason": "tool_use"}, _said("Thanks Dana, the firm will call you. Goodbye.")]
+    e, law, _ = _engine(tmp_path, script)
+    taken = e.handle(law, "voice", "+13125550177", "I was rear-ended last Tuesday, my name is Dana Miller", "CA1", MON)
+    assert taken.reply.endswith(guard.LEGAL_REPRESENTED_Q) and not taken.end and "represented:asked" in taken.guard
+    assert not _leads(taken)                                                             # the alert waits for the answer
+    answer = e.handle(law, "voice", "+13125550177", "No, not yet", "CA1", MON)
+    assert answer.reply == f"{guard.LEGAL_REPRESENTED_THANKS} {guard.CONSENT_BYE}" and answer.end and not answer.claude_calls
+    [lead] = _leads(answer)
+    note = guard.LEGAL_REPRESENTED_NOTE.format(answer="No, not yet")
+    c = e.find_convo(law, "voice", "CA1")
+    assert lead["summary"] == c.message["summary"] == FACTS + note
+
+
+def test_a_caller_who_hangs_up_on_the_question_still_reaches_the_firm(tmp_path):
+    script = [_message(), _said("Thanks Dana, the firm will call you.")]
+    llm = LLMClient(harness.sim_settings(tmp_path), script=script, mode="mock")
+    sim = harness.build(tmp_path, llm=llm, general=True)
+    number = sim.store.select("tenants", slug="demo-law")[0]["twilio_number"]
+    sim.twilio.start_call(number, harness.CALLER, "CAhang")
+    heard = parse_twiml(sim.twilio.say(number, harness.CALLER, "CAhang", "I was rear-ended, I'm Dana Miller").text).text
+    assert heard.endswith(guard.LEGAL_REPRESENTED_Q) and not [a for a in sim.rt.alert_log if a["kind"] == "lead"]
+    sim.twilio.status(number, harness.CALLER, "CAhang", "completed", 30)
+    assert sim.rt.drain(5)
+    [lead] = [a for a in sim.rt.alert_log if a["kind"] == "lead"]
+    assert lead["summary"] == FACTS + guard.LEGAL_REPRESENTED_NO_ANSWER and not lead.get("missed")
+    [call] = sim.store.select("calls", call_sid="CAhang")
+    assert call["outcome"] == "message" and guard.LEGAL_REPRESENTED_NO_ANSWER.strip() in call["summary"]
+
+
+@pytest.mark.parametrize("channel,contact", [("sms", "+13125550177"), ("chat", "web-1")])
+def test_by_text_the_firm_is_told_at_once_and_the_answer_is_added_to_the_message(tmp_path, channel, contact):
+    e, law, _ = _engine(tmp_path, [_message(contact="+13125550177"), _said("Thanks Dana, the firm will be in touch.")])
+    taken = e.handle(law, channel, contact, "I was rear-ended last Tuesday, I'm Dana Miller", "t1", MON)
+    assert taken.reply.endswith(guard.LEGAL_REPRESENTED_Q) and len(_leads(taken)) == 1   # no hang-up to wait for by text
+    answer = e.handle(law, channel, contact, "Yes, with another firm", "t1", MON)
+    assert answer.reply == guard.LEGAL_REPRESENTED_THANKS and not answer.claude_calls
+    assert e.find_convo(law, channel, "t1").message["summary"].endswith('the caller said: "Yes, with another firm".')
+
+
+def test_when_the_model_asks_the_question_itself_nothing_is_asked_twice(tmp_path):
+    heard, call, mail, sim = _intake(tmp_path, "demo-law")
+    assert sum(guard.LEGAL_REPRESENTED_Q in h for h in heard) == 1
+    note = guard.LEGAL_REPRESENTED_NOTE.format(answer="No, nobody yet").strip()
+    assert call["summary"].count(note) == 1 and note in mail["text"]
+    assert len([a for a in sim.rt.alert_log if a["kind"] == "lead"]) == 1
+
+
+def test_another_account_is_never_asked(tmp_path):
+    e, other, _ = _engine(tmp_path, [_message(), _said("Thanks Dana, the team will call you.")], slug="demo-insurance")
+    taken = e.handle(other, "voice", "+13125550177", "Please have someone call me, I'm Dana Miller", "CA2", MON)
+    assert "represented" not in taken.reply and len(_leads(taken)) == 1 and not any("represented" in n for n in taken.guard)
+
+
+def test_facts_said_with_the_lawyer_question_reach_the_model_on_the_next_turn(tmp_path):
+    e, law, llm = _engine(tmp_path)
+    fixed = e.handle(law, "voice", "+13125550177", "Are you an attorney? I was hit by a car yesterday", "CA3", MON)
+    assert fixed.reply == guard.LEGAL_NOT_LAWYER_TEXT and not llm.requests
+    e.handle(law, "voice", "+13125550177", "On Michigan Avenue", "CA3", MON)
+    assert "I was hit by a car yesterday" in llm.requests[0] and "you have not seen it" in llm.requests[0]
+    e.handle(law, "voice", "+13125550177", "Around noon", "CA3", MON)
+    assert "you have not seen it" not in llm.requests[-1].split("[context]")[-1]         # said once, with the next turn only

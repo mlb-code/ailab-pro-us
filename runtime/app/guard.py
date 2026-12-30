@@ -1212,6 +1212,14 @@ LEGAL_NOT_LAWYER_TEXT_ES = ("No, soy un asistente de IA, no un abogado, y no pue
                             "pasó para que un abogado del despacho le dé seguimiento.")
 LEGAL_REPRESENTED_Q = "Are you already represented by another lawyer for this matter?"
 LEGAL_REPRESENTED_Q_ES = "¿Ya lo representa otro abogado en este asunto?"
+# said by the runtime after the answer to that question, when it asked the question itself (see Engine._represented_answer)
+LEGAL_REPRESENTED_THANKS = "Thank you, I've noted that for the firm."
+LEGAL_REPRESENTED_THANKS_ES = "Gracias, lo anoté para el despacho."
+LEGAL_ANYTHING_ELSE = "Is there anything else I can help with?"
+LEGAL_ANYTHING_ELSE_ES = "¿Le puedo ayudar en algo más?"
+# what the firm reads in the message (not said to the caller)
+LEGAL_REPRESENTED_NOTE = ' Asked if another lawyer already represents them, the caller said: "{answer}".'
+LEGAL_REPRESENTED_NO_ANSWER = " The caller did not answer whether another lawyer already represents them."
 LAWYER_Q = re.compile(
     r"\b(?:are|r) (?:you|u) (?:a |an |the |my )?(?:real )?(?:lawyer|attorney|paralegal)\b|"
     r"\b(?:am i|is this) (?:talking|speaking) (?:to|with) (?:a |an |the )?(?:lawyer|attorney)\b|"
@@ -1363,9 +1371,27 @@ LEGAL_INTAKE_RULE = (
     "happened, when and where, whether anyone was hurt, whether they got medical care, and whether the police or an "
     f'insurance company were involved. Then ask once: "{LEGAL_REPRESENTED_Q}" (in Spanish: "{LEGAL_REPRESENTED_Q_ES}"); '
     "whatever the answer, write it in the message and do not comment on it. If asked whether you are a lawyer or "
-    f'whether this makes them a client, say: "{LEGAL_NOTICE_TEXT}" (in Spanish: "{LEGAL_NOTICE_TEXT_ES}"). In a text '
-    "conversation, say that sentence once in your first reply. Then take the name and call take_message with the "
-    "facts in the caller's own words.")
+    f'whether this makes them a client, say: "{LEGAL_NOTICE_TEXT}" (in Spanish: "{LEGAL_NOTICE_TEXT_ES}"). The '
+    "caller was already told this at the start: do not say it again unless asked. Never describe the firm's fees. "
+    "Then take the name and call take_message with the facts in the caller's own words.")
+
+
+def legal_notice(es: bool = False) -> str:
+    return LEGAL_NOTICE_TEXT_ES if es else LEGAL_NOTICE_TEXT
+
+
+def asks_represented(text: str | None) -> bool:
+    return LEGAL_REPRESENTED_Q in (text or "") or LEGAL_REPRESENTED_Q_ES in (text or "")
+
+
+def represented_thanks(voice: bool, bye: bool, es: bool = False) -> str:
+    """After the caller answered the represented question the runtime asked: a thank-you, and on a call the next step"""
+    thanks = LEGAL_REPRESENTED_THANKS_ES if es else LEGAL_REPRESENTED_THANKS
+    if not voice:
+        return thanks
+    if bye:
+        return f"{thanks} {CONSENT_BYE_ES if es else CONSENT_BYE}"
+    return f"{thanks} {LEGAL_ANYTHING_ELSE_ES if es else LEGAL_ANYTHING_ELSE}"
 
 
 def legal_intake(cfg: TenantConfig) -> bool:

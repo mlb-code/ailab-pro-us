@@ -33,9 +33,11 @@ SAFE_VOICE = "Polly.Joanna-Neural"
 FALLBACK_TZ = "America/New_York"
 
 
-def safe_greeting(name: str, sms: bool = False) -> str:
-    """sms = settings.sms_enabled: the notice's texting clause only while texting is on (`guard.disclosure`)."""
-    return (f"Thanks for calling {name}. Sorry we missed you. {guard.disclosure(sms)} "
+def safe_greeting(name: str, sms: bool = False, legal: bool = False) -> str:
+    """sms = settings.sms_enabled: the notice's texting clause only while texting is on (`guard.disclosure`).
+    legal = the unreadable config still names the law-firm intake rule: the "not a lawyer" sentence is said here too."""
+    notice = f"{guard.LEGAL_NOTICE_TEXT} " if legal else ""
+    return (f"Thanks for calling {name}. Sorry we missed you. {guard.disclosure(sms)} {notice}"
             "Please say your name and the best number to reach you, and someone will call you back.")
 
 
@@ -57,6 +59,7 @@ class BrokenTenant:
     timezone: str
     problems: list[str] = field(default_factory=list)
     sms_display_name: str = ""  # business.sms_display_name if readable; SMS use `sms_name`
+    legal: bool = False  # guard.rules holds "legal" (law-firm intake), as far as the broken config can be read
 
     @property
     def sms_name(self) -> str:
@@ -85,8 +88,9 @@ def broken_tenant(rt: Runtime, number: str) -> BrokenTenant | None:
         tz = FALLBACK_TZ
     phone = biz.get("main_phone") if isinstance(biz.get("main_phone"), str) else ""
     sms_name = biz.get("sms_display_name") if isinstance(biz.get("sms_display_name"), str) else ""
+    rules = cfg.get("guard").get("rules") if isinstance(cfg.get("guard"), dict) else None
     return BrokenTenant(str(row.get("id")), str(row.get("slug") or "?"), name[:120], number, phone, tz, problems,
-                        sms_name.strip()[:80])
+                        sms_name.strip()[:80], isinstance(rules, list) and "legal" in rules)
 
 
 def _admin_send(rt: Runtime, bt: BrokenTenant, summary: str, key: str, now: datetime) -> None:
@@ -127,7 +131,7 @@ class SafeMode:
     def voice_incoming(self, bt: BrokenTenant, call_sid: str, caller: str, now: datetime) -> str:
         self.report(bt, "voice", now)
         ts = self.rt.store.for_tenant(bt.id)
-        hello = safe_greeting(bt.name, self._sms())
+        hello = safe_greeting(bt.name, self._sms(), bt.legal)
         if not ts.select("calls", call_sid=call_sid):
             insert_call(ts, {"call_sid": call_sid, "from_e164": caller, "started_at": now.isoformat(),
                              "transcript": [{"who": "assistant", "text": hello}], "outcome": None,

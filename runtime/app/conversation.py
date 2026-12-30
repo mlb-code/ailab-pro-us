@@ -66,6 +66,9 @@ CLOSED_PRICE_SUMMARY = "Caller asked about pricing and did not book or leave a m
 # what the model is told when a card / Social Security number was taken out of the customer's message (guard.scrub_sensitive)
 SENSITIVE_NOTE = (" The customer's message held a card or Social Security number; it was removed and you cannot see it. "
                   'Do not ask for it. Any safety or 911 instruction comes first; otherwise tell them: "')
+# law-firm intake: a turn answered with a fixed sentence ("are you a lawyer?") may hold facts too; the model gets them
+UNSEEN_NOTE = (' Just before this, the customer said: "{said}". It was answered with a fixed sentence and you have not '
+               "seen it: use any facts in it and do not ask for them again.")
 OUTCOME_RANK = {"booked": 6, "emergency": 5, "handoff": 4, "message": 3, "spam": 2, "abandoned": 1}
 TEXT_CHANNELS = ("sms", "chat")  # "chat" = ADD-CHAT, the chat box on the client's website (app.chat_widget)
 CHAT_CHANNEL = "chat"
@@ -331,6 +334,7 @@ class Engine:
             c.outcome = outcome
         else:
             c.set_outcome(outcome)
+        self._release_held(c, actions)   # law-firm intake: a message waiting for the represented answer goes out now
         if alert_kind:
             if outcome == "message" and not c.message and not c.booking:
                 c.message = {"summary": summary[:300], "urgency": c.urgency, **self._details(c)}
@@ -368,6 +372,59 @@ class Engine:
         c.alerted.add(kind)
         actions.append({"type": "alert", "kind": kind, "summary": summary, "urgency": c.urgency,
                         "contact": c.contact, "channel": c.channel, "convo_id": c.convo_id})
+
+    # --- law-firm intake: "already represented by another lawyer?" is asked and written down by code -----------------------
+    @staticmethod
+    def _represented_asked(c: Convo) -> bool:
+        return bool(c.meta.get("represented")) or any(
+            t.get("who") == "assistant" and guard.asks_represented(t.get("text")) for t in c.transcript)
+
+    @staticmethod
+    def _write_represented(c: Convo) -> None:
+        """The caller's answer, in their words, at the end of the message the firm reads"""
+        if not c.message or c.meta.get("represented_answer") is None:
+            return
+        note = guard.LEGAL_REPRESENTED_NOTE.format(answer=c.meta["represented_answer"])
+        if note not in c.message["summary"]:
+            c.message["summary"] = c.message["summary"].rstrip() + note
+
+    def _release_held(self, c: Convo, actions: list) -> None:
+        """On a call the firm's alert waits for the answer (take_message below); it goes out with the answer, or with
+        a line saying there was none when the call ends first. Never lost: Engine.close and app.voice finalize call this."""
+        if not c.meta.pop("legal_hold", None) or not c.message:
+            return
+        if c.meta.get("represented_answer") is None:
+            c.message["summary"] = c.message["summary"].rstrip() + guard.LEGAL_REPRESENTED_NO_ANSWER
+        else:
+            self._write_represented(c)
+        self._alert(c, actions, "lead", c.message["summary"])
+
+    def release_held(self, tenant: TenantRecord, c: Convo) -> list[dict[str, Any]]:
+        actions: list[dict[str, Any]] = []
+        self._release_held(c, actions)
+        if actions:
+            self.save_convo(c)
+        return actions
+
+    def _represented_answer(self, c: Convo, cfg: Any, channel: str, text: str, actions: list, notes: list[str],
+                            spanish: bool) -> tuple[str, bool] | None:
+        """This turn answers the represented question (ours, or the model's own in the line before). The words are kept
+        as said. Asked by us after the message was taken: (fixed thank-you, end the call); asked by the model during
+        the intake: None, the turn goes on and take_message adds the answer."""
+        if not guard.legal_intake(cfg) or c.meta.get("represented") == "answered":
+            return None
+        before = next((t for t in reversed(c.transcript[:-1]) if t.get("who") == "assistant"), None)
+        if c.meta.get("represented") != "asked" and not (before and guard.asks_represented(before.get("text"))):
+            return None
+        c.meta["represented"] = "answered"
+        c.meta["represented_answer"] = " ".join(text.split())[:100]
+        notes.append("represented:answered")
+        if not c.message:
+            return None
+        self._write_represented(c)
+        self._release_held(c, actions)
+        bye = channel == "voice" and bool(c.meta.pop("end_after_represented", False))
+        return guard.represented_thanks(channel == "voice", bye, spanish), bye
 
     def _usage(self, tenant: TenantRecord, ts: TenantStore, kind: str, amount: float, now: datetime,
                actions: list) -> None:
@@ -511,6 +568,7 @@ class Engine:
                 return done(guard.REPROMPT_TEXT_ES if es() else reprompt_for(c.transcript))
             if policy == "end_spam":
                 return done("", end=True, outcome="spam")
+            self._release_held(c, actions)
             self._alert(c, actions, "lead", "Caller went silent before finishing")
             return done(SILENT_END_TEXT, end=True, outcome="message")
         else:
@@ -580,6 +638,11 @@ class Engine:
             reply, end, outcome = consent
             return done(reply, end=end, outcome=outcome)
 
+        # law-firm intake: the answer to "already represented by another lawyer?" (written into the message by code)
+        represented = self._represented_answer(c, cfg, channel, text, actions, notes, es())
+        if represented is not None:
+            return done(represented[0], end=represented[1])
+
         # ADD-DISPATCH: the answer to "first name and ZIP" -> hand the call to the on-call technician
         pend = c.meta.get("dispatch_collect")
         if channel == "voice" and pend and not pend.get("started"):
@@ -602,6 +665,7 @@ class Engine:
         # law-firm intake: "are you a lawyer?" gets the fixed answer, no Claude needed
         if guard.legal_intake(cfg) and guard.is_lawyer_question(text):
             notes.append("lawyer_question")
+            c.meta["unseen"] = text[:300]   # the model never sees this turn: what else was said goes with the next one
             return done(guard.LEGAL_NOT_LAWYER_TEXT_ES if es() else guard.LEGAL_NOT_LAWYER_TEXT)
 
         # 9: language
@@ -633,6 +697,8 @@ class Engine:
         if not cfg.booking.enabled and policy in ("open", "book_next_day"):
             policy = "no_booking"  # the client chose "take messages only, no booking" (no calendar connected)
         caller_ctx = self._caller_context(tenant, ts, c, now) + self._price_offer_note(c, cfg)
+        if (unseen := c.meta.pop("unseen", None)):
+            caller_ctx += UNSEEN_NOTE.format(said=guard.as_data(unseen))
         if guard.has_sensitive_removed(text):
             caller_ctx += SENSITIVE_NOTE + (guard.PAYMENT_STOP_TEXT_ES if es() else guard.PAYMENT_STOP_TEXT) + '"'
         if not typed:
@@ -667,8 +733,20 @@ class Engine:
         if _price_said(c, cfg) and _follow_up_ok(c, cfg, reply):
             reply = follow.apply(checked).text
         self._price_follow_up_used(c, cfg, follow, notes, reply)
+        if sms and guard.legal_intake(cfg) and not c.meta.get("legal_notice") and not guard.directs_to_911(reply):
+            # law-firm intake by text: the first reply opens with "not a lawyer, no attorney-client relationship"
+            c.meta["legal_notice"] = True
+            if guard.LEGAL_NOTICE_TEXT not in reply and guard.LEGAL_NOTICE_TEXT_ES not in reply:
+                reply = f"{guard.legal_notice(es())} {reply}"
+        asked = not dialing and bool(c.meta.pop("legal_ask", None))
+        if asked:   # the message was taken and nobody asked whether another lawyer represents them: asked now
+            notes.append("represented:asked")
+            c.meta["represented"] = "asked"
+            c.ended = False
+            if not guard.asks_represented(reply):
+                reply = f"{reply} {guard.LEGAL_REPRESENTED_Q_ES if es() else guard.LEGAL_REPRESENTED_Q}"
         # the follow-up ends with a yes/no question: no second one (texting consent) in the same reply
-        if sms and not follow.used and self._should_ask_consent(ts, c):  # by text the reply is the confirmation; ask only about the reminder
+        if sms and not follow.used and not asked and self._should_ask_consent(ts, c):  # by text the reply is the confirmation; ask only about the reminder
             notes.append("sms_consent:asked")
             c.meta["sms_consent"] = "asked"
             w = guard.wording(cfg)
@@ -697,6 +775,7 @@ class Engine:
         reads this state) and `lead_from` cannot send them. Those payloads carry `recording_declined: true` and
         `guard.RECORDING_DECLINED_SUMMARY` instead (`sms_outbound.after_turn`, `notify.core.lead_from`). A booking
         made earlier in the call stays (it is in the client's calendar); its webhook already went out at booking time."""
+        c.meta.pop("legal_hold", None)
         greeting = [t for t in c.transcript[:1] if t.get("who") == "assistant"]
         c.transcript = greeting + [{"who": "system", "text": "Transcript withheld: the caller objected to recording."}]
         c.messages = []
@@ -838,8 +917,19 @@ class Engine:
         self._model_emergency(c, actions, notes, speaker.text)  # a 911 sentence is never replaced, so it is still in the text
         self._price_follow_up_used(c, cfg, follow, notes, speaker.text)
         dialing = any(a["type"] == "dial" for a in actions)
+        asked = not dialing and bool(c.meta.pop("legal_ask", None))
+        if asked:
+            # law-firm intake: the message was taken and nobody asked whether another lawyer represents them. Asked now;
+            # the call stays open for the answer (even if Claude already called end_conversation), as for texting consent
+            notes.append("represented:asked")
+            c.meta["represented"] = "asked"
+            c.meta["end_after_represented"] = c.ended
+            c.ended = False
+            if not guard.asks_represented(speaker.text):
+                speaker.say(guard.LEGAL_REPRESENTED_Q_ES if "es" in cfg.voice.languages and c.meta.get("lang") == "es"
+                            else guard.LEGAL_REPRESENTED_Q)
         # the follow-up ends with a yes/no question: no second one (texting consent) in the same reply
-        if not dialing and not follow.used and self._should_ask_consent(ts, c):
+        if not dialing and not follow.used and not asked and self._should_ask_consent(ts, c):
             # SA §8 item 3b: no confirmation or reminder text without a yes; the question follows the confirmation,
             # and the call stays open for the answer (even if Claude already called end_conversation).
             notes.append("sms_consent:asked")
@@ -1254,7 +1344,20 @@ class Engine:
                 c.message["callback_phone"] = callback
                 c.message["summary"] = f"{c.message['summary'][:268].rstrip()} Call back on {callback}."
             c.set_outcome("message")
-            self._alert(c, actions, "lead", c.message["summary"])
+            hold = False
+            if guard.legal_intake(cfg):
+                # law-firm intake: the answer to "already represented?" belongs in the message. Known: added here.
+                # Never asked: the runtime asks it after this turn, and on a call the firm's alert waits for the answer
+                # (Engine._release_held; by text there is no hang-up to wait for, so the alert goes now).
+                if c.meta.get("represented_answer") is not None:
+                    self._write_represented(c)
+                elif not self._represented_asked(c):
+                    c.meta["legal_ask"] = True
+                    hold = channel == "voice" and "lead" not in c.alerted
+                    if hold:
+                        c.meta["legal_hold"] = True
+            if not hold:
+                self._alert(c, actions, "lead", c.message["summary"])
             out = {"ok": True}
             if c.offered == {} and "outside" in c.message["summary"].lower() and visits_customer(cfg):
                 out["reason"] = "out_of_area"  # never for a general account with no area ("an outside wedding shoot")

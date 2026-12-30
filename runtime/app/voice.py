@@ -428,6 +428,7 @@ class VoiceFlow:
                     for a in actions:  # the owner's alert says "Missed call", not "New lead" (notify.templates.lead_alert)
                         if a.get("type") == "alert" and a.get("kind") == "lead":
                             a["missed"] = True
+            actions = [*actions, *eng.release_held(tenant, c)]   # law-firm intake: a message still waiting for an answer
             c.ended = True
             c.meta["finalized"] = True
             c.meta.setdefault("duration_s", int((now - datetime.fromisoformat(c.meta["started_at"])).total_seconds()))

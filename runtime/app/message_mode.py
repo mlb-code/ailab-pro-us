@@ -34,9 +34,12 @@ REASONS = ("trial_ended", "canceled", "past_due", "paused", "trial_minutes_used"
            cost_caps.REASON)
 
 
-def greeting(name: str, sms: bool = False) -> str:
-    """sms = settings.sms_enabled: the notice's texting clause only while texting is on (`guard.disclosure`)."""
-    return (f"Thanks for calling {name}. {guard.disclosure(sms)} We can't take your call live right now. "
+def greeting(name: str, sms: bool = False, legal: bool = False) -> str:
+    """sms = settings.sms_enabled: the notice's texting clause only while texting is on (`guard.disclosure`).
+    legal = a law-firm intake account (`guard.legal_intake`): "not a lawyer, no attorney-client relationship" as on a
+    live call."""
+    notice = f"{guard.LEGAL_NOTICE_TEXT} " if legal else ""
+    return (f"Thanks for calling {name}. {guard.disclosure(sms)} {notice}We can't take your call live right now. "
             "Please say your name, your phone number and what you need, and someone will call you back.")
 
 
@@ -74,7 +77,8 @@ class MessageMode:
     def voice_incoming(self, tenant: Any, call_sid: str, caller: str, why: str, now: datetime,
                        forwarded_from: str = "") -> str:
         ts = self.rt.store.for_tenant(tenant.id)
-        text = greeting(tenant.config.business.name, bool(getattr(self.rt.settings, "sms_enabled", False)))
+        text = greeting(tenant.config.business.name, bool(getattr(self.rt.settings, "sms_enabled", False)),
+                        guard.legal_intake(tenant.config))
         if not ts.select("calls", call_sid=call_sid):
             row = {"call_sid": call_sid, "from_e164": caller, "started_at": now.isoformat(),
                    "transcript": [{"who": "assistant", "text": text}], "outcome": None,

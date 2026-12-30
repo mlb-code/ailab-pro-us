@@ -71,8 +71,11 @@ def greeting(tenant: TenantRecord) -> str:
     out = ". ".join(sentences).replace("missed your call", "missed you").replace("Thanks for calling", "Welcome to")
     out = out if out.endswith((".", "?", "!")) else out + "."
     if guard.legal_intake(tenant.config):   # law-firm intake: the "not a lawyer" sentence opens the chat as it opens a call
+        notice = guard.LEGAL_NOTICE_TEXT
+        if "es" in tenant.config.voice.languages:   # the same sentence in Spanish when the account answers in Spanish
+            notice = f"{notice} {guard.LEGAL_NOTICE_TEXT_ES}"
         head, sep, ask = out.rpartition(". ")
-        out = f"{head}. {guard.LEGAL_NOTICE_TEXT} {ask}" if sep and ask.endswith("?") else f"{out} {guard.LEGAL_NOTICE_TEXT}"
+        out = f"{head}. {notice} {ask}" if sep and ask.endswith("?") else f"{out} {notice}"
     return out
 
 
