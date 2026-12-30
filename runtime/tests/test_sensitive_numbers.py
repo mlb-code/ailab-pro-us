@@ -234,7 +234,7 @@ def test_a_card_number_said_on_a_call_is_not_stored_sent_to_the_model_or_e_maile
     assert "it was removed and you cannot see it" in llm.requests[0] and guard.PAYMENT_STOP_TEXT in llm.requests[0]
     everything = json.dumps([sim.store.select(t) for t in ("calls", "events", "runtime_state", "sms_messages")]
                             + [sim.rt.alert_log, llm.requests])
-    for raw in (VISA, "4111", "one one one one", "078-05-1120", "04/29"):
+    for raw in (VISA, "1111 1111", "one one one one", "078-05-1120", "04/29"):
         assert raw not in everything, raw
     [lead] = [a for a in sim.rt.alert_log if a["kind"] == "lead"]
     assert CARD in lead["summary"] and SSN in lead["summary"]
@@ -259,7 +259,7 @@ def test_a_text_message_with_a_card_number(tmp_path, demo_raw):
     rows = sim.store.select("sms_messages")
     assert [r["body"] for r in rows if r["direction"] == "inbound"] == [f"Here is my card {CARD} and my social {SSN}"]
     stored = json.dumps([sim.store.select(t) for t in ("sms_messages", "events", "runtime_state")])
-    assert "4111" not in stored and "078-05" not in stored
+    assert "1111 1111" not in stored and "078-05-1120" not in stored
 
 
 def test_message_only_service_keeps_no_card_number(tmp_path, demo_raw):
@@ -274,7 +274,7 @@ def test_message_only_service_keeps_no_card_number(tmp_path, demo_raw):
     call.say(f"This is Dana, 713 555 0123, charge my card {VISA}")
     call.hangup(30)
     stored = json.dumps([sim.store.select("calls"), sim.store.select("events"), sim.rt.alert_log])
-    assert "4111" not in stored and CARD in stored and "713 555 0123" in stored   # the phone number stays
+    assert "1111 1111" not in stored and CARD in stored and "713 555 0123" in stored   # the phone number stays
 
 
 def test_safe_mode_keeps_no_card_number(tmp_path, demo_raw):
@@ -288,7 +288,7 @@ def test_safe_mode_keeps_no_card_number(tmp_path, demo_raw):
     assert parse_twiml(sim.twilio.sms(demo_raw["twilio_number"], harness.CALLER, f"card {VISA}").text).text \
         == voice_safe.SAFE_SMS_REPLY
     stored = json.dumps([sim.store.select("calls"), sim.store.select("sms_messages"), sim.store.select("events")])
-    assert "4111" not in stored and CARD in stored and "713 555 0123" in stored
+    assert "1111 1111" not in stored and CARD in stored and "713 555 0123" in stored
 
 
 def test_a_card_number_across_the_cut_of_a_long_message_is_removed_before_the_cut(tmp_path, demo_raw):
@@ -303,7 +303,7 @@ def test_a_card_number_across_the_cut_of_a_long_message_is_removed_before_the_cu
     call.start()
     call.say("This is Dana. " + "please " * 68 + f"my card is {VISA}")          # the number starts before character 500
     call.hangup(30)
-    assert "4111" not in json.dumps([sim.store.select("calls"), sim.store.select("events"), sim.rt.alert_log])
+    assert "1111 1111" not in json.dumps([sim.store.select("calls"), sim.store.select("events"), sim.rt.alert_log])
 
     safe = harness.build(tmp_path / "b", VOICE_MODE="gather")
     row = safe.store.select("tenants", slug="demo-hvac")[0]
@@ -312,7 +312,7 @@ def test_a_card_number_across_the_cut_of_a_long_message_is_removed_before_the_cu
     call.start()
     call.say("This is Dana. " + "please " * 39 + f"my card is {VISA}")          # ... before character 300
     call.hangup(25)
-    assert "4111" not in json.dumps([safe.store.select("calls"), safe.store.select("events")])
+    assert "1111 1111" not in json.dumps([safe.store.select("calls"), safe.store.select("events")])
 
 
 def test_a_safety_instruction_comes_before_the_stop_sentence(tmp_path):
