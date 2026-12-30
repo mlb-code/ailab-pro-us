@@ -42,6 +42,11 @@ NOW_AFTER_PAST = [
     "my baby fainted a while ago and has been unresponsive since",
     "she passed out after the fall and won't respond",
     "he fainted a while ago and won't respond to me",
+    "he fainted a while ago and he's not responding",
+    "my dad collapsed last night and is not responding",
+    "she passed out yesterday and she isn't responding to me",
+    "my husband fainted a while ago and now he still isn't responding",
+    "they passed out a while back and they're not responding",
 ]
 
 # ordinary sentences: a past event and somebody who does not answer letters, calls or e-mails
@@ -58,6 +63,19 @@ STAYS_QUIET = [
     "the insurance company is not responding",
     "my lawyer won't respond",
     "my alarm did not go off and I could not wake him up for school",
+    # "not responding" said of an institution or a professional, after a past injury to a person
+    "my wife collapsed at the store two years ago and their insurance is not responding",
+    "I was unconscious after the accident and my lawyer has been unresponsive",
+    "my son fainted last year and the adjuster isn't responding",
+    "I fainted at work last year and my boss is not responding",
+    "my dad passed out at the store last month and the insurance company won't respond",
+    "my husband had a heart attack last year and the hospital is not responding to us",
+    "she overdosed back in 2023 and my attorney still isn't responding to anything",
+    "my mother fainted at your store yesterday and the claims office is not responding anymore",
+    "I fainted at work last year and my employer has been unresponsive",
+    "my wife collapsed two years ago and the insurer got my claim and is not responding",
+    "after the accident I was unconscious and the landlord aren't responding to anyone",
+    "he was bleeding heavily after the crash last month and the doctor is not responding to me",
 ]
 
 # got the line before the change and still does (zero loss): "is ... unresponsive" was a "now" marker already

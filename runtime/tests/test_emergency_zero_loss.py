@@ -89,9 +89,10 @@ def frozen_words(text: str) -> bool:
 
 
 # Owner-approved change of 30.12.2026: the English "now" markers also hold the present-tense forms of not waking and not
-# responding ("won't wake up", "can't wake him", "not responding", "unresponsive", "won't respond"), so "he fainted a while
-# ago and won't wake up" gets the 911 line. They are "now" markers only (a sentence still needs a hazard), and "not
-# responding / unresponsive / won't respond" does not count when "to my / to the / to our / to emails, calls, messages,
+# responding ("won't wake up", "can't wake him", "not responding", "won't respond", "has been unresponsive"), so "he fainted
+# a while ago and won't wake up" gets the 911 line. They are "now" markers only (a sentence still needs a hazard). The
+# "responding" forms count only right after a person (the frozen person list, without "boss") or an "and" within a
+# few words of "collapsed / passed out / fainted", and not when "to my / to the / to our / to emails, calls, messages,
 # requests, letters" follows. F_PD_NOW above stays the d7c0119 baseline for the zero-loss comparison; this is the live set.
 PINNED_PD_NOW = (
     r"\b(right now|as we speak|at the moment|currently|this (?:minute|second|instant)|just now|"
@@ -99,14 +100,18 @@ PINNED_PD_NOW = (
     r"(?:is|'s|are|'re|i'm|we're|it's) (?:\w+ ){0,3}?(?:on fire|burning|smoking|sparking|coming|pouring|filling|spreading|"
     r"leaking|going off|sounding|bleeding|choking|not breathing|unconscious|unresponsive)|"
     r"(?:won'?t|will not) wake up|(?:not|isn'?t|aren'?t) waking up|(?:can'?t|cannot) wake (?:him|her|them)(?: up)?|"
-    r"(?:(?:not|isn'?t|aren'?t) responding|unresponsive|won'?t respond)"
+    rf"(?:(?!boss\b){F_PD_WHO}(?:'s|'re| is| are)?|"
+    r"(?:collapsed|passed out|fainted)(?: \w+){0,5} and(?: is| are)?)(?: now| still)? "
+    r"(?:(?:not|isn'?t|aren'?t) responding|won'?t respond|(?:seems?|has been|have been) unresponsive)"
     r"(?! to (?:my|the|our|e-?mails?|calls?|messages?|requests?|letters?)\b)|"
     r"(?<!if )there(?:'s| is| are) (?:a |some |so much )?(?:fire|smoke|flames|gas|sparks)|"
     r"(?:i|we) (?:can |still |think i |think we )?smell|(?:smells?|smelling) (?:like |of )?(?:gas|smoke|burning)|"
     r"still (?:on fire|burning|smoking|smell\w*)|huele a gas|hay (?:fuego|humo|un incendio))\b")
 ADDED_TO_PD_NOW = (
     r"(?:won'?t|will not) wake up|(?:not|isn'?t|aren'?t) waking up|(?:can'?t|cannot) wake (?:him|her|them)(?: up)?|"
-    r"(?:(?:not|isn'?t|aren'?t) responding|unresponsive|won'?t respond)"
+    rf"(?:(?!boss\b){F_PD_WHO}(?:'s|'re| is| are)?|"
+    r"(?:collapsed|passed out|fainted)(?: \w+){0,5} and(?: is| are)?)(?: now| still)? "
+    r"(?:(?:not|isn'?t|aren'?t) responding|won'?t respond|(?:seems?|has been|have been) unresponsive)"
     r"(?! to (?:my|the|our|e-?mails?|calls?|messages?|requests?|letters?)\b)|")
 
 

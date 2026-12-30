@@ -410,14 +410,18 @@ PD_PERSON = re.compile(
     r"(?:is|are|'s|'re) (?:attacking|stabbing|threatening|breaking in|trying to break in|robbing)|"
     r"being (?:robbed|attacked|assaulted|stabbed|shot|threatened)|suicid\w+|kill (?:myself|himself|herself|themselves))\b", re.I)
 # "won't wake up" / "not responding" in the present tense are "now" markers too (owner-approved, 30.12.2026): "he fainted a
-# while ago and won't wake up". Not when "to my / to the / to our / to emails, calls, messages, requests, letters" follows.
+# while ago and won't wake up". "not responding" counts only right after a person (the list above, without "boss") or an
+# "and" within a few words of "collapsed / passed out / fainted", so "their insurance is not responding" does not; and
+# not when "to my / to the / to our / to emails, calls, messages, requests, letters" follows.
 PD_NOW = re.compile(
     r"\b(right now|as we speak|at the moment|currently|this (?:minute|second|instant)|just now|"
     r"(?:just|suddenly) (?:started|caught|happened|broke out|collapsed)|hurry|emergency|911|help (?:me|us)|send help|"
     r"(?:is|'s|are|'re|i'm|we're|it's) (?:\w+ ){0,3}?(?:on fire|burning|smoking|sparking|coming|pouring|filling|spreading|"
     r"leaking|going off|sounding|bleeding|choking|not breathing|unconscious|unresponsive)|"
     r"(?:won'?t|will not) wake up|(?:not|isn'?t|aren'?t) waking up|(?:can'?t|cannot) wake (?:him|her|them)(?: up)?|"
-    r"(?:(?:not|isn'?t|aren'?t) responding|unresponsive|won'?t respond)"
+    rf"(?:(?!boss\b){_PD_WHO}(?:'s|'re| is| are)?|"
+    r"(?:collapsed|passed out|fainted)(?: \w+){0,5} and(?: is| are)?)(?: now| still)? "
+    r"(?:(?:not|isn'?t|aren'?t) responding|won'?t respond|(?:seems?|has been|have been) unresponsive)"
     r"(?! to (?:my|the|our|e-?mails?|calls?|messages?|requests?|letters?)\b)|"
     r"(?<!if )there(?:'s| is| are) (?:a |some |so much )?(?:fire|smoke|flames|gas|sparks)|"
     r"(?:i|we) (?:can |still |think i |think we )?smell|(?:smells?|smelling) (?:like |of )?(?:gas|smoke|burning)|"
