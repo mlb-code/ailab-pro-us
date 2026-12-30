@@ -1,36 +1,5 @@
 {
- "b82622ab3e0df88f06fd1a04": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known. The customer uses Spanish: reply in Spanish.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: Tuve un accidente de carro ayer en Aurora",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Lamento escuchar eso. ¿Cuándo y dónde ocurrió?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1938,
-    "output_tokens": 24
-   }
-  }
- },
- "c9e6fadfbb5e750899ef17a6": {
+ "63103a1e3553ada54bc34d8c": {
   "request": {
    "last_message": {
     "content": [
@@ -56,8 +25,39 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 2053,
+    "input_tokens": 2112,
     "output_tokens": 48
+   }
+  }
+ },
+ "933dcf7eb2bc5737197d3046": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known. The customer uses Spanish: reply in Spanish.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: Tuve un accidente de carro ayer en Aurora",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Lamento escuchar eso. ¿Cuándo y dónde ocurrió?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1997,
+    "output_tokens": 24
    }
   }
  }

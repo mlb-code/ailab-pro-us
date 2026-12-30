@@ -1,36 +1,5 @@
 {
- "746d2ce30308ed9053246654": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: Okay. Can I sue the store?",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "I can't answer legal questions or comment on a case, but an attorney from the firm will follow up with you. Can I take down what happened for them?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 2058,
-    "output_tokens": 44
-   }
-  }
- },
- "7d4abffbc8d8a834dfa63693": {
+ "d059ef1f340bba0f6e9af817": {
   "request": {
    "last_message": {
     "content": [
@@ -56,7 +25,38 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1938,
+    "input_tokens": 1997,
+    "output_tokens": 44
+   }
+  }
+ },
+ "db14f15646bf867dcbb320b3": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: Okay. Can I sue the store?",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "I can't answer legal questions or comment on a case, but an attorney from the firm will follow up with you. Can I take down what happened for them?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 2116,
     "output_tokens": 44
    }
   }

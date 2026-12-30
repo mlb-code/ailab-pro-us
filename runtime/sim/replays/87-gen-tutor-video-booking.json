@@ -1,5 +1,5 @@
 {
- "09b4f8a4562d414813db0d3e": {
+ "6adde18ce149c4f7065eba01": {
   "request": {
    "last_message": {
     "content": [
@@ -31,12 +31,12 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1503,
+    "input_tokens": 1562,
     "output_tokens": 36
    }
   }
  },
- "3cd7394c1c08852d761da7d4": {
+ "8bc2ad47ab52c25ef9f9dd3e": {
   "request": {
    "last_message": {
     "content": [
@@ -59,12 +59,102 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 2226,
+    "input_tokens": 2284,
     "output_tokens": 40
    }
   }
  },
- "49f76a126db120b359dcd817": {
+ "8f21c1da045a5cf58df00052": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:03 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: ana.ruiz@example.com",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "I have ana.ruiz@example.com. Is that right?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 2043,
+    "output_tokens": 18
+   }
+  }
+ },
+ "939dc2a0a788998a1d68ff2e": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"note\": \"Exact start times: say them as written, never as a range. Other times may be free: if the customer asks for another day or time of day, call get_availability again with date_from and time.\", \"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12 at 11 AM\", \"slot_id\": \"2026-10-12T11:00-11:30\"}, {\"label\": \"Monday Oct 12 at 1 PM\", \"slot_id\": \"2026-10-12T13:00-13:30\"}, {\"label\": \"Tuesday Oct 13 at 9 AM\", \"slot_id\": \"2026-10-13T09:00-09:30\"}]}",
+      "tool_use_id": "toolu_mock_001",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "I have Monday Oct 12 at 11 AM or Monday Oct 12 at 1 PM. Which works better?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1752,
+    "output_tokens": 26
+   }
+  }
+ },
+ "b99dc669ea7da29b31460285": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: The first one",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Great. What name should I put the appointment under?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1851,
+    "output_tokens": 20
+   }
+  }
+ },
+ "c7a216f5571f203d17f2ce34": {
   "request": {
    "last_message": {
     "content": [
@@ -90,12 +180,12 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1885,
+    "input_tokens": 1943,
     "output_tokens": 25
    }
   }
  },
- "4a476d5d7dcfa45c39f0256e": {
+ "dbd7ad2c059c6a1e1ae354dc": {
   "request": {
    "last_message": {
     "content": [
@@ -131,98 +221,8 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 2072,
+    "input_tokens": 2131,
     "output_tokens": 69
-   }
-  }
- },
- "9d92bde728511d608e459cba": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"note\": \"Exact start times: say them as written, never as a range. Other times may be free: if the customer asks for another day or time of day, call get_availability again with date_from and time.\", \"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12 at 11 AM\", \"slot_id\": \"2026-10-12T11:00-11:30\"}, {\"label\": \"Monday Oct 12 at 1 PM\", \"slot_id\": \"2026-10-12T13:00-13:30\"}, {\"label\": \"Tuesday Oct 13 at 9 AM\", \"slot_id\": \"2026-10-13T09:00-09:30\"}]}",
-      "tool_use_id": "toolu_mock_001",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "I have Monday Oct 12 at 11 AM or Monday Oct 12 at 1 PM. Which works better?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1694,
-    "output_tokens": 26
-   }
-  }
- },
- "dad1e4db471197ab688b6b69": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: The first one",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Great. What name should I put the appointment under?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1792,
-    "output_tokens": 20
-   }
-  }
- },
- "e96f229130dc29981c085edd": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:03 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: ana.ruiz@example.com",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "I have ana.ruiz@example.com. Is that right?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1984,
-    "output_tokens": 18
    }
   }
  }

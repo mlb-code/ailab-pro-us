@@ -1,5 +1,33 @@
 {
- "11c5d05e7fff9a8983876f1b": {
+ "3520960526001f3dacce9a34": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"label\": \"Monday Oct 12 at 1 PM\", \"ok\": true}",
+      "tool_use_id": "toolu_mock_009",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "You're all set for Monday Oct 12 at 1 PM.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 2243,
+    "output_tokens": 17
+   }
+  }
+ },
+ "4687c364122a21c645149ed4": {
   "request": {
    "last_message": {
     "content": [
@@ -25,49 +53,21 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1563,
+    "input_tokens": 1621,
     "output_tokens": 39
    }
   }
  },
- "4dc58dd9b9447b5b7a56e62e": {
+ "81052713e7b63fbd4b203e17": {
   "request": {
    "last_message": {
     "content": [
      {
-      "content": "{\"label\": \"Monday Oct 12 at 1 PM\", \"ok\": true}",
-      "tool_use_id": "toolu_mock_009",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "You're all set for Monday Oct 12 at 1 PM.",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 2184,
-    "output_tokens": 17
-   }
-  }
- },
- "a910014a5b48a91b2fee1ccd": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:02 AM. The business is open now. The customer's phone number is already known.",
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known.",
       "type": "text"
      },
      {
-      "text": "Customer: The second one",
+      "text": "Customer: Okay. Then I'd like a new client consultation",
       "type": "text"
      }
     ],
@@ -78,46 +78,24 @@
   "response": {
    "content": [
     {
-     "text": "Great. What name should I put the appointment under?",
-     "type": "text"
+     "id": "toolu_mock_003",
+     "input": {
+      "date_from": null,
+      "job_type": "New client consultation",
+      "time": null
+     },
+     "name": "get_availability",
+     "type": "tool_use"
     }
    ],
-   "stop_reason": "end_turn",
+   "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1976,
-    "output_tokens": 20
+    "input_tokens": 1741,
+    "output_tokens": 39
    }
   }
  },
- "b744a3eb0a63c24034c7a0fe": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"note\": \"Exact start times: say them as written, never as a range. Other times may be free: if the customer asks for another day or time of day, call get_availability again with date_from and time.\", \"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12 at 11:30 AM\", \"slot_id\": \"2026-10-12T11:30-12:00\"}, {\"label\": \"Monday Oct 12 at 1 PM\", \"slot_id\": \"2026-10-12T13:00-13:30\"}, {\"label\": \"Tuesday Oct 13 at 9 AM\", \"slot_id\": \"2026-10-13T09:00-09:30\"}]}",
-      "tool_use_id": "toolu_mock_003",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "I have Monday Oct 12 at 11:30 AM or Monday Oct 12 at 1 PM. Which works better?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1876,
-    "output_tokens": 27
-   }
-  }
- },
- "b9d4b15456a790b753c65125": {
+ "abe5ba1ee7e9e0b781ab1b65": {
   "request": {
    "last_message": {
     "content": [
@@ -152,21 +130,49 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 2070,
+    "input_tokens": 2129,
     "output_tokens": 66
    }
   }
  },
- "c8d2428344680478dd0baa78": {
+ "d7ed23916058dc3f937d62fb": {
   "request": {
    "last_message": {
     "content": [
      {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known.",
+      "content": "{\"note\": \"Exact start times: say them as written, never as a range. Other times may be free: if the customer asks for another day or time of day, call get_availability again with date_from and time.\", \"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12 at 11:30 AM\", \"slot_id\": \"2026-10-12T11:30-12:00\"}, {\"label\": \"Monday Oct 12 at 1 PM\", \"slot_id\": \"2026-10-12T13:00-13:30\"}, {\"label\": \"Tuesday Oct 13 at 9 AM\", \"slot_id\": \"2026-10-13T09:00-09:30\"}]}",
+      "tool_use_id": "toolu_mock_003",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "I have Monday Oct 12 at 11:30 AM or Monday Oct 12 at 1 PM. Which works better?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1935,
+    "output_tokens": 27
+   }
+  }
+ },
+ "d89d3c5ca1fc61342623bcc3": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:02 AM. The business is open now. The customer's phone number is already known.",
       "type": "text"
      },
      {
-      "text": "Customer: Okay. Then I'd like a new client consultation",
+      "text": "Customer: The second one",
       "type": "text"
      }
     ],
@@ -177,20 +183,14 @@
   "response": {
    "content": [
     {
-     "id": "toolu_mock_003",
-     "input": {
-      "date_from": null,
-      "job_type": "New client consultation",
-      "time": null
-     },
-     "name": "get_availability",
-     "type": "tool_use"
+     "text": "Great. What name should I put the appointment under?",
+     "type": "text"
     }
    ],
-   "stop_reason": "tool_use",
+   "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1682,
-    "output_tokens": 39
+    "input_tokens": 2035,
+    "output_tokens": 20
    }
   }
  }

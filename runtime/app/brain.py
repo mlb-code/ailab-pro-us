@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Any, Callable
 
-from .guard import (CALLBACK_ASK, CALLBACK_OFFERS, GENERAL_PRICE_TEXT, LEGAL_INTAKE_RULE, PAYMENT_STOP_TEXT,
+from .guard import (CALLBACK_ADD, CALLBACK_ASK, CALLBACK_OFFERS, GENERAL_PRICE_TEXT, LEGAL_INTAKE_RULE, PAYMENT_STOP_TEXT,
                     PAYMENT_STOP_TEXT_ES, SMS_REPLY_MAX, health_intake, is_general, legal_intake, profession_rules,
                     scrub_sensitive, scrub_sensitive_deep)
 from .llm import LLMClient, LLMError
@@ -95,10 +95,15 @@ def _hours_text(cfg: TenantConfig) -> str:
 # account does not offer booking again. The repeat of the price sentence is also caught in code (guard.PriceFollowUp).
 # General accounts (tester suggestion 2026-12-29, "an option to ... schedule a call back"): whenever a question cannot be
 # answered, not only a price, the offer of a message is worded as what the customer gets from it.
+# 2026-12-31 (tester call, an account with no FAQ): the offer was repeated after every question. It is made once.
+CALLBACK_ONCE = (" Make this offer once in a conversation. For a later question you cannot answer, do not offer again: "
+                 f'if they agreed, say "{CALLBACK_ADD}"; if they said no, just say you do not have that information.')
 CALLBACK_RULE_VOICE = ("- Whenever you cannot answer a question, say so and offer the call back in the same reply: "
-                       f'"{CALLBACK_OFFERS[0]} {CALLBACK_ASK}" If they agree, get their name and call take_message.')
+                       f'"{CALLBACK_OFFERS[0]} {CALLBACK_ASK}" If they agree, get their name and call take_message.'
+                       + CALLBACK_ONCE)
 CALLBACK_RULE_TEXT = ("- Whenever you cannot answer a question, say so and offer the follow-up in the same reply: "
-                      f'"{CALLBACK_OFFERS[1]} {CALLBACK_ASK}" If they agree, get their name and call take_message.')
+                      f'"{CALLBACK_OFFERS[1]} {CALLBACK_ASK}" If they agree, get their name and call take_message.'
+                      + CALLBACK_ONCE)
 PRICE_ONCE = " Say it once: if they ask again, offer to take a message so the team can call back with pricing."
 NAME_RULE = ('- The first time you ask for a detail such as the name, ask plainly ("May I have your name?"). Never say '
              '"I still need..." about something you have not asked for before.')

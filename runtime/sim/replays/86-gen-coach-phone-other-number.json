@@ -1,5 +1,64 @@
 {
- "1a8b3db14adb3469b9270d07": {
+ "2130d85dbe355043a6ce899a": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known: (713) 555-0123.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: The second one",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Great. What name should I put the appointment under?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1814,
+    "output_tokens": 20
+   }
+  }
+ },
+ "2c8362c867f96a43ba28318c": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"call_number\": \"(312) 555-0199\", \"label\": \"Monday Oct 12 at 1 PM\", \"note\": \"Say the business will call them at call_number at that time.\", \"ok\": true}",
+      "tool_use_id": "toolu_mock_009",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "You're all set for Monday Oct 12 at 1 PM. Summit Business Coaching will call you at (312) 555-0199 then.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 2161,
+    "output_tokens": 33
+   }
+  }
+ },
+ "4adfbb20f184dc72d04ba157": {
   "request": {
    "last_message": {
     "content": [
@@ -31,40 +90,12 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1461,
+    "input_tokens": 1520,
     "output_tokens": 37
    }
   }
  },
- "6eb493f6ae28c50e0db65cca": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"call_number\": \"(312) 555-0199\", \"label\": \"Monday Oct 12 at 1 PM\", \"note\": \"Say the business will call them at call_number at that time.\", \"ok\": true}",
-      "tool_use_id": "toolu_mock_009",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "You're all set for Monday Oct 12 at 1 PM. Summit Business Coaching will call you at (312) 555-0199 then.",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 2102,
-    "output_tokens": 33
-   }
-  }
- },
- "bf5dc0d7a23caddd879f0b05": {
+ "6816e5f0b8ce0ca56a7f6a13": {
   "request": {
    "last_message": {
     "content": [
@@ -87,74 +118,12 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1653,
+    "input_tokens": 1712,
     "output_tokens": 26
    }
   }
  },
- "d820fb8ac1f0e33d135b5bfc": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known: (713) 555-0123.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: The second one",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Great. What name should I put the appointment under?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1755,
-    "output_tokens": 20
-   }
-  }
- },
- "e5fb46e9b8a29ac97a63c4e1": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:02 AM. The business is open now. The customer's phone number is already known: (713) 555-0123.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: This is Sam Lee",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Thanks, Sam. Should we call you at (713) 555-0123?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1852,
-    "output_tokens": 20
-   }
-  }
- },
- "f4ea8a97f1f5aa65acade9ca": {
+ "85b95941bd28e49170e9f9c0": {
   "request": {
    "last_message": {
     "content": [
@@ -189,8 +158,39 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1962,
+    "input_tokens": 2021,
     "output_tokens": 64
+   }
+  }
+ },
+ "b3edc2115c88416117a9ec46": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:02 AM. The business is open now. The customer's phone number is already known: (713) 555-0123.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: This is Sam Lee",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Thanks, Sam. Should we call you at (713) 555-0123?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1911,
+    "output_tokens": 20
    }
   }
  }

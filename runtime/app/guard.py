@@ -1164,6 +1164,7 @@ _LEAD_IN_WORDS = 3  # "Fair question,", "As I said,", "For color,": more than th
 CALLBACK_OFFERS = ("I can have someone from the team call you back about that.",
                    "I can have someone from the team get back to you about that.")
 CALLBACK_ASK = "Would you like that?"
+CALLBACK_ADD = "I'll add that question to the message for the team."   # a later question, after the offer was accepted
 
 
 def _same(a: str, b: str) -> bool:

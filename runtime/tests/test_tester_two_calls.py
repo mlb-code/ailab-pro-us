@@ -36,3 +36,21 @@ def test_a_tutoring_account_that_teaches_languages_is_not_told_it_offers_english
         prompt = brain.system_prompt(t.config, channel)
         assert "Services callers ask about: Spanish lessons, French lessons" in prompt
         assert "You speak: English only. This is the language you speak on this call" in prompt
+
+
+# --- 1a: the call-back offer is made once ------------------------------------------------------------------------------------
+@pytest.mark.parametrize("channel", ["voice", "sms", "chat"])
+def test_the_call_back_offer_is_made_once_and_later_questions_are_added_to_the_message(tmp_path, channel):
+    _eng, t = engine(tmp_path, "demo-salon", **TUTOR)
+    prompt = brain.system_prompt(t.config, channel)
+    assert ("Make this offer once in a conversation. For a later question you cannot answer, do not offer again: if "
+            'they agreed, say "I\'ll add that question to the message for the team."; if they said no, just say you do '
+            "not have that information.") in prompt
+    assert "FAQ (answer only from these" in prompt and "\n(none)\n" in prompt     # this account has no prepared answers
+
+
+@pytest.mark.parametrize("slug", ["demo-hvac", "demo-realty"])
+def test_home_services_and_real_estate_have_no_call_back_rule_as_before(slug):
+    cfg = load_file(harness.tenant_path(slug)).config
+    for channel in ("voice", "sms", "chat"):
+        assert "Make this offer once" not in brain.system_prompt(cfg, channel)

@@ -1,14 +1,14 @@
 {
- "4d15a9837ecb38b5cc67f599": {
+ "03835c98834b5440736ff1a9": {
   "request": {
    "last_message": {
     "content": [
      {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:03 AM. This business does not book appointments here: never offer times; take a message for the team. The customer's phone number is already known.",
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. This business does not book appointments here: never offer times; take a message for the team. The customer's phone number is already known.",
       "type": "text"
      },
      {
-      "text": "Customer: How much do you charge?",
+      "text": "Customer: Hi, are you available for a wedding on June 14 in Austin?",
       "type": "text"
      }
     ],
@@ -19,18 +19,18 @@
   "response": {
    "content": [
     {
-     "text": "Our team will go over pricing with you directly.",
+     "text": "I'll pass that to the team so they can get back to you. What's your name?",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1715,
-    "output_tokens": 19
+    "input_tokens": 1322,
+    "output_tokens": 25
    }
   }
  },
- "67b74a044e2aed2d2e41e2e9": {
+ "0b5ca1b29623fc3b6c2adfee": {
   "request": {
    "last_message": {
     "content": [
@@ -53,12 +53,12 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1593,
+    "input_tokens": 1652,
     "output_tokens": 30
    }
   }
  },
- "7637476997c7512e660eb6b2": {
+ "363a0af6d7bb40a58874d429": {
   "request": {
    "last_message": {
     "content": [
@@ -84,21 +84,21 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1380,
+    "input_tokens": 1439,
     "output_tokens": 22
    }
   }
  },
- "d103fe2bf1e5caa1919925fb": {
+ "8db1f7f417023f63257ea805": {
   "request": {
    "last_message": {
     "content": [
      {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:04 AM. This business does not book appointments here: never offer times; take a message for the team. The customer's phone number is already known.",
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:03 AM. This business does not book appointments here: never offer times; take a message for the team. The customer's phone number is already known.",
       "type": "text"
      },
      {
-      "text": "Customer: And do you send a custom quote?",
+      "text": "Customer: How much do you charge?",
       "type": "text"
      }
     ],
@@ -109,18 +109,18 @@
   "response": {
    "content": [
     {
-     "text": "Tell us your date and location, and we send a custom quote within one business day.",
+     "text": "Our team will go over pricing with you directly.",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1829,
-    "output_tokens": 28
+    "input_tokens": 1774,
+    "output_tokens": 19
    }
   }
  },
- "d145fa380afa674da198ea87": {
+ "93f2459a707075ee6a3e801c": {
   "request": {
    "last_message": {
     "content": [
@@ -154,21 +154,21 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1491,
+    "input_tokens": 1549,
     "output_tokens": 64
    }
   }
  },
- "e92e80936e678f43d36388af": {
+ "a6b7cb82691d31694a9a75bc": {
   "request": {
    "last_message": {
     "content": [
      {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. This business does not book appointments here: never offer times; take a message for the team. The customer's phone number is already known.",
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:04 AM. This business does not book appointments here: never offer times; take a message for the team. The customer's phone number is already known.",
       "type": "text"
      },
      {
-      "text": "Customer: Hi, are you available for a wedding on June 14 in Austin?",
+      "text": "Customer: And do you send a custom quote?",
       "type": "text"
      }
     ],
@@ -179,14 +179,14 @@
   "response": {
    "content": [
     {
-     "text": "I'll pass that to the team so they can get back to you. What's your name?",
+     "text": "Tell us your date and location, and we send a custom quote within one business day.",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1263,
-    "output_tokens": 25
+    "input_tokens": 1887,
+    "output_tokens": 28
    }
   }
  }

@@ -1,64 +1,5 @@
 {
- "2572b16be5a6406c11e4d102": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:02 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: I hurt my back and went to urgent care",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Were the police or an insurance company involved?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 2122,
-    "output_tokens": 19
-   }
-  }
- },
- "86423d8f4fc3d5fe48574437": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"ok\": true}",
-      "tool_use_id": "toolu_mock_011",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Thanks, Sam. I've passed your message to the team, and someone will get back to you soon.",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 2568,
-    "output_tokens": 29
-   }
-  }
- },
- "99b0e4c6fe603ba831ed464b": {
+ "2f858a5e2beed3752c067628": {
   "request": {
    "last_message": {
     "content": [
@@ -84,21 +25,21 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 2329,
+    "input_tokens": 2388,
     "output_tokens": 18
    }
   }
  },
- "a76b5fadd25eabcb2a1289f9": {
+ "42a61ce2a013070d402f9692": {
   "request": {
    "last_message": {
     "content": [
      {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known.",
       "type": "text"
      },
      {
-      "text": "Customer: I fell down the stairs at my apartment building",
+      "text": "Customer: Two weeks ago in Aurora",
       "type": "text"
      }
     ],
@@ -109,27 +50,27 @@
   "response": {
    "content": [
     {
-     "text": "I'm sorry to hear that. When and where did it happen?",
+     "text": "Was anyone hurt, and did they get medical care?",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1928,
-    "output_tokens": 20
+    "input_tokens": 2083,
+    "output_tokens": 19
    }
   }
  },
- "c4e5f473a0cb14c062f08cab": {
+ "75ae02f37e044ab231cee3b9": {
   "request": {
    "last_message": {
     "content": [
      {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:03 AM. The business is open now. The customer's phone number is already known.",
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:02 AM. The business is open now. The customer's phone number is already known.",
       "type": "text"
      },
      {
-      "text": "Customer: No police, the landlord's insurance has not called",
+      "text": "Customer: I hurt my back and went to urgent care",
       "type": "text"
      }
     ],
@@ -140,18 +81,18 @@
   "response": {
    "content": [
     {
-     "text": "Are you already represented by another lawyer for this matter?",
+     "text": "Were the police or an insurance company involved?",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 2223,
-    "output_tokens": 23
+    "input_tokens": 2180,
+    "output_tokens": 19
    }
   }
  },
- "ca740de030f5b3ff98a041db": {
+ "9b0f34eaf771991fe92da0dc": {
   "request": {
    "last_message": {
     "content": [
@@ -185,21 +126,49 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 2421,
+    "input_tokens": 2479,
     "output_tokens": 108
    }
   }
  },
- "dc88fc661f28584f0bf88605": {
+ "b0c2af1182c18d1673ab2300": {
   "request": {
    "last_message": {
     "content": [
      {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known.",
+      "content": "{\"ok\": true}",
+      "tool_use_id": "toolu_mock_011",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Thanks, Sam. I've passed your message to the team, and someone will get back to you soon.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 2626,
+    "output_tokens": 29
+   }
+  }
+ },
+ "b4bfaf27f5b328402e660228": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:03 AM. The business is open now. The customer's phone number is already known.",
       "type": "text"
      },
      {
-      "text": "Customer: Two weeks ago in Aurora",
+      "text": "Customer: No police, the landlord's insurance has not called",
       "type": "text"
      }
     ],
@@ -210,14 +179,45 @@
   "response": {
    "content": [
     {
-     "text": "Was anyone hurt, and did they get medical care?",
+     "text": "Are you already represented by another lawyer for this matter?",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 2024,
-    "output_tokens": 19
+    "input_tokens": 2282,
+    "output_tokens": 23
+   }
+  }
+ },
+ "e70fa1495570b73b27388428": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: I fell down the stairs at my apartment building",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "I'm sorry to hear that. When and where did it happen?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1987,
+    "output_tokens": 20
    }
   }
  }

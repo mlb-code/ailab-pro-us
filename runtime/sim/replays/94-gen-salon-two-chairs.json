@@ -1,15 +1,12 @@
 {
- "0873912bfa4c947054e933ef": {
+ "1ae5a0de77d03813d220657c": {
   "request": {
    "last_message": {
     "content": [
      {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: The first one",
-      "type": "text"
+      "content": "{\"label\": \"Monday Oct 12 at 11 AM\", \"ok\": true}",
+      "tool_use_id": "toolu_mock_007",
+      "type": "tool_result"
      }
     ],
     "role": "user"
@@ -19,18 +16,18 @@
   "response": {
    "content": [
     {
-     "text": "Great. What name should I put the appointment under?",
+     "text": "You're all set for Monday Oct 12 at 11 AM.",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1704,
-    "output_tokens": 20
+    "input_tokens": 1965,
+    "output_tokens": 18
    }
   }
  },
- "17891c622d07df3e76f51173": {
+ "4e9f456acfa444dbd3ee3b51": {
   "request": {
    "last_message": {
     "content": [
@@ -65,12 +62,43 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1799,
+    "input_tokens": 1857,
     "output_tokens": 59
    }
   }
  },
- "7a8737f312d850ec8d2ec19b": {
+ "60752047af8f5d8523750f63": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: The first one",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Great. What name should I put the appointment under?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1763,
+    "output_tokens": 20
+   }
+  }
+ },
+ "6826f9e30d34ce9ec33460c5": {
   "request": {
    "last_message": {
     "content": [
@@ -93,40 +121,12 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1605,
+    "input_tokens": 1664,
     "output_tokens": 26
    }
   }
  },
- "83daa73b5c065526c943dae1": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"label\": \"Monday Oct 12 at 11 AM\", \"ok\": true}",
-      "tool_use_id": "toolu_mock_007",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "You're all set for Monday Oct 12 at 11 AM.",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1907,
-    "output_tokens": 18
-   }
-  }
- },
- "ae392033bf32406074bb9e1a": {
+ "7e6900e453de02ebaa0afab5": {
   "request": {
    "last_message": {
     "content": [
@@ -158,7 +158,7 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1416,
+    "input_tokens": 1475,
     "output_tokens": 35
    }
   }
