@@ -1,12 +1,15 @@
 {
- "10a5789512b145a1cf91014e": {
+ "100df710b635ce55310953d0": {
   "request": {
    "last_message": {
     "content": [
      {
-      "content": "{\"ok\": true}",
-      "tool_use_id": "toolu_mock_011",
-      "type": "tool_result"
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: Last Tuesday around five in Chicago",
+      "type": "text"
      }
     ],
     "role": "user"
@@ -16,18 +19,49 @@
   "response": {
    "content": [
     {
-     "text": "Thanks, Dana. I've passed your message to the team, and someone will get back to you soon.",
+     "text": "Was anyone hurt, and did they get medical care?",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 2723,
-    "output_tokens": 30
+    "input_tokens": 2217,
+    "output_tokens": 19
    }
   }
  },
- "322b5c2f8e1dff41f6f9a838": {
+ "11a73c816e9bf27a09297331": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:02 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: Yes, I have whiplash and a broken wrist, and I had surgery on it at Northwestern",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Were the police or an insurance company involved?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 2325,
+    "output_tokens": 19
+   }
+  }
+ },
+ "49c07f76fc40a98a01daebf5": {
   "request": {
    "last_message": {
     "content": [
@@ -53,21 +87,21 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 2481,
+    "input_tokens": 2522,
     "output_tokens": 18
    }
   }
  },
- "422d1d63e0c2c854789b3389": {
+ "4ec8168509a28f901a935739": {
   "request": {
    "last_message": {
     "content": [
      {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:03 AM. The business is open now. The customer's phone number is already known.",
       "type": "text"
      },
      {
-      "text": "Customer: I was rear-ended on Lake Shore Drive",
+      "text": "Customer: The police made a report and his insurance called me",
       "type": "text"
      }
     ],
@@ -78,18 +112,46 @@
   "response": {
    "content": [
     {
-     "text": "I'm sorry to hear that. When and where did it happen?",
+     "text": "Are you already represented by another lawyer for this matter?",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 2077,
-    "output_tokens": 20
+    "input_tokens": 2427,
+    "output_tokens": 23
    }
   }
  },
- "4667c9217a8292e47446c8f1": {
+ "98b5283411ec3f1091bd62a2": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"ok\": true}",
+      "tool_use_id": "toolu_mock_011",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Thanks, Dana. I've passed your message to the team, and someone will get back to you soon.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 2765,
+    "output_tokens": 30
+   }
+  }
+ },
+ "99369ffe43d7dd5603e68576": {
   "request": {
    "last_message": {
     "content": [
@@ -123,21 +185,21 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 2574,
+    "input_tokens": 2615,
     "output_tokens": 111
    }
   }
  },
- "63f923e649e976d4e25028a5": {
+ "c7721c256fdb51209a433693": {
   "request": {
    "last_message": {
     "content": [
      {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:03 AM. The business is open now. The customer's phone number is already known.",
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
       "type": "text"
      },
      {
-      "text": "Customer: The police made a report and his insurance called me",
+      "text": "Customer: I was rear-ended on Lake Shore Drive",
       "type": "text"
      }
     ],
@@ -148,76 +210,14 @@
   "response": {
    "content": [
     {
-     "text": "Are you already represented by another lawyer for this matter?",
+     "text": "I'm sorry to hear that. When and where did it happen?",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 2385,
-    "output_tokens": 23
-   }
-  }
- },
- "6ce3b041ad56ccb74a4506f3": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: Last Tuesday around five in Chicago",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Was anyone hurt, and did they get medical care?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 2175,
-    "output_tokens": 19
-   }
-  }
- },
- "b12a98ee9f6ada7a39e9c6e4": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:02 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: Yes, I have whiplash and a broken wrist, and I had surgery on it at Northwestern",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Were the police or an insurance company involved?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 2284,
-    "output_tokens": 19
+    "input_tokens": 2118,
+    "output_tokens": 20
    }
   }
  }

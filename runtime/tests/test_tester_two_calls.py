@@ -3,6 +3,8 @@
 """
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from app import brain, guard
@@ -155,3 +157,122 @@ def test_a_no_to_the_first_name_question_is_enough(tmp_path, answer, told):
     eng.handle(t, "voice", CALLER, "Spanish lessons", "c1", MON_10)
     eng.handle(t, "voice", CALLER, answer, "c1", MON_10)
     assert (guard.NAME_ASKED_NOTE in seen[-1]) is told
+
+
+# --- 4: a call-back number that is not a full number ("333999000") ------------------------------------------------------------
+def msg(callback, name="Dana Lee"):
+    return tool("take_message", {"name": name, "summary": "Asked about Spanish lessons.", "urgency": "normal",
+                                 "address": None, "job_type": None, "callback_phone": callback, "contact": None})
+
+
+def tool_results(eng) -> list[dict]:
+    got: list[dict] = []
+    respond = eng.llm.mock.respond
+
+    def spy(request):
+        for block in request["messages"][-1]["content"]:
+            if isinstance(block, dict) and block.get("type") == "tool_result":
+                got.append(json.loads(block["content"]))
+        return respond(request)
+    eng.llm.mock.respond = spy
+    return got
+
+
+def leads(actions) -> list[dict]:
+    return [a for a in actions if a.get("type") == "alert" and a.get("kind") == "lead"]
+
+
+def test_nine_digits_are_refused_once_and_the_caller_is_asked_for_the_full_number(tmp_path):
+    eng, t = engine(tmp_path, "demo-salon", [msg("333999000"), said("Could you give me the full 10-digit number?"),
+                                             msg("312-555-0142"), said("Thanks, the team has your message.")], **TUTOR)
+    got = tool_results(eng)
+    r = eng.handle(t, "voice", CALLER, "Please call me back on 333999000", "c1", MON_10)
+    assert got == [{"ok": False, "reason": "incomplete_callback_number", "note": guard.CALLBACK_NUMBER_ASK_NOTE}]
+    assert r.reply.endswith("Could you give me the full 10-digit number?") and not leads(r.actions)   # nothing sent yet
+    r = eng.handle(t, "voice", CALLER, "312 555 0142", "c1", MON_10)
+    assert got[-1] == {"ok": True}
+    [lead] = leads(r.actions)
+    assert lead["summary"] == "Asked about Spanish lessons. Call back on +13125550142." and lead["contact"] == CALLER
+    c = eng.convo(t, "voice", CALLER, "c1")
+    assert c.message["callback_phone"] == "+13125550142" and "callback_hold" not in c.meta
+    assert not eng.release_held(t, c)                                                           # nothing left waiting
+
+
+def test_the_second_incomplete_number_is_saved_with_a_line_for_the_owner(tmp_path):
+    eng, t = engine(tmp_path, "demo-salon", [msg("333999000"), said("Could you give me the full 10-digit number?"),
+                                             msg("333999000"), said("The team has your message.")], **TUTOR)
+    got = tool_results(eng)
+    eng.handle(t, "voice", CALLER, "Call me back on 333999000", "c1", MON_10)
+    r = eng.handle(t, "voice", CALLER, "333999000", "c1", MON_10)
+    assert got[-1] == {"ok": True, "note": guard.CALLBACK_NUMBER_SAVED_NOTE}
+    [lead] = leads(r.actions)
+    assert lead["summary"] == "Asked about Spanish lessons. Caller gave an incomplete number: 333999000."
+    assert lead["contact"] == CALLER and "callback_phone" not in eng.convo(t, "voice", CALLER, "c1").message
+
+
+@pytest.mark.parametrize("how", ["hang_up", "finalize_path", "silence"])
+def test_the_message_is_not_lost_when_the_call_ends_after_the_first_refusal(tmp_path, how):
+    eng, t = engine(tmp_path, "demo-salon", [msg("333999000"), said("Could you give me the full 10-digit number?")], **TUTOR)
+    r = eng.handle(t, "voice", CALLER, "Call me back on 333999000", "c1", MON_10)
+    c = eng.convo(t, "voice", CALLER, "c1")
+    assert not leads(r.actions) and c.outcome == "message" and c.meta["callback_hold"] == "333999000"
+    if how == "hang_up":
+        actions = eng.close(t, c, "message", None, "")
+    elif how == "finalize_path":
+        actions = eng.release_held(t, c)
+    else:
+        actions = []
+        for _ in range(4):
+            actions += eng.handle(t, "voice", CALLER, "", "c1", MON_10).actions
+    [lead] = leads(actions)
+    assert lead["summary"] == "Asked about Spanish lessons. Caller gave an incomplete number: 333999000."
+    c = eng.convo(t, "voice", CALLER, "c1")
+    assert lead["contact"] == CALLER and c.collected["name"] == "Dana Lee" and "callback_hold" not in c.meta
+    assert not leads(eng.release_held(t, c))                                                    # once
+
+
+@pytest.mark.parametrize("channel", ["sms", "chat"])
+def test_by_text_the_message_goes_out_at_once_with_the_line(tmp_path, channel):
+    eng, t = engine(tmp_path, "demo-salon", [msg("333999000"), said("The team has your message.")], **TUTOR)
+    got = tool_results(eng)
+    r = eng.handle(t, channel, CALLER, "Call me back on 333999000", "c1", MON_10)
+    assert got == [{"ok": True, "note": guard.CALLBACK_NUMBER_SAVED_NOTE}]
+    assert leads(r.actions)[0]["summary"] == "Asked about Spanish lessons. Caller gave an incomplete number: 333999000."
+
+
+@pytest.mark.parametrize("given, digits", [("333999000", "333999000"), ("333-999-000", "333999000"), ("555 0142", "5550142"),
+                                           ("0125550142", "0125550142"), ("[SSN removed]", ""), ("3125550142", None),
+                                           ("+1 (312) 555-0142", None), ("", None), (None, None), ("my cell", None)])
+def test_what_is_an_incomplete_number(given, digits):
+    assert guard.incomplete_number(given) == digits
+
+
+def test_the_owner_line_is_not_masked_as_a_card_or_social_security_number():
+    for digits in ("333999000", "5550142", "33399900012", "312555014"):
+        line = "Asked about Spanish lessons. " + guard.incomplete_number_line(digits)
+        assert guard.scrub_sensitive(line) == line and guard.scrub_sensitive(line, context=True) == line
+        assert guard.scrub_sensitive_deep({"summary": line, "callback_phone": digits}) == {"summary": line, "callback_phone": digits}
+    assert guard.incomplete_number_line("") == "Caller gave an incomplete number."
+
+
+def test_a_full_number_and_no_number_are_as_before(tmp_path):
+    eng, t = engine(tmp_path, "demo-salon", [msg("312-555-0142"), said("Done."), msg(None), said("Done.")], **TUTOR)
+    got = tool_results(eng)
+    r = eng.handle(t, "voice", CALLER, "Call me on 312-555-0142", "c1", MON_10)
+    assert got == [{"ok": True}] and leads(r.actions)[0]["summary"].endswith("Call back on +13125550142.")
+    r = eng.handle(t, "voice", "+13125550199", "Just a message", "c2", MON_10)
+    assert got[-1] == {"ok": True} and leads(r.actions)[0]["summary"] == "Asked about Spanish lessons."
+
+
+def test_home_services_ignore_the_field_as_before(tmp_path):
+    eng, t = engine(tmp_path, "demo-hvac", [msg("333999000"), said("Done.")])
+    got = tool_results(eng)
+    r = eng.handle(t, "voice", CALLER, "Take a message", "c1", MON_10)
+    assert got == [{"ok": True}] and "incomplete" not in leads(r.actions)[0]["summary"]
+
+
+@pytest.mark.parametrize("channel", ["voice", "sms", "chat"])
+def test_the_prompt_says_a_number_has_ten_digits_and_is_read_back(tmp_path, channel):
+    _eng, t = engine(tmp_path, "demo-salon", **TUTOR)
+    assert ("- A different number to call back: a US phone number has 10 digits. Read it back digit by digit before you "
+            "save it; if it is not 10 digits, ask for the full number.") in brain.system_prompt(t.config, channel)

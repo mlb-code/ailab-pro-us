@@ -1,36 +1,5 @@
 {
- "0f4b8a6da791a071dd0bdfae": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. This business does not book appointments here: never offer times; take a message for the team. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: Hi, are you available for a wedding on June 14 in Austin?",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "I'll pass that to the team so they can get back to you. What's your name?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1414,
-    "output_tokens": 25
-   }
-  }
- },
- "68de5895e96e22a506245c09": {
+ "5d82cb40cc3f39fdf915afd8": {
   "request": {
    "last_message": {
     "content": [
@@ -53,12 +22,12 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1744,
+    "input_tokens": 1786,
     "output_tokens": 30
    }
   }
  },
- "73ed4554df900824b0eb1e6f": {
+ "6d8f0e728d5ef33e9fbeac5b": {
   "request": {
    "last_message": {
     "content": [
@@ -84,12 +53,12 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1531,
+    "input_tokens": 1572,
     "output_tokens": 22
    }
   }
  },
- "93787625e1040085138495ba": {
+ "a5de7c2fb7f712270de61934": {
   "request": {
    "last_message": {
     "content": [
@@ -115,21 +84,21 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1866,
+    "input_tokens": 1908,
     "output_tokens": 19
    }
   }
  },
- "a7acd3a2bdc630eaa18f5bd3": {
+ "b60c174267eb096e91ce53eb": {
   "request": {
    "last_message": {
     "content": [
      {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:04 AM. This business does not book appointments here: never offer times; take a message for the team. The customer's phone number is already known.",
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. This business does not book appointments here: never offer times; take a message for the team. The customer's phone number is already known.",
       "type": "text"
      },
      {
-      "text": "Customer: And do you send a custom quote?",
+      "text": "Customer: Hi, are you available for a wedding on June 14 in Austin?",
       "type": "text"
      }
     ],
@@ -140,18 +109,18 @@
   "response": {
    "content": [
     {
-     "text": "Tell us your date and location, and we send a custom quote within one business day.",
+     "text": "I'll pass that to the team so they can get back to you. What's your name?",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1980,
-    "output_tokens": 28
+    "input_tokens": 1456,
+    "output_tokens": 25
    }
   }
  },
- "fb4339d0718ec70baf10cf1b": {
+ "df8d2b12393865bff70647a5": {
   "request": {
    "last_message": {
     "content": [
@@ -185,8 +154,39 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1642,
+    "input_tokens": 1683,
     "output_tokens": 64
+   }
+  }
+ },
+ "e5922b4cc5d29a65b154f5cb": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:04 AM. This business does not book appointments here: never offer times; take a message for the team. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: And do you send a custom quote?",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Tell us your date and location, and we send a custom quote within one business day.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 2021,
+    "output_tokens": 28
    }
   }
  }

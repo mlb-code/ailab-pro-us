@@ -1,5 +1,95 @@
 {
- "0601c4caaf2a4736ff7930da": {
+ "0ed6080207e274fa9809e02b": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:03 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: This is Dana Miller",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Thanks, Dana. Is this number the best one to call you back?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1911,
+    "output_tokens": 22
+   }
+  }
+ },
+ "372a40457c17477f7a96a19e": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: No. Why would I book a pickup if I don't even know the prices?",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Fair question. Our team will go over pricing with you directly. Would you like me to check the available times?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1624,
+    "output_tokens": 35
+   }
+  }
+ },
+ "503daf7dda49d8b27861f28b": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"ok\": true}",
+      "tool_use_id": "toolu_mock_009",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Thanks, Dana. I've passed your message to the team, and someone will get back to you soon.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 2097,
+    "output_tokens": 30
+   }
+  }
+ },
+ "7be23844d04e413075cca20e": {
   "request": {
    "last_message": {
     "content": [
@@ -33,43 +123,12 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1963,
+    "input_tokens": 2005,
     "output_tokens": 54
    }
   }
  },
- "24b84332e77533594b750969": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: How much is a bouquet?",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Our team will go over pricing with you directly. Would you like me to check the available times?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1467,
-    "output_tokens": 31
-   }
-  }
- },
- "34782c93a84a7146483daeb7": {
+ "a59d1e575f2cf05761af4458": {
   "request": {
    "last_message": {
     "content": [
@@ -95,21 +154,21 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1770,
+    "input_tokens": 1812,
     "output_tokens": 25
    }
   }
  },
- "9794a5e386d4c6a3b94b4550": {
+ "fc36f1b5426f02881274e5b2": {
   "request": {
    "last_message": {
     "content": [
      {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:03 AM. The business is open now. The customer's phone number is already known.",
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
       "type": "text"
      },
      {
-      "text": "Customer: This is Dana Miller",
+      "text": "Customer: How much is a bouquet?",
       "type": "text"
      }
     ],
@@ -120,73 +179,14 @@
   "response": {
    "content": [
     {
-     "text": "Thanks, Dana. Is this number the best one to call you back?",
+     "text": "Our team will go over pricing with you directly. Would you like me to check the available times?",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1870,
-    "output_tokens": 22
-   }
-  }
- },
- "b225476a8513e046fd58dc0e": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"ok\": true}",
-      "tool_use_id": "toolu_mock_009",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Thanks, Dana. I've passed your message to the team, and someone will get back to you soon.",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 2056,
-    "output_tokens": 30
-   }
-  }
- },
- "cd751a86d9a3df9811c38540": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: No. Why would I book a pickup if I don't even know the prices?",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Fair question. Our team will go over pricing with you directly. Would you like me to check the available times?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1583,
-    "output_tokens": 35
+    "input_tokens": 1508,
+    "output_tokens": 31
    }
   }
  }

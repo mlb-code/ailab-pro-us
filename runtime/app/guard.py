@@ -1964,6 +1964,34 @@ def find_phone(text: str) -> str | None:
     return "+1" + digits
 
 
+# A call-back number that is not a full US number (tester call 2026-12-30: "333999000" was dropped without a word and
+# the caller was promised a call to it). Asked for once on a call; then the owner reads what was given.
+CALLBACK_NUMBER_ASK_NOTE = ("That is not a full US phone number (10 digits), so it was not saved. Ask once for the full "
+                            "10-digit number, then call take_message again. If they do not give one, call take_message "
+                            "with callback_phone null. Do not promise a call to the incomplete number.")
+CALLBACK_NUMBER_SAVED_NOTE = ("The call-back number is not a full US phone number, so the team was told it is incomplete. "
+                              "The message was saved. Do not promise a call to that number: say the team has the message "
+                              "and the number they contacted us from.")
+INCOMPLETE_NUMBER_LINE = "Caller gave an incomplete number: {digits}."
+INCOMPLETE_NUMBER_LINE_BARE = "Caller gave an incomplete number."
+
+
+def incomplete_number(given: str | None) -> str | None:
+    """The digits of a call-back number that is not a full US number ("" when they were removed as a card / SSN);
+    None when no number was given or it is a full one."""
+    t = str(given or "")
+    if find_phone(t):
+        return None
+    digits = re.sub(r"\D", "", t)
+    if digits:
+        return digits[:20]
+    return "" if any(mark in t for mark in SENSITIVE_REMOVED) else None
+
+
+def incomplete_number_line(digits: str) -> str:
+    return INCOMPLETE_NUMBER_LINE.format(digits=digits) if digits else INCOMPLETE_NUMBER_LINE_BARE
+
+
 def find_email(text: str) -> str | None:
     m = _EMAIL.search(text or "")
     return m.group(0).lower() if m else None

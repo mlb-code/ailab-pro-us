@@ -1,5 +1,42 @@
 {
- "0ad01072f27258d5e1f89d2c": {
+ "1a2407fffc19691479f916fb": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: Hi, I'd like to book a haircut",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "id": "toolu_mock_001",
+     "input": {
+      "date_from": null,
+      "job_type": "Haircut",
+      "time": null
+     },
+     "name": "get_availability",
+     "type": "tool_use"
+    }
+   ],
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 1609,
+    "output_tokens": 35
+   }
+  }
+ },
+ "51209df75896f760786cabd7": {
   "request": {
    "last_message": {
     "content": [
@@ -25,18 +62,18 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1855,
+    "input_tokens": 1896,
     "output_tokens": 20
    }
   }
  },
- "28b99e714062088a71e57b55": {
+ "9667405894df7ee161f39a78": {
   "request": {
    "last_message": {
     "content": [
      {
-      "content": "{\"note\": \"Exact start times: say them as written, never as a range. Other times may be free: if the customer asks for another day or time of day, call get_availability again with date_from and time.\", \"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12 at 11 AM\", \"slot_id\": \"2026-10-12T11:00-11:30\"}, {\"label\": \"Monday Oct 12 at 1 PM\", \"slot_id\": \"2026-10-12T13:00-13:30\"}, {\"label\": \"Tuesday Oct 13 at 9 AM\", \"slot_id\": \"2026-10-13T09:00-09:30\"}]}",
-      "tool_use_id": "toolu_mock_001",
+      "content": "{\"label\": \"Monday Oct 12 at 11 AM\", \"ok\": true}",
+      "tool_use_id": "toolu_mock_007",
       "type": "tool_result"
      }
     ],
@@ -47,18 +84,18 @@
   "response": {
    "content": [
     {
-     "text": "I have Monday Oct 12 at 11 AM or Monday Oct 12 at 1 PM. Which works better?",
+     "text": "You're all set for Monday Oct 12 at 11 AM.",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1757,
-    "output_tokens": 26
+    "input_tokens": 2099,
+    "output_tokens": 18
    }
   }
  },
- "30ed4ca8298c07eac480fe9f": {
+ "c808ae7c6a179bc08ac3de35": {
   "request": {
    "last_message": {
     "content": [
@@ -93,18 +130,18 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1950,
+    "input_tokens": 1991,
     "output_tokens": 59
    }
   }
  },
- "7f81507da9b38154a529bc80": {
+ "d171247924a3f84d052e7f64": {
   "request": {
    "last_message": {
     "content": [
      {
-      "content": "{\"label\": \"Monday Oct 12 at 11 AM\", \"ok\": true}",
-      "tool_use_id": "toolu_mock_007",
+      "content": "{\"note\": \"Exact start times: say them as written, never as a range. Other times may be free: if the customer asks for another day or time of day, call get_availability again with date_from and time.\", \"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12 at 11 AM\", \"slot_id\": \"2026-10-12T11:00-11:30\"}, {\"label\": \"Monday Oct 12 at 1 PM\", \"slot_id\": \"2026-10-12T13:00-13:30\"}, {\"label\": \"Tuesday Oct 13 at 9 AM\", \"slot_id\": \"2026-10-13T09:00-09:30\"}]}",
+      "tool_use_id": "toolu_mock_001",
       "type": "tool_result"
      }
     ],
@@ -115,51 +152,14 @@
   "response": {
    "content": [
     {
-     "text": "You're all set for Monday Oct 12 at 11 AM.",
+     "text": "I have Monday Oct 12 at 11 AM or Monday Oct 12 at 1 PM. Which works better?",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 2058,
-    "output_tokens": 18
-   }
-  }
- },
- "86a92684222918f69957b1e8": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: Hi, I'd like to book a haircut",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "id": "toolu_mock_001",
-     "input": {
-      "date_from": null,
-      "job_type": "Haircut",
-      "time": null
-     },
-     "name": "get_availability",
-     "type": "tool_use"
-    }
-   ],
-   "stop_reason": "tool_use",
-   "usage": {
-    "input_tokens": 1567,
-    "output_tokens": 35
+    "input_tokens": 1798,
+    "output_tokens": 26
    }
   }
  }

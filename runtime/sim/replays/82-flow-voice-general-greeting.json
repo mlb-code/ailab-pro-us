@@ -1,5 +1,41 @@
 {
- "0f8e5ec7b55ef12ad5b65343": {
+ "2d95ef210b2746d279681a98": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: Hi, I'd like to book a color appointment",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "id": "toolu_mock_001",
+     "input": {
+      "date_from": null,
+      "job_type": "Color"
+     },
+     "name": "get_availability",
+     "type": "tool_use"
+    }
+   ],
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 1539,
+    "output_tokens": 31
+   }
+  }
+ },
+ "67739cf9100af04abc5bd27f": {
   "request": {
    "last_message": {
     "content": [
@@ -22,12 +58,12 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1855,
+    "input_tokens": 1896,
     "output_tokens": 19
    }
   }
  },
- "1885c1b492ec7734e9b8ae6c": {
+ "bf6fe6f4b8382d99c2dd34be": {
   "request": {
    "last_message": {
     "content": [
@@ -62,12 +98,12 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1744,
+    "input_tokens": 1785,
     "output_tokens": 61
    }
   }
  },
- "216ec2987ef8127caa843bed": {
+ "c6e4d96489f6f8fefd2bef8d": {
   "request": {
    "last_message": {
     "content": [
@@ -90,44 +126,8 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1637,
+    "input_tokens": 1678,
     "output_tokens": 29
-   }
-  }
- },
- "f2f3bdc2dc58aa37bfdc3e7a": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: Hi, I'd like to book a color appointment",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "id": "toolu_mock_001",
-     "input": {
-      "date_from": null,
-      "job_type": "Color"
-     },
-     "name": "get_availability",
-     "type": "tool_use"
-    }
-   ],
-   "stop_reason": "tool_use",
-   "usage": {
-    "input_tokens": 1498,
-    "output_tokens": 31
    }
   }
  }

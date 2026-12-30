@@ -1,5 +1,33 @@
 {
- "7aaca22b076a354e1ff39fa9": {
+ "573c240fca6a020322320e3d": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12, 1 PM to 5 PM\", \"slot_id\": \"2026-10-12T13:00-17:00\"}, {\"label\": \"Tuesday Oct 13, 9 AM to 12 PM\", \"slot_id\": \"2026-10-13T09:00-12:00\"}, {\"label\": \"Tuesday Oct 13, 1 PM to 5 PM\", \"slot_id\": \"2026-10-13T13:00-17:00\"}]}",
+      "tool_use_id": "toolu_mock_003",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "I have Monday Oct 12, 1 PM to 5 PM or Tuesday Oct 13, 9 AM to 12 PM. Which works better?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1790,
+    "output_tokens": 29
+   }
+  }
+ },
+ "c84fbf20648cfea2ca97ac2a": {
   "request": {
    "last_message": {
     "content": [
@@ -30,40 +58,12 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1610,
+    "input_tokens": 1651,
     "output_tokens": 31
    }
   }
  },
- "da4c3a801ea66ce5aa857036": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12, 1 PM to 5 PM\", \"slot_id\": \"2026-10-12T13:00-17:00\"}, {\"label\": \"Tuesday Oct 13, 9 AM to 12 PM\", \"slot_id\": \"2026-10-13T09:00-12:00\"}, {\"label\": \"Tuesday Oct 13, 1 PM to 5 PM\", \"slot_id\": \"2026-10-13T13:00-17:00\"}]}",
-      "tool_use_id": "toolu_mock_003",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "I have Monday Oct 12, 1 PM to 5 PM or Tuesday Oct 13, 9 AM to 12 PM. Which works better?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1749,
-    "output_tokens": 29
-   }
-  }
- },
- "e56f7c28abadfe779d000193": {
+ "d51df4da1d1660e7eda14302": {
   "request": {
    "last_message": {
     "content": [
@@ -89,7 +89,7 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1502,
+    "input_tokens": 1543,
     "output_tokens": 30
    }
   }

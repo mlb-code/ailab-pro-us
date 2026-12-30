@@ -398,6 +398,11 @@ class Engine:
     def _release_held(self, c: Convo, actions: list) -> None:
         """On a call the firm's alert waits for the answer (take_message below); it goes out with the answer, or with
         a line saying there was none when the call ends first. Never lost: Engine.close and app.voice finalize call this."""
+        held = c.meta.pop("callback_hold", None)
+        if held is not None and c.message and "lead" not in c.alerted and not c.meta.get("legal_hold"):
+            # general account: the caller gave an incomplete call-back number and the call ended before a full one
+            self._incomplete_number_line(c, held)
+            self._alert(c, actions, "lead", c.message["summary"])
         if not c.meta.pop("legal_hold", None) or not c.message:
             return
         if c.meta.get("represented_answer") is None:
@@ -405,6 +410,13 @@ class Engine:
         else:
             self._write_represented(c)
         self._alert(c, actions, "lead", c.message["summary"])
+
+    @staticmethod
+    def _incomplete_number_line(c: Convo, digits: str) -> None:
+        """The owner reads what the caller gave, so nobody is promised a call to a number we did not keep"""
+        line = guard.incomplete_number_line(digits)
+        if c.message and line not in c.message["summary"]:
+            c.message["summary"] = f"{c.message['summary'][:300 - len(line) - 1].rstrip()} {line}"
 
     def release_held(self, tenant: TenantRecord, c: Convo) -> list[dict[str, Any]]:
         actions: list[dict[str, Any]] = []
@@ -1348,11 +1360,22 @@ class Engine:
             # no health details saved or sent (legal decisions 2026-11-27, item 11): "Caller reports a health-related urgency."
             c.message = {"summary": guard.keep_health(cfg, args.get("summary"))[:300], "urgency": urgency, **self._details(c)}
             # general account: a different number the caller asked to be called back on (the alert keeps the caller id too)
-            callback = guard.find_phone(str(args.get("callback_phone") or "")) if guard.is_general(cfg) else None
+            given = str(args.get("callback_phone") or "") if guard.is_general(cfg) else ""
+            callback = guard.find_phone(given) or None
             if callback and callback != c.contact:
                 c.message["callback_phone"] = callback
                 c.message["summary"] = f"{c.message['summary'][:268].rstrip()} Call back on {callback}."
             c.set_outcome("message")
+            incomplete = guard.incomplete_number(given)   # "333999000": a number was given and it is not a full one
+            c.meta.pop("callback_hold", None)
+            if incomplete is not None and channel == "voice" and not c.meta.get("callback_asked"):
+                # asked for once per call. The message is kept: if the call ends first it goes out with the caller ID and
+                # a line for the owner (Engine._release_held, as on every way a call ends).
+                c.meta["callback_asked"] = True
+                c.meta["callback_hold"] = incomplete
+                return {"ok": False, "reason": "incomplete_callback_number", "note": guard.CALLBACK_NUMBER_ASK_NOTE}
+            if incomplete is not None:
+                self._incomplete_number_line(c, incomplete)
             hold = False
             if guard.legal_intake(cfg):
                 # law-firm intake: the answer to "already represented?" belongs in the message. Known: added here.
@@ -1368,6 +1391,8 @@ class Engine:
             if not hold:
                 self._alert(c, actions, "lead", c.message["summary"])
             out = {"ok": True}
+            if incomplete is not None:
+                out["note"] = guard.CALLBACK_NUMBER_SAVED_NOTE
             if c.offered == {} and "outside" in c.message["summary"].lower() and visits_customer(cfg):
                 out["reason"] = "out_of_area"  # never for a general account with no area ("an outside wedding shoot")
             return out

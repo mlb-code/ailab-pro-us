@@ -1,5 +1,5 @@
 {
- "0f4f324292a2c3b56bd9d819": {
+ "0c1d7d9e4ca3e75d01016ffe": {
   "request": {
    "last_message": {
     "content": [
@@ -22,77 +22,12 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1804,
+    "input_tokens": 1845,
     "output_tokens": 26
    }
   }
  },
- "10f4ce710d6ed6e04470107b": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known: (713) 555-0123.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: Can I schedule a coaching session?",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "id": "toolu_mock_001",
-     "input": {
-      "date_from": null,
-      "job_type": "Coaching session",
-      "time": null
-     },
-     "name": "get_availability",
-     "type": "tool_use"
-    }
-   ],
-   "stop_reason": "tool_use",
-   "usage": {
-    "input_tokens": 1613,
-    "output_tokens": 37
-   }
-  }
- },
- "680283ebf051fc4f03e87c25": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"call_number\": \"(312) 555-0199\", \"label\": \"Monday Oct 12 at 1 PM\", \"note\": \"Say the business will call them at call_number at that time.\", \"ok\": true}",
-      "tool_use_id": "toolu_mock_009",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "You're all set for Monday Oct 12 at 1 PM. Summit Business Coaching will call you at (312) 555-0199 then.",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 2254,
-    "output_tokens": 33
-   }
-  }
- },
- "a5609b8e5f4a822fec5fc778": {
+ "156799775f720ae3c50688f6": {
   "request": {
    "last_message": {
     "content": [
@@ -118,12 +53,12 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 2003,
+    "input_tokens": 2044,
     "output_tokens": 20
    }
   }
  },
- "abe825baab9993f69a6ecd89": {
+ "7b3f471b1c60c3b8ee19f9c9": {
   "request": {
    "last_message": {
     "content": [
@@ -158,12 +93,12 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 2113,
+    "input_tokens": 2154,
     "output_tokens": 64
    }
   }
  },
- "c37273542b230066385e4a92": {
+ "b098302faaed38ab2138926c": {
   "request": {
    "last_message": {
     "content": [
@@ -189,8 +124,73 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1906,
+    "input_tokens": 1948,
     "output_tokens": 20
+   }
+  }
+ },
+ "d03452ba400c2170607fae72": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known: (713) 555-0123.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: Can I schedule a coaching session?",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "id": "toolu_mock_001",
+     "input": {
+      "date_from": null,
+      "job_type": "Coaching session",
+      "time": null
+     },
+     "name": "get_availability",
+     "type": "tool_use"
+    }
+   ],
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 1654,
+    "output_tokens": 37
+   }
+  }
+ },
+ "f2ef6fa5fe4e03e26f9c60eb": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"call_number\": \"(312) 555-0199\", \"label\": \"Monday Oct 12 at 1 PM\", \"note\": \"Say the business will call them at call_number at that time.\", \"ok\": true}",
+      "tool_use_id": "toolu_mock_009",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "You're all set for Monday Oct 12 at 1 PM. Summit Business Coaching will call you at (312) 555-0199 then.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 2295,
+    "output_tokens": 33
    }
   }
  }

@@ -113,6 +113,9 @@ NAME_TWICE_RULE = ("- Ask for the name at most twice in a conversation. If the c
                    "changes the subject, never ask again: when you take the message, call take_message with name null.")
 LEAVING_RULE = ("- If the customer does not want to leave a message, or says they are leaving or hanging up, do not "
                 "take or announce a message: say a short goodbye and call end_conversation.")
+# 2026-12-31 (tester call): "333999000" was taken as a call-back number. The tool refuses an incomplete number too.
+NUMBER_RULE = ("- A different number to call back: a US phone number has 10 digits. Read it back digit by digit before "
+               "you save it; if it is not 10 digits, ask for the full number.")
 DECLINED_RULE = ("- After the customer says no to booking, do not offer booking again in this conversation unless they "
                  "ask for it; offer to take a message instead.")
 
@@ -447,6 +450,7 @@ Hard rules:
 {NAME_RULE}
 {NAME_TWICE_RULE}
 {LEAVING_RULE}
+{NUMBER_RULE}
 - No medical, legal, financial, tax or safety advice, and no opinion on the caller's situation: the team will follow up. Danger: "please call 911".{rule_lines(cfg)}
 {CHILD_RULE}
 {health_rule(cfg)}
@@ -524,6 +528,7 @@ If the customer asks for a person, is upset, or asks something outside the facts
 {NAME_RULE}
 {NAME_TWICE_RULE}
 {LEAVING_RULE}
+{NUMBER_RULE}
 - No medical, legal, financial, tax or safety advice, and no opinion on the customer's situation: the team will follow up. For danger: "please call 911".{rule_lines(cfg)}
 {CHILD_RULE}
 {health_rule(cfg)}
