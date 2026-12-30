@@ -88,10 +88,39 @@ def frozen_words(text: str) -> bool:
     return bool(F_LIFE_SAFETY.search(t) or (F_SMOKE.search(t) and not F_SMOKE_NOT_EMERGENCY.search(t)))
 
 
+# Owner-approved change of 30.12.2026: the English "now" markers also hold the present-tense forms of not waking and not
+# responding ("won't wake up", "can't wake him", "not responding", "unresponsive", "won't respond"), so "he fainted a while
+# ago and won't wake up" gets the 911 line. They are "now" markers only (a sentence still needs a hazard), and "not
+# responding / unresponsive / won't respond" does not count when "to my / to the / to our / to emails, calls, messages,
+# requests, letters" follows. F_PD_NOW above stays the d7c0119 baseline for the zero-loss comparison; this is the live set.
+PINNED_PD_NOW = (
+    r"\b(right now|as we speak|at the moment|currently|this (?:minute|second|instant)|just now|"
+    r"(?:just|suddenly) (?:started|caught|happened|broke out|collapsed)|hurry|emergency|911|help (?:me|us)|send help|"
+    r"(?:is|'s|are|'re|i'm|we're|it's) (?:\w+ ){0,3}?(?:on fire|burning|smoking|sparking|coming|pouring|filling|spreading|"
+    r"leaking|going off|sounding|bleeding|choking|not breathing|unconscious|unresponsive)|"
+    r"(?:won'?t|will not) wake up|(?:not|isn'?t|aren'?t) waking up|(?:can'?t|cannot) wake (?:him|her|them)(?: up)?|"
+    r"(?:(?:not|isn'?t|aren'?t) responding|unresponsive|won'?t respond)"
+    r"(?! to (?:my|the|our|e-?mails?|calls?|messages?|requests?|letters?)\b)|"
+    r"(?<!if )there(?:'s| is| are) (?:a |some |so much )?(?:fire|smoke|flames|gas|sparks)|"
+    r"(?:i|we) (?:can |still |think i |think we )?smell|(?:smells?|smelling) (?:like |of )?(?:gas|smoke|burning)|"
+    r"still (?:on fire|burning|smoking|smell\w*)|huele a gas|hay (?:fuego|humo|un incendio))\b")
+ADDED_TO_PD_NOW = (
+    r"(?:won'?t|will not) wake up|(?:not|isn'?t|aren'?t) waking up|(?:can'?t|cannot) wake (?:him|her|them)(?: up)?|"
+    r"(?:(?:not|isn'?t|aren'?t) responding|unresponsive|won'?t respond)"
+    r"(?! to (?:my|the|our|e-?mails?|calls?|messages?|requests?|letters?)\b)|")
+
+
 def test_the_live_english_patterns_are_the_frozen_ones():
-    for name in ("LIFE_SAFETY", "SMOKE", "SMOKE_NOT_EMERGENCY", "PD_BENIGN", "PD_FIRE", "PD_PERSON", "PD_NOW", "PD_NOT_NOW"):
+    for name in ("LIFE_SAFETY", "SMOKE", "SMOKE_NOT_EMERGENCY", "PD_BENIGN", "PD_FIRE", "PD_PERSON", "PD_NOT_NOW"):
         live, frozen = getattr(guard, name), globals()["F_" + name]
         assert live.pattern == frozen.pattern and live.flags == frozen.flags, name
+    assert guard.PD_NOW.pattern == PINNED_PD_NOW and guard.PD_NOW.flags == F_PD_NOW.flags
+
+
+def test_the_live_now_markers_are_the_frozen_ones_plus_the_approved_alternatives_only():
+    """Only alternatives were added to the frozen set: taking them out gives the d7c0119 pattern back, byte for byte."""
+    assert PINNED_PD_NOW.count(ADDED_TO_PD_NOW) == 1
+    assert PINNED_PD_NOW.replace(ADDED_TO_PD_NOW, "") == F_PD_NOW.pattern
 
 
 # --- the corpus: hazards x frames x tenses x case, fixed seed -------------------------------------------------------------------
