@@ -1,5 +1,33 @@
 {
- "0890afc23016238980d556dc": {
+ "3005ff84eddef471f299181f": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"ok\": true}",
+      "tool_use_id": "toolu_mock_003",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Got it. I've passed your message to the team and someone will get back to you soon.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1416,
+    "output_tokens": 28
+   }
+  }
+ },
+ "9eff9b07fbc0e87a29e9f800": {
   "request": {
    "last_message": {
     "content": [
@@ -31,12 +59,12 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1216,
+    "input_tokens": 1239,
     "output_tokens": 36
    }
   }
  },
- "1f4f0c2b13c11e02c5e4ffc4": {
+ "e6a13c1b3e83c7059985cb53": {
   "request": {
    "last_message": {
     "content": [
@@ -66,36 +94,8 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1306,
+    "input_tokens": 1329,
     "output_tokens": 47
-   }
-  }
- },
- "4bb9749dfc810d5610e0c069": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"ok\": true}",
-      "tool_use_id": "toolu_mock_003",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Got it. I've passed your message to the team and someone will get back to you soon.",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1392,
-    "output_tokens": 28
    }
   }
  }

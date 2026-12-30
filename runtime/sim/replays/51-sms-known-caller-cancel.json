@@ -1,33 +1,5 @@
 {
- "1e065a0a5a20573275f4471c": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"bookings\": [{\"booking_id\": \"B1\", \"job_type\": \"AC repair\", \"label\": \"Monday Oct 12, 12 PM to 4 PM\", \"zip\": \"77005\"}], \"ok\": true}",
-      "tool_use_id": "toolu_mock_001",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "I found your AC repair visit Monday Oct 12, 12 PM to 4 PM. Do you want me to cancel it?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1549,
-    "output_tokens": 29
-   }
-  }
- },
- "555f0e0a75d025ef624e4c20": {
+ "34b161710baea6a7e07476dd": {
   "request": {
    "last_message": {
     "content": [
@@ -58,12 +30,12 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1448,
+    "input_tokens": 1472,
     "output_tokens": 28
    }
   }
  },
- "64f903ae5ac4c9caa7f4da60": {
+ "c19026a1b52b17534facad3c": {
   "request": {
    "last_message": {
     "content": [
@@ -94,12 +66,40 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1649,
+    "input_tokens": 1673,
     "output_tokens": 29
    }
   }
  },
- "d71ccd83ff5b9652d1e8b039": {
+ "c1c4062eac6bf8a3635b6103": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"bookings\": [{\"booking_id\": \"B1\", \"job_type\": \"AC repair\", \"label\": \"Monday Oct 12, 12 PM to 4 PM\", \"zip\": \"77005\"}], \"ok\": true}",
+      "tool_use_id": "toolu_mock_001",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "I found your AC repair visit Monday Oct 12, 12 PM to 4 PM. Do you want me to cancel it?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1572,
+    "output_tokens": 29
+   }
+  }
+ },
+ "cd8ce8730efb5f30b38f765b": {
   "request": {
    "last_message": {
     "content": [
@@ -122,7 +122,7 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1729,
+    "input_tokens": 1752,
     "output_tokens": 23
    }
   }

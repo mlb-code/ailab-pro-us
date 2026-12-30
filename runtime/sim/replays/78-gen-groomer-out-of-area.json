@@ -1,5 +1,33 @@
 {
- "6a6c2405318ced173d7b3b2d": {
+ "9b3dbe78bf58a1e81321b79b": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"ok\": true, \"reason\": \"out_of_area\"}",
+      "tool_use_id": "toolu_mock_003",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Sorry, that address is outside our service area. I've passed your details to the team.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1594,
+    "output_tokens": 29
+   }
+  }
+ },
+ "9d8eea64da827186a4b18beb": {
   "request": {
    "last_message": {
     "content": [
@@ -31,40 +59,12 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1364,
+    "input_tokens": 1388,
     "output_tokens": 37
    }
   }
  },
- "9181a225ef2fd3ee5b0ca294": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"ok\": true, \"reason\": \"out_of_area\"}",
-      "tool_use_id": "toolu_mock_003",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Sorry, that address is outside our service area. I've passed your details to the team.",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1570,
-    "output_tokens": 29
-   }
-  }
- },
- "b274ec62dc515ea4c3587731": {
+ "e69ff42a4ac69fdc56367ab7": {
   "request": {
    "last_message": {
     "content": [
@@ -97,7 +97,7 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1452,
+    "input_tokens": 1476,
     "output_tokens": 72
    }
   }

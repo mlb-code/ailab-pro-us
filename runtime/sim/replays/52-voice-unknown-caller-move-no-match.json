@@ -1,33 +1,5 @@
 {
- "000bd20d48d7536bfcd2a41d": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"ok\": true}",
-      "tool_use_id": "toolu_mock_007",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Got it. I've passed your message to the team and someone will get back to you soon.",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1720,
-    "output_tokens": 28
-   }
-  }
- },
- "1acb422f41aa0057205b0fcc": {
+ "1edc33b470cb283ab6a91e3d": {
   "request": {
    "last_message": {
     "content": [
@@ -57,12 +29,12 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1636,
+    "input_tokens": 1659,
     "output_tokens": 45
    }
   }
  },
- "35f64549b437b6d0001a1cbb": {
+ "4ee5d2434a216a2016dc878b": {
   "request": {
    "last_message": {
     "content": [
@@ -93,41 +65,12 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1352,
+    "input_tokens": 1375,
     "output_tokens": 28
    }
   }
  },
- "4bf6b40e43987538d7fa7f56": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"ok\": false, \"reason\": \"no_booking\"}",
-      "is_error": true,
-      "tool_use_id": "toolu_mock_001",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "I can't find a booking for this number. What phone number is the booking under, and what name is it under?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1430,
-    "output_tokens": 34
-   }
-  }
- },
- "f52e673df906b11e1b5766c0": {
+ "cf920794ebdcb7990276c062": {
   "request": {
    "last_message": {
     "content": [
@@ -158,8 +101,65 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1553,
+    "input_tokens": 1577,
     "output_tokens": 32
+   }
+  }
+ },
+ "d3624b4d61dddb4ac4c1d560": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"ok\": true}",
+      "tool_use_id": "toolu_mock_007",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Got it. I've passed your message to the team and someone will get back to you soon.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1743,
+    "output_tokens": 28
+   }
+  }
+ },
+ "fe74c81278f9de6ef2c3b628": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"ok\": false, \"reason\": \"no_booking\"}",
+      "is_error": true,
+      "tool_use_id": "toolu_mock_001",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "I can't find a booking for this number. What phone number is the booking under, and what name is it under?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1453,
+    "output_tokens": 34
    }
   }
  }

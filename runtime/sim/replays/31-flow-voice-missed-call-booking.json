@@ -1,11 +1,11 @@
 {
- "37492ba060a2bb7fa9015876": {
+ "3a7ac1294413f26339f64ff4": {
   "request": {
    "last_message": {
     "content": [
      {
-      "content": "{\"ok\": true}",
-      "tool_use_id": "toolu_mock_009",
+      "content": "{\"label\": \"Monday Oct 12, 12 PM to 4 PM\", \"ok\": true}",
+      "tool_use_id": "toolu_mock_005",
       "type": "tool_result"
      }
     ],
@@ -16,18 +16,18 @@
   "response": {
    "content": [
     {
-     "text": "Thanks for contacting Cool Breeze HVAC. Have a great day!",
+     "text": "You're all set for Monday Oct 12, 12 PM to 4 PM.",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1759,
-    "output_tokens": 21
+    "input_tokens": 1628,
+    "output_tokens": 19
    }
   }
  },
- "57ca5ceb88311adc6fdd627c": {
+ "3f905382f009ce473286651a": {
   "request": {
    "last_message": {
     "content": [
@@ -50,12 +50,12 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1355,
+    "input_tokens": 1378,
     "output_tokens": 34
    }
   }
  },
- "886a266810cd39b8ebc6c46b": {
+ "486a07557a876a6b26fcb266": {
   "request": {
    "last_message": {
     "content": [
@@ -91,12 +91,75 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1479,
+    "input_tokens": 1502,
     "output_tokens": 75
    }
   }
  },
- "b0c199ea73e2fa87788f7d45": {
+ "86d64933f3086b45703fae20": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: Thanks",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "id": "toolu_mock_009",
+     "input": {
+      "outcome": "booked"
+     },
+     "name": "end_conversation",
+     "type": "tool_use"
+    }
+   ],
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 1718,
+    "output_tokens": 26
+   }
+  }
+ },
+ "a9813ccef1a92029ef7f5470": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"ok\": true}",
+      "tool_use_id": "toolu_mock_009",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Thanks for contacting Cool Breeze HVAC. Have a great day!",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1783,
+    "output_tokens": 21
+   }
+  }
+ },
+ "efea192abdb1fe9ec3b62ddf": {
   "request": {
    "last_message": {
     "content": [
@@ -128,71 +191,8 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1209,
+    "input_tokens": 1233,
     "output_tokens": 37
-   }
-  }
- },
- "cd31e99422ebaad605ba4729": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: Thanks",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "id": "toolu_mock_009",
-     "input": {
-      "outcome": "booked"
-     },
-     "name": "end_conversation",
-     "type": "tool_use"
-    }
-   ],
-   "stop_reason": "tool_use",
-   "usage": {
-    "input_tokens": 1694,
-    "output_tokens": 26
-   }
-  }
- },
- "d103cfbae45b3fa1db285ede": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"label\": \"Monday Oct 12, 12 PM to 4 PM\", \"ok\": true}",
-      "tool_use_id": "toolu_mock_005",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "You're all set for Monday Oct 12, 12 PM to 4 PM.",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1604,
-    "output_tokens": 19
    }
   }
  }

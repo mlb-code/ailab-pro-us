@@ -1,5 +1,33 @@
 {
- "14e3189ef757a56f77d0a33f": {
+ "749b60abf87d2613a8cb3652": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"label\": \"Monday Oct 12, 1 PM to 5 PM\", \"ok\": true}",
+      "tool_use_id": "toolu_mock_005",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "You're all set for Monday Oct 12, 1 PM to 5 PM.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1704,
+    "output_tokens": 19
+   }
+  }
+ },
+ "7bf336f7a089131d2128f49a": {
   "request": {
    "last_message": {
     "content": [
@@ -22,48 +50,12 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1463,
+    "input_tokens": 1486,
     "output_tokens": 29
    }
   }
  },
- "31269b80455411005437deb6": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: Hi, I'd like to book a color appointment",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "id": "toolu_mock_001",
-     "input": {
-      "date_from": null,
-      "job_type": "Color"
-     },
-     "name": "get_availability",
-     "type": "tool_use"
-    }
-   ],
-   "stop_reason": "tool_use",
-   "usage": {
-    "input_tokens": 1324,
-    "output_tokens": 31
-   }
-  }
- },
- "b5a8ce2f2548310975d905c3": {
+ "d8626dd2a0a38d7f0be3756a": {
   "request": {
    "last_message": {
     "content": [
@@ -98,19 +90,22 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1569,
+    "input_tokens": 1593,
     "output_tokens": 61
    }
   }
  },
- "c152e42fc1a87ee75582f0dd": {
+ "ebe839b269c9d13e03a55816": {
   "request": {
    "last_message": {
     "content": [
      {
-      "content": "{\"label\": \"Monday Oct 12, 1 PM to 5 PM\", \"ok\": true}",
-      "tool_use_id": "toolu_mock_005",
-      "type": "tool_result"
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: Hi, I'd like to book a color appointment",
+      "type": "text"
      }
     ],
     "role": "user"
@@ -120,14 +115,19 @@
   "response": {
    "content": [
     {
-     "text": "You're all set for Monday Oct 12, 1 PM to 5 PM.",
-     "type": "text"
+     "id": "toolu_mock_001",
+     "input": {
+      "date_from": null,
+      "job_type": "Color"
+     },
+     "name": "get_availability",
+     "type": "tool_use"
     }
    ],
-   "stop_reason": "end_turn",
+   "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1681,
-    "output_tokens": 19
+    "input_tokens": 1347,
+    "output_tokens": 31
    }
   }
  }

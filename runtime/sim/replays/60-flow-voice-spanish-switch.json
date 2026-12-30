@@ -1,11 +1,11 @@
 {
- "775f25435e2774e53dbb48ba": {
+ "5c5aadf6c3cd36ff3d5fd67d": {
   "request": {
    "last_message": {
     "content": [
      {
-      "content": "{\"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12, 12 PM to 4 PM\", \"slot_id\": \"2026-10-12T12:00-16:00\"}, {\"label\": \"Tuesday Oct 13, 8 AM to 12 PM\", \"slot_id\": \"2026-10-13T08:00-12:00\"}, {\"label\": \"Tuesday Oct 13, 12 PM to 4 PM\", \"slot_id\": \"2026-10-13T12:00-16:00\"}]}",
-      "tool_use_id": "toolu_mock_001",
+      "content": "{\"label\": \"Monday Oct 12, 12 PM to 4 PM\", \"ok\": true}",
+      "tool_use_id": "toolu_mock_005",
       "type": "tool_result"
      }
     ],
@@ -16,18 +16,18 @@
   "response": {
    "content": [
     {
-     "text": "Puedo enviar a un técnico Monday Oct 12, 12 PM to 4 PM or Tuesday Oct 13, 8 AM to 12 PM. ¿Cuál le conviene más?",
+     "text": "Listo, su cita quedó para Monday Oct 12, 12 PM to 4 PM.",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1416,
-    "output_tokens": 40
+    "input_tokens": 1707,
+    "output_tokens": 22
    }
   }
  },
- "9630069d93265c8cd4b81a3a": {
+ "739c682ed43b853627ac0207": {
   "request": {
    "last_message": {
     "content": [
@@ -59,40 +59,12 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1271,
+    "input_tokens": 1294,
     "output_tokens": 36
    }
   }
  },
- "c0c6816a2427f70d4aa9a5d9": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"label\": \"Monday Oct 12, 12 PM to 4 PM\", \"ok\": true}",
-      "tool_use_id": "toolu_mock_005",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Listo, su cita quedó para Monday Oct 12, 12 PM to 4 PM.",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1684,
-    "output_tokens": 22
-   }
-  }
- },
- "ef911922244a6a73f2b3d610": {
+ "842c1a3a5c4a5642846c8d3b": {
   "request": {
    "last_message": {
     "content": [
@@ -128,8 +100,36 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1556,
+    "input_tokens": 1579,
     "output_tokens": 77
+   }
+  }
+ },
+ "b8f6e11bc83274449b5ba887": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12, 12 PM to 4 PM\", \"slot_id\": \"2026-10-12T12:00-16:00\"}, {\"label\": \"Tuesday Oct 13, 8 AM to 12 PM\", \"slot_id\": \"2026-10-13T08:00-12:00\"}, {\"label\": \"Tuesday Oct 13, 12 PM to 4 PM\", \"slot_id\": \"2026-10-13T12:00-16:00\"}]}",
+      "tool_use_id": "toolu_mock_001",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Puedo enviar a un técnico Monday Oct 12, 12 PM to 4 PM or Tuesday Oct 13, 8 AM to 12 PM. ¿Cuál le conviene más?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1439,
+    "output_tokens": 40
    }
   }
  }

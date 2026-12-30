@@ -1,5 +1,5 @@
 {
- "025f39b6b7d3280f9577a8d8": {
+ "21b3bac0cdc785588e758bf2": {
   "request": {
    "last_message": {
     "content": [
@@ -30,40 +30,12 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1435,
+    "input_tokens": 1458,
     "output_tokens": 31
    }
   }
  },
- "88a59f1e6cf0be58283e31f3": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12, 1 PM to 5 PM\", \"slot_id\": \"2026-10-12T13:00-17:00\"}, {\"label\": \"Tuesday Oct 13, 9 AM to 12 PM\", \"slot_id\": \"2026-10-13T09:00-12:00\"}, {\"label\": \"Tuesday Oct 13, 1 PM to 5 PM\", \"slot_id\": \"2026-10-13T13:00-17:00\"}]}",
-      "tool_use_id": "toolu_mock_003",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "I have Monday Oct 12, 1 PM to 5 PM or Tuesday Oct 13, 9 AM to 12 PM. Which works better?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1575,
-    "output_tokens": 29
-   }
-  }
- },
- "b6502e992a5facbb98b4091c": {
+ "e03991b9bfdc2cd6fe6139cf": {
   "request": {
    "last_message": {
     "content": [
@@ -89,8 +61,36 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1327,
+    "input_tokens": 1350,
     "output_tokens": 30
+   }
+  }
+ },
+ "fa6daa1eebe20db2fece9223": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12, 1 PM to 5 PM\", \"slot_id\": \"2026-10-12T13:00-17:00\"}, {\"label\": \"Tuesday Oct 13, 9 AM to 12 PM\", \"slot_id\": \"2026-10-13T09:00-12:00\"}, {\"label\": \"Tuesday Oct 13, 1 PM to 5 PM\", \"slot_id\": \"2026-10-13T13:00-17:00\"}]}",
+      "tool_use_id": "toolu_mock_003",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "I have Monday Oct 12, 1 PM to 5 PM or Tuesday Oct 13, 9 AM to 12 PM. Which works better?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1598,
+    "output_tokens": 29
    }
   }
  }

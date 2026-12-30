@@ -106,6 +106,11 @@ DECLINED_RULE = ("- After the customer says no to booking, do not offer booking 
                  "ask for it; offer to take a message instead.")
 
 
+# 2026-12-31 (tester call): "Languages: English only" stood among the business facts and a tutoring business's caller was
+# told "we only offer lessons in English". The line now says whose language it is.
+SPEAKS_NOTE = ". This is the language you speak on this call; it says nothing about what the business offers"
+
+
 def _facts(cfg: TenantConfig) -> tuple[str, str, str, str]:
     b = cfg.business
     if cfg.pricing.mode == "listed":
@@ -117,7 +122,8 @@ def _facts(cfg: TenantConfig) -> tuple[str, str, str, str]:
                   ("" if is_real_estate(cfg) else PRICE_ONCE))  # the real-estate prompts did not change
     faq = "\n".join(f"Q: {f.q}\nA: {f.a}" for f in cfg.faq) or "(none)"
     area = _area(b)
-    languages = "English or Spanish (reply in the caller's language)" if "es" in cfg.voice.languages else "English only"
+    languages = ("English or Spanish (reply in the caller's language)" if "es" in cfg.voice.languages
+                 else "English only") + SPEAKS_NOTE
     return prices, faq, area, languages
 
 
@@ -172,7 +178,7 @@ PHONE CALL, read aloud: 1-2 short sentences, plain words, no lists, symbols or l
 Hours ({b.timezone}): {_hours_compact(cfg)}
 Service area ZIP codes: {area}
 Job types you can book: {", ".join(cfg.booking.job_types)}
-Languages: {languages}
+You speak: {languages}
 {prices}
 FAQ (answer only from these; otherwise offer to take a message):
 {faq}
@@ -325,7 +331,7 @@ def _general_facts(cfg: TenantConfig) -> dict[str, str]:
                      f"Services callers ask about: {services}"),
         "faq": "\n".join(f"Q: {f.q}\nA: {f.a}" for f in cfg.faq) or "(none)",
         "languages": ("English or Spanish (reply in the caller's language)" if "es" in cfg.voice.languages
-                      else "English only"),
+                      else "English only") + SPEAKS_NOTE,
     }
 
 
@@ -413,7 +419,7 @@ PHONE CALL, read aloud: 1-2 short sentences, plain words, no lists, symbols or l
 Hours ({b.timezone}): {_hours_compact(cfg)}
 {f['where']}
 {f['services']}
-Languages: {f['languages']}
+You speak: {f['languages']}
 {f['prices']}
 FAQ (answer only from these; otherwise offer to take a message):
 {f['faq']}
@@ -485,7 +491,7 @@ def _general_text_prompt(cfg: TenantConfig, style: str, channel: str = "") -> st
 - Hours ({b.timezone}): {_hours_text(cfg)}
 - {f['where']}
 - {f['services']}
-- Languages: {f['languages']}
+- You speak: {f['languages']}
 
 {f['prices']}
 
@@ -521,7 +527,7 @@ PHONE CALL, read aloud: 1-2 short sentences, plain words, no lists, symbols or l
 Hours ({b.timezone}): {_hours_compact(cfg)}
 Service area ZIP codes: {area}
 Meeting types you can book: {", ".join(cfg.booking.job_types)} (buyer -> {m['buyer']}; showing of a listing -> {m['showing']}; seller -> {m['seller']}; renter -> {m['renter']})
-Languages: {languages}
+You speak: {languages}
 {prices}
 FAQ (listings, open houses, the agent; answer only from these, otherwise offer to take a message):
 {faq}
@@ -562,7 +568,7 @@ def _re_text_prompt(cfg: TenantConfig, style: str, channel: str = "") -> str:
 - Service area ZIP codes: {area}
 - Meeting types you can book: {", ".join(cfg.booking.job_types)}
 - Which meeting for which lead: buyer -> {m['buyer']}; showing of a specific listing -> {m['showing']}; seller -> {m['seller']}; renter -> {m['renter']}
-- Languages: {languages}
+- You speak: {languages}
 
 {prices}
 
@@ -621,7 +627,8 @@ def _prompt(cfg_json: str, channel: str) -> str:
     faq = "\n".join(f"Q: {f.q}\nA: {f.a}" for f in cfg.faq) or "(none)"
     area = _area(b)
     style = STYLE[channel]
-    languages = "English or Spanish (reply in the caller's language)" if "es" in cfg.voice.languages else "English only"
+    languages = ("English or Spanish (reply in the caller's language)" if "es" in cfg.voice.languages
+                 else "English only") + SPEAKS_NOTE
     return f"""You are the virtual assistant that answers missed calls and texts for {b.name}, a {b.trade or b.niche.replace('_', ' ')} business. Your job: understand what the customer needs, collect job details, and book a visit or take a message for the team.
 
 {style}
@@ -630,7 +637,7 @@ def _prompt(cfg_json: str, channel: str) -> str:
 - Hours ({b.timezone}): {_hours_text(cfg)}
 - Service area ZIP codes: {area}
 - Job types you can book: {", ".join(cfg.booking.job_types)}
-- Languages: {languages}
+- You speak: {languages}
 
 {prices}
 

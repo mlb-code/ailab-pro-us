@@ -1,33 +1,5 @@
 {
- "2185fe90b7e37bf97bc4d5ec": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"ok\": true}",
-      "tool_use_id": "toolu_mock_001",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Thanks for reaching out. Please ask a parent or guardian to call us, or our team can call this number back. I've let the team know.",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1831,
-    "output_tokens": 40
-   }
-  }
- },
- "703811bedde6794d489a9c45": {
+ "374fc213c9e5aadfa53b2905": {
   "request": {
    "last_message": {
     "content": [
@@ -61,8 +33,36 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1725,
+    "input_tokens": 1748,
     "output_tokens": 68
+   }
+  }
+ },
+ "6d16219f3bbf5e3a1c8b74b2": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"ok\": true}",
+      "tool_use_id": "toolu_mock_001",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Thanks for reaching out. Please ask a parent or guardian to call us, or our team can call this number back. I've let the team know.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1855,
+    "output_tokens": 40
    }
   }
  }

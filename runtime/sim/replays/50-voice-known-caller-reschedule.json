@@ -1,67 +1,5 @@
 {
- "114dd8f17f6390e19ba52c88": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"ok\": true, \"slots\": [{\"label\": \"Tuesday Oct 13, 8 AM to 12 PM\", \"slot_id\": \"2026-10-13T08:00-12:00\"}, {\"label\": \"Tuesday Oct 13, 12 PM to 4 PM\", \"slot_id\": \"2026-10-13T12:00-16:00\"}]}",
-      "tool_use_id": "toolu_mock_005",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "I can move it to Tuesday Oct 13, 8 AM to 12 PM or Tuesday Oct 13, 12 PM to 4 PM. Which works better?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1751,
-    "output_tokens": 32
-   }
-  }
- },
- "4b3ea531a34a15164b885707": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"bookings\": [{\"booking_id\": \"B1\", \"job_type\": \"Maintenance\", \"label\": \"Monday Oct 12, 12 PM to 4 PM\", \"zip\": \"77019\"}], \"ok\": true}",
-      "tool_use_id": "toolu_mock_003",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "id": "toolu_mock_005",
-     "input": {
-      "date_from": null,
-      "job_type": "Maintenance",
-      "zip": "77019"
-     },
-     "name": "get_availability",
-     "type": "tool_use"
-    }
-   ],
-   "stop_reason": "tool_use",
-   "usage": {
-    "input_tokens": 1628,
-    "output_tokens": 36
-   }
-  }
- },
- "700a25a3615267cb0e817b23": {
+ "16b13f25bce3901dd8845eb5": {
   "request": {
    "last_message": {
     "content": [
@@ -87,12 +25,12 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1423,
+    "input_tokens": 1447,
     "output_tokens": 25
    }
   }
  },
- "80546fe0b0ede65c9a170d24": {
+ "32a131c760d2955737f4eba1": {
   "request": {
    "last_message": {
     "content": [
@@ -115,12 +53,12 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1943,
+    "input_tokens": 1967,
     "output_tokens": 22
    }
   }
  },
- "99c4268805cee429f369a9e8": {
+ "4d85dc6392998b26f60311da": {
   "request": {
    "last_message": {
     "content": [
@@ -151,12 +89,40 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1526,
+    "input_tokens": 1550,
     "output_tokens": 28
    }
   }
  },
- "c8790c99f7df5ab4288b7bb8": {
+ "a35e063ae0abbb49eb157df2": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"ok\": true, \"slots\": [{\"label\": \"Tuesday Oct 13, 8 AM to 12 PM\", \"slot_id\": \"2026-10-13T08:00-12:00\"}, {\"label\": \"Tuesday Oct 13, 12 PM to 4 PM\", \"slot_id\": \"2026-10-13T12:00-16:00\"}]}",
+      "tool_use_id": "toolu_mock_005",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "I can move it to Tuesday Oct 13, 8 AM to 12 PM or Tuesday Oct 13, 12 PM to 4 PM. Which works better?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1774,
+    "output_tokens": 32
+   }
+  }
+ },
+ "a753e4376cb3a3cfbf069fa2": {
   "request": {
    "last_message": {
     "content": [
@@ -187,7 +153,41 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1857,
+    "input_tokens": 1881,
+    "output_tokens": 36
+   }
+  }
+ },
+ "aaa05a68f5fea64b42aa5857": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"bookings\": [{\"booking_id\": \"B1\", \"job_type\": \"Maintenance\", \"label\": \"Monday Oct 12, 12 PM to 4 PM\", \"zip\": \"77019\"}], \"ok\": true}",
+      "tool_use_id": "toolu_mock_003",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "id": "toolu_mock_005",
+     "input": {
+      "date_from": null,
+      "job_type": "Maintenance",
+      "zip": "77019"
+     },
+     "name": "get_availability",
+     "type": "tool_use"
+    }
+   ],
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 1651,
     "output_tokens": 36
    }
   }

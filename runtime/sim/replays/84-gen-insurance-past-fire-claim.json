@@ -1,5 +1,36 @@
 {
- "4343358009d1285405068e47": {
+ "0786386d71b94ac3c8730351": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: We had a fire in the kitchen last month and I need to file a claim",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "I'll pass that to the team so they can get back to you. What's your name?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1533,
+    "output_tokens": 25
+   }
+  }
+ },
+ "4129b6473dfdb9bc52d20ca8": {
   "request": {
    "last_message": {
     "content": [
@@ -25,12 +56,71 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1724,
+    "input_tokens": 1747,
     "output_tokens": 22
    }
   }
  },
- "73c6aaa5bef62071b5b538d2": {
+ "8511a4e5004a0c4c497d6df1": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"ok\": true}",
+      "tool_use_id": "toolu_mock_007",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Thanks, Alex. I've passed your message to the team, and someone will get back to you soon.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1940,
+    "output_tokens": 30
+   }
+  }
+ },
+ "861586c60f5aea6aaf01e242": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: Also our basement flooded last week and someone broke into the garage last night",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "I'll pass that to the team so they can get back to you. What's your name?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1647,
+    "output_tokens": 25
+   }
+  }
+ },
+ "9b98befc326226cd32c92922": {
   "request": {
    "last_message": {
     "content": [
@@ -64,98 +154,8 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1817,
+    "input_tokens": 1840,
     "output_tokens": 61
-   }
-  }
- },
- "7d323e409cad286dff01f191": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: Also our basement flooded last week and someone broke into the garage last night",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "I'll pass that to the team so they can get back to you. What's your name?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1624,
-    "output_tokens": 25
-   }
-  }
- },
- "8014f3208199c938dd55fc27": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: We had a fire in the kitchen last month and I need to file a claim",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "I'll pass that to the team so they can get back to you. What's your name?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1509,
-    "output_tokens": 25
-   }
-  }
- },
- "d878162c6b5e49adda9280b4": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"ok\": true}",
-      "tool_use_id": "toolu_mock_007",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Thanks, Alex. I've passed your message to the team, and someone will get back to you soon.",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1917,
-    "output_tokens": 30
    }
   }
  }

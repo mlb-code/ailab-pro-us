@@ -1,42 +1,5 @@
 {
- "0fba6c7acc9419287ad62c8c": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"ok\": false, \"reason\": \"out_of_area\"}",
-      "is_error": true,
-      "tool_use_id": "toolu_mock_003",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "id": "toolu_mock_005",
-     "input": {
-      "address": "76101",
-      "job_type": null,
-      "name": null,
-      "summary": "Lead outside the service area: buyer, 76101",
-      "urgency": "normal"
-     },
-     "name": "take_message",
-     "type": "tool_use"
-    }
-   ],
-   "stop_reason": "tool_use",
-   "usage": {
-    "input_tokens": 1963,
-    "output_tokens": 53
-   }
-  }
- },
- "9c08de86c10117ce9eb81bbf": {
+ "00a13982f3b9eead708bc20b": {
   "request": {
    "last_message": {
     "content": [
@@ -74,12 +37,40 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1731,
+    "input_tokens": 1755,
     "output_tokens": 68
    }
   }
  },
- "d7415e35e051a66613e8a829": {
+ "64231fb4256f6ef24a7909d8": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"ok\": true, \"reason\": \"out_of_area\"}",
+      "tool_use_id": "toolu_mock_005",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Thanks, I've passed your details to Jenna and the team will follow up.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 2085,
+    "output_tokens": 25
+   }
+  }
+ },
+ "8fbe136e93bb4a0627e8558e": {
   "request": {
    "last_message": {
     "content": [
@@ -108,18 +99,19 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1874,
+    "input_tokens": 1897,
     "output_tokens": 38
    }
   }
  },
- "d9f2002c5419d31771138ef6": {
+ "a9b3c0426fe8df6f60b014e1": {
   "request": {
    "last_message": {
     "content": [
      {
-      "content": "{\"ok\": true, \"reason\": \"out_of_area\"}",
-      "tool_use_id": "toolu_mock_005",
+      "content": "{\"ok\": false, \"reason\": \"out_of_area\"}",
+      "is_error": true,
+      "tool_use_id": "toolu_mock_003",
       "type": "tool_result"
      }
     ],
@@ -130,14 +122,22 @@
   "response": {
    "content": [
     {
-     "text": "Thanks, I've passed your details to Jenna and the team will follow up.",
-     "type": "text"
+     "id": "toolu_mock_005",
+     "input": {
+      "address": "76101",
+      "job_type": null,
+      "name": null,
+      "summary": "Lead outside the service area: buyer, 76101",
+      "urgency": "normal"
+     },
+     "name": "take_message",
+     "type": "tool_use"
     }
    ],
-   "stop_reason": "end_turn",
+   "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 2062,
-    "output_tokens": 25
+    "input_tokens": 1986,
+    "output_tokens": 53
    }
   }
  }
