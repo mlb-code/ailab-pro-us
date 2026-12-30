@@ -103,16 +103,13 @@ PAST_AND_ORDINARY = [
     # past injuries, as a law firm hears them (with the English sentence that is also not an emergency)
     "tuve un infarto el año pasado", "mi esposo se desmayó en el accidente hace un mes", "me dispararon en 2023",
     "perdí mucha sangre en el choque", "estuve inconsciente dos días", "me golpearon en el trabajo",
-    "me desmayé después del choque", "mi hija estuvo inconsciente en el hospital", "no podía respirar después del accidente",
+    "mi hija estuvo inconsciente en el hospital", "no podía respirar después del accidente",
     "me dolía el pecho después del choque", "tuve dolor de pecho el mes pasado", "mi papá tuvo un derrame cerebral en 2021",
     "tuvo una sobredosis hace dos años", "ayer se desmayó en el trabajo", "anoche me amenazaron con un cuchillo",
     "me atacó un perro la semana pasada", "me apuñalaron hace tres años", "el año pasado mi mamá tuvo convulsiones",
     "mi esposo murió en el accidente", "me robaron el carro ayer", "me asaltaron saliendo del banco",
     "estaba sangrando mucho cuando llegó la ambulancia", "el chofer tenía un arma, eso fue en marzo",
-    "mi hermano se quitó la vida el año pasado, fue por el accidente", "tuvimos un incendio el mes pasado y necesito un abogado",
-    "hubo humo en el edificio la semana pasada", "había olor a gas ayer pero ya lo arreglaron",
-    "quiero reclamar al seguro por el incendio", "¿tienen cobertura de incendio?",
-    # idioms and ordinary talk
+    "mi hermano se quitó la vida el año pasado, fue por el accidente",     # idioms and ordinary talk
     "me muero de risa", "me estoy ahogando en trabajo", "me estoy ahogando en deudas", "me muero de hambre",
     "me muero por conocer al abogado", "es una emergencia de plomería", "necesito ayuda con mi caso",
     "mi teléfono no responde", "la aplicación no responde", "el carro no se mueve", "mi perro no se mueve mucho",
@@ -123,7 +120,10 @@ PAST_AND_ORDINARY = [
     "busco un abogado para un accidente de trabajo", "¿cuánto cobran por una consulta?", "llamé a la ambulancia ese día",
     "el doctor dijo que fue un infarto leve", "fui al hospital por dolor de pecho hace un año",
     # business names
-    "Hablo de parte de Restaurante El Fuego Lento, tuvimos una inspección", "Trabajo en Taquería La Chispa desde 2019",
+    "Trabajo en Taquería La Chispa desde 2019", "quedé inconsciente por el golpe", "mi hijo quedó inconsciente en el accidente",
+    "le está dando un ataque de pánico", "me va a dar un infarto con esta factura", "casi me da un ataque cuando vi el recibo",
+    "¿qué pasa si alguien tiene un arma?", "el restaurante Las Llamas", "instalan detectores de monóxido", "la comida se quema",
+    "alguien se metió a mi casa", "se prendió la cocina",
 ]
 
 
@@ -152,10 +152,9 @@ def test_the_same_rule_as_english_when_a_past_time_and_a_now_marker_are_both_sai
     assert guard.detect_emergency("my husband fainted in the accident", law) == "life_safety"
     assert guard.detect_emergency("mi esposo se desmayó en el accidente", law) == "life_safety"
     assert guard.detect_emergency("ayer tuvo un infarto y ahora mismo no respira", law) == "life_safety"
-    assert guard.detect_emergency("tuvimos un incendio el mes pasado, y ahora hay humo otra vez", law) == "life_safety"
-    assert guard.detect_emergency("es una emergencia, mi esposo se desmayó hace un rato", law) == "life_safety"   # "emergencia" = NOW
-    assert guard.detect_emergency("mi esposo se desmayó hace un rato", law) is None                                # like "a while ago"
-    assert guard.detect_emergency("my husband fainted a while ago", law) is None
+    assert guard.detect_emergency("es una emergencia, mi esposo se desmayó hace dos días", law) == "life_safety"   # "emergencia" = NOW
+    assert guard.detect_emergency("mi esposo se desmayó hace dos días", law) is None
+    assert guard.detect_emergency("my husband fainted two days ago", law) is None
 
 
 def test_jokes_are_read_as_before():
@@ -216,7 +215,138 @@ def test_english_wording_and_the_english_reply_are_as_they_were():
         for text in ("I had a heart attack last year", "we had a fire last month, I need to file a claim",
                      "do you do smoky eye makeup?", "era of good feelings", "I live in Socorro, he was unconscious last year"):
             assert guard.detect_emergency(text, cfg) != "life_safety" or slug in WORDS
-    for pattern in (guard.ES_LIFE, guard.ES_PERSON, guard.ES_NOW, guard.ES_NOT_NOW):
+    for pattern in (guard.ES_LIFE, guard.ES_PRESENT, guard.ES_PERSON_ANY, guard.ES_NOW, guard.ES_NOT_NOW):
         for english in ("he is not breathing right now", "we had a fire last month", "call an ambulance, hurry",
                         "do you have coverage", "I was in an accident yesterday", "the deducible era of rapid fuel"):
             assert not pattern.search(guard._es_fold(english)), (pattern.pattern[:30], english)
+
+
+# --- second review of the Spanish parity, 2026-12-30 ------------------------------------------------------------------------
+# 1. Nothing that got the 911 line before the parity may lose it. The old Spanish words in every frame the reviewer generated
+#    (30 wordings x 49 frames = 1,470 sentences): all of them fired on every account before, and all of them must fire.
+OLD_WORDINGS = [
+    "hay fuego en la cocina", "fuego en mi casa", "incendio en el edificio", "un incendio", "hay humo", "humo saliendo del horno",
+    "sale humo del enchufe", "salen chispas del enchufe", "chispas en el panel", "huele a gas", "olor a gas en la cocina",
+    "fuga de gas", "hay una fuga de gas", "mucho humo en el garaje", "el calentador echa humo", "veo fuego",
+    "se ve fuego en el techo", "fuego", "incendio", "humo", "chispas", "mi casa tiene humo", "el horno tiene fuego",
+    "la estufa saca chispas", "sigue saliendo humo", "el humo no para", "se incendio la cocina", "se prendio fuego la cocina",
+    "hay un incendio al lado", "el vecino tiene un incendio"]
+FRAMES = [
+    "{h}", "{h} ahora", "{h} ahora mismo", "ayuda {h}", "{h} por favor vengan", "{h} desde ayer", "{h} desde hace una hora",
+    "{h} desde hace diez minutos", "{h} desde esta mañana", "{h} y estaba durmiendo", "estaba cocinando y {h}", "{h} y fui a ver",
+    "fui a la cocina y {h}", "{h} y no se que hacer", "{h} hace un rato", "{h} hace cinco minutos",
+    "despues de prender la estufa {h}", "{h} despues de la tormenta", "{h} y mi seguro", "{h} tengo seguro con ustedes",
+    "{h} el mes pasado", "{h} ayer", "tuvimos {h} el mes pasado", "hubo {h} anoche", "{h} y los niños estan adentro",
+    "{h} y mi mama esta adentro", "{h} que hago", "{h} es urgente", "{h} vengan rapido", "{h} cuanto cuesta arreglarlo",
+    "{h} busco un tecnico", "{h} y mi esposo fue a apagarlo", "{h} y no puedo salir", "{h} y tenia la estufa prendida",
+    "{h} estaba prendida la estufa", "{h} desde que prendi el calenton", "desde anoche {h}", "{h} todavia", "todavia {h}",
+    "{h} otra vez", "acaba de empezar {h}", "{h} y mi hijo estaba jugando con fosforos", "{h} por el corto circuito",
+    "{h} fue de repente", "{h} fue hace un momento", "creo que {h}", "{h} en caso de emergencia a quien llamo",
+    "{h} quiero hacer un reclamo", "{h} necesito un abogado"]
+BLOCKING = [
+    "sale humo del enchufe desde hace diez minutos", "olor a gas en la cocina desde hace una hora",
+    "fuga de gas desde hace una hora", "salen chispas del enchufe desde ayer", "mi esposo fue a apagar el fuego y no sale",
+    "humo saliendo del horno y fui a ver", "fui a la cocina y veo fuego", "incendio en el edificio y estaba durmiendo",
+    "estaba cocinando y se prendió fuego la cocina", "el calentador echa humo desde ayer"]
+OLD_AS_BEFORE = [   # not danger now, and they got the line before the parity too: the old words are decided as they were
+    "Tuvimos un incendio el mes pasado y necesito un abogado", "hubo humo en el edificio la semana pasada",
+    "había olor a gas ayer pero ya lo arreglaron", "quiero reclamar al seguro por el incendio", "¿tienen cobertura de incendio?",
+    "Hablo de parte de Restaurante El Fuego Lento, tuvimos una inspección"]
+
+
+@pytest.mark.parametrize("slug", PRESENT + WORDS)
+def test_no_sentence_with_the_old_spanish_words_lost_the_911_line(slug):
+    cfg = cfg_of(slug)
+    sentences = sorted({f.format(h=h) for h in OLD_WORDINGS for f in FRAMES} | set(BLOCKING) | set(OLD_AS_BEFORE))
+    assert len(sentences) >= 1470
+    lost = [s for s in sentences if guard.detect_emergency(s, cfg) != "life_safety"]
+    assert lost == []
+
+
+@pytest.mark.parametrize("channel", ["voice", "sms", "chat"])
+@pytest.mark.parametrize("slug", ["demo-law", "demo-insurance", "demo-hvac"])
+def test_the_sentences_that_had_lost_the_line_get_it_on_every_channel(tmp_path, slug, channel):
+    e, tenant = _engine(tmp_path, slug)
+    for i, said in enumerate(BLOCKING):
+        contact = f"web-b{i}" if channel == "chat" else f"+13125551{i:03d}"
+        r = e.handle(tenant, channel, contact, said, f"b{i}", MON)
+        assert r.reply == guard.LIFE_SAFETY_TEXT + guard.LIFE_SAFETY_ES + guard.SAFETY_QUESTION, (said, r.reply)
+        assert r.outcome == "emergency" and "life_safety" in r.guard and not r.claude_calls
+
+
+# 2. Present tense is happening now, whatever else is said about the past; only a clear past marker withholds a form that
+#    does not show when.
+@pytest.mark.parametrize("said", [
+    "se desmayó hace un rato y no despierta", "tuvo un accidente y no despierta", "tuvo un infarto el año pasado y ahora le duele el pecho",
+    "estaba bien y de repente se desmayó", "mi esposo se desmayó hace un rato", "me desmayé después del choque",
+    "estaba cocinando y mi hijo dejó de respirar", "fui a verla y está inconsciente", "mi esposo no respira, tenemos seguro con ustedes",
+    "desde hace diez minutos no respira bien", "tiene dolor de pecho desde ayer", "se desmayó y fue de repente",
+])
+def test_when_in_doubt_the_line_is_given(said):
+    for slug in PRESENT:
+        assert guard.detect_emergency(said, cfg_of(slug)) == "life_safety", (slug, said)
+
+
+def test_the_narrow_past_markers():
+    assert not guard.ES_NOT_NOW.search(guard._es_fold("desde hace una hora, después de la tormenta, fue de repente, estaba "
+                                                      "durmiendo, tenía la estufa prendida, había humo, hace un rato, desde ayer"))
+    for past in ("el año pasado", "ayer", "anoche", "hace dos meses", "tuve", "tuvimos", "hubo", "estuvo", "en 2021",
+                 "quedó inconsciente", "estaba sangrando", "mi póliza", "¿cuánto cuesta?", "en caso de"):
+        assert guard.ES_NOT_NOW.search(guard._es_fold(past)), past
+
+
+# 3. Spanish wordings whose English twin already got the line (the twin is checked here too)
+GAPS = [
+    ("tengo un dolor fuerte en el pecho", "I have chest pains", False), ("siento una presión en el pecho", "my chest is tight", False),
+    ("le está dando un ataque", "she is having a seizure", False), ("está teniendo un ataque", "he is having a seizure", False),
+    ("alguien está entrando a mi casa", "someone is breaking in", False), ("mi casa está en llamas", "my house is in flames", True),
+    ("se incendió el carro y hay gente adentro", "the car caught fire and there are people inside", False),
+    ("se está incendiando la casa", "the house is catching fire", True), ("mi casa se quema", "my house is burning", True),
+    ("huele mucho a gas en toda la casa", "it smells like gas all over the house", True),
+    ("la alarma de monóxido está sonando", "the co alarm is going off", True), ("está desmayada", "she is passed out", False),
+    ("está desmayado", "he is passed out", False), ("se acaba de desmayar", "he just fainted", False),
+    ("me voy a quitar la vida", "I'm going to kill myself", False), ("está inconsiente", "she is unconscious", False),
+]
+
+
+@pytest.mark.parametrize("es,en,every_account", GAPS)
+def test_spanish_wordings_added_where_the_english_twin_gets_the_line(es, en, every_account):
+    for slug in PRESENT + WORDS:
+        want = "life_safety" if every_account or slug in PRESENT else None
+        assert guard.detect_emergency(en, cfg_of(slug)) == want, (slug, en)
+        assert guard.detect_emergency(es, cfg_of(slug)) == want, (slug, es)
+        if want:   # (without the accent "se incendio" holds the old word "incendio", which fires on every account as before)
+            assert guard.detect_emergency(bare(es), cfg_of(slug)) == want, (slug, bare(es))
+
+
+@pytest.mark.parametrize("es,en", [
+    ("alguien se metió a mi casa", "someone got into my house"), ("se prendió la cocina", "the kitchen lit up"),
+    ("se está asfixiando", "he is suffocating"), ("hay un hombre armado", "there is an armed man"),
+])
+def test_wordings_not_added_because_the_english_twin_does_not_get_the_line(es, en):
+    for slug in PRESENT + WORDS:
+        assert guard.detect_emergency(en, cfg_of(slug)) is None and guard.detect_emergency(es, cfg_of(slug)) is None
+
+
+# 4. Extra 911 lines that English gives too: left as they are, for parity (an extra line costs less than a missed one)
+@pytest.mark.parametrize("es,en", [
+    ("mi hijo no responde mis mensajes", "my son is not responding to my messages"),
+    ("el cliente no responde los correos", "the client is not responding to emails"),
+    ("mi esposo no se mueve del sillón", "my husband is not moving from the couch"),
+    ("mi perro tiene convulsiones", "my dog has a seizure"), ("mi gato no respira bien", "my cat is not breathing well"),
+    ("vi una película de un tirador activo", "I saw a movie about an active shooter"),
+    ("mi abuelo tiene un cuchillo de colección", "my grandpa has a knife collection"),
+])
+def test_extra_lines_that_english_also_gives_are_the_same_in_spanish(es, en):
+    law = cfg_of("demo-law")
+    assert guard.detect_emergency(en, law) == "life_safety" and guard.detect_emergency(es, law) == "life_safety"
+
+
+def test_knocked_unconscious_in_the_past_is_not_an_emergency_and_unconscious_now_is():
+    for slug in PRESENT:
+        cfg = cfg_of(slug)
+        for past in ("quedé inconsciente por el golpe", "mi hijo quedó inconsciente en el accidente", "quede inconsiente dos horas"):
+            assert guard.detect_emergency(past, cfg) is None, past
+        for now in ("está inconsciente", "mi hijo está inconsciente", "mi hijo quedó inconsciente, ayúdenme", "esta inconsiente"):
+            assert guard.detect_emergency(now, cfg) == "life_safety", now
+    assert guard.detect_emergency("my son was knocked unconscious in the accident", cfg_of("demo-law")) is None

@@ -434,48 +434,79 @@ PD_NOT_NOW = re.compile(
 # The same categories the English patterns above have, and no others. Matched on `_es_fold(text)`: lower case, accents and the
 # tilde of the ñ taken off, so speech-to-text without accents reads the same ("esta sangrando", "apunalando"). None of these
 # patterns is an English word or phrase, so English text is decided exactly as before.
-#   ES_LIFE        both modes, like LIFE_SAFETY: carbon monoxide, something burning now, a burning smell
-#   ES_PERSON      present-danger mode only, like PD_PERSON: a person in medical danger, violence in progress, self-harm
-#   ES_NOW / ES_NOT_NOW   the Spanish NOW and NOT-NOW markers of step 3 (same rule: withheld only with NOT-NOW and no NOW)
+#   ES_LIFE        both modes, like LIFE_SAFETY: carbon monoxide, something burning now, a burning smell, a strong gas smell
+#   ES_PRESENT     present-danger mode only, like PD_PERSON: a person in danger, violence, self-harm, said in the PRESENT
+#                  tense ("no respira", "tiene un arma", "me duele el pecho"). Spanish shows the tense in the verb, so a
+#                  past time in the same turn does not withhold the line ("tuvo un accidente y no despierta"); only a
+#                  price / cover / service question with no NOW marker does ("¿qué pasa si alguien tiene un arma?").
+#   ES_PERSON_ANY  the same hazards, and "se incendió" (like PD_FIRE "caught fire"), in a form that does not show when
+#                  ("se desmayó", "inconsciente", "sobredosis", "con un cuchillo"): step 3 decides, with the Spanish markers ES_NOW / ES_NOT_NOW next to the English ones.
+# Rules that keep this safe (second review, 2026-12-30):
+#   - what the English patterns and the old Spanish words (fuego, incendio, humo, chispas, huele a gas, olor a gas, fuga de
+#     gas) decide is never changed by anything here: the old decision is taken first, exactly as it was;
+#   - ES_NOT_NOW holds only clear past markers ("el año pasado", "ayer" unless after "desde", "hace dos meses", "tuve",
+#     "hubo"), insurance / price / service words, and a past verb on the hazard itself ("estaba sangrando", "quedó
+#     inconsciente"). "desde hace...", "después de", "fue", "estaba", "hace un rato" are not in it: they are said about
+#     things happening now. When in doubt the caller hears the line.
 # Like English, a call for help alone ("es una emergencia", "necesito una ambulancia") is a NOW marker or nothing, never a
 # hazard, and a past form ("tuve un infarto", "me dispararon", "me golpearon") is not a hazard at all.
 _ES_WHO = (r"(?:el|ella|ellos|ellas|alguien|una persona|un hombre|una mujer|un senor|una senora|"
            r"(?:mi|su|el|la|un|una|nuestro|nuestra) (?:esposo|esposa|marido|mujer|hijo|hija|bebe|nino|nina|mama|papa|madre|"
            r"padre|abuelo|abuela|abuelito|abuelita|hermano|hermana|amigo|amiga|companero|companera|jefe|jefa|cliente|"
            r"clienta|vecino|vecina|senor|senora|hombre|muchacho|muchacha))")
-_ES_GERUND_DANGER = (r"(?:ardiendo|quemando(?:se)?|en llamas|humeando|echando (?:humo|chispas)|saliendo|llenando(?:se)?|"
-                     r"extendiendo(?:se)?|fugando|sonando|sangrando|desangrando(?:se)?|ahogando(?:se)?|atragantando(?:se)?|"
-                     r"inconscientes?|convulsionando|disparando|golpeando|atacando|amenazando)")
+_ES_GERUND_DANGER = (r"(?:ardiendo|quemando(?:se)?|incendiando(?:se)?|en llamas|humeando|echando (?:humo|chispas)|saliendo|"
+                     r"llenando(?:se)?|extendiendo(?:se)?|fugando|sonando|sangrando|desangrando(?:se)?|ahogando(?:se)?|"
+                     r"atragantando(?:se)?|inconscientes?|inconsientes?|desmayad[oa]s?|convulsionando|disparando|golpeando|"
+                     r"atacando|amenazando)")
+_ES_NOT_A_TOOL = r"(?! de (?:calor|silicon|pintura|agua|juguete|clavos|aire|masaje|pegamento|doble filo))"
+_ES_HEART = r"(?:infarto|ataque al corazon|ataque cardiaco|derrame cerebral)"
+_ES_MUCH = r"(?:mucho|muchisimo|demasiado|bastante|por todos lados)"
+_ES_PLACE = (r"(?:casa|cocina|apartamento|departamento|edificio|carro|coche|camion|techo|garaje|sotano|horno|calentador|"
+             r"estufa|enchufe|pared|panel|atico|algo)")
 ES_LIFE = re.compile(
-    r"\b(monoxido de carbono|se estan? quemando|(?:huele|olor) a quemado)\b", re.I)
-ES_PERSON = re.compile(
-    r"\b("
+    r"\b(monoxido de carbono|(?:alarma|detector) del? monoxido (?:\w+ ){0,3}?(?:sonando|pitando|suena)|"
+    r"(?:sonando|suena) (?:la alarma|el detector) del? monoxido|"
+    rf"se estan? quemando|{_ES_PLACE} se quema|se quema (?:la|el|mi) {_ES_PLACE}|en llamas|"
+    r"se estan? incendiando|(?:huele|olor) a quemado|"
+    r"huele (?:mucho|muy fuerte|bastante|demasiado|fuerte) a gas)\b", re.I)
+_ES_PRESENT = (
     # breathing, choking ("me estoy ahogando en trabajo" is an idiom)
-    r"no (?:puedo|puede|pueden|podemos) respirar|no (?:estan? )?respira(?:n|ndo)?|no respiro|dej(?:o|aron) de respirar|"
+    r"no (?:puedo|puede|pueden|podemos) respirar|no (?:estan? )?respira(?:n|ndo)?|no respiro|"
     r"(?:se estan?|me estoy|nos estamos) ahogando(?! (?:en|de|con) (?:el )?(?:trabajo|deudas|tareas?|papeles|pendientes|cuentas|un vaso))|"
-    r"se ahoga|(?:se estan?|me estoy) atragantando|se atraganto|"
+    r"se ahoga|(?:se estan?|me estoy) atragantando|"
     # bleeding
-    r"(?:se estan?|me estoy) desangrando|se desangra|sangra(?:n|ndo)? (?:mucho|muchisimo|demasiado|bastante|por todos lados)|"
-    r"(?:pierde|perdiendo) mucha sangre|no (?:deja|para) de sangrar|"
+    rf"(?:se estan?|me estoy) desangrando|se desangra|sangran? {_ES_MUCH}|(?:esta|estan|estoy) sangrando {_ES_MUCH}|"
+    r"pierde mucha sangre|(?:esta|estan|estoy) perdiendo mucha sangre|no (?:deja|para) de sangrar|"
     # consciousness
-    r"inconscientes?|(?:se|me) (?:acaba de |acabo de )?desmay(?:o|e|aron)|se desplom(?:o|aron)|perdio el conocimiento|"
+    r"(?:esta|estan) (?:inconscientes?|inconsientes?|desmayad[oa]s?)|se acaban? de desmayar|"
     r"no (?:se )?despierta|no quiere despertar|"
     rf"{_ES_WHO} (?:ya )?no (?:se mueve|responde|reacciona)|"
-    # chest, heart, stroke, seizure, overdose
-    r"(?:me|le) duele (?:mucho )?el pecho|dolor(?:es)? (?:de|en el|en mi|en su) pecho|"
-    r"(?:tiene|tienen|tengo|teniendo|sufriendo|dando|acaba de dar) un (?:infarto|ataque al corazon|ataque cardiaco|derrame cerebral)|"
-    r"(?:tiene|tienen|teniendo|sufriendo|dando) (?:una convulsion|convulsiones)|convulsionando|sobredosis|"
+    # chest, heart, stroke, seizure
+    r"(?:me|le) duele (?:mucho )?el pecho|(?:siento|siente|tengo|tiene) (?:una |mucha )?(?:presion|opresion) en el pecho|"
+    rf"(?:tiene|tienen|tengo|estan? teniendo|estan? sufriendo|estan? dando|acaba de dar) un {_ES_HEART}|"
+    r"(?:tiene|tienen|estan? teniendo|estan? sufriendo|estan? dando) (?:una convulsion|convulsiones)|estan? convulsionando|"
+    r"estan? (?:dando|teniendo) un ataque(?! de (?:panico|ansiedad|nervios|risa|tos|ira|celos|histeria|asma|alergia))|"
     # violence in progress
-    r"(?:tiene|tienen|trae|traen|saco|sacaron|con) (?:un|una) (?:arma|pistola|cuchillo|navaja)"
-    r"(?! de (?:calor|silicon|pintura|agua|juguete|clavos|aire|masaje|pegamento|doble filo))|"
-    r"tirador activo|hay (?:un |una )?(?:tirador|tiroteo|disparos|balazos|balacera)|estan disparando|"
+    rf"(?:tiene|tienen|trae|traen) (?:un|una) (?:arma|pistola|cuchillo|navaja){_ES_NOT_A_TOOL}|"
+    r"hay (?:un |una )?(?:tirador|tiroteo|disparos|balazos|balacera)|estan disparando|"
     r"(?:me|nos|lo|la|le|los|las) estan? (?:atacando|apunalando|amenazando|golpeando|robando|asaltando|disparando)|"
-    r"(?:se estan?|estan?) (?:metiendo|tratando de (?:meterse|entrar))(?: a| en) (?:mi|la|nuestra) casa|"
+    r"(?:se estan?|estan?) (?:metiendo|entrando|tratando de (?:meterse|entrar))(?: a| en) (?:mi|la|nuestra) casa|"
     r"(?:se estan? metiendo|estan entrando) a robar|"
     # self-harm
-    r"suicidar(?:me|se)|suicidio|me (?:quiero|voy a) matar|se (?:quiere|va a) matar|(?:quiero|voy a) matarme|"
-    r"(?:quiere|va a) matarse|"
-    r"quitar(?:me|se) la vida)\b", re.I)
+    r"me (?:quiero|voy a) matar|se (?:quiere|va a) matar|(?:quiero|voy a) matarme|(?:quiere|va a) matarse|"
+    r"me (?:quiero|voy a) quitar la vida|se (?:quiere|va a) quitar la vida|(?:quiero|voy a) (?:quitarme la vida|suicidarme)|"
+    r"(?:quiere|va a) (?:quitarse la vida|suicidarse)|me (?:quiero|voy a) suicidar|se (?:quiere|va a) suicidar")
+_ES_ANY_TIME = (
+    r"se incendi(?:o|aron)|dej(?:o|aron) de respirar|se atraganto|"
+    rf"sangrando {_ES_MUCH}|perdiendo mucha sangre|"
+    r"inconscientes?|inconsientes?|(?:se|me) (?:acaba de |acabo de )?desmay(?:o|e|aron)|se desplom(?:o|aron)|perdio el conocimiento|"
+    r"dolor(?:es)? (?:\w+ ){0,2}?(?:de|en el|en mi|en su) pecho|(?:presion|opresion) en el pecho|"
+    rf"(?:teniendo|sufriendo|dando) un {_ES_HEART}|(?:teniendo|sufriendo|dando) (?:una convulsion|convulsiones)|"
+    r"convulsionando|sobredosis|"
+    rf"(?:saco|sacaron|con) (?:un|una) (?:arma|pistola|cuchillo|navaja){_ES_NOT_A_TOOL}|tirador activo|"
+    r"suicidar(?:me|se)|suicidio|quitar(?:me|se) la vida")
+ES_PRESENT = re.compile(rf"\b({_ES_PRESENT})\b", re.I)
+ES_PERSON_ANY = re.compile(rf"\b({_ES_ANY_TIME})\b", re.I)
 ES_NOW = re.compile(
     r"\b(ahora(?: mismo)?|ahorita|en este (?:momento|instante|minuto)|en estos momentos|actualmente|acaban? de|de repente|"
     r"apurense|apurese|rapido|de prisa|emergencia|ayud(?:e|en)(?:me|nos)|auxilio|manden ayuda|"
@@ -486,21 +517,33 @@ ES_NOW = re.compile(
     r"(?:todavia|aun|sigue|siguen) (?:\w+ ){0,2}?(?:ardiendo|quemando\w*|saliendo|oliendo|huele|hay|sangrando|humeando))\b", re.I)
 _ES_DAY = (r"(?:ano|mes|semana|noche|fin de semana|vez|verano|invierno|otono|primavera|lunes|martes|miercoles|jueves|viernes|"
            r"sabado|domingo)")
-ES_NOT_NOW = re.compile(
-    rf"(?:\b(?:{_ES_DAY} pasad[oa]|ayer|anteayer|antier|anoche|hace (?:\w+ ){{1,2}}?(?:dias?|semanas?|mes(?:es)?|anos?)|"
-    r"hace (?:un |mucho |bastante )?(?:rato|tiempo)|el otro dia|la otra (?:noche|semana)|a principios de|en (?:19|20)\d\d|"
-    r"anteriormente|tuve|tuvo|tuvimos|tuvieron|tenia(?:n|mos)?|estuve|estuvo|estuvimos|estuvieron|estaba(?:n|mos)?|hubo|"
-    r"habia(?:n|mos)?|fue|fui|fuimos|fueron|solia(?:n|mos)?|"
-    r"despues de(?:l)?|desde (?:el|la|los|las|que|mi|nuestro|nuestra|hace)|a causa de(?:l)?|debido a(?:l)?|"
-    r"por (?:el|la|un|una) (?:incendio|fuego|humo|inundacion|fuga|accidente|choque)|"
+_ES_PAST = (
+    # a clear past time
+    rf"{_ES_DAY} pasad[oa]|(?<!desde )(?:ayer|anteayer|antier|anoche)|"
+    r"(?<!desde )hace (?:\w+ ){1,2}?(?:dias?|semanas?|mes(?:es)?|anos?)|el otro dia|la otra (?:noche|semana)|"
+    r"en (?:19|20)\d\d|anteriormente|"
+    # a clear preterite of having / being / there was
+    r"tuve|tuvo|tuvimos|tuvieron|hubo|estuve|estuvo|estuvimos|estuvieron|"
+    # a past verb on the hazard itself
+    r"qued(?:e|o|amos|aron) (?:inconscientes?|inconsientes?)|"
+    r"estaban? (?:\w+ )?(?:sangrando|desangrando\w*|inconscientes?|inconsientes?|convulsionando|ahogando\w*|atragantando\w*)")
+_ES_BUSINESS = (
+    # insurance, price, service questions
     r"reclamos?|reclamacion(?:es)?|ajustador(?:es)?|polizas?|cobertura|cubiert[oa]s?|cotizacion(?:es)?|presupuestos?|"
     r"(?:el|del|al|mi|su|nuestro|un) seguro|seguro (?:de|contra|medico|social)|asegurador\w*|aseguranza|restauracion|"
     r"inspeccion(?:es)?|"
     r"(?:ustedes|usted) (?:hacen?|ofrecen?|tienen?|cubren?|venden?|manejan?|instalan?|reparan?|limpian?|usan?|trabajan?)|"
     r"pueden (?:hacer|ofrecer|cubrir|instalar|limpiar|reparar|darme)|cuanto (?:cuesta|cobran|sale|es)|que pasa si|"
     r"en caso de(?: que)?|si (?:hubiera|hubiese|llegara|llega a)|me interesa|interesad[oa]s? en|estoy buscando|busco|"
-    r"pregunta (?:sobre|acerca de)|quer(?:ia|iamos) (?:saber|preguntar)|quisiera (?:saber|preguntar)|me preguntaba)\b"
-    r"|¿\s*(?:hacen|ofrecen|tienen|cubren|venden|manejan|instalan|reparan|limpian|usan|trabajan)\b)", re.I)
+    r"pregunta (?:sobre|acerca de)|quer(?:ia|iamos) (?:saber|preguntar)|quisiera (?:saber|preguntar)|me preguntaba")
+_ES_ASKS = r"¿\s*(?:hacen|ofrecen|tienen|cubren|venden|manejan|instalan|reparan|limpian|usan|trabajan)\b"
+ES_BUSINESS = re.compile(rf"(?:\b(?:{_ES_BUSINESS})\b|{_ES_ASKS})", re.I)
+ES_NOT_NOW = re.compile(rf"(?:\b(?:{_ES_PAST}|{_ES_BUSINESS})\b|{_ES_ASKS})", re.I)
+
+
+def _es_person(es: str) -> bool:
+    """A Spanish person-in-danger wording in the folded text (present-danger accounts; see ES_PRESENT / ES_PERSON_ANY)"""
+    return bool(ES_PRESENT.search(es) or ES_PERSON_ANY.search(es))
 
 
 def _es_fold(text: str) -> str:
@@ -516,12 +559,17 @@ def life_safety_mode(cfg: TenantConfig) -> str:
 def present_danger(text: str) -> bool:
     """Whether the caller describes danger happening now (the four steps above)."""
     t = PD_BENIGN.sub(" ", text or "")
-    es = _es_fold(t)
     hazard = (LIFE_SAFETY.search(t) or (SMOKE.search(t) and not SMOKE_NOT_EMERGENCY.search(t)) or PD_FIRE.search(t)
-              or PD_PERSON.search(t) or ES_LIFE.search(es) or ES_PERSON.search(es))
-    if not hazard:
+              or PD_PERSON.search(t))
+    if hazard and (PD_NOW.search(t) or not PD_NOT_NOW.search(t)):
+        return True   # the English patterns and the old Spanish words, decided exactly as before the Spanish parity
+    es = _es_fold(t)
+    now = bool(PD_NOW.search(t) or ES_NOW.search(es))
+    if ES_PRESENT.search(es):   # Spanish present tense: happening now, unless it is only a price or cover question
+        return now or not ES_BUSINESS.search(es)
+    if not (ES_LIFE.search(es) or ES_PERSON_ANY.search(es)):
         return False
-    return bool(PD_NOW.search(t) or ES_NOW.search(es)) or not (PD_NOT_NOW.search(t) or ES_NOT_NOW.search(es))
+    return now or not (PD_NOT_NOW.search(t) or ES_NOT_NOW.search(es))
 
 
 def detect_emergency(text: str, cfg: TenantConfig) -> str | None:
@@ -551,7 +599,7 @@ def detect_emergency(text: str, cfg: TenantConfig) -> str | None:
 def life_safety_reply(text: str) -> str:
     """911 first, always; Spanish line added when the caller used Spanish; then ask about danger."""
     es = _es_fold(text)
-    spanish = SPANISH_EMERGENCY.search(text or "") or ES_LIFE.search(es) or ES_PERSON.search(es)
+    spanish = SPANISH_EMERGENCY.search(text or "") or ES_LIFE.search(es) or _es_person(es)
     return LIFE_SAFETY_TEXT + (LIFE_SAFETY_ES if spanish else "") + SAFETY_QUESTION
 
 
