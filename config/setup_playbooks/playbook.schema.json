@@ -677,7 +677,8 @@
               "fair_housing",
               "lending",
               "insurance",
-              "tax_financial"
+              "tax_financial",
+              "legal"
             ]
           },
           "minItems": 0,
