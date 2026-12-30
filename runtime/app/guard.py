@@ -1409,16 +1409,27 @@ _DIGIT_ITEM_RE = re.compile(rf"(?<![A-Za-z$])\d+(?![A-Za-z])|\b(?:double|triple)
 # what may stand between two groups of one number: spaces or a line break, or one of - . _ , / with spaces around it
 _DIGIT_GAP = re.compile(r"\s{1,3}|\s{0,2}[-._,/]\s{0,2}")
 _SENTENCE_GAP = re.compile(r"\s*[.,]\s+|\s*\n\s*")
-_PAY_WORDS = (r"cards?|visa|master ?card|amex|american express|discover|credit|debit|tarjetas?|cr[eé]dito|d[eé]bito|"
-              r"cvv2?|cvc2?|security code|expir\w*|vence|vencimiento")
-_PAY_WORD = re.compile(rf"\b(?:{_PAY_WORDS})\b", re.I)
+# words that name a number as a payment card; "credit", "debit", "discover" and "expires" are everyday words too
+# ("my debit was declined", "discover my options", "my warranty expired"), so they count only right before the number
+_PAY_STRONG = r"cards?|visa|master ?card|amex|american express|diners(?: club)?|tarjetas?"
+_PAY_WEAK = r"discover|credit|debit|cr[eé]dito|d[eé]bito|cvv2?|cvc2?|security code|expir\w*|vence|vencimiento"
+_PAY_WORD = re.compile(rf"\b(?:{_PAY_STRONG})\b", re.I)
+_PAY_FILL = r"(?: (?:cards?|tarjeta|number|no\.?|num|n[uú]mero|is|es|it'?s|ending|date))*[ :#,-]{0,3}$"
+_PAY_ADJACENT = re.compile(rf"\b(?:{_PAY_STRONG}|{_PAY_WEAK}){_PAY_FILL}", re.I)        # "my debit is", "credit card number:"
+_PAY_AFTER = re.compile(rf"[ ,]{{0,2}}(?:(?:is|es|that'?s|this is|for) )?(?:(?:my|the|mi|la|a|our) )?"
+                        rf"(?:(?:credit|debit) )?(?:{_PAY_STRONG})\b", re.I)                # "... is my card"
+_SENTENCE_STOP = re.compile(r"[.?!\n]")
 # words that name a long number as something else (an IMEI always passes Luhn)
 _LABEL_WORD = re.compile(r"\b(?:imei|policy|p[oó]liza|claim|account|acct|cuenta|member|order|orden|pedido|tracking|serial|"
                          r"loan|vin|confirmation|confirmaci[oó]n|reference|ref|invoice|factura|license|licencia|ticket|"
                          r"routing)\b", re.I)
-_PHONE_WORD = re.compile(r"\b(?:phone|cell|mobile|call(?: me)?(?: back)?|callback|reach me|text me|my number|zip|"
+# "account" and "order" are said about payments too ("charge my account, 4111 ..."): they do not protect a number
+# that is written the way a card is written
+_LABEL_GENERIC = re.compile(r"\b(?:account|acct|cuenta|order|orden|pedido)\b", re.I)
+_PHONE_WORD = re.compile(r"\b(?:phone|cell|mobile|call(?: me)?(?: back)?|callback|reach me|contact me|text me|"
+                         r"(?:my|best|good|other|home|work) number|number (?:is|to (?:call|reach))|zip|"
                          r"tel[eé]fono|celular|ll[aá]m\w+|mi n[uú]mero|c[oó]digo postal)\b", re.I)
-_CARD_INTRO = re.compile(r"\b(?:cards?|tarjeta|visa|master ?card|amex|american express|discover)"
+_CARD_INTRO = re.compile(r"\b(?:cards?|tarjeta|visa|master ?card|amex|american express|discover|diners(?: club)?)"
                          r"(?: (?:number|no\.?|num|n[uú]mero))?(?: (?:is|es))?[ :#-]{0,3}$", re.I)
 _SSN_DASHED = re.compile(r"(?<![\w.-])(\d{3})([-.])(\d{2})\2(\d{4})(?![\w-]|\.\d)")
 _SSN_WORD = re.compile(r"\b(?:social security|ssn|seguro social)\b[^\d]{0,30}$", re.I)
@@ -1429,8 +1440,9 @@ _CARD_EXTRA = re.compile(r"(\b(?:cvv2?|cvc2?|security code|expir\w*|exp(?: date)
                          r"(?:\d{1,2} ?[/-] ?\d{2,4}|\d{3,4})\b", re.I)
 _CARD_NEXT = re.compile(rf"({re.escape(CARD_REMOVED)})(?:([ ,./]{{0,3}})\d{{1,2}} ?/ ?\d{{2,4}}\b(?:([ ,/]{{1,2}})\d{{3,4}}\b)?"
                         rf"|/\d{{3,4}}\b)")
-_CARD_LAYOUTS = ((16,), (4, 4, 4, 4), (4, 4, 4, 4, 3), (4, 6, 5))
+_CARD_LAYOUTS = ((16,), (4, 4, 4, 4), (4, 4, 4, 4, 3), (4, 6, 5), (4, 6, 4))
 _LAYOUT_SIZES = (1, 3, 4, 5)
+_PHONE_GROUPS = (3, 3, 4)
 
 
 def _luhn(digits: str) -> bool:
@@ -1444,13 +1456,17 @@ def _luhn(digits: str) -> bool:
 
 
 def _network(digits: str) -> bool:
-    """The number starts the way a payment card of its length does (Visa, Mastercard, American Express, Discover, JCB,
-    UnionPay). 15 digits = American Express only."""
-    n, two, four = len(digits), int(digits[:2]), int(digits[:4])
+    """The number starts the way a payment card of its length does: 15 digits = American Express, 14 = Diners Club,
+    13 = an old Visa; longer = Visa, Mastercard, Discover, JCB or UnionPay."""
+    n, two, three, four = len(digits), int(digits[:2]), int(digits[:3]), int(digits[:4])
     if n == 15:
         return two in (34, 37)
+    if n == 14:
+        return two in (36, 38) or 300 <= three <= 305
+    if n == 13:
+        return digits[0] == "4"
     return (digits[0] == "4" or 51 <= two <= 55 or 2221 <= four <= 2720 or four == 6011 or two in (65, 62)
-            or 644 <= int(digits[:3]) <= 649 or 3528 <= four <= 3589)
+            or 644 <= three <= 649 or 3528 <= four <= 3589)
 
 
 def _digits_of(token: str) -> str:
@@ -1496,20 +1512,77 @@ def _layout_cards(items: list[tuple[int, int, str, bool]]) -> list[tuple[int, in
     return out
 
 
-def _named(t: str, start: int, end: int, context: bool) -> bool:
-    """A digit run that is not written like a card is one only when the words say so: the nearest payment, label or
-    phone word before it decides; with none, a payment word right after it, or one said in the turn before."""
+def _phone_shaped(items: list[tuple[int, int, str, bool]]) -> bool:
+    """The run holds a phone number written 3-3-4 (with a ZIP code, a house number or an extension around it)"""
+    sizes = tuple(len(d) if typed else 0 for _, _, d, typed in items)
+    return any(sizes[i:i + 3] == _PHONE_GROUPS for i in range(len(sizes) - 2))
+
+
+def _nearest(t: str, start: int) -> str:
+    """What the nearest naming word in the 60 characters before the number says it is: pay, label, phone or ''"""
     before = t[max(0, start - 60):start]
     last = {kind: max((m.end() for m in rx.finditer(before)), default=-1)
             for kind, rx in (("pay", _PAY_WORD), ("label", _LABEL_WORD), ("phone", _PHONE_WORD))}
-    if max(last.values()) >= 0:
-        return last["pay"] > max(last["label"], last["phone"])
-    return bool(_PAY_WORD.search(t[end:end + 30])) or context
+    kind = max(last, key=lambda k: last[k])
+    return kind if last[kind] >= 0 else ""
 
 
-def payment_context(*texts: str | None) -> bool:
-    """A payment word was said in these lines (the turn before): a number that follows may be a card number"""
-    return any(_PAY_WORD.search(x or "") for x in texts)
+def _named(t: str, part: list[tuple[int, int, str, bool]], context: bool) -> bool:
+    """A digit run that is not written like a card is one only when the words say so. A phone number with a ZIP code,
+    a house number or an extension is 13 to 15 digits long and one in ten passes the checksum, so:
+    - 13 to 15 digits: the number must start like a card of that length, and a payment word must stand right next to it;
+    - 16 and more: the nearest payment, label or phone word before it decides; with none, a payment word right after it,
+      or one the customer said in the turn before (`context`). Digits said one by one get that benefit only at exactly
+      16 digits starting like a card: no phone number with a ZIP code reads that way."""
+    start, end = part[0][0], part[-1][1]
+    digits = "".join(d for _, _, d, _ in part)
+    before = t[max(0, start - 60):start]
+    if _PAY_ADJACENT.search(before):
+        return True
+    nearest = _nearest(t, start)
+    if len(digits) < 16:
+        if not _network(digits):
+            return False
+        strong = [m for m in _PAY_WORD.finditer(before)]
+        gap = before[strong[-1].end():] if strong else None
+        if gap is not None and len(gap) <= 25 and nearest == "pay" and not _SENTENCE_STOP.search(gap):
+            return True
+        return bool(_PAY_AFTER.match(t, end))
+    if nearest:
+        return nearest == "pay"
+    if _PAY_WORD.search(t[end:end + 30]):
+        return True
+    one_by_one = all(len(d) == 1 or not typed for _, _, d, typed in part)
+    return context and _network(digits) and (not one_by_one or len(digits) == 16)
+
+
+def _amex_unbroken(t: str, part: list[tuple[int, int, str, bool]]) -> bool:
+    """15 digits typed in one piece that start 34 or 37 and pass the checksum: an American Express number, unless the
+    words before it call it something else (a phone number, a policy, an IMEI)"""
+    if len(part) != 1 or not part[0][3] or len(part[0][2]) != 15:
+        return False
+    return _valid(part[0][2]) and _network(part[0][2]) and _nearest(t, part[0][0]) in ("", "pay")
+
+
+def _line(line: Any) -> tuple[str, str]:
+    if isinstance(line, dict):
+        who = str(line.get("who") or line.get("direction") or "customer")
+        return ("assistant" if who in ("assistant", "outbound") else "customer"), str(line.get("text") or line.get("body") or "")
+    return "customer", str(line or "")
+
+
+def payment_context(*lines: Any) -> bool:
+    """A payment was named in these lines (the turn before), so a number that follows may be a card number. Each line
+    is a transcript entry ({"who", "text"}), an SMS row ({"direction", "body"}) or the customer's words as a string.
+    Only the customer's words count, or a question of ours about a card; our own stop sentence and a statement such
+    as "We accept cash, check or card on site" do not."""
+    for line in lines:
+        who, text = _line(line)
+        if not _PAY_WORD.search(text):
+            continue
+        if who == "customer" or ("?" in text and PAYMENT_STOP_TEXT not in text and PAYMENT_STOP_TEXT_ES not in text):
+            return True
+    return False
 
 
 def scrub_sensitive(text: str | None, context: bool = False) -> str:
@@ -1539,12 +1612,16 @@ def scrub_sensitive(text: str | None, context: bool = False) -> str:
         if sum(len(d) for _, _, d, _ in run) == 9 and (_SSN_WORD.search(before) or _SSN_SOCIAL.search(before)):
             spans.append((start, end, SSN_REMOVED))
             continue
-        label = _LABEL_WORD.search(before[-30:])
-        cards = [] if label and not _PAY_WORD.search(before[-30:][label.end():]) else _layout_cards(run)
-        for i, j in cards:
+        for i, j in _layout_cards(run):
+            near = t[max(0, run[i][0] - 30):run[i][0]]
+            label = [m for m in _LABEL_WORD.finditer(near) if not _LABEL_GENERIC.fullmatch(m.group(0))]
+            if label and not _PAY_WORD.search(near[label[-1].end():]) and not _PAY_ADJACENT.search(near):
+                continue   # "policy number 4000 ...", "member id 6011 ...": an identifier that only looks like a card
             spans.append((run[i][0], run[j - 1][1], CARD_REMOVED))
-        if cards:
+        if not free(start, end):
             continue
+        if _phone_shaped(run):
+            continue   # a phone number written 3-3-4, with whatever stands around it, is never a card
         # not written like a card: the whole run, or each sentence of it, when the words name it as a card
         parts, part = [], [run[0]]
         for prev, item in zip(run, run[1:]):
@@ -1558,7 +1635,8 @@ def scrub_sensitive(text: str | None, context: bool = False) -> str:
             a, b = part[0][0], part[-1][1]
             if not free(a, b):
                 continue
-            if (_valid(digits) and _named(t, a, b, context)) or (len(digits) in (15, 16) and _CARD_INTRO.search(t[max(0, a - 40):a])):
+            if (_valid(digits) and (_named(t, part, context) or _amex_unbroken(t, part))) \
+                    or (len(digits) in (15, 16) and _CARD_INTRO.search(t[max(0, a - 40):a])):
                 spans.append((a, b, CARD_REMOVED))
     if not spans:
         return t

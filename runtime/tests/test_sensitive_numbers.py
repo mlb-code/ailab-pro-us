@@ -100,7 +100,7 @@ def test_expiry_and_security_code_said_with_the_card_go_too():
     "confirmation 20261230153000", "VIN 1HGCM82633A004352", "plate 7ABC123", "License #1040123456789",
     # long numbers that are named as something else (an IMEI always passes Luhn)
     "policy number 4000123412341234", "loan 3000 1234 5678 90", "IMEI 356938035643809", "my IMEI is 35 693803 564380 9",
-    "tracking 420902109400111899223344556677", "member id 6011000990139424", "acct 2223000048400011",
+    "tracking 420902109400111899223344556677", "member id 6011000990139424", "acct 222300004840001",
     "routing 021000021 account 123456789012",
     "account 078051120",                                                          # 9 digits, nothing says Social Security
     "078 05 1120", "born 123 45 6789", "ref 123-45-6789", "phone 555 123 45 6789", "555 12 3456 is my gate code",
@@ -151,6 +151,8 @@ def test_no_phone_number_is_ever_taken_for_a_card(form):
         p = str(rnd.randint(2, 9)) + "".join(rnd.choice("0123456789") for _ in range(9))
         z, e = ("".join(rnd.choice("0123456789") for _ in range(n)) for n in (5, 4))
         text = PHONE_FORMS[form](p, z, e, str(rnd.randint(100, 9999)))
+        if form == "joined phone+zip" and p[:2] in ("34", "37") and guard._luhn(p + z):
+            continue   # 15 digits in one piece that start and check like American Express are read as a card (below)
         assert guard.scrub_sensitive(text) == text
 
 
@@ -335,3 +337,102 @@ def test_a_card_said_digit_by_digit_after_a_payment_question_is_removed(tmp_path
     assert sim.rt.drain(5)
     [call] = sim.store.select("calls", call_sid="CActx")
     assert [t["text"] for t in call["transcript"] if t["who"] == "customer"][-1] == f"OK it is {CARD}"
+
+
+# ---- second review, 2026-12-30: a phone number stays a phone number after a payment word too ---------------------------
+CONTEXT_FORMS = {   # (phone, zip) -> (what the caller says, a payment word was said in the turn before)
+    "ctx bare spoken phone+zip": (lambda p, z: f"{_say(p)} {_say(z)}", True),
+    "ctx it's spoken phone+zip": (lambda p, z: f"sure, it's {_say(p)} {_say(z)}", True),
+    "ctx best number spaced phone + ext": (lambda p, z: f"the best number is {' '.join(p)} {' '.join(z[:4])}", True),
+    "ctx my number is spoken phone+zip": (lambda p, z: f"my number is {_say(p)} {_say(z)}", True),
+    "ctx contact me at joined phone+zip": (lambda p, z: f"you can contact me at {p}{z}", True),
+    "ctx house + spaced phone": (lambda p, z: f"I'm at {' '.join(z[:4])} {' '.join(p)}", True),
+    "ctx 3-3-4 + zip bare": (lambda p, z: f"{p[:3]} {p[3:6]} {p[6:]} {z}", True),
+    "ctx 3-3-4 dashed + zip": (lambda p, z: f"{p[:3]}-{p[3:6]}-{p[6:]} {z}", True),
+    "same turn pay by card, my number is": (lambda p, z: f"I'll pay by card when you come, my number is {_say(p)} {_say(z)}", False),
+    "same turn pay by card. bare number": (lambda p, z: f"I'll pay by card when you come. {_say(p)} {_say(z)}", False),
+    "same turn number then pay by card": (lambda p, z: f"{_say(p)} {_say(z)} and I'll pay by card", False),
+    "same turn credit question + it's": (lambda p, z: f"do you take credit? anyway it's {' '.join(p)} {' '.join(z)}", False),
+    "same turn 3-3-4 zip, do you take visa": (lambda p, z: f"{p[:3]} {p[3:6]} {p[6:]} {z}, do you take visa", False),
+    "same turn warranty expired + address/phone": (lambda p, z: f"my warranty expired, I'm at {z[:4]} {p[:3]} {p[3:6]} {p[6:]}", False),
+}
+
+
+@pytest.mark.parametrize("form", sorted(CONTEXT_FORMS))
+def test_no_phone_number_is_taken_for_a_card_after_a_payment_word(form):
+    rnd = random.Random(11)
+    say, context = CONTEXT_FORMS[form]
+    for _ in range(1000):
+        p = str(rnd.randint(2, 9)) + "".join(rnd.choice("0123456789") for _ in range(9))
+        text = say(p, "".join(rnd.choice("0123456789") for _ in range(5)))
+        assert guard.scrub_sensitive(text, context) == text
+
+
+@pytest.mark.parametrize("text", ["521 179 8508 40176", "679-462-7315 19767", "4521 713 555 0142 90210",
+                                  "card on file? sure. 521 179 8508 40176"])
+def test_a_number_written_3_3_4_is_a_phone_number_in_every_mode(text):
+    assert guard.scrub_sensitive(text, True) == text and guard.scrub_sensitive(text) == text
+
+
+def test_only_the_customers_words_or_a_question_about_a_card_make_context():
+    said = lambda who, text: {"who": who, "text": text}
+    assert guard.payment_context(said("customer", "can I pay by card"))
+    assert guard.payment_context({"direction": "inbound", "body": "I have a visa"})
+    assert guard.payment_context(said("assistant", "Which card would you like to use?"))
+    assert not guard.payment_context(said("assistant", guard.PAYMENT_STOP_TEXT), said("customer", "ok"))
+    assert not guard.payment_context(said("assistant", guard.PAYMENT_STOP_TEXT_ES + " ¿Algo más?"))
+    assert not guard.payment_context(said("assistant", "We accept cash, check or card on site."))
+    assert not guard.payment_context({"direction": "outbound", "body": "We take card on site."})
+    # everyday words that are not about a card number
+    for text in ("I'd like to discover my options", "my debit was declined", "when does my warranty expire",
+                 "Would you like to book? The diagnostic visit is $89, credited toward the repair."):
+        assert not guard.payment_context(text)
+
+
+@pytest.mark.parametrize("raw,context,want", [
+    # "credit", "debit", "discover", "expires": only right before the number
+    ("my debit is 4111 11111111 1111", False, f"my debit is {CARD}"),
+    ("credit 5555 55555555 4444", False, f"credit {CARD}"),
+    ("my debit was declined, call 4111 11111111 1111", False, "my debit was declined, call 4111 11111111 1111"),
+    ("my warranty expired, I'm at 3381 688 443 3079", False, "my warranty expired, I'm at 3381 688 443 3079"),
+    # said one digit at a time after a payment word in the turn before: only what cannot be a phone number with a ZIP code
+    (SPOKEN, True, CARD),
+    ("three seven eight two eight two two four six three one zero zero zero five", True,
+     "three seven eight two eight two two four six three one zero zero zero five"),
+    ("4111-1111-11111111", True, CARD), ("4111-1111-11111111", False, "4111-1111-11111111"),
+    # American Express in one piece needs no payment word; words that call it something else still win
+    ("378282246310005", False, CARD), ("it's 371449635398431", False, f"it's {CARD}"),
+    ("my number is 378282246310005", False, "my number is 378282246310005"),
+    ("IMEI 378282246310005", False, "IMEI 378282246310005"), ("account 371449635398431", False, "account 371449635398431"),
+    ("my amex is three seven eight two eight two two four six three one zero zero zero five", False, f"my amex is {CARD}"),
+    ("three seven eight two eight two two four six three one zero zero zero five is my amex", False, f"{CARD} is my amex"),
+    # Diners Club (14 digits) and the old 13-digit Visa, with a payment word
+    ("my diners is 30569309025904", False, f"my diners is {CARD}"),
+    ("I'll pay with diners, 30569309025904", False, f"I'll pay with diners, {CARD}"),
+    ("diners club 3056 930902 5904", False, f"diners club {CARD}"),
+    ("my visa is 4222222222222", False, f"my visa is {CARD}"), ("30569309025904", False, "30569309025904"),
+    # "account" and "order" do not protect a number written like a card; an identifier's own name still does
+    ("charge my account, 4111 1111 1111 1111", False, f"charge my account, {CARD}"),
+    ("order 4111111111111111", False, f"order {CARD}"), ("acct 2223000048400011", False, f"acct {CARD}"),
+    ("policy number 4000123412341234", False, "policy number 4000123412341234"),
+    ("member id 6011000990139424", False, "member id 6011000990139424"),
+    ("IMEI 356938035643809", False, "IMEI 356938035643809"),
+])
+def test_second_review_cases(raw, context, want):
+    assert guard.scrub_sensitive(raw, context) == want
+
+
+def test_our_own_stop_sentence_does_not_make_the_next_number_a_card(tmp_path):
+    """Caller reads a card, hears the stop sentence, then gives a callback number and ZIP code digit by digit"""
+    sim = harness.build(tmp_path)
+    number = sim.store.select("tenants", slug="demo-hvac")[0]["twilio_number"]
+    sim.twilio.start_call(number, harness.CALLER, "CAstop")
+    sim.twilio.say(number, harness.CALLER, "CAstop", "4111 1111 1111 1111")
+    phone = "two five six one seven four eight three three eight oh one four one two"   # passes the card checksum
+    sim.twilio.say(number, harness.CALLER, "CAstop", "okay")
+    sim.twilio.say(number, harness.CALLER, "CAstop", phone)
+    sim.twilio.status(number, harness.CALLER, "CAstop", "completed", 30)
+    assert sim.rt.drain(5)
+    [call] = sim.store.select("calls", call_sid="CAstop")
+    said = [t["text"] for t in call["transcript"] if t["who"] == "customer"]
+    assert said[0] == CARD and said[-1] == phone

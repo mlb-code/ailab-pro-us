@@ -387,7 +387,7 @@ class Engine:
         actions: list[dict[str, Any]] = []
         notes: list[str] = []
         # card and Social Security numbers never enter the conversation: not the transcript, not the model, not an alert
-        text = guard.scrub_sensitive(text or "", guard.payment_context(*(t.get("text") for t in c.transcript[-2:])))
+        text = guard.scrub_sensitive(text or "", guard.payment_context(*c.transcript[-2:]))
         day = self.local_day(tenant, now)
         sms = channel == "sms"
         typed = channel in TEXT_CHANNELS  # SMS and the website chat box share the text rules; only SMS is metered/keyworded
@@ -1090,7 +1090,7 @@ class Engine:
                  actions: list, name: str, args: dict[str, Any]) -> dict[str, Any]:
         cfg = tenant.config
         # a card or Social Security number the model pieced together (given over several turns) is not saved or sent on
-        args = guard.scrub_sensitive_deep(args or {}, guard.payment_context(*(t.get("text") for t in c.transcript[-3:])))
+        args = guard.scrub_sensitive_deep(args or {}, guard.payment_context(*c.transcript[-3:]))
         if name == "get_availability":
             if args.get("job_type") in cfg.booking.job_types:
                 c.collect(job_type=args.get("job_type"))

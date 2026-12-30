@@ -49,7 +49,7 @@ def handle_inbound(rt: Runtime, form: dict[str, str]) -> str:
     contact, sid, body = form.get("From", ""), form.get("MessageSid", ""), form.get("Body", "") or ""
     # card / Social Security numbers are not stored, alerted or sent to the model (the two texts before give the context)
     recent = sorted(ts.select("sms_messages", contact_e164=contact), key=lambda r: str(r.get("created_at") or ""))[-2:]
-    body = guard.scrub_sensitive(body, guard.payment_context(*(r.get("body") for r in recent)))
+    body = guard.scrub_sensitive(body, guard.payment_context(*recent))
     if sid and ts.select("sms_messages", twilio_sid=sid):
         return ""  # Twilio retry of a message we already handled
     hooks.record_sms(rt.store, rt.state, tenant, twilio_sid=sid or None, contact_e164=contact, direction="inbound",
