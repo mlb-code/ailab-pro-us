@@ -69,7 +69,11 @@ def greeting(tenant: TenantRecord) -> str:
     text = default_greeting(tenant.config, sms=False).replace(guard.DISCLOSURE_NO_SMS, "I'm an AI assistant.")
     sentences = [s for s in text.split(". ") if not all(p.search(s) for p in DISCLOSURE_PARTS[:2])]
     out = ". ".join(sentences).replace("missed your call", "missed you").replace("Thanks for calling", "Welcome to")
-    return out if out.endswith((".", "?", "!")) else out + "."
+    out = out if out.endswith((".", "?", "!")) else out + "."
+    if guard.legal_intake(tenant.config):   # law-firm intake: the "not a lawyer" sentence opens the chat as it opens a call
+        head, sep, ask = out.rpartition(". ")
+        out = f"{head}. {guard.LEGAL_NOTICE_TEXT} {ask}" if sep and ask.endswith("?") else f"{out} {guard.LEGAL_NOTICE_TEXT}"
+    return out
 
 
 class Limited(Exception):

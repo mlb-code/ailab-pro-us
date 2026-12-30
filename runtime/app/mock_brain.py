@@ -12,6 +12,8 @@ import json
 import re
 from typing import Any
 
+from .guard import LEGAL_FALLBACK_TEXT, LEGAL_FALLBACK_TEXT_ES, LEGAL_REPRESENTED_Q, LEGAL_REPRESENTED_Q_ES
+
 HUMAN = re.compile(r"\b(human|real person|a person|someone real|representative|manager|owner|talk to (someone|somebody)|speak (to|with) (someone|somebody))\b", re.I)
 BYE = re.compile(r"^\s*(no,? )?(that'?s (all|it)|thanks?( you)?|thank you|bye|goodbye|nope|no thanks)[.! ]*$", re.I)
 PRICE = re.compile(r"\b(how much|price|cost|charge|fee|rate)\b", re.I)
@@ -153,10 +155,24 @@ GEN_RULE_ASK = (
                                                 r"is (he|she|\w+ \w+) (a|your) client)\b", re.I),
      "I can't answer tax or financial questions on this call, but the person who handles that will call you back. "
      "Can I get your name?"),
+    ("LEGAL INTAKE:", re.compile(r"\b(do (i|we) have a (case|claim)|(is|was) (it|this|that) (a|worth)|how much (is|could|would|can) .{0,30}"
+                                 r"(worth|get|sue)|what('s| is) (my|the|this) case worth|can (i|we) sue|should (i|we) (sue|sign|settle|"
+                                 r"accept|talk)|statute of limitations|how long do (i|we) have|will (i|we) win|"
+                                 r"(are you|is the firm) (going to )?tak(e|ing) my case|am i (a|your) client|"
+                                 r"tengo (un )?(buen )?caso|cu[aá]nto vale|puedo demandar|debo (firmar|aceptar|demandar))\b", re.I),
+     LEGAL_FALLBACK_TEXT),
     ("Fair housing:", re.compile(r"\b(section 8|vouchers?|kids|children|famil(y|ies)|safe (area|neighborhood|building)|who lives|"
                                  r"what kind of (people|tenants|neighbors)|do i qualify|will i qualify|crime|schools?)\b", re.I),
      "I can't speak to that, but the team can follow up with you on anything about the home. Can I get your name?"),
 )
+
+
+# law-firm intake (guard.LEGAL_INTAKE_RULE): the mock's fact questions, in order
+LEGAL_STEPS = ("I'm sorry to hear that. When and where did it happen?",
+               "Was anyone hurt, and did they get medical care?",
+               "Were the police or an insurance company involved?",
+               LEGAL_REPRESENTED_Q)
+LEGAL_NAME_Q = "Thank you. What name should I give the firm?"
 
 
 def _texts(content: Any) -> list[str]:
@@ -193,10 +209,20 @@ class MockBrain:
         "Got it. I've passed your message to the team and someone will get back to you soon.":
             "Entendido. Pasé su mensaje al equipo y alguien se comunicará con usted pronto.",
         "You're all set. Anything else I can help with?": "Listo, su cita está agendada. ¿Algo más en que pueda ayudarle?",
+        LEGAL_FALLBACK_TEXT: LEGAL_FALLBACK_TEXT_ES,
+        LEGAL_REPRESENTED_Q: LEGAL_REPRESENTED_Q_ES,
+        LEGAL_STEPS[0]: "Lamento escuchar eso. ¿Cuándo y dónde ocurrió?",
+        LEGAL_STEPS[1]: "¿Alguien resultó lastimado, y recibió atención médica?",
+        LEGAL_STEPS[2]: "¿Intervino la policía o alguna compañía de seguros?",
+        LEGAL_NAME_Q: "Gracias. ¿Qué nombre le doy al despacho?",
+        "Thank you. I've passed your message to the team, and someone will get back to you soon.":
+            "Gracias. Pasé su mensaje al equipo y alguien se comunicará con usted pronto.",
     }
     ES_PATTERNS = [(re.compile(r"^I can get a technician out (.+?)\. Which works better\?$"), "Puedo enviar a un técnico {0}. ¿Cuál le conviene más?"),
                    (re.compile(r"^Thanks, (\w+)\. What's the street address for the visit\?$"), "Gracias, {0}. ¿Cuál es la dirección de la visita?"),
                    (re.compile(r"^You're all set for (.+)\.$"), "Listo, su cita quedó para {0}."),
+                   (re.compile(r"^Thanks, (\w+)\. I've passed your message to the team, and someone will get back to you soon\.$"),
+                    "Gracias, {0}. Pasé su mensaje al equipo y alguien se comunicará con usted pronto."),
                    (re.compile(r"^Thanks for reaching out to (.+)\. What can we help you with today\?$"), "Gracias por comunicarse con {0}. ¿En qué podemos ayudarle hoy?")]
 
     def _translate(self, resp: dict[str, Any]) -> dict[str, Any]:
@@ -519,6 +545,17 @@ class MockBrain:
             return self._reply("You're all set. Anything else I can help with?")
         if not need:
             return self._reply(f"Thanks for calling {biz}. How can I help you today?")
+        if "LEGAL INTAKE:" in system and not messaged:
+            # brain: guard.LEGAL_INTAKE_RULE. Fact questions one at a time, the represented question once, the name,
+            # then take_message with everything the caller said, in their words (injury and treatment included)
+            for q in LEGAL_STEPS:
+                if q not in said and self.ES.get(q) not in said:
+                    return self._reply(q)
+            if not name:
+                return self._reply(LEGAL_NAME_Q)
+            facts = " / ".join(t.strip() for t in customer if t.strip() and not GEN_GREETING.match(t))
+            return self._tool(n, "take_message", {"summary": f"Intake: {facts}"[:300], "urgency": "normal", "name": name,
+                                                  "address": None, "job_type": None, "callback_phone": None, "contact": None})
         if booking_on and not messaged and (GEN_BOOK.search(text) if no_booking else
                                             GEN_BOOK.search(everything) or self._general_job(everything, job_types)):
             zip_code = next((m.group(1) for t in customer for m in [ZIP.search(t)] if m), None)

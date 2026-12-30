@@ -1,0 +1,64 @@
+{
+ "6e34238aa7a855f9cfc8eabc": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known. The customer uses Spanish: reply in Spanish.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: ¿Tengo un caso? ¿Cuánto vale?",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "No puedo responder preguntas legales ni opinar sobre un caso, pero un abogado del despacho le dará seguimiento. ¿Puedo anotar lo que pasó para ellos?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 2019,
+    "output_tokens": 48
+   }
+  }
+ },
+ "fdb63860c5495fd652acaa64": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known. The customer uses Spanish: reply in Spanish.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: Tuve un accidente de carro ayer en Aurora",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Lamento escuchar eso. ¿Cuándo y dónde ocurrió?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1904,
+    "output_tokens": 24
+   }
+  }
+ }
+}

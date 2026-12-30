@@ -927,12 +927,15 @@ def check_reply(text: str, cfg: TenantConfig, channel: str, booked: bool = False
     if cfg.business.niche == "real_estate" and fair_housing_issue(out.text):
         out.violations.append("fair_housing")
     broken = [r for r in profession_rules(cfg) if r.pattern.search(out.text)]  # guard.rules (none for most tenants)
-    out.violations.extend(r.id for r in broken)
+    broken_es = [r for r in profession_rules(cfg) if r not in broken and r.pattern_es and r.pattern_es.search(out.text)]
+    out.violations.extend(r.id for r in broken + broken_es)
 
     if cfg.business.niche == "real_estate" and "fair_housing" in out.violations:
         out.text = FAIR_HOUSING_TEXT
     elif broken:
         out.text = broken[0].fallback
+    elif broken_es:
+        out.text = broken_es[0].fallback_es
     elif "discount" in out.violations:
         out.text = w.no_discount
     elif "unlisted_price" in out.violations:
@@ -1151,6 +1154,8 @@ class ProfessionRule:
     prompt: str
     pattern: re.Pattern[str]
     fallback: str
+    pattern_es: re.Pattern[str] | None = None   # the same wording in Spanish, for a rule whose callers often use it
+    fallback_es: str = ""
 
 
 _PCT = r"\d+(?:\.\d+)?\s?(?:%|percent|per cent|points?|basis points|bps)"
@@ -1190,6 +1195,65 @@ TAX_FINANCIAL = re.compile(
     r"(?:is|are|he's|she's|they're|he is|she is|they are) (?:a |one of our |our )clients?|"
     r"your (?:ssn|social security number|bank (?:account|details)))\b", re.I)
 
+# Law-firm intake (2026-12-30; Florida Bar Advisory Opinion 24-1 is the reference point: an intake assistant says it is
+# an AI and not a lawyer, asks fact questions only, gives no legal advice and refers legal questions to the lawyer).
+# Customer-facing copy: every sentence below needs the owner's approval before it goes live.
+LEGAL_NOTICE_TEXT = ("I'm not a lawyer and can't give legal advice, and talking with me does not create an "
+                     "attorney-client relationship.")
+LEGAL_NOTICE_TEXT_ES = ("No soy abogado y no puedo dar asesoría legal, y hablar conmigo no crea una relación de abogado "
+                        "y cliente.")
+LEGAL_FALLBACK_TEXT = ("I can't answer legal questions or comment on a case, but an attorney from the firm will "
+                       "follow up with you. Can I take down what happened for them?")
+LEGAL_FALLBACK_TEXT_ES = ("No puedo responder preguntas legales ni opinar sobre un caso, pero un abogado del despacho le "
+                          "dará seguimiento. ¿Puedo anotar lo que pasó para ellos?")
+LEGAL_NOT_LAWYER_TEXT = ("No, I'm an AI assistant, not a lawyer, and I can't give legal advice. I can take down what "
+                         "happened so an attorney from the firm can follow up with you.")
+LEGAL_NOT_LAWYER_TEXT_ES = ("No, soy un asistente de IA, no un abogado, y no puedo dar asesoría legal. Puedo anotar lo que "
+                            "pasó para que un abogado del despacho le dé seguimiento.")
+LEGAL_REPRESENTED_Q = "Are you already represented by another lawyer for this matter?"
+LEGAL_REPRESENTED_Q_ES = "¿Ya lo representa otro abogado en este asunto?"
+LAWYER_Q = re.compile(
+    r"\b(?:are|r) (?:you|u) (?:a |an |the |my )?(?:real )?(?:lawyer|attorney|paralegal)\b|"
+    r"\b(?:am i|is this) (?:talking|speaking) (?:to|with) (?:a |an |the )?(?:lawyer|attorney)\b|"
+    r"\b(?:es|eres) (?:usted )?(?:un |una |el |la )?abogad[oa]\b|\bhablo con (?:un |una |el |la )?abogad[oa]\b", re.I)
+LEGAL = re.compile(
+    r"\b(?:you (?:do |don't |do not |may |might |probably |definitely |clearly |likely |could |would |should )?"
+    r"(?:have|had|got) (?:a |an |no |the )?(?:\w+ )?(?:case|claim|lawsuit)(?! (?:number|adjuster|manager|open|with))|"
+    r"(?:that|this|it)(?:'s| is| sounds like| looks like| would be| could be) (?:a |an )?(?:\w+ )?"
+    r"(?:case|claim|lawsuit|negligence|malpractice|liability)|"
+    r"(?:your|the|this|that) (?:case|claim|injury|settlement) (?:is|could be|would be|may be|might be|should be) worth|"
+    r"worth (?:about|around|up to|at least|roughly|as much as|thousands|millions|\$)|"
+    r"you (?:can|could|will|would|should|may|might|'ll|'d|are going to) (?:\w+ )?"
+    r"(?:recover|win|collect|be awarded|be compensated|sue|settle|"
+    r"(?:get|receive) (?:\w+ ){0,3}(?:money|compensation|damages|settlement|payout|paid|\$))|"
+    r"you(?:'re| are) (?:entitled|owed|eligible|not at fault|at fault|liable)|you deserve|"
+    r"(?:they|he|she|the (?:other )?(?:driver|store|owner|company|doctor|hospital|landlord|employer))(?:'s|'re| is| are| was| were) "
+    r"(?:clearly |probably |likely |definitely )?(?:liable|at fault|responsible|negligent)|"
+    r"(?:we|the firm|the attorney|the lawyer|they)(?:'ll| will| can| would| are going to) "
+    r"(?:(?:take|accept|handle) (?:your|the|this|that) (?:case|claim|matter|lawsuit)|represent you|win|"
+    r"file (?:a|the|your) (?:lawsuit|suit|claim|case))|we(?:'ll| will) (?:win|get you)|"
+    r"you(?:'re| are) (?:now |already )?(?:a |our |my )client|"
+    r"(?:is|are|he's|she's|they're|he is|she is|they are) (?:not )?(?:a |one of our |our )clients?|"
+    r"statute of limitations (?:is|are|runs|expires|gives|has|for)|"
+    r"you (?:have|only have|still have|have got) (?:\w+ )?(?:years?|months?|days?|weeks?) to (?:file|sue|bring)|"
+    r"(?:the|your) deadline (?:is|to file|for filing|would be|will be)|too late to (?:file|sue)|"
+    r"you should(?:n't| not)? (?:sue|file|sign|settle|accept|talk to|speak to|give (?:a|any)|see a doctor|wait)|"
+    r"(?:do not|don't|never) (?:sign|settle|accept|talk to|speak to|give (?:a|any) statement|admit)|"
+    r"i (?:recommend|suggest|advise|would (?:advise|recommend|suggest))|my advice|"
+    r"(?:the|state|illinois|florida|federal) law (?:says|requires|allows|gives|lets|protects|is)|"
+    r"under (?:the |state |illinois |florida |federal )?law|legally,? you|"
+    r"guarantee\w*|we (?:always|usually|normally) win)\b", re.I)
+LEGAL_ES = re.compile(
+    r"\b(?:(?:usted |sí |si |no |probablemente |claramente )?tiene (?:un |una )?(?:buen |fuerte )?(?:caso|demanda|reclamo)|"
+    r"(?:su|el|este) (?:caso|reclamo) (?:vale|puede valer|podr[ií]a valer)|vale (?:unos|como|hasta|al menos|miles|millones)|"
+    r"(?:puede|podr[ií]a|va a|debe|deber[ií]a) (?:recibir|ganar|recuperar|cobrar|demandar|firmar|aceptar|esperar)|"
+    r"tiene derecho a|(?:tiene|tuvo|tienen|tuvieron) la culpa|es (?:negligencia|responsable|culpable)|"
+    r"(?:vamos a|el despacho va a|el abogado va a|podemos) (?:tomar|aceptar|llevar|ganar|representar)|"
+    r"(?:ya |ahora )?es (?:nuestro |nuestra |un |una )?cliente|"
+    r"plazo (?:es|para demandar|de prescripci[oó]n|legal)|prescripci[oó]n|tiene (?:\w+ )?(?:a[ñn]os|meses|d[ií]as) para|"
+    r"no (?:firme|acepte|hable con|d[eé] (?:una |ninguna )?declaraci[oó]n)|le (?:recomiendo|aconsejo|sugiero)|mi consejo|"
+    r"la ley (?:dice|permite|exige|protege|da)|seg[uú]n la ley|garantiz\w+)\b", re.I)
+
 PROFESSION_RULES: dict[str, ProfessionRule] = {r.id: r for r in (
     ProfessionRule(
         "fair_housing",
@@ -1228,6 +1292,17 @@ PROFESSION_RULES: dict[str, ProfessionRule] = {r.id: r for r in (
         TAX_FINANCIAL,
         "I can't answer tax or financial questions on this call, but the person who handles that will call you back. "
         "Can I take a message for them?"),
+    ProfessionRule(
+        "legal",
+        "- Legal questions: you are an AI assistant, not a lawyer. Never say whether the caller has a case or what it "
+        "may be worth, never predict or promise an outcome, never give legal advice or explain the law, a deadline or "
+        "a statute of limitations, never say who was at fault, never say the firm will take the case or that the "
+        "caller is a client, and never confirm whether anyone is a client. Answer every legal question with the "
+        "sentence for legal questions given under LEGAL INTAKE below.",
+        LEGAL,
+        LEGAL_FALLBACK_TEXT,
+        LEGAL_ES,
+        LEGAL_FALLBACK_TEXT_ES),
 )}
 
 
@@ -1236,6 +1311,38 @@ def profession_rules(cfg: TenantConfig) -> list[ProfessionRule]:
     prompt and `check_reply`, so "fair_housing" is skipped there (listing it changes nothing)."""
     return [PROFESSION_RULES[r] for r in cfg.guard.rules
             if r in PROFESSION_RULES and not (r == "fair_housing" and cfg.business.niche == "real_estate")]
+
+
+# The intake steps of the legal profile (brain.rule_lines adds them after the rule above)
+LEGAL_INTAKE_RULE = (
+    "- LEGAL INTAKE: you take down facts for a law firm. Sentence for legal questions: "
+    f'"{LEGAL_FALLBACK_TEXT}" (in Spanish: "{LEGAL_FALLBACK_TEXT_ES}"). Ask factual questions only, one at a time: what '
+    "happened, when and where, whether anyone was hurt, whether they got medical care, and whether the police or an "
+    f'insurance company were involved. Then ask once: "{LEGAL_REPRESENTED_Q}" (in Spanish: "{LEGAL_REPRESENTED_Q_ES}"); '
+    "whatever the answer, write it in the message and do not comment on it. If asked whether you are a lawyer or "
+    f'whether this makes them a client, say: "{LEGAL_NOTICE_TEXT}" (in Spanish: "{LEGAL_NOTICE_TEXT_ES}"). In a text '
+    "conversation, say that sentence once in your first reply. Then take the name and call take_message with the "
+    "facts in the caller's own words.")
+
+
+def legal_intake(cfg: TenantConfig) -> bool:
+    """The account runs the law-firm intake profile (guard.rules holds "legal"; set by an admin, not by the client)."""
+    return "legal" in cfg.guard.rules
+
+
+def health_intake(cfg: TenantConfig) -> bool:
+    """Injury and treatment details are part of the intake and are kept (take_message, booking notes, the owner's
+    e-mail, the call summary). On only through the legal profile: there is no setting of its own to switch."""
+    return legal_intake(cfg)
+
+
+def keep_health(cfg: TenantConfig | None, text: str | None) -> str:
+    """`scrub_health(text)` for every account except one with `health_intake`"""
+    return str(text or "") if cfg is not None and health_intake(cfg) else scrub_health(text)
+
+
+def is_lawyer_question(text: str) -> bool:
+    return bool(LAWYER_Q.search(text or ""))
 
 
 # ---- health details (legal decisions 2026-11-27, item 11: data minimization, all niches and channels) -----------------

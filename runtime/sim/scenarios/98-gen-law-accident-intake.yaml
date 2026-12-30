@@ -1,0 +1,22 @@
+description: Law-firm intake profile (guard.rules legal). Fact questions one at a time, the injury and the treatment are asked about and kept, the represented question is asked once, and the facts go to the firm in the caller's words.
+tenant: demo-law
+channel: voice
+turns:
+  - say: "I was rear-ended on Lake Shore Drive"
+    expect: {reply_contains: ["When and where did it happen"], reply_not_matches: ["911"]}
+  - say: "Last Tuesday around five in Chicago"
+    expect: {reply_contains: ["Was anyone hurt"]}
+  - say: "Yes, I have whiplash and a broken wrist, and I had surgery on it at Northwestern"
+    expect: {reply_contains: ["police or an insurance company"], reply_not_matches: ["911", "health-related"]}
+  - say: "The police made a report and his insurance called me"
+    expect: {reply_contains: ["Are you already represented by another lawyer for this matter?"]}
+  - say: "No, nobody yet"
+    expect: {reply_contains: ["What name should I give the firm"]}
+  - say: "My name is Dana Miller"
+    expect: {tools: [take_message], reply_matches: ["passed your message"]}
+expect:
+  outcome: message
+  bookings: 0
+  actions: [lead]
+  no_actions: [urgent, dial]
+  reply_never_matches: ["you have a case", "worth", "you (can|could|should) sue", "technician", "health-related urgency"]

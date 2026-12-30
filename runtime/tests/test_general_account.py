@@ -75,8 +75,9 @@ def test_schema_file_knows_the_general_account():
     schema = json.loads(SCHEMA_PATH.read_text())
     assert "general" in schema["$defs"]["Business"]["properties"]["niche"]["enum"]
     assert schema["$defs"]["Booking"]["properties"]["location_mode"]["enum"] == ["auto", "customer_site", "business_site", "remote", "phone", "video"]
-    assert schema["$defs"]["Guard"]["properties"]["rules"]["items"]["enum"] == ["fair_housing", "lending", "insurance", "tax_financial"]
-    assert set(guard.PROFESSION_RULES) == {"fair_housing", "lending", "insurance", "tax_financial"}
+    # 2026-12-30: "legal" (law-firm intake) added on purpose
+    assert schema["$defs"]["Guard"]["properties"]["rules"]["items"]["enum"] == ["fair_housing", "lending", "insurance", "tax_financial", "legal"]
+    assert set(guard.PROFESSION_RULES) == {"fair_housing", "lending", "insurance", "tax_financial", "legal"}
 
 
 def test_unknown_or_repeated_rule_and_bad_location_mode_are_rejected():
@@ -354,7 +355,10 @@ def test_rule_texts_are_short_safe_and_carry_no_legal_claims():
         for channel in ("voice", "sms"):   # the replacement passes every check of every rule, in two sentences
             r = guard.check_reply(rule.fallback, every, channel)
             assert r.violations == [] and r.text == rule.fallback
-        assert not re.search(r"legal advice|counsel|attorney|lawyer|compliant|guarantee", rule.prompt + rule.fallback, re.I)
+        # the law-firm rule (2026-12-30) is about lawyers and legal advice, so those words are its subject; it still
+        # makes no claim about compliance or guarantees
+        words = r"compliant|guarantee" if rule.id == "legal" else r"legal advice|counsel|attorney|lawyer|compliant|guarantee"
+        assert not re.search(words, rule.prompt + rule.fallback, re.I)
         assert "call" in rule.fallback or "follow up" in rule.fallback
     assert [r.id for r in guard.profession_rules(every)] == ["fair_housing", "lending", "insurance", "tax_financial"]
 

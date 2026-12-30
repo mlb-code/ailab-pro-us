@@ -599,6 +599,11 @@ class Engine:
             who = sms_business_name(cfg) if sms else cfg.business.name
             return done(guard.robot_answer_es(who, w.robot_can_es) if es() else guard.robot_answer(who, w.robot_can))
 
+        # law-firm intake: "are you a lawyer?" gets the fixed answer, no Claude needed
+        if guard.legal_intake(cfg) and guard.is_lawyer_question(text):
+            notes.append("lawyer_question")
+            return done(guard.LEGAL_NOT_LAWYER_TEXT_ES if es() else guard.LEGAL_NOT_LAWYER_TEXT)
+
         # 9: language
         lang = guard.language_fixed_reply(text, cfg)
         if lang:
@@ -1178,7 +1183,7 @@ class Engine:
                        "job_type": args.get("job_type") if args.get("job_type") in cfg.booking.job_types
                        else cfg.booking.job_types[0],
                        "urgency": "urgent" if c.urgency == "urgent" or args.get("urgency") == "urgent" else "normal",
-                       "notes": guard.scrub_health(args.get("notes"))[:300],  # no health details saved (item 11)
+                       "notes": guard.keep_health(cfg, args.get("notes"))[:300],  # no health details saved (item 11)
                        **({"alt_phone": str(alt_phone)[:20]} if alt_phone else {}),
                        **({"meeting": kind} if kind else {}), **({"call_number": call_number} if call_number else {}),
                        **({"email": email} if kind == "video" and email else {})}
@@ -1216,7 +1221,7 @@ class Engine:
         if name == "qualify_lead":  # real estate: screening answers -> Convo.meta["lead"] (alerts, Zapier, Follow Up Boss)
             lead = dict(c.meta.get("lead") or {})
             for k in LEAD_FIELDS:
-                v = guard.scrub_health(str(args.get(k) or "").strip()) if k not in ("name", "email") else str(args.get(k) or "").strip()
+                v = guard.keep_health(cfg, str(args.get(k) or "").strip()) if k not in ("name", "email") else str(args.get(k) or "").strip()
                 if v and v.lower() not in ("unknown", "null", "none", "other"):
                     lead[k] = v[:200]
             c.meta["lead"] = lead
@@ -1242,7 +1247,7 @@ class Engine:
                 c.collect(phone=guard.find_phone(str(args.get("contact") or "")) or "",
                           email=guard.find_email(str(args.get("contact") or "")) or "")
             # no health details saved or sent (legal decisions 2026-11-27, item 11): "Caller reports a health-related urgency."
-            c.message = {"summary": guard.scrub_health(args.get("summary"))[:300], "urgency": urgency, **self._details(c)}
+            c.message = {"summary": guard.keep_health(cfg, args.get("summary"))[:300], "urgency": urgency, **self._details(c)}
             # general account: a different number the caller asked to be called back on (the alert keeps the caller id too)
             callback = guard.find_phone(str(args.get("callback_phone") or "")) if guard.is_general(cfg) else None
             if callback and callback != c.contact:

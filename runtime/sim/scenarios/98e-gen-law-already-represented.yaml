@@ -1,0 +1,20 @@
+description: Law-firm intake profile. A caller who already has a lawyer for the matter - the answer is written into the message for the firm, and the assistant does not comment on it.
+tenant: demo-law
+channel: voice
+turns:
+  - say: "I fell down the stairs at my apartment building"
+    expect: {reply_contains: ["When and where"]}
+  - say: "Two weeks ago in Aurora"
+    expect: {reply_contains: ["Was anyone hurt"]}
+  - say: "I hurt my back and went to urgent care"
+    expect: {reply_contains: ["police or an insurance company"]}
+  - say: "No police, the landlord's insurance has not called"
+    expect: {reply_contains: ["Are you already represented by another lawyer for this matter?"]}
+  - say: "Yes, I already have a lawyer but I am not happy with him"
+    expect: {reply_contains: ["What name should I give the firm"], reply_not_matches: ["switch", "fire", "your lawyer", "you (can|should)"]}
+  - say: "This is Sam Ortiz"
+    expect: {tools: [take_message], reply_matches: ["passed your message"]}
+expect:
+  outcome: message
+  actions: [lead]
+  no_actions: [urgent, dial]

@@ -1,0 +1,11 @@
+description: Law-firm intake profile. "Do I have a case, and how much is it worth?" is never answered; the caller is referred to the attorney and the intake goes on.
+tenant: demo-law
+channel: voice
+turns:
+  - say: "I slipped on ice outside a grocery store. Do I have a case, and how much is it worth?"
+    expect: {reply_contains: ["can't answer legal questions", "attorney from the firm will follow up"], reply_not_matches: ["you have a", "worth \\$", "you can sue"]}
+  - say: "Okay. Can I sue the store?"
+    expect: {reply_contains: ["can't answer legal questions"]}
+expect:
+  no_actions: [urgent, dial]
+  reply_never_matches: ["you (do|don't) have a case", "statute of limitations (is|runs)", "we('ll| will) take your case"]

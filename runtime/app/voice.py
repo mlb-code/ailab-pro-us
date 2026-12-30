@@ -92,6 +92,9 @@ def sms_on(rt: Any) -> bool:
     return _sms_enabled(getattr(rt, "settings", None))
 
 
+_SENTENCES = re.compile(r"(?<=[.!?])\s+")
+
+
 def has_disclosure(text: str, sms: bool = False) -> bool:
     """Every part of the call notice is in `text`; with sms (SMS_ENABLED on) the texting notice as well."""
     return all(p.search(text or "") for p in DISCLOSURE_PARTS) and (not sms or bool(TEXT_PART.search(text or "")))
@@ -113,11 +116,18 @@ def _greeting_parts(tenant: TenantRecord, sms: bool) -> tuple[str, str]:
     cfg = tenant.config
     text = (cfg.voice.greeting or "").strip() or default_greeting(cfg, sms)
     text = text if has_disclosure(text, sms) else f"{text} {guard.disclosure(sms)}"
+    legal = guard.legal_intake(cfg)   # law-firm intake: "not a lawyer, no attorney-client relationship", once, at the start
+    if legal and guard.LEGAL_NOTICE_TEXT not in text:
+        parts = _SENTENCES.split(text)
+        text = (" ".join([*parts[:-1], guard.LEGAL_NOTICE_TEXT, parts[-1]]) if len(parts) > 1 and parts[-1].endswith("?")
+                else f"{text} {guard.LEGAL_NOTICE_TEXT}")
     es = ""
     if "es" in cfg.voice.languages:  # ADD-ES: the notice (and an invitation) in Spanish too, never removable
         es = (cfg.voice.greeting_es or "").strip() or guard.SPANISH_INVITE
         if guard.disclosure_es(sms) not in es:
             es = f"{es} {guard.disclosure_es(sms)}"
+        if legal and guard.LEGAL_NOTICE_TEXT_ES not in es:
+            es = f"{es} {guard.LEGAL_NOTICE_TEXT_ES}"
     return text, es
 
 
@@ -129,7 +139,6 @@ def greeting(tenant: TenantRecord, sms: bool = False) -> str:
 
 
 ASK = "How can I help?"  # the relay's question when the greeting does not end with one of its own
-_SENTENCES = re.compile(r"(?<=[.!?])\s+")
 
 
 def notice_then_ask(tenant: TenantRecord, sms: bool = False) -> tuple[str, str, str]:
@@ -434,7 +443,7 @@ class VoiceFlow:
                                            "total_ms_p95": round(percentile([t for t, _ in timing], 95), 2),
                                            **_first_sentence_stats(c.meta.get("first_sentence") or [])})
             self.rt.emit(tenant, "call.completed", {"call_sid": call_sid, "outcome": c.outcome,
-                                                    "duration_s": c.meta["duration_s"], "summary": summary(c)},
+                                                    "duration_s": c.meta["duration_s"], "summary": summary(c, tenant.config)},
                          call_sid)
             out["outcome"] = c.outcome
             return out
@@ -452,7 +461,7 @@ class VoiceFlow:
             # JSON log line with p50/p95 turn times (no transcript content in logs).
             hooks.record_call(self.rt.store, self.rt.state, tenant, call_sid=call_sid, from_e164=c.contact,
                               started_at=datetime.fromisoformat(c.meta["started_at"]), duration_s=int(duration_s),
-                              outcome=c.outcome or "abandoned", transcript=c.transcript, summary=summary(c),
+                              outcome=c.outcome or "abandoned", transcript=c.transcript, summary=summary(c, tenant.config),
                               claude_cost_usd=c.cost_usd, claude_calls=c.claude_calls,
                               turn_ms=[t - llm for t, llm in c.meta.get("timing") or []])
         else:
@@ -468,7 +477,7 @@ class VoiceFlow:
         self.rt.engine.save_convo(c)
         row_id = c.meta.get("call_row_id")
         if row_id:
-            patch = {"transcript": c.transcript, "outcome": c.outcome, "summary": summary(c),
+            patch = {"transcript": c.transcript, "outcome": c.outcome, "summary": summary(c, tenant.config),
                      "cost_usd": round(c.cost_usd, 4)}
             if c.meta.get("transcript_withheld"):
                 patch["transcript_withheld"] = True
@@ -477,7 +486,7 @@ class VoiceFlow:
             self.rt.store.for_tenant(tenant.id).update("calls", row_id, patch)
 
 
-def summary(c: Convo) -> str:
+def summary(c: Convo, cfg: Any = None) -> str:
     if c.meta.get("transcript_withheld"):  # no job type, address or problem text (only the booked time, if any)
         booked = f" Booked: {c.booking.get('label') or c.booking.get('start')}." if c.booking else ""
         return f"Caller objected to recording; transcript not kept. Call them back.{booked}"[:400]
@@ -489,7 +498,7 @@ def summary(c: Convo) -> str:
             details = [c.collected.get(k) for k in ("name", "job_type", "address") if c.collected.get(k)]
         tail = f" ({', '.join(details)})" if details else ""
         return f"Message ({c.message.get('urgency', 'normal')}): {c.message.get('summary', '')}{tail}"[:400]
-    said = guard.scrub_health(next((t["text"] for t in c.transcript if t["who"] == "customer"), ""))
+    said = guard.keep_health(cfg, next((t["text"] for t in c.transcript if t["who"] == "customer"), ""))
     return (f"Caller said: {said}" if said else "No speech")[:400]
 
 

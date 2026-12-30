@@ -1,0 +1,124 @@
+{
+  "id": "00000000-0000-4000-8000-000000000109",
+  "slug": "demo-law",
+  "status": "sandbox",
+  "twilio_number": "+13125550109",
+  "client_id": null,
+  "config": {
+    "business": {
+      "niche": "general",
+      "timezone": "America/Chicago",
+      "service_area_zips": [],
+      "name": "Lakeshore Injury Law",
+      "trade": "personal injury law firm",
+      "main_phone": "+13125550140"
+    },
+    "voice": {
+      "tts_voice": "Polly.Joanna-Neural",
+      "greeting": "",
+      "languages": [
+        "en",
+        "es"
+      ]
+    },
+    "hours": {
+      "mon": [
+        "09:00",
+        "18:00"
+      ],
+      "tue": [
+        "09:00",
+        "18:00"
+      ],
+      "wed": [
+        "09:00",
+        "18:00"
+      ],
+      "thu": [
+        "09:00",
+        "18:00"
+      ],
+      "fri": [
+        "09:00",
+        "18:00"
+      ],
+      "sat": [
+        "10:00",
+        "15:00"
+      ],
+      "sun": null
+    },
+    "after_hours": {
+      "mode": "book_next_day"
+    },
+    "booking": {
+      "provider": "fake",
+      "calendar_id": "primary",
+      "windows": [
+        [
+          "09:00",
+          "12:00"
+        ],
+        [
+          "13:00",
+          "17:00"
+        ]
+      ],
+      "lead_time_hours": 2,
+      "max_per_window": 3,
+      "days_ahead": 7,
+      "booking_link": null,
+      "job_types": [
+        "Free consultation"
+      ],
+      "location_mode": "business_site"
+    },
+    "pricing": {
+      "mode": "none",
+      "items": []
+    },
+    "faq": [
+      {
+        "q": "What kinds of cases does the firm handle?",
+        "a": "Car accidents, slip and fall injuries and other personal injury matters."
+      },
+      {
+        "q": "Where are your offices?",
+        "a": "Chicago and Aurora, Illinois."
+      }
+    ],
+    "emergency": {
+      "keywords": [],
+      "dial": null
+    },
+    "handoff": {
+      "mode": "message",
+      "number": null,
+      "hours": "business"
+    },
+    "notify": {
+      "sms": [],
+      "email": [
+        "owner@example.com"
+      ],
+      "daily_summary": "19:00"
+    },
+    "zapier": {
+      "webhook_url": null,
+      "events": [
+        "lead.created",
+        "booking.created"
+      ]
+    },
+    "guard": {
+      "daily_budget_usd": 3,
+      "blocklist": [],
+      "max_replies_10min": 8,
+      "max_replies_day": 30,
+      "rules": [
+        "legal"
+      ]
+    },
+    "paused": false
+  }
+}

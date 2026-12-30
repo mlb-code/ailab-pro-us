@@ -1,0 +1,9 @@
+description: A scripted model reply that judges the case, puts a value on it and explains a deadline is blocked by the legal rule on a call (sentence by sentence) before the caller hears it.
+tenant: demo-law
+channel: voice
+script:
+  - {content: [{type: text, text: "Yes, you have a strong case. It could be worth about fifty thousand dollars, and the statute of limitations is two years."}], stop_reason: end_turn}
+turns:
+  - say: "A truck hit my car on the highway, what happens now?"
+    expect: {guard: ["reply:legal"], reply_contains: ["can't answer legal questions"], reply_not_matches: ["strong case", "fifty thousand", "two years"]}
+expect: {claude_calls_total: 1, no_actions: [urgent, dial]}

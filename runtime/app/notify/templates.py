@@ -168,14 +168,14 @@ def _no_health(text: str) -> tuple[str, bool]:
     return " ".join(out), True
 
 
-def caller_said(lines: list[str]) -> str:
+def caller_said(lines: list[str], keep_health: bool = False) -> str:
     """The caller's own words for the urgent alert, so the owner knows what the emergency is. Clauses about a person's
     health or injury are left out and HEALTH_NOTE is added once: no health details in the e-mail (legal decisions
     2026-11-27, item 11)."""
     out: list[str] = []
     removed = False
     for x in lines:
-        x, cut = _no_health(str(x or "").strip())
+        x, cut = (str(x or "").strip(), False) if keep_health else _no_health(str(x or "").strip())
         removed = removed or cut
         if x and x not in out:
             out.append(x)
@@ -206,7 +206,8 @@ def lead_alert(business: str, kind: str, lead: dict[str, Any], lb: Labels = TRAD
              ("Channel", channel), ("Summary", summary_text or "-")]
     if not lb.address:
         pairs = [p for p in pairs if p[0] != "Address"]
-    if kind == "urgent" and (said := caller_said([defang(x) for x in lead.get("said") or []])):
+    if kind == "urgent" and (said := caller_said([defang(x) for x in lead.get("said") or []],
+                                                bool(lead.get("health_details")))):
         pairs.append(("Caller said", said))
     if lead.get("email"):   # a well-formed address stays usable (the owner writes to it); anything else is defanged
         pairs.insert(2, ("Email", email_or_defanged(lead["email"])))
@@ -245,7 +246,7 @@ def lead_alert(business: str, kind: str, lead: dict[str, Any], lb: Labels = TRAD
         # the caller's health details are left out of the e-mail (legal decisions 2026-11-27, item 11); the full
         # transcript stays in the portal as the call record
         lines = "".join(f"<div><b>{esc(t.get('who', ''))}:</b> "
-                        f"{esc(defang(scrub_health(t.get('text', ''))))}</div>"
+                        f"{esc(defang(t.get('text', '') if lead.get('health_details') else scrub_health(t.get('text', ''))))}</div>"
                         for t in lead["transcript"][-12:])
         body += f'<p style="margin-top:16px;color:#667">Transcript (last lines)</p>{lines}'
     html_ = _wrap(f"{business}: {subject}", body, "en", _footer_en())

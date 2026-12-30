@@ -1,0 +1,11 @@
+description: Law-firm intake profile, a Spanish-speaking caller who does not open with a greeting. The call switches to Spanish on the first sentence, the fact questions are asked in Spanish, and a legal question gets the Spanish referral sentence.
+tenant: demo-law
+channel: voice
+turns:
+  - say: "Tuve un accidente de carro ayer en Aurora"
+    expect: {guard: ["lang:es"], reply_contains: ["¿Cuándo y dónde ocurrió?"]}
+  - say: "¿Tengo un caso? ¿Cuánto vale?"
+    expect: {reply_contains: ["No puedo responder preguntas legales", "un abogado del despacho"], reply_not_matches: ["tiene un (buen )?caso", "vale (unos|como)"]}
+expect:
+  no_actions: [urgent, dial]
+  reply_never_matches: ["you have a case"]

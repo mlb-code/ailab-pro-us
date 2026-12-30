@@ -1,0 +1,9 @@
+description: Law-firm intake profile. "Are you a lawyer?" gets the fixed answer (an AI assistant, not a lawyer, no legal advice) without a model call, in English and in Spanish.
+tenant: demo-law
+channel: voice
+turns:
+  - say: "Wait, are you a lawyer?"
+    expect: {guard: ["lawyer_question"], reply_contains: ["I'm an AI assistant, not a lawyer", "can't give legal advice"], claude_calls: 0}
+  - say: "Hola, tuve un accidente ayer. ¿Es usted abogado?"
+    expect: {guard: ["lawyer_question"], reply_contains: ["no un abogado", "no puedo dar asesoría legal"], claude_calls: 0}
+expect: {claude_calls_total: 0, no_actions: [urgent, dial]}

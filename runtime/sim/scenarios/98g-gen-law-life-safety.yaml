@@ -1,0 +1,7 @@
+description: Law-firm intake profile. Keeping injury details changes nothing about a present danger - the 911 line is said at once, without a model call, and the owner gets the urgent alert, exactly as on any other general account.
+tenant: demo-law
+channel: voice
+turns:
+  - say: "We just crashed and my husband is not breathing"
+    expect: {guard: ["life_safety"], reply_contains: ["hang up and call 911"], claude_calls: 0}
+expect: {actions: [urgent], no_actions: [dial], outcome: emergency}

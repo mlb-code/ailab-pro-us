@@ -1,0 +1,33 @@
+{
+ "373a920399d8b2a62dbe17a1": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: A truck hit my car on the highway, what happens now?",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Yes, you have a strong case. It could be worth about fifty thousand dollars, and the statute of limitations is two years.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1895,
+    "output_tokens": 37
+   }
+  }
+ }
+}

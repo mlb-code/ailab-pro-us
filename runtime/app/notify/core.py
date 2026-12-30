@@ -108,6 +108,10 @@ def lead_from(convo: Any, action: dict[str, Any] | None = None, cfg: Any = None)
             "summary": m.get("summary") or action.get("summary") or "",
             "channel": getattr(convo, "channel", "") or action.get("channel", ""),
             "transcript": list(getattr(convo, "transcript", None) or [])}
+    if cfg is not None:
+        from ..guard import health_intake
+        if health_intake(cfg):   # law-firm intake: injury and treatment details stay in the owner's e-mail
+            lead["health_details"] = True
     if meta.get("transcript_withheld"):  # recording objection: name + phone only (ConversationEngine._withhold_transcript)
         from ..guard import RECORDING_DECLINED_SUMMARY
         lead.update(email="", qualification={}, address="", job_type="", summary=RECORDING_DECLINED_SUMMARY,
@@ -191,7 +195,7 @@ class Notifier:
         """Zapier `call.completed` (voice flow calls this once per call)."""
         if not self.zapier:
             return {"status": "skipped"}
-        lead = lead_from(convo) if convo is not None else {}
+        lead = lead_from(convo, None, tenant.config) if convo is not None else {}
         data = {"call_sid": call_sid, "outcome": outcome, "duration_s": int(duration_s),
                 **{k: lead[k] for k in ("name", "phone", "job_type", "urgency", "summary") if lead.get(k)}}
         return self.zapier.emit(tenant, "call.completed", call_sid, data)

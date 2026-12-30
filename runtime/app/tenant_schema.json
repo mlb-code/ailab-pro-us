@@ -557,13 +557,14 @@
           "type": "integer"
         },
         "rules": {
-          "description": "Profession rules enforced on calls: fair_housing (rentals, property management), lending (no rates, APR or approvals), insurance (no coverage, binding or claim outcomes), tax_financial (no tax or financial advice). Empty = the general rules only",
+          "description": "Profession rules enforced on calls: fair_housing (rentals, property management), lending (no rates, APR or approvals), insurance (no coverage, binding or claim outcomes), tax_financial (no tax or financial advice), legal (law-firm intake: facts only, no legal advice; injury details are kept; set by an admin). Empty = the general rules only",
           "items": {
             "enum": [
               "fair_housing",
               "lending",
               "insurance",
-              "tax_financial"
+              "tax_financial",
+              "legal"
             ],
             "type": "string"
           },

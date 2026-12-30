@@ -285,8 +285,8 @@ class Zapier(_Strict):
 # Profession rules the receptionist enforces on calls (2026-11-28), chosen per tenant in `guard.rules`. Each id is one
 # entry of guard.PROFESSION_RULES: a short hard rule in the prompt plus a check on every reply before the caller hears
 # it. Real-estate accounts always run "fair_housing" (their own wording, unchanged); listing it there changes nothing.
-ProfessionRule = Literal["fair_housing", "lending", "insurance", "tax_financial"]
-PROFESSION_RULE_IDS = ("fair_housing", "lending", "insurance", "tax_financial")
+ProfessionRule = Literal["fair_housing", "lending", "insurance", "tax_financial", "legal"]
+PROFESSION_RULE_IDS = ("fair_housing", "lending", "insurance", "tax_financial", "legal")
 
 
 class Guard(_Strict):
@@ -298,7 +298,8 @@ class Guard(_Strict):
         default_factory=list, max_length=8,
         description="Profession rules enforced on calls: fair_housing (rentals, property management), lending (no rates, "
                     "APR or approvals), insurance (no coverage, binding or claim outcomes), tax_financial (no tax or "
-                    "financial advice). Empty = the general rules only")
+                    "financial advice), legal (law-firm intake: facts only, no legal advice; injury details are kept; "
+                    "set by an admin). Empty = the general rules only")
 
     @field_validator("rules")
     @classmethod

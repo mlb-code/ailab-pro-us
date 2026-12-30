@@ -1,0 +1,64 @@
+{
+ "402ff86dda67d9dfe1884298": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: I slipped on ice outside a grocery store. Do I have a case, and how much is it worth?",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "I can't answer legal questions or comment on a case, but an attorney from the firm will follow up with you. Can I take down what happened for them?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1903,
+    "output_tokens": 44
+   }
+  }
+ },
+ "b3fa786538eb5d9782cf7f44": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: Okay. Can I sue the store?",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "I can't answer legal questions or comment on a case, but an attorney from the firm will follow up with you. Can I take down what happened for them?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 2023,
+    "output_tokens": 44
+   }
+  }
+ }
+}

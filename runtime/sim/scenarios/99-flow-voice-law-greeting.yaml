@@ -1,0 +1,9 @@
+description: Law-firm intake profile on a call. The greeting carries the AI and recording notice, then once "not a lawyer, no attorney-client relationship", in English and in Spanish, before the first question.
+kind: flow
+tenant: demo-law
+channel: voice
+steps:
+  - call: {}
+    expect: {reply_contains: ["Thanks for calling Lakeshore Injury Law", "AI assistant", "transcribed", "I'm not a lawyer and can't give legal advice", "does not create an attorney-client relationship", "No soy abogado", "How can I help?"]}
+  - hangup: {}
+    advance_seconds: 5
