@@ -38,9 +38,9 @@ const src = Object.fromEntries((await db.query<{ proname: string; prosrc: string
   "select proname, prosrc from pg_catalog.pg_proc where pronamespace = 'private'::regnamespace and (proname like 'onboarding_patch%' or proname like 'onboarding_account_keys%')")).rows.map((r) => [r.proname, r.prosrc]));
 const calls = (fn: string, callee: string) => new RegExp(`private\\.${callee}\\(`).test(src[fn] ?? "");
 check(calls("onboarding_patch", "onboarding_patch_before_appointment_settings") && calls("onboarding_patch_before_appointment_settings", "onboarding_patch_before_meeting_type")
-  && calls("onboarding_patch_before_meeting_type", "onboarding_patch_base") && calls("onboarding_patch_base", "onboarding_patch_base_v1")
+  && calls("onboarding_patch_before_meeting_type", "onboarding_patch_general_keys") && calls("onboarding_patch_general_keys", "onboarding_patch_base") && calls("onboarding_patch_base", "onboarding_patch_base_v1")
   && !calls("onboarding_patch_before_appointment_settings", "onboarding_patch_before_appointment_settings"),
-  "chain: onboarding_patch -> _before_appointment_settings -> _before_meeting_type -> onboarding_patch_base -> onboarding_patch_base_v1");
+  "chain: onboarding_patch -> _before_appointment_settings -> _before_meeting_type -> onboarding_patch_general_keys -> onboarding_patch_base -> onboarding_patch_base_v1");
 check(calls("onboarding_account_keys", "onboarding_account_keys_v1") && !calls("onboarding_account_keys_v1", "onboarding_account_keys_v1")
   && !/call_rules|life_safety|niche|location_mode/.test(src.onboarding_account_keys) && !/call_rules|life_safety|niche|location_mode/.test(src.onboarding_patch),
   "both wrappers call the previous function and copy none of its rules");

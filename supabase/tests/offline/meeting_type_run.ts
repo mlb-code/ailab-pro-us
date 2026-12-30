@@ -40,7 +40,8 @@ check(left === 0, "test left no rows behind" + (left ? ": " + left : ""));
 const src = async () => (await db.query<{ proname: string; prosrc: string }>(
   "select proname, prosrc from pg_catalog.pg_proc where proname like 'onboarding_patch%' or proname like 'onboarding_account_keys%' or proname = 'admin_save_tenant' order by proname")).rows;
 check((await src()).map((r) => r.proname).join(",") === "admin_save_tenant,onboarding_account_keys,onboarding_account_keys_v1,onboarding_patch," +
-  "onboarding_patch_base,onboarding_patch_base_v1,onboarding_patch_before_appointment_settings,onboarding_patch_before_meeting_type",
+  "onboarding_patch_base,onboarding_patch_base_v1,onboarding_patch_before_appointment_settings,onboarding_patch_before_meeting_type," +
+  "onboarding_patch_general_keys",   // 20261230100000_us_legal_call_rule.sql: the general-account body under its new name
   "the migration applied twice in its place left one function of each name: " + (await src()).map((r) => r.proname).join(", "));
 // the wrapper does not copy the general-account rules: it calls the renamed function and checks only location_mode (its body
 // now lives under the name the next wrapper gave it)
