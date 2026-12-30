@@ -119,6 +119,7 @@ class Settings:
     # Relay socket closed without an `end` from us: wait this long for /voice/relay-end (-> continue with
     # <Gather>) or the call status callback (-> finalize) before closing the call ourselves.
     voice_relay_grace_s: float = 20.0
+    legal_hold_max_s: float = 90.0  # law-firm intake: the longest the firm's alert waits for the "already represented?" answer
     twilio_account_sid: str = ""
     jobs_token: str = field(default="", repr=False)  # accepted by /jobs/tick as RUNTIME_ADMIN_TOKEN alias
     jobs_loop_s: float = 0.0  # optional; the cron is POST /jobs/tick. > 0: also run SMS jobs in-process
@@ -246,6 +247,7 @@ def load(env: dict[str, str] | None = None) -> Settings:
         voice_greeting_hold=(env.get("VOICE_GREETING_HOLD") or "1").strip().lower()
         not in ("0", "false", "no", "off"),
         voice_relay_grace_s=float(env.get("VOICE_RELAY_GRACE_SECONDS", "20")),
+        legal_hold_max_s=float(env.get("LEGAL_HOLD_MAX_SECONDS", "90")),
         twilio_account_sid=env.get("TWILIO_ACCOUNT_SID", ""),
         jobs_token=env.get("JOBS_TOKEN", ""),
         jobs_loop_s=float(env.get("JOBS_LOOP_SECONDS", "0")),

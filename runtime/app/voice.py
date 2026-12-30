@@ -331,6 +331,8 @@ class VoiceFlow:
             c.transcript.append({"who": "assistant", "text": reply})
         self.rt.deliver(tenant, res.actions, call_sid)
         after_turn(self.rt, tenant, c, now)
+        if c.meta.get("legal_hold") and not c.meta.get("legal_hold_due"):
+            self._watch_hold(tenant, c, call_sid, now)
         total_ms = (time.perf_counter() - t0) * 1000
         c.meta["timing"] = (c.meta.get("timing") or []) + [[round(total_ms, 2), round(res.llm_ms, 2)]]
         if res.first_sentence_ms is not None:  # Claude turns: [to first sentence, Claude share of it] ms
@@ -341,6 +343,40 @@ class VoiceFlow:
         return VoiceTurn(reply, end=end, dial=dial, outcome=c.outcome, actions=res.actions, streamed=streamed,
                          lang=res.lang or c.meta.get("lang"), dispatch=bool(dispatching),
                          relay=bool(c.meta.get("relay_call")))
+
+    # --- law-firm intake: a held message never waits longer than the time limit -----------------------
+    def _watch_hold(self, tenant: TenantRecord, c: Convo, call_sid: str, now: datetime) -> None:
+        """The firm's alert waits for the answer to "already represented?" (Engine._release_held). It goes out with the
+        answer, at the hang-up (finalize), or at this limit, whichever is first, and once only. The limit is a job in
+        the state store (run by /jobs/tick, so it survives a restart and a status callback that never comes) and, in
+        this process, a timer that runs that job on time (same pattern as the relay grace timer below)."""
+        wait = float(getattr(self.rt.settings, "legal_hold_max_s", 90.0))
+        due = now + timedelta(seconds=wait)
+        c.meta["legal_hold_due"] = due.isoformat()
+        self.rt.outbound._add_job(tenant, {"kind": "legal_release", "contact": "", "call_sid": call_sid,
+                                           "due": due.isoformat(), "dedupe": f"legal_release:{call_sid}"})
+        t = threading.Timer(wait + 1, self._hold_timer, args=(tenant,))
+        t.daemon = True
+        t.start()
+
+    def _hold_timer(self, tenant: TenantRecord) -> None:
+        try:
+            self.rt.outbound.run_due(self.rt.now(), tenant)
+        except Exception:  # noqa: BLE001 - a timer must never crash the worker
+            log.exception("held message timer failed")
+
+    def release_held(self, tenant: TenantRecord, call_sid: str, now: datetime) -> dict[str, Any]:
+        """The time limit of a held message was reached. Nothing to do when the answer or the hang-up came first."""
+        with self._lock(call_sid):
+            eng = self.rt.engine
+            c = eng.find_convo(tenant, "voice", call_sid)
+            if c is None or not c.meta.get("legal_hold"):
+                return {"released": False}
+            actions = eng.release_held(tenant, c)
+            self._persist(tenant, c)
+            self.rt.deliver(tenant, actions, call_sid)
+            self.rt.store.for_tenant(tenant.id).log_event("voice.held_message_released", {"call_sid": call_sid})
+            return {"released": bool(actions)}
 
     # --- relay socket lost (streaming mode) ---------------------------------------------------------
     def relay_lost(self, tenant: TenantRecord, call_sid: str, now: datetime) -> None:

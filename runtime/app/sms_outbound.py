@@ -209,8 +209,9 @@ class Outbound:
         return list(self.state.get(self._jobs_key(tenant.id)) or [])
 
     def _add_job(self, tenant: TenantRecord, job: dict[str, Any]) -> dict[str, Any]:
-        if not sms_enabled(self.settings) and job.get("kind") != "dispatch_alert":
-            # SMS off: nothing is queued (the dispatch repeat is a voice call and still runs)
+        if not sms_enabled(self.settings) and job.get("kind") not in ("dispatch_alert", "legal_release"):
+            # SMS off: nothing is queued (the dispatch repeat is a voice call and still runs; so does the release of a
+            # law firm's held message, which is the owner's alert and sends no text)
             self.store.for_tenant(tenant.id).log_event("sms.not_queued", {"kind": job.get("kind"), "reason": "sms_disabled"})
             return {}
         with self._lock:
@@ -372,6 +373,8 @@ class Outbound:
     def _run(self, tenant: TenantRecord, job: dict[str, Any], now: datetime) -> dict[str, Any]:
         if job["kind"] == "dispatch_alert":  # ADD-DISPATCH: the one repeat of the on-call alert (app.dispatch)
             return self.rt.dispatcher.run_job(tenant, job, now)
+        if job["kind"] == "legal_release":  # law-firm intake: the held message goes out at the time limit (app.voice)
+            return self.rt.flow.release_held(tenant, job["call_sid"], now)
         cfg = tenant.config
         contact = job["contact"]
         ts = self.store.for_tenant(tenant.id)
