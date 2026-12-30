@@ -1,0 +1,222 @@
+"""Spanish parity for the deterministic 911 line (2026-12-30, owner decision): Spanish has the categories the English
+detection has, and no others. Present danger only where English asks for it (general accounts, the law-firm profile):
+a past injury told to a law firm is not an emergency. English text is decided exactly as before."""
+from __future__ import annotations
+
+import json
+import unicodedata
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+import pytest
+
+from app import guard
+from app.conversation import Engine
+from app.llm import LLMClient
+from app.store import JsonStore
+from app.tenants import load_file, load_record
+from sim import harness
+from sim.fake_calendar import FakeCalendar
+
+MON = datetime(2026, 10, 12, 10, 0, tzinfo=ZoneInfo("America/Chicago"))
+PRESENT = ("demo-law", "demo-insurance", "demo-salon")     # general accounts: the 911 line on danger happening now
+WORDS = ("demo-hvac", "demo-realty")                        # home services, real estate: fire / smoke / gas wording only
+
+
+def cfg_of(slug: str):
+    return load_file(harness.tenant_path(slug)).config
+
+
+def bare(text: str) -> str:
+    """As speech-to-text often writes it: no accents, n for ñ, no opening marks"""
+    return "".join(ch for ch in unicodedata.normalize("NFD", text) if not unicodedata.combining(ch)).replace("¡", "").replace("¿", "")
+
+
+# category by category, next to the English wording of the same category (which must already be an emergency)
+PERSON = [
+    # breathing, choking
+    ("mi esposo no respira", "my husband is not breathing"), ("no puedo respirar", "I can't breathe"),
+    ("mi bebé no respira", "my baby is not breathing"), ("dejó de respirar", "he stopped breathing"),
+    ("se está ahogando", "he is choking"), ("mi hijo se está atragantando", "my son is choking"),
+    # bleeding, consciousness
+    ("se está desangrando", "she is bleeding out"), ("está sangrando mucho", "he is bleeding a lot"),
+    ("está inconsciente", "he is unconscious"), ("se desmayó", "she fainted"), ("mi mamá se desmayó", "my mom fainted"),
+    ("no despierta", "he won't wake up"), ("mi papá no se mueve", "my dad is not moving"),
+    ("mi esposa no responde", "my wife is not responding"),
+    # heart, stroke, seizure, overdose
+    ("le está dando un infarto", "he is having a heart attack"), ("tiene un ataque al corazón", "he has a heart attack"),
+    ("me duele el pecho", "my chest hurts"), ("tengo dolor de pecho", "I have pain in my chest"),
+    ("tiene un derrame cerebral", "she is having a stroke"), ("está convulsionando", "he is having a seizure"),
+    ("tiene convulsiones", "she has a seizure"), ("creo que es una sobredosis", "I think he overdosed"),
+    # violence in progress
+    ("nos están disparando", "they are shooting at us"), ("tiene un arma", "he has a gun"),
+    ("trae una pistola", "he has a gun"), ("tiene un cuchillo", "she has a knife"),
+    ("me están golpeando", "I'm being attacked"), ("me está amenazando", "he is threatening me"),
+    ("nos están robando", "we are being robbed"), ("se están metiendo a mi casa", "someone is breaking in"),
+    # self-harm
+    ("me quiero matar", "I want to kill myself"), ("quiero suicidarme", "I am suicidal"),
+    ("voy a matarme", "I'm going to kill myself"), ("mi hijo se quiere matar", "my son wants to kill himself"),
+]
+FIRE = [("hay monóxido de carbono", "there is carbon monoxide"), ("se está quemando la cocina", "the kitchen is burning"),
+        ("huele a quemado", "it smells like burning")]
+
+
+@pytest.mark.parametrize("es,en", PERSON)
+def test_a_person_in_danger_now_is_an_emergency_where_the_english_wording_is(es, en):
+    for slug in PRESENT:
+        cfg = cfg_of(slug)
+        assert guard.detect_emergency(en, cfg) == "life_safety", (slug, en)        # the English side of the pair
+        for said in (es, bare(es), es.upper(), f"Hola, {es}, por favor"):
+            assert guard.detect_emergency(said, cfg) == "life_safety", (slug, said)
+    for slug in WORDS:                                                                # fire / smoke / gas wording only, both languages
+        assert guard.detect_emergency(en, cfg_of(slug)) != "life_safety"
+        assert guard.detect_emergency(es, cfg_of(slug)) != "life_safety"
+
+
+@pytest.mark.parametrize("es,en", FIRE)
+def test_fire_and_carbon_monoxide_wording_is_an_emergency_for_every_account(es, en):
+    for slug in PRESENT + WORDS:
+        assert guard.detect_emergency(en, cfg_of(slug)) == "life_safety", (slug, en)
+        for said in (es, bare(es)):
+            assert guard.detect_emergency(said, cfg_of(slug)) == "life_safety", (slug, said)
+
+
+# Not an emergency in English, so not in Spanish either (the model's own 911 rule still reads these turns)
+NOT_IN_ENGLISH = [
+    ("se está muriendo", "he's dying"), ("es una emergencia", "it's an emergency"),
+    ("llamen una ambulancia", "call an ambulance"), ("necesito una ambulancia", "I need an ambulance"),
+    ("tiene una reacción alérgica grave", "he has a severe allergic reaction"), ("hay heridos graves", "there are people badly hurt"),
+    ("infarto", "heart attack"), ("derrame cerebral", "stroke"), ("alguien entró a mi casa", "someone broke into my house"),
+    ("se cayó y no se mueve", "he fell and is not moving"), ("es una emergencia de plomería", "it's a plumbing emergency"),
+]
+
+
+@pytest.mark.parametrize("es,en", NOT_IN_ENGLISH)
+def test_what_english_does_not_treat_as_an_emergency_spanish_does_not_either(es, en):
+    for slug in PRESENT + WORDS:
+        assert guard.detect_emergency(en, cfg_of(slug)) is None, (slug, en)
+        assert guard.detect_emergency(es, cfg_of(slug)) is None, (slug, es)
+
+
+# --- must not fire ----------------------------------------------------------------------------------------------------------
+PAST_AND_ORDINARY = [
+    # past injuries, as a law firm hears them (with the English sentence that is also not an emergency)
+    "tuve un infarto el año pasado", "mi esposo se desmayó en el accidente hace un mes", "me dispararon en 2023",
+    "perdí mucha sangre en el choque", "estuve inconsciente dos días", "me golpearon en el trabajo",
+    "me desmayé después del choque", "mi hija estuvo inconsciente en el hospital", "no podía respirar después del accidente",
+    "me dolía el pecho después del choque", "tuve dolor de pecho el mes pasado", "mi papá tuvo un derrame cerebral en 2021",
+    "tuvo una sobredosis hace dos años", "ayer se desmayó en el trabajo", "anoche me amenazaron con un cuchillo",
+    "me atacó un perro la semana pasada", "me apuñalaron hace tres años", "el año pasado mi mamá tuvo convulsiones",
+    "mi esposo murió en el accidente", "me robaron el carro ayer", "me asaltaron saliendo del banco",
+    "estaba sangrando mucho cuando llegó la ambulancia", "el chofer tenía un arma, eso fue en marzo",
+    "mi hermano se quitó la vida el año pasado, fue por el accidente", "tuvimos un incendio el mes pasado y necesito un abogado",
+    "hubo humo en el edificio la semana pasada", "había olor a gas ayer pero ya lo arreglaron",
+    "quiero reclamar al seguro por el incendio", "¿tienen cobertura de incendio?",
+    # idioms and ordinary talk
+    "me muero de risa", "me estoy ahogando en trabajo", "me estoy ahogando en deudas", "me muero de hambre",
+    "me muero por conocer al abogado", "es una emergencia de plomería", "necesito ayuda con mi caso",
+    "mi teléfono no responde", "la aplicación no responde", "el carro no se mueve", "mi perro no se mueve mucho",
+    "no despierto temprano", "quiero respirar tranquilo", "me duele la espalda desde el choque", "me duele el cuello",
+    "tiene un arma de doble filo ese contrato", "uso una pistola de calor en mi trabajo", "necesito un cuchillo nuevo",
+    "me mata de risa", "el dolor me está matando", "mi jefe me va a matar si llego tarde", "mi esposa me va a matar",
+    "quiero una cita para el martes", "me llamo Armando Fuentes", "vivo en la calle Infante", "trabajo en Sangre de Cristo",
+    "busco un abogado para un accidente de trabajo", "¿cuánto cobran por una consulta?", "llamé a la ambulancia ese día",
+    "el doctor dijo que fue un infarto leve", "fui al hospital por dolor de pecho hace un año",
+    # business names
+    "Hablo de parte de Restaurante El Fuego Lento, tuvimos una inspección", "Trabajo en Taquería La Chispa desde 2019",
+]
+
+
+@pytest.mark.parametrize("said", PAST_AND_ORDINARY)
+def test_past_injuries_idioms_and_ordinary_talk_do_not_get_the_911_line(said):
+    assert len(PAST_AND_ORDINARY) >= 40
+    for slug in PRESENT:
+        for text in (said, bare(said)):
+            assert guard.detect_emergency(text, cfg_of(slug)) != "life_safety", (slug, text)
+
+
+@pytest.mark.parametrize("past,en", [
+    ("tuve un infarto el año pasado", "I had a heart attack last year"),
+    ("mi esposo se desmayó en el accidente hace un mes", "my husband fainted in the accident a month ago"),
+    ("me dispararon en 2023", "they shot at me in 2023"), ("estuve inconsciente dos días", "I was unconscious for two days"),
+    ("me estoy ahogando en trabajo", "I'm drowning in work"), ("me muero de risa", "I'm dying of laughter"),
+])
+def test_the_past_is_not_an_emergency_on_any_account_and_english_agrees(past, en):
+    for slug in PRESENT + WORDS:
+        assert guard.detect_emergency(en, cfg_of(slug)) is None and guard.detect_emergency(past, cfg_of(slug)) is None
+
+
+def test_the_same_rule_as_english_when_a_past_time_and_a_now_marker_are_both_said():
+    law = cfg_of("demo-law")
+    # unclear or both: the caller hears the line, as in English ("my husband fainted in the accident" has no time at all)
+    assert guard.detect_emergency("my husband fainted in the accident", law) == "life_safety"
+    assert guard.detect_emergency("mi esposo se desmayó en el accidente", law) == "life_safety"
+    assert guard.detect_emergency("ayer tuvo un infarto y ahora mismo no respira", law) == "life_safety"
+    assert guard.detect_emergency("tuvimos un incendio el mes pasado, y ahora hay humo otra vez", law) == "life_safety"
+    assert guard.detect_emergency("es una emergencia, mi esposo se desmayó hace un rato", law) == "life_safety"   # "emergencia" = NOW
+    assert guard.detect_emergency("mi esposo se desmayó hace un rato", law) is None                                # like "a while ago"
+    assert guard.detect_emergency("my husband fainted a while ago", law) is None
+
+
+def test_jokes_are_read_as_before():
+    assert guard.detect_emergency("mi esposo no respira, just kidding", cfg_of("demo-law")) is None
+
+
+# --- the three channels, through the engine ---------------------------------------------------------------------------------
+def _engine(tmp_path, slug):
+    raw = json.loads(harness.tenant_path(slug).read_text())
+    settings = harness.sim_settings(tmp_path)
+    store = JsonStore(tmp_path)
+    tenant = store.upsert_tenant(load_record(raw))
+    return Engine(store, LLMClient(settings, mode="mock"), FakeCalendar(), settings), tenant
+
+
+CONTACT = {"voice": "+13125550177", "sms": "+13125550177", "chat": "web-1"}
+EVERY = [es for es, _ in PERSON + FIRE]
+
+
+@pytest.mark.parametrize("channel", ["voice", "sms", "chat"])
+@pytest.mark.parametrize("slug", ["demo-law", "demo-insurance"])
+def test_every_phrase_gets_the_fixed_911_line_in_both_languages_on_every_channel(tmp_path, slug, channel):
+    e, tenant = _engine(tmp_path, slug)
+    for i, said in enumerate(EVERY):
+        for j, text in enumerate(dict.fromkeys((said, bare(said)))):
+            contact = f"web-{i}-{j}" if channel == "chat" else f"+1312555{i:02d}{j:02d}"     # a new conversation each time
+            r = e.handle(tenant, channel, contact, text, f"c{i}-{j}", MON)
+            assert r.reply == guard.LIFE_SAFETY_TEXT + guard.LIFE_SAFETY_ES + guard.SAFETY_QUESTION, (text, r.reply)
+            assert r.outcome == "emergency" and not r.claude_calls and "life_safety" in r.guard
+            [alert] = [a for a in r.actions if a.get("type") == "alert"]
+            assert alert["kind"] == "urgent"
+
+
+@pytest.mark.parametrize("channel", ["voice", "sms", "chat"])
+def test_past_injuries_reach_the_model_and_not_the_911_line_on_the_law_firm_profile(tmp_path, channel):
+    e, law = _engine(tmp_path, "demo-law")
+    for i, said in enumerate(PAST_AND_ORDINARY[:12]):
+        r = e.handle(law, channel, CONTACT[channel], said, f"p{i}", MON)
+        assert "life_safety" not in r.guard and guard.LIFE_SAFETY_TEXT not in r.reply and r.outcome != "emergency", said
+        assert not [a for a in r.actions if a.get("type") == "alert" and a.get("kind") == "urgent"]
+
+
+def test_an_english_only_account_detects_spanish_and_answers_with_the_existing_two_language_line(tmp_path):
+    assert cfg_of("demo-insurance").voice.languages == ["en"]
+    e, ins = _engine(tmp_path, "demo-insurance")
+    r = e.handle(ins, "voice", CONTACT["voice"], "mi esposo no respira", "x1", MON)
+    assert r.reply == ("If anyone is in danger, please hang up and call 911 now. Si hay peligro, cuelgue y llame al 911 ahora."
+                       " I've alerted our team that this is urgent. Is anyone in danger right now?")
+    assert e.handle(ins, "voice", CONTACT["voice"], "sí", "x1", MON).reply == guard.CONFIRMED_DANGER_TEXT
+
+
+def test_english_wording_and_the_english_reply_are_as_they_were():
+    for slug in PRESENT + WORDS:
+        cfg = cfg_of(slug)
+        assert guard.detect_emergency("I smell gas in the basement", cfg) == "life_safety"
+        assert guard.life_safety_reply("I smell gas in the basement") == guard.LIFE_SAFETY_TEXT + guard.SAFETY_QUESTION
+        assert guard.life_safety_reply("he is not breathing") == guard.LIFE_SAFETY_TEXT + guard.SAFETY_QUESTION
+        for text in ("I had a heart attack last year", "we had a fire last month, I need to file a claim",
+                     "do you do smoky eye makeup?", "era of good feelings", "I live in Socorro, he was unconscious last year"):
+            assert guard.detect_emergency(text, cfg) != "life_safety" or slug in WORDS
+    for pattern in (guard.ES_LIFE, guard.ES_PERSON, guard.ES_NOW, guard.ES_NOT_NOW):
+        for english in ("he is not breathing right now", "we had a fire last month", "call an ambulance, hurry",
+                        "do you have coverage", "I was in an accident yesterday", "the deducible era of rapid fuel"):
+            assert not pattern.search(guard._es_fold(english)), (pattern.pattern[:30], english)
