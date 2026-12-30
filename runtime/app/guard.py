@@ -827,6 +827,16 @@ _PHONE = re.compile(r"(?<![\w.])\(?\+?\d[\d\-\s().]{6,}\d(?![\w.])")
 _ANGLE = str.maketrans({"<": "‹", ">": "›", "{": "(", "}": ")"})
 
 
+_QUOTE_MARKS = re.compile("[\"`\u201c\u201d\u201e\u201f\u00ab\u00bb\u2033\u2036\uff02]")
+
+
+def caller_words(text: str | None, limit: int = 300) -> str:
+    """Caller text that is put between quotation marks in a line somebody else reads (the model's context note, the
+    firm's message): on one line, without double quotes or backticks, so it cannot close the quotation and go on as if
+    the line's author were speaking; cut at `limit`. Apostrophes stay ("I'm", "didn't")."""
+    return " ".join(_QUOTE_MARKS.sub(" ", str(text or "")).split())[:limit].rstrip()
+
+
 def as_data(text: str) -> str:
     """Customer text as Claude sees it: links and phone numbers are labelled as data the
     customer sent, and characters that look like markup are replaced. Nothing is removed."""
@@ -1225,7 +1235,8 @@ LEGAL_REPRESENTED_THANKS_ES = "Gracias, lo anoté para el despacho."
 LEGAL_ANYTHING_ELSE = "Is there anything else I can help with?"
 LEGAL_ANYTHING_ELSE_ES = "¿Le puedo ayudar en algo más?"
 # what the firm reads in the message (not said to the caller)
-LEGAL_REPRESENTED_NOTE = ' Asked if another lawyer already represents them, the caller said: "{answer}".'
+# (everything said in that turn is kept, so it is labelled as what was said next, not as a yes or a no: third review)
+LEGAL_REPRESENTED_NOTE = ' Asked whether another lawyer already represents them. What the caller said next: "{answer}".'
 LEGAL_REPRESENTED_NO_ANSWER = " The caller did not answer whether another lawyer already represents them."
 LAWYER_Q = re.compile(
     r"\b(?:are|r) (?:you|u) (?:a |an |the |my )?(?:real )?(?:lawyer|attorney|paralegal)\b|"
