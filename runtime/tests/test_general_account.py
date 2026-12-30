@@ -357,7 +357,7 @@ def test_rule_texts_are_short_safe_and_carry_no_legal_claims():
             assert r.violations == [] and r.text == rule.fallback
         # the law-firm rule (2026-12-30) is about lawyers and legal advice, so those words are its subject; it still
         # makes no claim about compliance or guarantees
-        words = r"compliant|guarantee" if rule.id == "legal" else r"legal advice|counsel|attorney|lawyer|compliant|guarantee"
+        words = r"counsel|compliant|guarantee" if rule.id == "legal" else r"legal advice|counsel|attorney|lawyer|compliant|guarantee"
         assert not re.search(words, rule.prompt + rule.fallback, re.I)
         assert "call" in rule.fallback or "follow up" in rule.fallback
     assert [r.id for r in guard.profession_rules(every)] == ["fair_housing", "lending", "insurance", "tax_financial"]
