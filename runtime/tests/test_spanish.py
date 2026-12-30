@@ -160,3 +160,23 @@ def test_the_new_words_do_not_change_the_english_only_reply(demo_raw):
     assert "es" not in cfg.voice.languages
     for text in ("accidente", "doctor", "abogado", "caso"):
         assert guard.language_fixed_reply(text, cfg) == ""
+
+
+# --- second review, 2026-12-30: a name or a one-word answer does not turn an English call to Spanish ----------------------
+@pytest.mark.parametrize("text", [
+    "Jose Caso", "Maria Cabeza", "Ayer Rodriguez", "It's for Mr. Golpe", "I work at Trabajo Staffing",
+    "Que Pasa restaurant on Main Street", "My name is Jose Caso", "I drive a carro, I mean a car", "Usted Auto Sales called me",
+    "Lake Mucho", "My attorney is Mr. Pero", "Hi this is Ana from Seguro Insurance", "the adjuster from Aseguranza del Valle",
+    "Fue", "Estoy", "porque", "Jose", "ok", "No",
+])
+def test_a_name_or_one_word_does_not_flip_an_english_call(text):
+    assert guard.detect_language(text) != "es"
+
+
+@pytest.mark.parametrize("text", [
+    "me pegaron por detrás", "un camión me golpeó", "me atropellaron", "fui despedido", "me mordió un perro",
+    "tuve un accidente", "me chocaron ayer", "me caí en la tienda", "sufrí una caída", "mi hijo se lastimó",
+    "tuvimos un choque en la autopista", "quiero hablar con un abogado", "hola", "buenos días", "no hablo inglés",
+])
+def test_spanish_sentences_still_flip_and_a_clear_greeting_flips_alone(text):
+    assert guard.detect_language(text) == "es"

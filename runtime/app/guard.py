@@ -584,9 +584,13 @@ SPANISH_MORE = re.compile(
     r"\b(accidente|choque|chocaron|choc[oó]|choqu[eé]|abogad[oa]s?|lesi[oó]n|lesiones|lastim[eé]|lastimad[oa]|herid[oa]s?|"
     r"seguro|aseguranza|demanda|demandar|caso|trabajo|me ca[ií]|ca[ií]da|resbal[eé]|m[eé]dico|ayer|anoche|semana|carro|"
     r"coche|camioneta|troca|polic[ií]a|pagar|hablar con alguien|alguien|usted|ustedes|estoy|tuve|fue|pas[oó]|"
-    r"porque|pero|que|muy|mucho|dolor|duele|espalda|cuello|pierna|brazo|cabeza|golpe|golpearon|peg[oó]|ambulancia|"
+    r"porque|pero|que|muy|mucho|dolor|duele|espalda|cuello|pierna|brazo|cabeza|golpe|golpearon|golpe[oó]|peg[oó]|pegaron|atropellaron|atropell[oó]|despedid[oa]|mordi[oó]|ambulancia|"
     r"emergencia|ayudar|ay[uú]denme|ahora|aqu[ií]|tambi[eé]n|esposo|esposa|hijo|hija|hermano|"
     r"hermana|mam[aá]|pap[aá]|due[ñn]o|informaci[oó]n|consulta|pregunta|quer[ií]a|llamo|llamando|ocupo)\b", re.I)
+# One word of SPANISH_MORE alone can be a name or a business ("Jose Caso", "Mr. Golpe", "Trabajo Staffing", "Que Pasa
+# restaurant"): it counts only next to a second one, a word of SPANISH, or one of these small Spanish words (none of them
+# an English word or a place-name article; "me" only before a past-tense verb: "me pegaron", "me caí")
+_ES_SMALL = re.compile(r"\b(?:un|una|mi|mis|su|se|del|por|es|fui|y|me(?= \w+(?:aron|[óéí])\b))(?!\w)", re.I)
 SPANISH_LANG = "es-US"
 ENGLISH_LANG = "en-US"
 
@@ -595,7 +599,10 @@ def detect_language(text: str) -> str | None:
     """'es' when the customer clearly uses Spanish, 'en' when clearly English, None when unsure (keep the current one).
     Mixed messages count as whichever language has more markers; ties keep the current language."""
     t = text or ""
-    es, en = len(SPANISH.findall(t)) + len(SPANISH_MORE.findall(t)), len(ENGLISH.findall(t))
+    clear, more = len(SPANISH.findall(t)), len(SPANISH_MORE.findall(t))
+    if more == 1 and not clear and not _ES_SMALL.search(t):
+        more = 0
+    es, en = clear + more, len(ENGLISH.findall(t))
     if es and es > en:
         return "es"
     if en and en > es:
