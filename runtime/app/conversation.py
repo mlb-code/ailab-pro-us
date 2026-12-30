@@ -55,6 +55,8 @@ def reprompt_for(transcript: list[dict], first: bool = False) -> str:
         if turn.get("who") == "assistant":
             qs = _QUESTION.findall(turn.get("text") or "")
             if qs and qs[-1].strip():
+                if guard.asks_name(qs[-1]) and guard.name_questions(transcript) >= guard.NAME_ASKS_MAX:
+                    break   # the name was asked twice already: a silence does not ask for it a third time
                 return ("I'm here. " if first else "Sorry, I didn't catch that. ") + qs[-1].strip()
             break
     return FIRST_REPROMPT_TEXT if first else REPROMPT_TEXT
@@ -702,6 +704,8 @@ class Engine:
         if not cfg.booking.enabled and policy in ("open", "book_next_day"):
             policy = "no_booking"  # the client chose "take messages only, no booking" (no calendar connected)
         caller_ctx = self._caller_context(tenant, ts, c, now) + self._price_offer_note(c, cfg)
+        if not c.collected.get("name"):   # asked twice, or just answered with a no: the model is told not to ask again
+            caller_ctx += guard.name_asked_note(c.transcript[:-1], text)
         if (unseen := c.meta.pop("unseen", None)):
             caller_ctx += UNSEEN_NOTE.format(said=guard.as_data(guard.caller_words(unseen, UNSEEN_MAX)))
         if guard.has_sensitive_removed(text):

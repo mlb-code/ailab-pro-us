@@ -1,12 +1,15 @@
 {
- "13fc58642d1de0a2b109891d": {
+ "1aafabb1329ccdc6f6b0d4f6": {
   "request": {
    "last_message": {
     "content": [
      {
-      "content": "{\"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12, 1 PM to 5 PM\", \"slot_id\": \"2026-10-12T13:00-17:00\"}, {\"label\": \"Tuesday Oct 13, 9 AM to 12 PM\", \"slot_id\": \"2026-10-13T09:00-12:00\"}, {\"label\": \"Tuesday Oct 13, 1 PM to 5 PM\", \"slot_id\": \"2026-10-13T13:00-17:00\"}]}",
-      "tool_use_id": "toolu_mock_003",
-      "type": "tool_result"
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:02 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: The first one",
+      "type": "text"
      }
     ],
     "role": "user"
@@ -16,18 +19,18 @@
   "response": {
    "content": [
     {
-     "text": "I have Monday Oct 12, 1 PM to 5 PM or Tuesday Oct 13, 9 AM to 12 PM. Which works better?",
+     "text": "Great. What name should I put the appointment under?",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1693,
-    "output_tokens": 29
+    "input_tokens": 1888,
+    "output_tokens": 20
    }
   }
  },
- "24006a5e42f3c58fb7f68090": {
+ "1edfe50c00b7e48e7b2d9566": {
   "request": {
    "last_message": {
     "content": [
@@ -63,12 +66,102 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1984,
+    "input_tokens": 2076,
     "output_tokens": 70
    }
   }
  },
- "2d1a50424ff0e8d090de1414": {
+ "2d13312689653d76de4571c9": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: I need a full groom for my dog",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Sure, I can help with that. What's the ZIP code of the address?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1548,
+    "output_tokens": 23
+   }
+  }
+ },
+ "3b95cfaf69aaaa1347301828": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:03 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: I'm Pat Jones",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Thanks, Pat. What's the address for the appointment?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1980,
+    "output_tokens": 20
+   }
+  }
+ },
+ "60a08d01abe157af8ea03dc6": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12, 1 PM to 5 PM\", \"slot_id\": \"2026-10-12T13:00-17:00\"}, {\"label\": \"Tuesday Oct 13, 9 AM to 12 PM\", \"slot_id\": \"2026-10-13T09:00-12:00\"}, {\"label\": \"Tuesday Oct 13, 1 PM to 5 PM\", \"slot_id\": \"2026-10-13T13:00-17:00\"}]}",
+      "tool_use_id": "toolu_mock_003",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "I have Monday Oct 12, 1 PM to 5 PM or Tuesday Oct 13, 9 AM to 12 PM. Which works better?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1786,
+    "output_tokens": 29
+   }
+  }
+ },
+ "6fc855a918b117f0e25e2757": {
   "request": {
    "last_message": {
     "content": [
@@ -100,105 +193,12 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1549,
+    "input_tokens": 1642,
     "output_tokens": 36
    }
   }
  },
- "8f91696df02ffbda79cff296": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:03 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: I'm Pat Jones",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Thanks, Pat. What's the address for the appointment?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1888,
-    "output_tokens": 20
-   }
-  }
- },
- "94b7bcf6663010ca3d4cfa6f": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: I need a full groom for my dog",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Sure, I can help with that. What's the ZIP code of the address?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1456,
-    "output_tokens": 23
-   }
-  }
- },
- "b68699cd424eeaa6cd93e07d": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:02 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: The first one",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Great. What name should I put the appointment under?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1795,
-    "output_tokens": 20
-   }
-  }
- },
- "c55e174a354ea3ab054fab51": {
+ "b14bde4b3c135fa668ea0eaf": {
   "request": {
    "last_message": {
     "content": [
@@ -221,7 +221,7 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 2104,
+    "input_tokens": 2196,
     "output_tokens": 19
    }
   }

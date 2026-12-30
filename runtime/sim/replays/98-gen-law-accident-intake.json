@@ -1,5 +1,64 @@
 {
- "105c6836c62ea65fd3081c65": {
+ "10a5789512b145a1cf91014e": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"ok\": true}",
+      "tool_use_id": "toolu_mock_011",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Thanks, Dana. I've passed your message to the team, and someone will get back to you soon.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 2723,
+    "output_tokens": 30
+   }
+  }
+ },
+ "322b5c2f8e1dff41f6f9a838": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:04 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: No, nobody yet",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Thank you. What name should I give the firm?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 2481,
+    "output_tokens": 18
+   }
+  }
+ },
+ "422d1d63e0c2c854789b3389": {
   "request": {
    "last_message": {
     "content": [
@@ -25,43 +84,12 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1984,
+    "input_tokens": 2077,
     "output_tokens": 20
    }
   }
  },
- "1e911d5a84e5f9d45c7223e4": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: Last Tuesday around five in Chicago",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Was anyone hurt, and did they get medical care?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 2083,
-    "output_tokens": 19
-   }
-  }
- },
- "2ca5d6c99dd98aa9f2f35e1d": {
+ "4667c9217a8292e47446c8f1": {
   "request": {
    "last_message": {
     "content": [
@@ -95,43 +123,12 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 2481,
+    "input_tokens": 2574,
     "output_tokens": 111
    }
   }
  },
- "76d35c3f1790d07e0b935dba": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:04 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: No, nobody yet",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Thank you. What name should I give the firm?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 2388,
-    "output_tokens": 18
-   }
-  }
- },
- "c753a6bccfd8ebe796aeea2a": {
+ "63f923e649e976d4e25028a5": {
   "request": {
    "last_message": {
     "content": [
@@ -157,12 +154,43 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 2293,
+    "input_tokens": 2385,
     "output_tokens": 23
    }
   }
  },
- "d3d4426a52d670221ca45051": {
+ "6ce3b041ad56ccb74a4506f3": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: Last Tuesday around five in Chicago",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Was anyone hurt, and did they get medical care?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 2175,
+    "output_tokens": 19
+   }
+  }
+ },
+ "b12a98ee9f6ada7a39e9c6e4": {
   "request": {
    "last_message": {
     "content": [
@@ -188,36 +216,8 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 2191,
+    "input_tokens": 2284,
     "output_tokens": 19
-   }
-  }
- },
- "d4076652fa8d5b1e049da929": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"ok\": true}",
-      "tool_use_id": "toolu_mock_011",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Thanks, Dana. I've passed your message to the team, and someone will get back to you soon.",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 2631,
-    "output_tokens": 30
    }
   }
  }

@@ -107,6 +107,12 @@ CALLBACK_RULE_TEXT = ("- Whenever you cannot answer a question, say so and offer
 PRICE_ONCE = " Say it once: if they ask again, offer to take a message so the team can call back with pricing."
 NAME_RULE = ('- The first time you ask for a detail such as the name, ask plainly ("May I have your name?"). Never say '
              '"I still need..." about something you have not asked for before.')
+# 2026-12-31 (tester calls, general account): the name was asked four times, also after "No", and "I'll take a message
+# now" was said to a caller who had declined and was hanging up. The count is also kept in code (guard.name_questions).
+NAME_TWICE_RULE = ("- Ask for the name at most twice in a conversation. If the customer says no, does not give it or "
+                   "changes the subject, never ask again: when you take the message, call take_message with name null.")
+LEAVING_RULE = ("- If the customer does not want to leave a message, or says they are leaving or hanging up, do not "
+                "take or announce a message: say a short goodbye and call end_conversation.")
 DECLINED_RULE = ("- After the customer says no to booking, do not offer booking again in this conversation unless they "
                  "ask for it; offer to take a message instead.")
 
@@ -439,6 +445,8 @@ Hard rules:
 {CALLBACK_RULE_VOICE}
 - No discounts, coupons, price matches or deals, ever. Prices only from the price list above.
 {NAME_RULE}
+{NAME_TWICE_RULE}
+{LEAVING_RULE}
 - No medical, legal, financial, tax or safety advice, and no opinion on the caller's situation: the team will follow up. Danger: "please call 911".{rule_lines(cfg)}
 {CHILD_RULE}
 {health_rule(cfg)}
@@ -514,6 +522,8 @@ If the customer asks for a person, is upset, or asks something outside the facts
 {CALLBACK_RULE_TEXT}
 - No discounts, coupons, price matches or deals, ever. Prices only from the price list above.
 {NAME_RULE}
+{NAME_TWICE_RULE}
+{LEAVING_RULE}
 - No medical, legal, financial, tax or safety advice, and no opinion on the customer's situation: the team will follow up. For danger: "please call 911".{rule_lines(cfg)}
 {CHILD_RULE}
 {health_rule(cfg)}

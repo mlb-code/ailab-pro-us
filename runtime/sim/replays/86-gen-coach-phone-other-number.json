@@ -1,42 +1,11 @@
 {
- "2130d85dbe355043a6ce899a": {
+ "0f4f324292a2c3b56bd9d819": {
   "request": {
    "last_message": {
     "content": [
      {
-      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known: (713) 555-0123.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: The second one",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Great. What name should I put the appointment under?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1814,
-    "output_tokens": 20
-   }
-  }
- },
- "2c8362c867f96a43ba28318c": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"call_number\": \"(312) 555-0199\", \"label\": \"Monday Oct 12 at 1 PM\", \"note\": \"Say the business will call them at call_number at that time.\", \"ok\": true}",
-      "tool_use_id": "toolu_mock_009",
+      "content": "{\"note\": \"Exact start times: say them as written, never as a range. Other times may be free: if the customer asks for another day or time of day, call get_availability again with date_from and time.\", \"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12 at 11 AM\", \"slot_id\": \"2026-10-12T11:00-11:30\"}, {\"label\": \"Monday Oct 12 at 1 PM\", \"slot_id\": \"2026-10-12T13:00-13:30\"}, {\"label\": \"Tuesday Oct 13 at 9 AM\", \"slot_id\": \"2026-10-13T09:00-09:30\"}]}",
+      "tool_use_id": "toolu_mock_001",
       "type": "tool_result"
      }
     ],
@@ -47,18 +16,18 @@
   "response": {
    "content": [
     {
-     "text": "You're all set for Monday Oct 12 at 1 PM. Summit Business Coaching will call you at (312) 555-0199 then.",
+     "text": "I have Monday Oct 12 at 11 AM or Monday Oct 12 at 1 PM. Which works better?",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 2161,
-    "output_tokens": 33
+    "input_tokens": 1804,
+    "output_tokens": 26
    }
   }
  },
- "4adfbb20f184dc72d04ba157": {
+ "10f4ce710d6ed6e04470107b": {
   "request": {
    "last_message": {
     "content": [
@@ -90,18 +59,18 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1520,
+    "input_tokens": 1613,
     "output_tokens": 37
    }
   }
  },
- "6816e5f0b8ce0ca56a7f6a13": {
+ "680283ebf051fc4f03e87c25": {
   "request": {
    "last_message": {
     "content": [
      {
-      "content": "{\"note\": \"Exact start times: say them as written, never as a range. Other times may be free: if the customer asks for another day or time of day, call get_availability again with date_from and time.\", \"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12 at 11 AM\", \"slot_id\": \"2026-10-12T11:00-11:30\"}, {\"label\": \"Monday Oct 12 at 1 PM\", \"slot_id\": \"2026-10-12T13:00-13:30\"}, {\"label\": \"Tuesday Oct 13 at 9 AM\", \"slot_id\": \"2026-10-13T09:00-09:30\"}]}",
-      "tool_use_id": "toolu_mock_001",
+      "content": "{\"call_number\": \"(312) 555-0199\", \"label\": \"Monday Oct 12 at 1 PM\", \"note\": \"Say the business will call them at call_number at that time.\", \"ok\": true}",
+      "tool_use_id": "toolu_mock_009",
       "type": "tool_result"
      }
     ],
@@ -112,18 +81,49 @@
   "response": {
    "content": [
     {
-     "text": "I have Monday Oct 12 at 11 AM or Monday Oct 12 at 1 PM. Which works better?",
+     "text": "You're all set for Monday Oct 12 at 1 PM. Summit Business Coaching will call you at (312) 555-0199 then.",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1712,
-    "output_tokens": 26
+    "input_tokens": 2254,
+    "output_tokens": 33
    }
   }
  },
- "85b95941bd28e49170e9f9c0": {
+ "a5609b8e5f4a822fec5fc778": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:02 AM. The business is open now. The customer's phone number is already known: (713) 555-0123.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: This is Sam Lee",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Thanks, Sam. Should we call you at (713) 555-0123?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 2003,
+    "output_tokens": 20
+   }
+  }
+ },
+ "abe825baab9993f69a6ecd89": {
   "request": {
    "last_message": {
     "content": [
@@ -158,21 +158,21 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 2021,
+    "input_tokens": 2113,
     "output_tokens": 64
    }
   }
  },
- "b3edc2115c88416117a9ec46": {
+ "c37273542b230066385e4a92": {
   "request": {
    "last_message": {
     "content": [
      {
-      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:02 AM. The business is open now. The customer's phone number is already known: (713) 555-0123.",
+      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known: (713) 555-0123.",
       "type": "text"
      },
      {
-      "text": "Customer: This is Sam Lee",
+      "text": "Customer: The second one",
       "type": "text"
      }
     ],
@@ -183,13 +183,13 @@
   "response": {
    "content": [
     {
-     "text": "Thanks, Sam. Should we call you at (713) 555-0123?",
+     "text": "Great. What name should I put the appointment under?",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1911,
+    "input_tokens": 1906,
     "output_tokens": 20
    }
   }

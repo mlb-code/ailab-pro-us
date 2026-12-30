@@ -5,7 +5,8 @@ from __future__ import annotations
 
 import pytest
 
-from app import brain
+from app import brain, guard
+from app.conversation import REPROMPT_TEXT, reprompt_for
 from app.tenants import load_file
 from sim import harness
 
@@ -54,3 +55,103 @@ def test_home_services_and_real_estate_have_no_call_back_rule_as_before(slug):
     cfg = load_file(harness.tenant_path(slug)).config
     for channel in ("voice", "sms", "chat"):
         assert "Make this offer once" not in brain.system_prompt(cfg, channel)
+
+
+# --- 3 + 6: the name is asked at most twice; a caller who declines or leaves is let go -------------------------------------
+NAME_TWICE = ("- Ask for the name at most twice in a conversation. If the customer says no, does not give it or changes "
+              "the subject, never ask again: when you take the message, call take_message with name null.")
+LEAVING = ("- If the customer does not want to leave a message, or says they are leaving or hanging up, do not take or "
+           "announce a message: say a short goodbye and call end_conversation.")
+
+
+@pytest.mark.parametrize("channel", ["voice", "sms", "chat"])
+@pytest.mark.parametrize("booking", [False, True])
+def test_the_general_prompts_carry_the_two_rules(tmp_path, channel, booking):
+    _eng, t = engine(tmp_path, "demo-salon", **{**TUTOR, "booking__enabled": booking})
+    prompt = brain.system_prompt(t.config, channel)
+    assert NAME_TWICE in prompt and LEAVING in prompt
+
+
+@pytest.mark.parametrize("line, asks", [
+    ("May I have your name?", True), ("Can I get your name, please?", True), ("What's your name?", True),
+    ("And your first name?", True), ("I still need your name, please.", True), ("Who am I speaking with?", True),
+    ("Your name, please.", True), ("¿Me puede dar su nombre?", True), ("¿Cómo se llama?", True),
+    ("Thanks, Dana. Is this number the best one to call back?", False), ("How can I help?", False),
+    ("I have your name as Dana Lee.", False), ("What is the name of the course you asked about?", True),
+])
+def test_what_counts_as_asking_for_the_name(line, asks):
+    assert guard.asks_name(line) is asks
+
+
+def spy_on(eng) -> list[str]:
+    seen: list[str] = []
+    respond = eng.llm.mock.respond
+
+    def spy(request):
+        seen.append(request["messages"][-1]["content"][0]["text"])
+        return respond(request)
+    eng.llm.mock.respond = spy
+    return seen
+
+
+@pytest.mark.parametrize("channel", ["voice", "sms", "chat"])
+def test_after_two_name_questions_the_model_is_told_not_to_ask_again(tmp_path, channel):
+    eng, t = engine(tmp_path, "demo-salon", [said("Sure. May I have your name?"), said("Can I get your name, please?"),
+                                             said("Okay. What can I pass on to the team?"), tool("take_message", {
+                                                 "name": None, "summary": "Asked about Spanish lessons.", "urgency": "normal",
+                                                 "address": None, "job_type": None, "callback_phone": None, "contact": None}),
+                                             said("The team has your message.")], **TUTOR)
+    seen = spy_on(eng)
+    eng.handle(t, channel, CALLER, "I'd like to know about Spanish lessons", "c1", MON_10)
+    assert guard.NAME_ASKED_NOTE not in seen[-1]
+    eng.handle(t, channel, CALLER, "How much is a lesson?", "c1", MON_10)        # changed the subject: asked a second time
+    assert guard.NAME_ASKED_NOTE not in seen[-1]
+    eng.handle(t, channel, CALLER, "No", "c1", MON_10)
+    assert guard.NAME_ASKED_NOTE in seen[-1]                                     # the third turn: told not to ask again
+    r = eng.handle(t, channel, CALLER, "Just tell them I called about Spanish lessons", "c1", MON_10)
+    assert guard.NAME_ASKED_NOTE in seen[-1]
+    assert r.outcome == "message" and [a for a in r.actions if a.get("kind") == "lead"]   # a message with no name goes out
+    assert "name" not in eng.convo(t, channel, CALLER, "c1").collected
+
+
+def test_the_note_stops_once_the_name_is_known(tmp_path):
+    eng, t = engine(tmp_path, "demo-salon", [said("May I have your name?"), said("Sorry, what is your name?"),
+                                             tool("take_message", {"name": "Dana Lee", "summary": "Spanish lessons.",
+                                                                   "urgency": "normal", "address": None, "job_type": None,
+                                                                   "callback_phone": None, "contact": None}),
+                                             said("Thanks, Dana. The team has your message."), said("You're welcome.")],
+                    **TUTOR)
+    seen = spy_on(eng)
+    for text in ("Spanish lessons please", "Hm?", "Dana Lee"):
+        eng.handle(t, "voice", CALLER, text, "c1", MON_10)
+    assert any(guard.NAME_ASKED_NOTE in x for x in seen)      # the third turn was told
+    before = len(seen)
+    eng.handle(t, "voice", CALLER, "Thanks", "c1", MON_10)
+    assert len(seen) > before and not any(guard.NAME_ASKED_NOTE in x for x in seen[before:])
+
+
+def test_a_silence_does_not_ask_for_the_name_a_third_time():
+    once = [{"who": "assistant", "text": "Sure. May I have your name?"}]
+    assert reprompt_for(once) == "Sorry, I didn't catch that. May I have your name?"
+    twice = [*once, {"who": "customer", "text": "How much is it?"}, {"who": "assistant", "text": "Can I get your name, please?"}]
+    assert reprompt_for(twice) == REPROMPT_TEXT == "Sorry, I didn't catch that. Could you say that again?"
+    other = [*twice, {"who": "customer", "text": "No"}, {"who": "assistant", "text": "Okay. What should I tell the team?"}]
+    assert reprompt_for(other) == "Sorry, I didn't catch that. What should I tell the team?"
+
+
+def test_a_silence_after_the_second_name_question_through_the_engine(tmp_path):
+    eng, t = engine(tmp_path, "demo-salon", [said("Sure. May I have your name?"), said("May I have your name?")], **TUTOR)
+    eng.handle(t, "voice", CALLER, "Spanish lessons", "c1", MON_10)
+    assert eng.handle(t, "voice", CALLER, "", "c1", MON_10).reply == "Sorry, I didn't catch that. May I have your name?"
+    eng.handle(t, "voice", CALLER, "what?", "c1", MON_10)
+    assert eng.handle(t, "voice", CALLER, "", "c1", MON_10).reply == REPROMPT_TEXT
+
+
+@pytest.mark.parametrize("answer, told", [("No", True), ("No.", True), ("I'd rather not", True), ("nope", True),
+                                          ("Dana", False), ("What are your hours?", False)])
+def test_a_no_to_the_first_name_question_is_enough(tmp_path, answer, told):
+    eng, t = engine(tmp_path, "demo-salon", [said("Sure. May I have your name?"), said("Okay.")], **TUTOR)
+    seen = spy_on(eng)
+    eng.handle(t, "voice", CALLER, "Spanish lessons", "c1", MON_10)
+    eng.handle(t, "voice", CALLER, answer, "c1", MON_10)
+    assert (guard.NAME_ASKED_NOTE in seen[-1]) is told

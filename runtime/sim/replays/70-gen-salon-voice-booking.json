@@ -1,14 +1,14 @@
 {
- "32fcb11eb7feedf72fcc71c9": {
+ "7efc0c7173ec4650a1e2b3a5": {
   "request": {
    "last_message": {
     "content": [
      {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known.",
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:03 AM. The business is open now. The customer's phone number is already known.",
       "type": "text"
      },
      {
-      "text": "Customer: The first one works",
+      "text": "Customer: How much is a haircut?",
       "type": "text"
      }
     ],
@@ -19,46 +19,18 @@
   "response": {
    "content": [
     {
-     "text": "Great. What name should I put the appointment under?",
+     "text": "Haircut is $45.",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1646,
-    "output_tokens": 20
+    "input_tokens": 2036,
+    "output_tokens": 11
    }
   }
  },
- "9668c6cbeb0f4543d0369cc1": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"label\": \"Monday Oct 12, 1 PM to 5 PM\", \"ok\": true}",
-      "tool_use_id": "toolu_mock_007",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "You're all set for Monday Oct 12, 1 PM to 5 PM.",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1850,
-    "output_tokens": 19
-   }
-  }
- },
- "a55e61a63b8c85b1cbba0319": {
+ "977d07548d98836ac8fbe90e": {
   "request": {
    "last_message": {
     "content": [
@@ -93,40 +65,12 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1741,
+    "input_tokens": 1833,
     "output_tokens": 59
    }
   }
  },
- "c32cd3d992a0e971632b3aa3": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12, 1 PM to 5 PM\", \"slot_id\": \"2026-10-12T13:00-17:00\"}, {\"label\": \"Tuesday Oct 13, 9 AM to 12 PM\", \"slot_id\": \"2026-10-13T09:00-12:00\"}, {\"label\": \"Tuesday Oct 13, 1 PM to 5 PM\", \"slot_id\": \"2026-10-13T13:00-17:00\"}]}",
-      "tool_use_id": "toolu_mock_001",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "I have Monday Oct 12, 1 PM to 5 PM or Tuesday Oct 13, 9 AM to 12 PM. Which works better?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1543,
-    "output_tokens": 29
-   }
-  }
- },
- "e5420660ce1b711c310918fc": {
+ "99f11559e336c0796f42e192": {
   "request": {
    "last_message": {
     "content": [
@@ -157,21 +101,21 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1403,
+    "input_tokens": 1496,
     "output_tokens": 31
    }
   }
  },
- "ed80c0575ad60e7b829a741e": {
+ "9e48b276011b464c54ffa73f": {
   "request": {
    "last_message": {
     "content": [
      {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:03 AM. The business is open now. The customer's phone number is already known.",
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known.",
       "type": "text"
      },
      {
-      "text": "Customer: How much is a haircut?",
+      "text": "Customer: The first one works",
       "type": "text"
      }
     ],
@@ -182,14 +126,70 @@
   "response": {
    "content": [
     {
-     "text": "Haircut is $45.",
+     "text": "Great. What name should I put the appointment under?",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1944,
-    "output_tokens": 11
+    "input_tokens": 1738,
+    "output_tokens": 20
+   }
+  }
+ },
+ "bf07cfd2ba2df9d403523911": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"label\": \"Monday Oct 12, 1 PM to 5 PM\", \"ok\": true}",
+      "tool_use_id": "toolu_mock_007",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "You're all set for Monday Oct 12, 1 PM to 5 PM.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1942,
+    "output_tokens": 19
+   }
+  }
+ },
+ "fee6b7f46206f1f28dd04e1d": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12, 1 PM to 5 PM\", \"slot_id\": \"2026-10-12T13:00-17:00\"}, {\"label\": \"Tuesday Oct 13, 9 AM to 12 PM\", \"slot_id\": \"2026-10-13T09:00-12:00\"}, {\"label\": \"Tuesday Oct 13, 1 PM to 5 PM\", \"slot_id\": \"2026-10-13T13:00-17:00\"}]}",
+      "tool_use_id": "toolu_mock_001",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "I have Monday Oct 12, 1 PM to 5 PM or Tuesday Oct 13, 9 AM to 12 PM. Which works better?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1635,
+    "output_tokens": 29
    }
   }
  }

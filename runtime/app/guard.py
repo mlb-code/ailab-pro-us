@@ -1167,6 +1167,31 @@ CALLBACK_ASK = "Would you like that?"
 CALLBACK_ADD = "I'll add that question to the message for the team."   # a later question, after the offer was accepted
 
 
+# Asking for the caller's name (tester call 2026-12-30: asked four times, also after "No"). Counted per assistant line.
+_NAME_ASK = re.compile(r"\b(?:name|nombre)\b[^.!?]*\?|\bneed your (?:full |first |last )?name\b|\bname,? please\b|"
+                       r"\bwho(?:m)? (?:am i|do i have the pleasure of) (?:speaking|talking) (?:with|to)\b|"
+                       r"\bc[oó]mo se llama\b|\bcon qui[eé]n (?:hablo|tengo el gusto)\b", re.I)
+NAME_ASKS_MAX = 2
+NAME_ASKED_NOTE = (" You have already asked for the customer's name. Do not ask for it again: if you take a "
+                   "message, call take_message with name null.")
+
+
+def name_asked_note(transcript: list[dict] | None, said: str) -> str:
+    """The note for the model's turn: the name was asked twice already, or the customer just said no to it"""
+    lines = [t for t in transcript or [] if t.get("who") == "assistant"]
+    declined = bool(lines and asks_name(lines[-1].get("text")) and (_NO.search(said or "") or _NO_ES.search(said or "")))
+    return NAME_ASKED_NOTE if declined or name_questions(transcript) >= NAME_ASKS_MAX else ""
+
+
+def asks_name(text: str | None) -> bool:
+    return bool(_NAME_ASK.search(text or ""))
+
+
+def name_questions(transcript: list[dict] | None) -> int:
+    """How many assistant lines of this conversation asked for the caller's name"""
+    return sum(1 for t in transcript or [] if t.get("who") == "assistant" and asks_name(t.get("text")))
+
+
 def _same(a: str, b: str) -> bool:
     return a.strip().casefold() == b.strip().casefold()
 
