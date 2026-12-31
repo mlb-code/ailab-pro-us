@@ -69,13 +69,17 @@ def test_an_incomplete_number_given_after_the_alert_reaches_the_owner_when_the_c
 
 
 @pytest.mark.parametrize("channel", ["sms", "chat"])
-def test_by_text_the_follow_up_goes_at_once_and_only_once(tmp_path, channel):
+def test_by_text_the_follow_up_goes_at_once_and_at_most_twice(tmp_path, channel):
     eng, t = engine(tmp_path, "demo-salon", [eden(), said(ASK), eden(FINAL), said(ADD), eden(FINAL + " And on Sundays."), said(ADD),
-                                             eden(FINAL + " And on Sundays."), said(ADD)], **TUTOR)
+                                             eden(FINAL + " And on Sundays. Also holidays."), said(ADD),
+                                             eden(FINAL + " And on Sundays. Also holidays."), said(ADD)], **TUTOR)
     [first] = leads(eng.handle(t, channel, CALLER, "I'm Eden, looking for tutoring lessons", "c1", MON_10).actions)
     [second] = leads(eng.handle(t, channel, CALLER, "Do you have lessons on weekends?", "c1", MON_10).actions)
     assert (first["summary"], first.get("updated")) == (FIRST, None) and (second["summary"], second.get("updated")) == (FINAL, True)
-    assert not leads(eng.handle(t, channel, CALLER, "And Sundays?", "c1", MON_10).actions)    # one follow-up per conversation
+    # 2026-12-31: a later change is sent too, once more (it was: one follow-up per conversation, the later change was lost)
+    [third] = leads(eng.handle(t, channel, CALLER, "And Sundays?", "c1", MON_10).actions)
+    assert (third["summary"], third.get("updated")) == (FINAL + " And on Sundays.", True)
+    assert not leads(eng.handle(t, channel, CALLER, "And holidays?", "c1", MON_10).actions)   # never a third follow-up
     assert not leads(eng.handle(t, channel, CALLER, "Thanks", "c1", MON_10).actions)
     assert not eng.follow_up(t, eng.convo(t, channel, CALLER, "c1"))
 

@@ -68,6 +68,7 @@ SILENT_END_TEXT = "Sorry, I can't hear you. Someone from our team will call you 
 CONFIRMED_DANGER_TEXT = guard.CONFIRMED_DANGER_TEXT
 URGENT_DIAL_TEXT = guard.URGENT_DIAL_TEXT  # home services / real estate; a general account: guard.wording(cfg).urgent_dial
 EMERGENCY_SUMMARY = "Possible life-safety emergency reported"  # the owner's urgent alert, both 911 paths
+TEXT_FOLLOW_UPS = 2  # text channels: the changed message reaches the owner at most twice after the lead alert
 CLOSED_PRICE_SUMMARY = "Caller asked about pricing and did not book or leave a message"
 # what the model is told when a card / Social Security number was taken out of the customer's message (guard.scrub_sensitive)
 SENSITIVE_NOTE = (" The customer's message held a card or Social Security number; it was removed and you cannot see it. "
@@ -436,15 +437,19 @@ class Engine:
     def _follow_up(self, c: Convo, actions: list) -> None:
         """The lead alert goes out once per conversation, and the message can still change after it: a later question is
         added to it, a call-back number turns out incomplete, an answer comes late. The owner must end up with the final
-        message, so ONE follow-up alert carries it when it differs in substance from what the alert said. On a call: when
-        the call is over (app.voice finalize). By text there is no hang-up to wait for: when the message changes. Never
-        more than one per conversation, and nothing while a message is still held back."""
-        if ("lead" not in c.alerted or not c.message or not c.meta.get("message_taken") or c.meta.get("lead_updated")
+        message, so a follow-up alert carries it when it differs in substance from what the last alert said. On a call:
+        one, when the call is over (app.voice finalize). By text there is no hang-up to wait for: when the message
+        changes, and a text thread can change it again later, so a second one is allowed there (TEXT_FOLLOW_UPS) and no
+        more: the owner is never sent a stream of alerts. Nothing while a message is still held back."""
+        limit = 1 if c.channel == "voice" else TEXT_FOLLOW_UPS
+        if ("lead" not in c.alerted or not c.message or not c.meta.get("message_taken")
+                or int(c.meta.get("lead_updates") or (1 if c.meta.get("lead_updated") else 0)) >= limit
                 or c.meta.get("transcript_withheld") or c.meta.get("legal_hold") or c.meta.get("callback_hold") is not None):
             return
         sent = c.meta.get("lead_sent")
         if sent is None or self._substance(sent) == self._substance(c.message["summary"]):
             return
+        c.meta["lead_updates"] = int(c.meta.get("lead_updates") or (1 if c.meta.get("lead_updated") else 0)) + 1
         c.meta["lead_updated"] = True
         c.meta["lead_sent"] = c.message["summary"]
         actions.append({"type": "alert", "kind": "lead", "updated": True, "summary": c.message["summary"],
