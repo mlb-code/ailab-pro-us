@@ -564,3 +564,24 @@ def test_a_recording_objection_on_the_held_question_sends_the_firm_the_name_and_
     assert call["transcript_withheld"] and "rear-ended" not in json.dumps(call) and FACTS not in json.dumps(sim.rt.alert_log)
     c = sim.rt.engine.find_convo(sim.rt.resolve_tenant(number)[0], "voice", "CAheld")
     assert c.message == {"summary": guard.RECORDING_DECLINED_SUMMARY, "urgency": "normal", "name": "Dana Miller"}
+
+
+def test_an_incomplete_number_and_then_the_hang_up_still_tells_the_firm_the_question_was_not_answered(tmp_path):
+    """Review 2026-12-31: the incomplete call-back number is refused before the represented question is set up, so a call
+    that ended there reached the firm without the line about representation."""
+    script = [_message(callback_phone="333999000"), _said("Could you give me the full 10-digit number?")]
+    e, law, _ = _engine(tmp_path, script)
+    r = e.handle(law, "voice", "+13125550177", "I was rear-ended, I'm Dana Miller, call me on 333999000", "CA1", MON)
+    assert not _leads(r)
+    c = e.find_convo(law, "voice", "CA1")
+    [lead] = [a for a in e.release_held(law, c) if a.get("kind") == "lead"]
+    assert guard.LEGAL_REPRESENTED_NO_ANSWER.strip() in lead["summary"] and "333999000" in lead["summary"].replace(" ", "")
+    assert lead["summary"].count(guard.LEGAL_REPRESENTED_NO_ANSWER.strip()) == 1
+
+
+def test_the_same_drop_on_another_general_account_gets_no_such_line(tmp_path):
+    script = [_message(callback_phone="333999000"), _said("Could you give me the full 10-digit number?")]
+    e, salon, _ = _engine(tmp_path, script, slug="demo-salon")
+    e.handle(salon, "voice", "+13125550177", "I'm Dana Miller, call me on 333999000", "CA1", MON)
+    [lead] = [a for a in e.release_held(salon, e.find_convo(salon, "voice", "CA1")) if a.get("kind") == "lead"]
+    assert guard.LEGAL_REPRESENTED_NO_ANSWER.strip() not in lead["summary"]

@@ -486,6 +486,11 @@ class Engine:
             # general account: the caller gave an incomplete call-back number and the call ended before a full one.
             # The line is written also when the alert went out earlier in the call: the follow-up carries it then.
             self._incomplete_number_line(c, held)
+            if c.meta.get("represented_answer") is not None:
+                self._write_represented(c)
+            elif c.meta.pop("legal_line", None) and guard.LEGAL_REPRESENTED_NO_ANSWER not in c.message["summary"]:
+                # law-firm intake: the call ended on the incomplete number, before the question could be asked
+                c.message["summary"] = c.message["summary"].rstrip() + guard.LEGAL_REPRESENTED_NO_ANSWER
             self._alert(c, actions, "lead", c.message["summary"])
         if not c.meta.pop("legal_hold", None) or not c.message:
             return
@@ -1514,6 +1519,8 @@ class Engine:
                 # a line for the owner (Engine._release_held, as on every way a call ends).
                 c.meta["callback_asked"] = True
                 c.meta["callback_hold"] = incomplete
+                if guard.legal_intake(cfg) and not self._represented_asked(c):
+                    c.meta["legal_line"] = True   # if the call ends here, the firm still reads that it was not answered
                 return {"ok": False, "reason": "incomplete_callback_number", "note": guard.CALLBACK_NUMBER_ASK_NOTE}
             if incomplete is not None:
                 self._incomplete_number_line(c, incomplete)

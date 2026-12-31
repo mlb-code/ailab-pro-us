@@ -448,3 +448,25 @@ def test_a_reader_never_puts_a_row_into_memory(tmp_path):
     assert not eng._live                                 # ...and reading does not put anything there
     again.rt.flow.turn(tenant, SID, harness.CALLER, "My AC stopped cooling", again.rt.now())
     assert list(eng._live)                               # a save under the call's lock does
+
+
+def test_the_turn_is_in_the_database_when_lead_created_is_emitted_on_a_held_alert(tmp_path):
+    """Law-firm intake: the alert of this turn is held (no action), but after_turn emits lead.created and its CRM job
+    reads the conversation from the database (review 2026-12-31): the turn is written before that too."""
+    import app.voice as voice
+    sim, tenant = build(tmp_path, [MESSAGE, said("Thanks John, the firm will call you.")], slug="demo-law")
+    at_emit: list[dict] = []
+    after = voice.after_turn
+
+    def spy(rt, tenant_, c, now):
+        at_emit.append({"outcome": c.outcome, "emitted": bool(c.meta.get("lead_emitted")), "convo": stored(sim, tenant)})
+        return after(rt, tenant_, c, now)
+    voice.after_turn = spy
+    try:
+        turn = sim.rt.flow.turn(tenant, SID, harness.CALLER, UTTER, sim.rt.now())
+    finally:
+        voice.after_turn = after
+    assert not any(a.get("type") == "alert" for a in turn.actions)       # the alert is held for the answer
+    [seen] = at_emit
+    assert seen["outcome"] == "message" and not seen["emitted"]
+    assert (seen["convo"].get("message") or {}).get("name") == "John Carter" and UTTER in texts(seen["convo"])

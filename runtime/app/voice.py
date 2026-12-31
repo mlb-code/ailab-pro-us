@@ -335,7 +335,11 @@ class VoiceFlow:
         # An alert is built by the delivery queue from the conversation IN THE DATABASE (hooks_b56._saved_convo,
         # crm.base), not from this process: the turn is written before anything is handed over, so the owner's alert
         # never goes out without the caller's details and a taken message survives a crash right after this line.
-        written = self._persist(tenant, c) if res.actions else None
+        # Also when after_turn is about to emit lead.created (an outcome is set and the event was not sent yet): its
+        # CRM job reads the conversation from the database too, also on a turn whose alert is held (law-firm intake).
+        emits = (c.outcome in ("booked", "message", "handoff", "emergency") and not c.meta.get("lead_emitted")) or (
+            c.booking and not c.meta.get("booking_followup"))
+        written = self._persist(tenant, c) if res.actions or emits else None
         self.rt.deliver(tenant, res.actions, call_sid)
         after_turn(self.rt, tenant, c, now)
         if c.meta.get("legal_hold") and not c.meta.get("legal_hold_due"):
