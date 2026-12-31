@@ -131,9 +131,11 @@ def max_concurrent(tenant: Any, caps: Caps) -> int:
 def twilio_spent(state: Any, tenant: Any, now: datetime) -> tuple[float, float]:
     """(this tenant today in its time zone, everyone today UTC), in estimated Twilio USD."""
     from .notify.calllog import twilio_cost_key
-    t = float(state.get(twilio_cost_key(tenant.id, local_day(tenant, now)), 0) or 0)
-    g = float(state.get(global_key(utc_day(now)), 0) or 0)
-    return t, g
+    mine, everyone = twilio_cost_key(tenant.id, local_day(tenant, now)), global_key(utc_day(now))
+    if not hasattr(state, "get_many"):
+        return float(state.get(mine, 0) or 0), float(state.get(everyone, 0) or 0)
+    have = state.get_many([mine, everyone])   # one request for both counters
+    return float(have.get(mine, 0) or 0), float(have.get(everyone, 0) or 0)
 
 
 def twilio_reason(state: Any, tenant: Any, now: datetime, caps: Caps) -> str:
@@ -252,6 +254,15 @@ def _adjust(state: Any, key: str, delta: float, tenant_id: str | None) -> None:
     state.incr(key, delta, tenant_id, floor=0.0)
 
 
+def _adjust_both(state: Any, mine: str, everyone: str, delta: float, tenant_id: str) -> None:
+    """`_adjust` for the tenant's counter and the global one: one read for both (StateStore.incr_many), same lock."""
+    if hasattr(state, "incr_many"):
+        state.incr_many([(mine, delta, tenant_id), (everyone, delta, None)], floor=0.0)
+    else:
+        _adjust(state, mine, delta, tenant_id)
+        _adjust(state, everyone, delta, None)
+
+
 def admit_call(state: Any, tenant: Any, call_sid: str, now: datetime, caps: Caps, usd: float | None = None) -> str:
     """Admit one AI-answered call: '' = admitted (its slot taken and its worst case reserved in the tenant and global
     Twilio counters), 'concurrent' = this tenant already has max_concurrent() calls in progress (reject it). A Twilio
@@ -273,13 +284,14 @@ def admit_call(state: Any, tenant: Any, call_sid: str, now: datetime, caps: Caps
                     state.put(active_key(tenant), active, tenant.id)
                 return "concurrent"
             active[call_sid] = now.isoformat()
-            state.put(active_key(tenant), active, tenant.id)
+            # absent=True: each key was read just above; a row that exists is updated by its id, only a key with no
+            # row is inserted without reading it a second time
+            state.put(active_key(tenant), active, tenant.id, absent=True)
             if usd > 0 and not state.get(reservation_key(tenant, call_sid)):
                 tday, uday = local_day(tenant, now), utc_day(now)
-                _adjust(state, twilio_cost_key(tenant.id, tday), usd, tenant.id)
-                _adjust(state, global_key(uday), usd, None)
+                _adjust_both(state, twilio_cost_key(tenant.id, tday), global_key(uday), usd, tenant.id)
                 state.put(reservation_key(tenant, call_sid), {"usd": usd, "tenant_day": tday, "utc_day": uday},
-                          tenant.id)
+                          tenant.id, absent=True)
         return ""
     except Exception:  # noqa: BLE001 - a cost cap must never break a call
         log.warning("call admission: state not readable, answering")
@@ -301,8 +313,7 @@ def release_call(state: Any, tenant: Any, call_sid: str) -> None:
             r = state.get(reservation_key(tenant, call_sid))
             if isinstance(r, dict) and not r.get("released"):
                 usd = float(r.get("usd") or 0)
-                _adjust(state, twilio_cost_key(tenant.id, r["tenant_day"]), -usd, tenant.id)
-                _adjust(state, global_key(r["utc_day"]), -usd, None)
+                _adjust_both(state, twilio_cost_key(tenant.id, r["tenant_day"]), global_key(r["utc_day"]), -usd, tenant.id)
                 state.put(reservation_key(tenant, call_sid), {**r, "released": True}, tenant.id)
     except Exception:  # noqa: BLE001
         log.warning("call release: state not writable")

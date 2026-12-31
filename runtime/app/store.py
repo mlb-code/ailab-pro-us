@@ -524,24 +524,25 @@ class StateStore:
                 self._remember(row["key"], row.get("id"))
         return out
 
-    def _write(self, key: str, value: Any, tenant_id: str | None) -> None:
+    def _write(self, key: str, value: Any, tenant_id: str | None, absent: bool = False) -> None:
+        """`absent`: the caller has just read this key under the lock and found no row, so do not read it again."""
         row = {"value": value, "updated_at": utcnow_iso()}
         known = self._ids.get(key)
         if known and self.store.update("runtime_state", known, row) is not None:
             return
         if known:   # the remembered row is gone (retention, a reset): look again
             self.forget(key)
-        rows = self._rows(key)
+        rows = [] if absent and not known else self._rows(key)
         if rows:
             self.store.update("runtime_state", rows[0]["id"], row)
         else:
             self._remember(key, self.store.insert("runtime_state", {"key": key, "tenant_id": tenant_id, **row}).get("id"))
 
-    def put(self, key: str, value: Any, tenant_id: str | None = None) -> None:
+    def put(self, key: str, value: Any, tenant_id: str | None = None, absent: bool = False) -> None:
         with self._lock:
             if not self.degraded:
                 try:
-                    self._write(key, value, tenant_id)
+                    self._write(key, value, tenant_id, absent)
                     return
                 except StoreError:
                     if not self.memory_fallback:
@@ -559,14 +560,17 @@ class StateStore:
             self.put(key, value, tenant_id)
             return value
 
-    def incr_many(self, items: list[tuple[str, float, str | None]]) -> dict[str, float]:
-        """`incr` for several (key, amount, tenant_id) under the one lock: one read for all of them, then one write each."""
+    def incr_many(self, items: list[tuple[str, float, str | None]], floor: float | None = None) -> dict[str, float]:
+        """`incr` for several (key, amount, tenant_id) under the one lock: one read for all of them, then one write each
+        (a key the read did not find is inserted without a second read). `floor` as in `incr`."""
         with self._lock:
             have = self.get_many([k for k, _, _ in items])
             out: dict[str, float] = {}
             for key, amount, tenant_id in items:
                 out[key] = float(have.get(key, 0) or 0) + amount
-                self.put(key, out[key], tenant_id)
+                if floor is not None:
+                    out[key] = max(floor, round(out[key], 6))
+                self.put(key, out[key], tenant_id, absent=key not in have)
             return out
 
 

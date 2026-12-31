@@ -500,3 +500,59 @@ def test_an_interrupt_note_never_overwrites_a_finalized_call(tmp_path):
         eng.save_convo(c)
     t.join(5)
     assert stored(sim, tenant)["meta"].get("finalized") is True
+
+
+# --- the incoming-call webhook (post-launch small fixes, 2026-12-31) ----------------------------------------------
+
+def test_the_incoming_call_webhook_makes_19_round_trips_before_the_notice(tmp_path):
+    """Was 25: both Twilio spend counters are read in one request, the reservation adds to both after one read, and a
+    key that was read a line earlier and has no row is inserted without a second read. Nothing is cached: the tenant,
+    the caps, the spend and the concurrent-call slot are all still read from the database on every call."""
+    sim = harness.build(tmp_path, general=True)
+    tenant = sim.tenant("demo-hvac")
+    seen: list[tuple[str, str]] = []
+    for name in OPS:                                 # every thread: the webhook runs on the server's own
+        def wrapped(*a, _orig=getattr(sim.store, name), _name=name, **k):
+            seen.append((_name, a[0]))
+            return _orig(*a, **k)
+        setattr(sim.store, name, wrapped)
+    sim.twilio.start_call(tenant.twilio_number, harness.CALLER, "CAfirst")
+    assert len(seen) == 19, seen
+    assert ("select", "tenants") in seen                                  # the tenant is read, not remembered
+    assert seen.count(("select_in", "runtime_state")) == 2                # caps check, then the reservation
+    keys = [r["key"] for r in sim.store.select("runtime_state")]
+    assert len(keys) == len(set(keys))                                    # no key was inserted twice
+
+
+def test_a_second_call_reserves_on_top_of_the_first_and_release_takes_both_back(tmp_path):
+    from app import cost_caps
+    from app.notify.calllog import twilio_cost_key
+    sim = harness.build(tmp_path, general=True)
+    tenant, state, now = sim.tenant("demo-hvac"), sim.rt.state, sim.rt.now()
+    caps = cost_caps.Caps(max_concurrent_calls=5)
+    mine = twilio_cost_key(tenant.id, cost_caps.local_day(tenant, now))
+    everyone = cost_caps.global_key(cost_caps.utc_day(now))
+    assert cost_caps.admit_call(state, tenant, "CA1", now, caps, usd=0.5) == ""
+    assert cost_caps.admit_call(state, tenant, "CA2", now, caps, usd=0.5) == ""
+    assert cost_caps.admit_call(state, tenant, "CA2", now, caps, usd=0.5) == ""     # a retry reserves nothing more
+    assert cost_caps.twilio_spent(state, tenant, now) == (1.0, 1.0)
+    assert sorted(state.get(cost_caps.active_key(tenant))) == ["CA1", "CA2"]
+    cost_caps.release_call(state, tenant, "CA1")
+    cost_caps.release_call(state, tenant, "CA1")                                    # idempotent
+    assert cost_caps.twilio_spent(state, tenant, now) == (0.5, 0.5)
+    state.put(mine, 0.2, tenant.id)                                                 # never below zero
+    cost_caps.release_call(state, tenant, "CA2")
+    assert state.get(mine) == 0.0 and state.get(everyone) == 0.0
+    keys = [r["key"] for r in sim.store.select("runtime_state")]
+    assert len(keys) == len(set(keys))
+
+
+def test_a_put_marked_absent_still_updates_a_row_that_exists(tmp_path):
+    state = StateStore(JsonStore(tmp_path / "s"))
+    state.put("k", 1, None, absent=True)            # no row: inserted
+    assert state.get("k") == 1
+    state.put("k", 2, None, absent=True)            # the row is known: updated, never a second row
+    other = StateStore(state.store)                 # another process that has not seen the key
+    assert other.get("k") == 2
+    other.put("k", 3, None, absent=True)            # its read remembered the row
+    assert [r["value"] for r in state.store.select("runtime_state", key="k")] == [3]
