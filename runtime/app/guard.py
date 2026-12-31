@@ -1174,20 +1174,39 @@ AFTER_MESSAGE_BYE_ES = "Gracias por llamar. El equipo tiene su mensaje. Hasta lu
 
 def asks_anything_else(text: str | None) -> bool:
     return bool(re.search(r"\banything else\b[^.!?]*\?|\balgo m[aá]s\b[^.!?]*\?", text or "", re.I))
-# A sentence that says goodbye. When the end of the conversation is refused (the message was just taken), the caller hears
-# none of them in that turn, only the question (review 2026-12-31: "...Goodbye! Is there anything else I can help with?").
-_FAREWELL = re.compile(r"\b(?:good[- ]?bye|bye(?:[- ]bye)?|take care|thank(?:s| you) (?:so much |again )?for (?:calling|reaching out|"
-                       r"contacting)|have a (?:great|good|nice|wonderful|lovely|blessed) (?:day|one|evening|night|weekend|"
-                       r"afternoon|morning|rest of)|talk (?:to you )?soon|adi[oó]s|hasta (?:luego|pronto)|gracias por (?:llamar|"
-                       r"comunicarse)|que (?:le vaya|tenga)\b[^.!?]*\b(?:bien|d[ií]a|tarde|noche))\b", re.I)
+# A sentence that IS a goodbye and nothing else: "Goodbye!", "Thanks for calling, Eden.", "Take care and have a great day."
+# When the end of the conversation is refused (the message was just taken), the caller hears none of them in that turn,
+# only the question (review 2026-12-31: "...Goodbye! Is there anything else I can help with?"). A sentence that carries
+# anything else is kept whole, also when it has a goodbye in it ("The team will take care of that and call you back.",
+# "Thanks for calling Language Services, we open at 9 tomorrow."): losing content is worse than a stray "goodbye".
+_BYE_UNIT = (r"(?i:good[- ]?bye|bye(?:[- ]bye)?|take care|talk (?:to you )?soon|"
+             r"thank(?:s| you)(?: so much| very much| again)? for (?:calling|your call|reaching out|contacting us)|"
+             r"have a (?:great|good|nice|wonderful|lovely|blessed) (?:day|one|evening|night|weekend|afternoon|morning)|"
+             r"adi[oó]s|hasta (?:luego|pronto)|gracias por (?:llamar|su llamada|comunicarse)|cu[ií]dese|"
+             r"que (?:le vaya bien|tenga (?:un |una )?(?:buen|buena|excelente|lindo|linda) (?:d[ií]a|tarde|noche)))")
+_BYE_NAME = r"(?:[A-ZÀ-Ý][\w'’-]*(?: [A-ZÀ-Ý][\w'’-]*)?)"       # the caller's (or the business's) name: capitalized, two words at most
+_BYE_LEAD = r"(?i:ok(?:ay)?|all ?right|great|perfect|thanks|thank you|you'?re welcome|and|bueno|gracias|de nada|y)"
+_FAREWELL = re.compile(rf"^\W*(?:{_BYE_LEAD}\W+)*(?:{_BYE_NAME}\W+)?{_BYE_UNIT}(?:\W+{_BYE_NAME})?"
+                       rf"(?:\W+(?:(?i:and|y)\W+)?{_BYE_UNIT}(?:\W+{_BYE_NAME})?)*\W*$")
+# A sentence about safety is never dropped and never held back, whatever else is in it.
+_SAFETY_TALK = re.compile(rf"{_NINE}|\b9[\s.-]?8[\s.-]?8\b|emergenc|ambulanc|\bpolice\b|\bpolic[ií]a\b|fire (?:department|"
+                          r"service|brigade)|\bbomberos\b|poison|envenenamiento|toxicol|crisis|danger|peligro|"
+                          r"\bparamedic|\bsuicid", re.I)
+MESSAGE_TAKEN = "The team has your message."          # the words of AFTER_MESSAGE_BYE, when the refused reply had only a goodbye
+MESSAGE_TAKEN_ES = "El equipo tiene su mensaje."
+
+
+def safety_talk(text: str | None) -> bool:
+    """The text mentions 911, an emergency, an ambulance, the police, the fire department, poison control or a crisis line"""
+    return bool(_SAFETY_TALK.search(text or ""))
 
 
 def says_goodbye(sentence: str | None) -> bool:
-    return bool(_FAREWELL.search(sentence or ""))
+    return bool(_FAREWELL.match(sentence or "")) and not safety_talk(sentence)
 
 
 def without_goodbye(text: str | None) -> str:
-    """The reply without its goodbye sentences"""
+    """The reply without the sentences that are only a goodbye"""
     return " ".join(x for x in re.split(r"(?<=[.!?])\s+", (text or "").strip()) if x and not says_goodbye(x))
 
 

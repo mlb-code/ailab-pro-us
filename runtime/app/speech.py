@@ -45,11 +45,13 @@ TOOL_FILLERS_ES = {"get_availability": "Déjeme revisar la agenda.", "book_slot"
 class Speaker:
     def __init__(self, check: Callable[[str], ReplyCheck], sink: Callable[[str], None] | None = None,
                  max_sentences: int = VOICE_MAX_SENTENCES, fillers: dict[str, str] | None = None,
-                 hold: Callable[[str], bool] | None = None):
+                 hold: Callable[[str], bool] | None = None, urgent: Callable[[str], bool] | None = None):
         self.check = check
         # `hold(sentence)` true = do not speak it yet (a goodbye next to an end_conversation that may be refused): it and
         # what follows it wait for release(), which the engine calls once the tools of that response have run.
+        # `urgent(sentence)` true (911, an emergency): never held; whatever is held is spoken first, then it, at once.
         self.hold = hold
+        self.urgent = urgent
         self._held: list[str] = []
         self.fillers = fillers or {}
         self._filled = False
@@ -125,7 +127,9 @@ class Speaker:
             self.repeated.append(sentence)
             return
         self._count += 1
-        if self._held or (self.hold is not None and self.hold(sentence)):
+        if self.urgent is not None and self.urgent(sentence):
+            self.release()
+        elif self._held or (self.hold is not None and self.hold(sentence)):
             self._held.append(sentence)
             return
         self._speak(sentence)

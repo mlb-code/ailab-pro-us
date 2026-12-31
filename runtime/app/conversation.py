@@ -768,9 +768,11 @@ class Engine:
         if not typed:
             return self._voice_claude(tenant, ts, c, channel, now, policy, actions, notes, text, day, done,
                                       on_sentence, t_start, caller_ctx)
+        wrote: list[str] = []   # the model's text of this turn, response by response
         result = run_turn(self.llm, cfg, channel, c.messages, self._user_content(tenant, channel, text, now, policy, c, caller_ctx),
-                          lambda name, args: self._execute(tenant, ts, c, channel, now, policy, actions, name, args),
-                          settle=lambda: c.meta.pop("settle", None))
+                          lambda name, args: self._execute(tenant, ts, c, channel, now, policy, actions, name, args,
+                                                           said=" ".join(wrote)),
+                          settle=lambda: c.meta.pop("settle", None), on_said=wrote.append)
         c.claude_calls += result.claude_calls
         c.cost_usd += result.cost_usd
         self.add_spend(tenant, day, result.cost_usd, channel)
@@ -786,9 +788,12 @@ class Engine:
 
         c.messages = result.messages
         self._out_of_area_lead(c, actions, notes, text, cfg)
-        # the end was refused (the message was just taken): no goodbye in this reply, the question closes it
-        checked = guard.check_reply(guard.without_goodbye(result.text) if result.settled else result.text, cfg, channel,
-                                    **_backing(c))
+        # the end was refused (the message was just taken): no sentence that is only a goodbye in this reply, the
+        # question closes it; a reply that was nothing but a goodbye says the message was taken
+        kept = result.text
+        if result.settled:
+            kept = guard.without_goodbye(result.text) or (guard.MESSAGE_TAKEN_ES if es() else guard.MESSAGE_TAKEN)
+        checked = guard.check_reply(kept, cfg, channel, **_backing(c))
         notes.extend(f"reply:{v}" for v in checked.violations)
         if "unbacked_action" in checked.violations:
             self._alert(c, actions, "lead", "Customer asked for a change the assistant cannot make")
@@ -926,10 +931,12 @@ class Engine:
             """A goodbye waits for the tools of its response while the end of the conversation can still be refused
             (general account, no message before this turn, "anything else?" not asked yet): see end_conversation."""
             return (guard.says_goodbye(sentence) and guard.is_general(cfg) and not guard.legal_intake(cfg)
+                    and c.outcome != "emergency" and not guard.safety_talk(" ".join(wrote) + " " + speaker.text)
                     and (not c.message or c.meta.get("message_turn") == len(c.transcript))
                     and not any(t.get("who") == "assistant" and guard.asks_anything_else(t.get("text")) for t in c.transcript))
 
-        speaker = Speaker(check, on_sentence, fillers=fillers if self.settings.voice_fillers else None, hold=hold)
+        speaker = Speaker(check, on_sentence, fillers=fillers if self.settings.voice_fillers else None, hold=hold,
+                          urgent=guard.safety_talk)
         first_llm: list[float] = []
 
         def on_call() -> None:
@@ -953,16 +960,20 @@ class Engine:
             if not had and speaker.first_at is not None:
                 first_llm.append(llm_done[0])
 
+        wrote: list[str] = []   # the model's text of this turn, response by response
+
         def execute(name: str, args: dict[str, Any]) -> dict[str, Any]:
-            return self._execute(tenant, ts, c, channel, now, policy, actions, name, args)
+            return self._execute(tenant, ts, c, channel, now, policy, actions, name, args, said=" ".join(wrote))
 
         result = run_turn(self.llm, cfg, channel, c.messages, self._user_content(tenant, channel, text, now, policy, c, caller_ctx),
                           execute, on_text=on_text, on_response=on_response, on_call=on_call,
-                          on_tool=on_tool, settle=lambda: c.meta.pop("settle", None))
+                          on_tool=on_tool, settle=lambda: c.meta.pop("settle", None), on_said=wrote.append)
         if result.settled:
-            # the end was refused: the goodbye written next to it is never said, the question closes the turn
+            # the end was refused: a sentence that is only a goodbye is never said, the question closes the turn
             notes.append("settled:anything_else")
             speaker.release(drop=guard.says_goodbye)
+            if not [x for x in speaker.spoken if x not in fillers.values()]:   # the reply was nothing but a goodbye
+                speaker.say(guard.MESSAGE_TAKEN_ES if result.settled == guard.LEGAL_ANYTHING_ELSE_ES else guard.MESSAGE_TAKEN)
             if not guard.asks_anything_else(speaker.text):
                 speaker.say(result.settled)
         else:
@@ -1266,7 +1277,8 @@ class Engine:
         return {"ok": True, "label": res["label"]}
 
     def _execute(self, tenant: TenantRecord, ts: TenantStore, c: Convo, channel: str, now: datetime, policy: str,
-                 actions: list, name: str, args: dict[str, Any]) -> dict[str, Any]:
+                 actions: list, name: str, args: dict[str, Any], said: str = "") -> dict[str, Any]:
+        """`said` = what the model wrote in this turn up to this tool call (only end_conversation reads it)."""
         cfg = tenant.config
         # a card or Social Security number the model pieced together (given over several turns) is not saved or sent on
         args = guard.scrub_sensitive_deep(args or {}, guard.payment_context(*c.transcript[-3:]))
@@ -1482,12 +1494,14 @@ class Engine:
 
         if name == "end_conversation":
             if (guard.is_general(cfg) and not guard.legal_intake(cfg) and c.outcome != "emergency"
-                    and c.meta.get("message_turn") == len(c.transcript)
+                    and c.meta.get("message_turn") == len(c.transcript) and not guard.safety_talk(said)
                     and not any(t.get("who") == "assistant" and guard.asks_anything_else(t.get("text")) for t in c.transcript)):
                 # the message was taken in this very turn: the caller is asked whether there is anything else first
                 # (tester's report 2026-12-30: the call was closed on a caller who had another question)
-                # The code closes this turn itself with the question (Engine._settled): the model is not called again,
-                # so it cannot insist on ending, and the goodbye it wrote next to this call is not said.
+                # The code closes this turn itself with the question: the model is not called again, so it cannot
+                # insist on ending, and a sentence that is only a goodbye is not said (guard.says_goodbye).
+                # Never when the model spoke about 911 / an emergency in this turn, or the call is an emergency: then
+                # nothing is refused, held or dropped, and the turn runs as it always did.
                 c.meta["settle"] = guard.anything_else("es" in cfg.voice.languages and c.meta.get("lang") == "es")
                 return {"ok": False, "reason": "ask_anything_else", "note": guard.ANYTHING_ELSE_NOTE}
             c.ended = True

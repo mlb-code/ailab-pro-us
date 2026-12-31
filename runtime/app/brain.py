@@ -974,7 +974,8 @@ def run_turn(llm: LLMClient, cfg: TenantConfig, channel: str, history: list[dict
              on_response: Callable[[str | None], None] | None = None,
              on_call: Callable[[], None] | None = None,
              on_tool: Callable[[str], None] | None = None,
-             settle: Callable[[], str | None] | None = None) -> BrainResult:
+             settle: Callable[[], str | None] | None = None,
+             on_said: Callable[[str], None] | None = None) -> BrainResult:
     """One customer turn: call Claude, run tools, repeat until Claude answers in text.
 
     `settle()` is asked after each round of tools: a sentence means the code closes this turn with it (a tool was
@@ -1019,6 +1020,8 @@ def run_turn(llm: LLMClient, cfg: TenantConfig, channel: str, history: list[dict
             out.messages = messages
             return out
         results = []
+        if on_said is not None:
+            on_said(said)   # the text written next to these tools, before they run
         for use in uses:
             result = execute(use["name"], dict(use.get("input") or {}))
             out.tool_calls.append({"name": use["name"], "input": use.get("input"), "result": result})

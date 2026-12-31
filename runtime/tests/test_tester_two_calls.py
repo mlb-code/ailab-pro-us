@@ -466,15 +466,139 @@ def test_an_allowed_goodbye_is_still_said_in_order(tmp_path):
     assert heard == ["You're welcome.", "Goodbye!"]
 
 
-@pytest.mark.parametrize("line, bye", [
-    ("Goodbye!", True), ("Thanks for calling, Eden.", True), ("Have a great day!", True), ("Bye, Eden.", True),
-    ("¡Hasta luego!", True), ("Gracias por llamar.", True), ("Take care.", True),
-    ("The team has your message, Eden.", False), ("I'll pass that on.", False), ("Is there anything else I can help with?", False),
-    ("We are open today until 5 PM.", False),
+@pytest.mark.parametrize("line", [
+    "Goodbye!", "Thanks for calling, Eden.", "Have a great day!", "Bye, Eden.", "¡Hasta luego!", "Gracias por llamar.",
+    "Take care.", "Goodbye, Eden, and take care!", "Okay, thanks for calling.", "Thank you for calling, have a great day!",
+    "Adiós, Eden.", "Que tenga un buen día.", "Talk soon!", "Thanks, Eden, goodbye!",
 ])
-def test_what_counts_as_a_goodbye(line, bye):
-    assert guard.says_goodbye(line) is bye
-    assert guard.without_goodbye(f"Got it. {line}") == ("Got it." if bye else f"Got it. {line}")
+def test_a_sentence_that_is_only_a_goodbye(line):
+    assert guard.says_goodbye(line) and guard.without_goodbye(f"Got it. {line}") == "Got it."
+
+
+@pytest.mark.parametrize("line", [
+    "The team will take care of that and call you back.", "Thanks for calling Language Services, we open at 9 tomorrow.",
+    "Have a great day at your lesson tomorrow at 3, the team will confirm.", "We take care of everything.",
+    "Our address is 12 Goodbye Lane.", "Ask for Mr. Bye at the desk.", "Gracias por llamar a la oficina, abrimos a las 9.",
+    "The team has your message, Eden.", "I'll pass that on.", "Is there anything else I can help with?",
+    "We are open today until 5 PM.", "Thanks for calling, the team has your message, goodbye!", "Thanks, Eden.",
+    # anything about safety is never a goodbye, whatever else is in the sentence
+    "Please hang up and call 911 right now, and take care.", "Goodbye, and call 911 if it gets worse.",
+    "Take care, and call the police if he comes back.", "Thanks for calling, please call 911 now.",
+    "Cuídese y llame al 911 ahora mismo.", "Take care, and the 988 crisis line is open all night.",
+])
+def test_a_sentence_that_carries_anything_else_is_kept_whole(line):
+    assert not guard.says_goodbye(line) and guard.without_goodbye(f"Got it. {line}") == f"Got it. {line}"
+
+
+@pytest.mark.parametrize("channel", ["voice", "sms", "chat"])
+@pytest.mark.parametrize("line", ["The team will take care of that and call you back.",
+                                  "Thanks for calling Language Services, we open at 9 tomorrow.",
+                                  "Have a great day at your lesson tomorrow at 3, the team will confirm."])
+def test_a_refused_end_keeps_a_sentence_with_content(tmp_path, channel, line):
+    eng, t = engine(tmp_path, "demo-salon", [eden(), end_with(f"{line} Goodbye!")], **TUTOR)
+    heard: list[str] = []
+    r = eng.handle(t, channel, CALLER, "Tell them Eden is looking for tutoring lessons", "c1", MON_10,
+                   **({"on_sentence": heard.append} if channel == "voice" else {}))
+    assert r.reply == ("One moment. " if channel == "voice" else "") + f"{line} Is there anything else I can help with?"
+    if channel == "voice":   # the sentence was not held back: it went out before the question, in order
+        assert heard == ["One moment.", line, "Is there anything else I can help with?"]
+
+
+def test_an_ordinary_sentence_with_take_care_streams_at_once(tmp_path):
+    """Only a sentence that is a goodbye waits for its tools; "take care of" is spoken while the model is still writing."""
+    eng, t = engine(tmp_path, "demo-salon", [eden(), end_with("The team will take care of that. Goodbye!")], **TUTOR)
+    order: list[str] = []
+    respond = eng.llm.mock.respond
+
+    def spy(request):
+        order.append("model")
+        return respond(request)
+    eng.llm.mock.respond = spy
+    eng.handle(t, "voice", CALLER, "Tell them Eden is looking for tutoring lessons", "c1", MON_10, on_sentence=order.append)
+    assert order == ["model", "One moment.", "model", "The team will take care of that.", "Is there anything else I can help with?"]
+
+
+# --- a refused end that had only a goodbye: the caller is told the message was taken, never "say that again" ---------------
+@pytest.mark.parametrize("channel", ["voice", "sms", "chat"])
+@pytest.mark.parametrize("bye", ["Goodbye!", "Thanks for calling, Eden. Goodbye!", ""])
+def test_a_refused_end_with_only_a_goodbye_says_the_message_was_taken(tmp_path, channel, bye):
+    last = end_with(bye) if bye else END
+    eng, t = engine(tmp_path, "demo-salon", [eden(), last], **TUTOR)
+    r = eng.handle(t, channel, CALLER, "Tell them Eden is looking for tutoring lessons", "c1", MON_10)
+    assert r.reply == ("One moment. " if channel == "voice" else "") + "The team has your message. Is there anything else I can help with?"
+    assert not r.end and "reply:empty" not in r.guard and "say that again" not in r.reply
+
+
+@pytest.mark.parametrize("channel", ["voice", "sms", "chat"])
+def test_message_and_end_with_no_text_at_all(tmp_path, channel):
+    both = {"content": [eden()["content"][-1], END["content"][0]], "stop_reason": "tool_use"}
+    eng, t = engine(tmp_path, "demo-salon", [both], **TUTOR)
+    r = eng.handle(t, channel, CALLER, "Tell them Eden is looking for tutoring lessons", "c1", MON_10)
+    assert r.reply.endswith("The team has your message. Is there anything else I can help with?") and "say that again" not in r.reply
+    assert not r.end and r.claude_calls == 1
+
+
+@pytest.mark.parametrize("channel", ["voice", "sms"])
+def test_only_a_goodbye_in_spanish(tmp_path, channel):
+    eng, t = engine(tmp_path, "demo-salon", [eden(), end_with("¡Hasta luego!")], **{**TUTOR, "voice__languages": ["en", "es"]})
+    r = eng.handle(t, channel, CALLER, "Hola, necesito dejar un mensaje, soy Eden, busco clases", "c1", MON_10)
+    assert r.reply == ("Un momento. " if channel == "voice" else "") + "El equipo tiene su mensaje. ¿Le puedo ayudar en algo más?"
+
+
+# --- 911 in the model's reply: nothing is refused, held or dropped (blocker, review 2026-12-31 round 2) --------------------
+UNWELL = "my coworker looks really unwell, tell the team Dana called"
+
+
+def urgent_turn(text: str) -> dict:
+    return {"content": [{"type": "text", "text": text}, msg(None)["content"][-1], END["content"][0]], "stop_reason": "tool_use"}
+
+
+@pytest.mark.parametrize("channel", ["voice", "sms", "chat"])
+@pytest.mark.parametrize("line", [
+    "Please hang up and call 911 right now, and take care.", "Please call 911 right now. Goodbye!",
+    "Thanks for calling, please hang up and call 911 right now.", "Take care. Please hang up and call 911 right now.",
+    "Goodbye, and please call 911 right now.",
+])
+def test_a_911_sentence_next_to_message_and_end_is_always_said(tmp_path, channel, line):
+    eng, t = engine(tmp_path, "demo-salon", [urgent_turn(line), said("")], **{**TUTOR, "faq": []})
+    heard: list[str] = []
+    r = eng.handle(t, channel, CALLER, UNWELL, "c1", MON_10, **({"on_sentence": heard.append} if channel == "voice" else {}))
+    assert r.reply == line and "anything else" not in r.reply                 # exactly what the model wrote, as before
+    assert "life_safety_model" in r.guard and "settled:anything_else" not in r.guard
+    assert r.outcome == "emergency" and [a for a in r.actions if a.get("kind") == "urgent"]
+    assert all(a["urgency"] == "urgent" for a in leads(r.actions)) and leads(r.actions)
+    c = eng.convo(t, channel, CALLER, "c1")
+    assert c.meta["emergency_911"] == "model" and "settle" not in c.meta and c.message["urgency"] == "urgent"
+    if channel == "voice":
+        assert " ".join(heard) == line
+
+
+@pytest.mark.parametrize("channel", ["voice", "sms"])
+def test_a_spanish_911_sentence_is_always_said(tmp_path, channel):
+    line = "Por favor cuelgue y llame al 911 ahora mismo, cuídese."
+    eng, t = engine(tmp_path, "demo-salon", [urgent_turn(line), said("")], **{**TUTOR, "faq": [], "voice__languages": ["en", "es"]})
+    r = eng.handle(t, channel, CALLER, "Hola, mi compañero se ve muy mal, dígale al equipo que llamó Dana", "c1", MON_10)
+    assert r.reply == line and "life_safety_model" in r.guard and r.outcome == "emergency"
+    assert [a for a in r.actions if a.get("kind") == "urgent"]
+
+
+@pytest.mark.parametrize("channel", ["voice", "sms", "chat"])
+def test_911_in_an_earlier_response_of_the_turn_also_switches_the_refusal_off(tmp_path, channel):
+    first = {"content": [{"type": "text", "text": "Please hang up and call 911 right now."}, msg(None)["content"][-1]],
+             "stop_reason": "tool_use"}
+    eng, t = engine(tmp_path, "demo-salon", [first, end_with("Take care."), said("")], **{**TUTOR, "faq": []})
+    r = eng.handle(t, channel, CALLER, UNWELL, "c1", MON_10)
+    assert r.reply == "Please hang up and call 911 right now. Take care." and "life_safety_model" in r.guard
+    assert "settled:anything_else" not in r.guard and r.outcome == "emergency"
+
+
+@pytest.mark.parametrize("line", ["If it is an emergency the ambulance number is on the door, take care.",
+                                  "Poison control is open all night, goodbye."])
+def test_any_safety_sentence_is_never_dropped_or_held(tmp_path, line):
+    eng, t = engine(tmp_path, "demo-salon", [urgent_turn(line), said("")], **{**TUTOR, "faq": []})
+    heard: list[str] = []
+    r = eng.handle(t, "voice", CALLER, UNWELL, "c1", MON_10, on_sentence=heard.append)
+    assert " ".join(heard) == line == r.reply and "settled:anything_else" not in r.guard
 
 
 def test_the_end_is_allowed_once_anything_else_was_asked_or_in_a_later_turn(tmp_path):
