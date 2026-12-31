@@ -8,6 +8,8 @@
    Rules:
      * no ID configured             -> nothing third-party is loaded (empty IDs in config = measurement off)
      * Global Privacy Control / Do Not Track on -> nothing third-party is loaded, track() is a no-op
+     * localStorage 'aplp_measure_off' = '1' (the switch at /legal/privacy/#your-privacy-choices, set by /legal/legal.js;
+       first-party, never sent anywhere) -> the same as GPC: nothing is loaded on any page, track() is a no-op
      * localhost / 127.0.0.1        -> nothing loaded (tests opt in with localStorage 'aplp_measure_local' = '1')
      * Meta Pixel (optional, 2026-10-29): fbq('set','autoConfig',false) BEFORE init, so the pixel never auto-collects
        button text / form fields; no advanced matching (no email/phone hashing); PageView on load. track() maps two
@@ -22,7 +24,7 @@
   'use strict';
   if (window.Measure) return;
   var UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'];
-  var FT_KEY = 'aplp_ft_utm', FT_DAYS = 90;
+  var FT_KEY = 'aplp_ft_utm', FT_DAYS = 90, OFF_KEY = 'aplp_measure_off';
   var state = { ga: false, meta: false, events: [] };
   var META_STD = {};   // brand.json funnel event (name built from parts, as everywhere) -> standard Meta event
   META_STD[['quote', 'submit'].join('_')] = 'Lead';
@@ -33,6 +35,7 @@
 
   function optedOut() {
     var n = window.navigator || {};
+    if (lsGet(OFF_KEY) === '1') return true;   // the visitor's own switch (Privacy Policy, "Your Privacy Choices")
     return n.globalPrivacyControl === true || n.doNotTrack === '1' || n.doNotTrack === 'yes' || window.doNotTrack === '1';
   }
   function localBlocked() {

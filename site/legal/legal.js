@@ -29,4 +29,32 @@
       if (b) b.hidden = brand.legal_final === true;
     })
     .catch(function () { /* keep the HTML defaults */ });
+
+  // Privacy Policy, "Your Privacy Choices": the visitor's own measurement switch. It only reads and writes one
+  // localStorage flag in this browser (no cookie, nothing sent to any server); /assets/measure.js checks the flag on
+  // every page and then loads neither the Meta Pixel nor Google Analytics. This page loads no measurement at all.
+  var box = document.getElementById('measure-choice');
+  if (box) {
+    var KEY = 'aplp_measure_off';
+    var btn = box.querySelector('button'), state = box.querySelector('[role="status"]');
+    var isOff = function () { try { return window.localStorage.getItem(KEY) === '1'; } catch (e) { return false; } };
+    var signal = function () {
+      var n = window.navigator || {};
+      return n.globalPrivacyControl === true || n.doNotTrack === '1' || n.doNotTrack === 'yes' || window.doNotTrack === '1';
+    };
+    var show = function (failed) {
+      var off = isOff();
+      btn.textContent = off ? btn.getAttribute('data-on-label') : btn.getAttribute('data-off-label');
+      state.textContent = failed ? state.getAttribute('data-failed')
+        : off ? state.getAttribute('data-off')
+        : signal() ? state.getAttribute('data-signal') : state.getAttribute('data-on');
+    };
+    btn.addEventListener('click', function () {
+      var want = !isOff();
+      try { if (want) window.localStorage.setItem(KEY, '1'); else window.localStorage.removeItem(KEY); } catch (e) { /* storage blocked */ }
+      show(isOff() !== want);
+    });
+    show(false);
+    box.hidden = false;
+  }
 })();

@@ -31,3 +31,4 @@ a:hover{text-decoration-thickness:2px}
 .draft-banner,.draft-banner *{color:var(--banner-ink)}
 main p,main ul,main ol,main table{margin:0 0 .9em}
 main p{max-width:none}
+#measure-state{display:block;margin-top:8px}

@@ -28,6 +28,7 @@
   }
   function track(name, params) {
     try {
+      if (window.Measure && window.Measure.optedOut()) return;   // GPC / DNT / the visitor's own switch
       if (typeof window.gtag === 'function') window.gtag('event', name, params || {});
     } catch (e) { /* analytics must never break the demo */ }
   }

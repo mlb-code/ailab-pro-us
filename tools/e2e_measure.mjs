@@ -19,6 +19,11 @@
 //      a landing page sends is PageView plus the CTA click names with {page: <path>}, nothing else.
 //   3. Global Privacy Control or Do Not Track on: nothing loads even with IDs set, on every landing page, the portal,
 //      the quote page and the Privacy Policy page; a CTA click sends nothing either.
+//   3a. The visitor's own switch (Privacy Policy, #your-privacy-choices; localStorage aplp_measure_off): the same as GPC on
+//      every page; the button sets / clears the flag, says the state in words, and takes effect at once on a page that is
+//      already open; with the flag cleared everything loads as before.
+//   3b. Referrer (2026-12-31): the portal and legal pages carry <meta name="referrer" content="strict-origin">, so a landing
+//      page (where the pixel runs) never gets a portal path or query as document.referrer.
 //   4. First-touch UTM: kept from the first utm_* URL, not overwritten, stored on the questionnaire when it is created.
 //   node tools/e2e_measure.mjs            (own static server on E2E_PORT, default: a free port)
 import http from 'node:http';
@@ -82,6 +87,7 @@ async function newPage(browser, { privacy } = {}) {
     try { localStorage.setItem('aplp_measure_local', '1'); sessionStorage.setItem('start_force_mock', '1'); } catch (e) { /* blocked */ }
     if (privacy === 'gpc') Object.defineProperty(Navigator.prototype, 'globalPrivacyControl', { get: () => true });
     if (privacy === 'dnt') Object.defineProperty(Navigator.prototype, 'doNotTrack', { get: () => '1' });
+    if (privacy === 'off') { try { localStorage.setItem('aplp_measure_off', '1'); } catch (e) { /* blocked */ } }
     const dl = []; const push = dl.push.bind(dl);
     dl.push = function () { for (const a of arguments) { try { window.__measureRec(JSON.stringify(Array.from(a))); } catch (e) { /* not ready */ } } return push.apply(null, arguments); };
     window.dataLayer = dl;
@@ -276,6 +282,14 @@ try {
       'questionnaire (/start/q/) never loads the Meta Pixel');
     const qn = await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('aplp_mock_db_v1') || '{}'); return (d.questionnaires || []).slice(-1)[0]; });
     ok(qn && qn.utm && qn.utm.utm_source === 'facebook' && qn.utm.utm_campaign === 'launch_oct' && qn.utm.landing_path === '/', 'first-touch UTM stored on the questionnaire');
+    // referrer: from the questionnaire (its URL carries the questionnaire id) to the home page by the logo
+    CASE = 'referrer';
+    ok(/\/start\/q\/\?.*id=/.test(page.url()), 'questionnaire URL carries an id (' + page.url().replace(BASE, '') + ')');
+    await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.click('a.brandmark')]); await settle();
+    const ref = await page.evaluate(() => document.referrer);
+    ok(new URL(page.url()).pathname === '/' && ref === BASE + '/', 'logo click from /start/q/?id=… -> home page referrer is the origin only (' + ref + ')');
+    ok(!/id=|start/.test(ref), 'home page referrer has no "id=" and no path');
+    ok((await fbqCalls(page)).some(c => c[0] === 'track' && c[1] === 'PageView'), 'the pixel does run on that home page (the referrer matters)');
     await page.browserContext().close();
   }
   CASE = 'no session replay';
@@ -302,6 +316,20 @@ try {
     ok(await page.evaluate(() => typeof window.fbq === 'undefined' && typeof window.gtag === 'undefined'), u + ': no fbq / gtag');
     await page.browserContext().close();
   }
+  CASE = 'referrer';
+  for (const [u, sel] of [['/start/?plan=FR_STARTER&niche=general', 'a.brandmark'], ['/start/?calendar=google&result=connected', '#navlinks a[href="/"]']]) {
+    const { page } = await newPage(browser);
+    await page.goto(BASE + u, { waitUntil: 'load' }); await page.waitForSelector(sel); await settle();
+    await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.click(sel)]);
+    const ref = await page.evaluate(() => document.referrer);
+    ok(new URL(page.url()).pathname === '/' && ref === BASE + '/', u + ' -> / by ' + sel + ': referrer is the origin only (' + ref + ')');
+    await page.browserContext().close();
+  }
+  for (const f of ['start/index.html', 'start/q/index.html', 'start/admin/index.html', 'legal/privacy/index.html', 'legal/terms/index.html',
+    'legal/service-agreement/index.html', 'legal/refund/index.html']) {
+    ok(/<meta name="referrer" content="strict-origin">/.test(fs.readFileSync(path.join(SITE, f), 'utf8')), f + ': referrer policy strict-origin');
+  }
+  ok(/<meta name="referrer" content="no-referrer">/.test(fs.readFileSync(path.join(SITE, 'quote/index.html'), 'utf8')), 'quote page: referrer policy no-referrer');
   {
     CASE = 'admin ids set';
     const { page, rec } = await newPage(browser);
@@ -340,16 +368,73 @@ try {
   }
 
   // ------------------------------------------------------------------ 3. GPC / DNT: nothing even with IDs
-  for (const priv of ['gpc', 'dnt']) {
+  for (const priv of ['gpc', 'dnt', 'off']) {   // 'off' = the visitor's own switch (localStorage aplp_measure_off)
     CASE = priv;
     for (const u of [...LANDING, '/start/', '/quote/#t=fixture', '/legal/privacy/']) {
       const { page, rec } = await newPage(browser, { privacy: priv });
       await page.goto(BASE + u, { waitUntil: 'load' }); await settle();
       if (LANDING.includes(u) && await page.$('[data-ev]')) { await clickNoNav(page, '[data-ev]'); await sleep(100); }
       ok(rec.tags.length === 0 && rec.calls.length === 0, u + ': no tag, no dataLayer call');
-      ok(await page.evaluate(() => typeof window.fbq === 'undefined'), u + ': no fbq');
+      ok(await page.evaluate(() => typeof window.fbq === 'undefined' && typeof window.gtag === 'undefined'), u + ': no fbq, no gtag');
       await page.browserContext().close();
     }
+  }
+  // quote page with a pay button + the visitor's switch: nothing either, also after the pay click
+  {
+    CASE = 'off';
+    const { page, rec } = await newPage(browser, { privacy: 'off' });
+    await page.goto(BASE + '/quote/?t=fixture-upworklink', { waitUntil: 'load' });
+    await page.waitForSelector('[data-pay]', { timeout: 10000 }); await settle();
+    await clickNoNav(page, '[data-pay]'); await sleep(100);
+    ok(rec.tags.length === 0 && rec.calls.length === 0, 'quote page + pay click: no tag, no dataLayer call');
+    await page.browserContext().close();
+  }
+
+  // ------------------------------------------------------------------ 3a. the switch on the Privacy Policy page
+  CASE = 'switch';
+  {
+    const { page, rec } = await newPage(browser);
+    const OFF = 'Turn off ad and analytics measurement in this browser', ON = 'Turn measurement back on';
+    const ui = () => page.evaluate(() => { const b = document.querySelector('#measure-choice button');
+      return { hidden: document.getElementById('measure-choice').hidden, label: b.textContent, tag: b.tagName, type: b.type,
+        state: document.getElementById('measure-state').textContent, role: document.getElementById('measure-state').getAttribute('role'),
+        described: b.getAttribute('aria-describedby'), flag: localStorage.getItem('aplp_measure_off') }; });
+    await page.goto(BASE + '/legal/privacy/#your-privacy-choices', { waitUntil: 'load' }); await settle();
+    let v = await ui();
+    ok(!v.hidden && v.tag === 'BUTTON' && v.type === 'button' && v.label === OFF && v.flag === null, 'switch shown as a button, measurement on by default');
+    ok(v.state === 'Measurement is on in this browser.' && v.role === 'status' && v.described === 'measure-state', 'state said in words, in a status region the button points to');
+    await page.focus('#measure-choice button'); await page.keyboard.press('Enter');   // keyboard
+    v = await ui();
+    ok(v.flag === '1' && v.label === ON && v.state === 'Measurement is off in this browser. We will not load the Meta Pixel or Google Analytics here.', 'Enter on the button: flag set, label + state changed, no reload');
+    ok(rec.tags.length === 0 && rec.calls.length === 0, 'the Privacy Policy page itself loads nothing, before or after the click');
+    ok(await page.evaluate(() => document.cookie === ''), 'no cookie set by the switch');
+    for (const u of [...LANDING, '/start/']) {
+      await page.goto(BASE + u, { waitUntil: 'load' }); await settle();
+      if (LANDING.includes(u) && await page.$('[data-ev]')) { await clickNoNav(page, '[data-ev]'); await sleep(100); }
+      ok(rec.tags.length === 0 && rec.calls.length === 0 && await page.evaluate(() => typeof window.fbq === 'undefined' && typeof window.gtag === 'undefined'),
+        'after the switch: ' + u + ' loads nothing (' + rec.tags.join(', ') + ')');
+    }
+    await page.goto(BASE + '/legal/privacy/', { waitUntil: 'load' }); await settle();
+    v = await ui();
+    ok(v.label === ON && v.flag === '1', 'the choice is still shown on a later visit');
+    await page.click('#measure-choice button');
+    v = await ui();
+    ok(v.flag === null && v.label === OFF && v.state === 'Measurement is on in this browser.', 'second click: flag removed, back on');
+    await page.goto(BASE + '/', { waitUntil: 'load' }); await settle();
+    ok(rec.tags.some(t => t.includes(GA)) && rec.tags.some(t => t.includes('connect.facebook.net')), 'switch back on: GA4 + Meta Pixel load again');
+    // a page that is already open: the flag stops further events at once
+    const before = { ga: rec.calls.length, fb: (await fbqCalls(page)).length };
+    await page.evaluate(() => localStorage.setItem('aplp_measure_off', '1'));
+    await clickNoNav(page, '[data-ev]'); await sleep(100);
+    await page.evaluate(() => window.Measure.track('demo_start', { page: '/' }));
+    ok(rec.calls.length === before.ga && (await fbqCalls(page)).length === before.fb, 'flag set while a page is open: no further gtag / fbq call from it');
+    await page.browserContext().close();
+  }
+  {
+    const { page } = await newPage(browser, { privacy: 'gpc' });
+    await page.goto(BASE + '/legal/privacy/', { waitUntil: 'load' }); await settle();
+    ok(await page.$eval('#measure-state', e => e.textContent) === 'Your browser sends a privacy signal, so measurement is already off here.', 'with GPC the state line says measurement is already off');
+    await page.browserContext().close();
   }
 } finally {
   await browser.close();
