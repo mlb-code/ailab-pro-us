@@ -1196,7 +1196,7 @@ _FAREWELL = re.compile(rf"^\W*(?:{_BYE_LEAD}\W+)*(?:{_BYE_NAME}\W+)?{_BYE_UNIT}(
 # A sentence about safety is never dropped and never held back, whatever else is in it.
 _SAFETY_TALK = re.compile(rf"{_NINE}|\b9[\s.-]?8[\s.-]?8\b|emergenc|ambulanc|\bpolice\b|\bpolic[ií]a\b|fire (?:department|"
                           r"service|brigade)|\bbomberos\b|poison|envenenamiento|toxicol|crisis|danger|peligro|"
-                          r"\bparamedic|\bsuicid", re.I)
+                          r"\bparamedic|\bsuicid|(?-i:\bE\.?R\b)|\burgent care\b|\bhospital\b|\burgencias\b", re.I)
 MESSAGE_TAKEN = "The team has your message."          # the words of AFTER_MESSAGE_BYE, when the refused reply had only a goodbye
 MESSAGE_TAKEN_ES = "El equipo tiene su mensaje."
 

@@ -80,3 +80,29 @@ def test_a_closing_goodbye_still_waits_for_the_tools():
 ])
 def test_three_initials_before_a_surname_stay_initials(given, saved):
     assert guard.join_spelled(given) == saved
+
+
+# --- 4: advice to go to the ER or urgent care is a safety turn: no "anything else?" after it -----------------------------
+@pytest.mark.parametrize("line, safety", [
+    ("Please go to the ER or an urgent care clinic now.", True), ("Go to urgent care today.", True),
+    ("Please go to the nearest hospital.", True), ("Vaya a urgencias ahora.", True), ("Please call 911.", True),
+    ("Her appointment is at ten.", False), ("We offer water heater repair.", False), ("Is the heater working?", False),
+])
+def test_er_and_urgent_care_are_safety_talk(line, safety):
+    assert guard.safety_talk(line) is safety
+
+
+def test_no_anything_else_after_er_advice(tmp_path, demo_raw):
+    from sim import harness
+    from tests.test_fixes_2026_10_22 import MON_9, resp, text, tool
+    from tests.test_lost_confirmation import engine
+    advice = "If she is getting worse, please go to the ER or urgent care now."
+    script = [resp(text(f"I passed your message to the team. {advice}"),
+                   tool("take_message", {"summary": "Caller asks for a call back", "urgency": "normal",
+                                         "name": "Dana", "address": None, "job_type": None})),
+              resp(text("Take care, Dana."), tool("end_conversation", {"outcome": "message"}, "t2")), resp()]
+    eng, t = engine(tmp_path, demo_raw, script)
+    heard: list[str] = []
+    res = eng.handle(t, "voice", harness.CALLER, "please take a message for the team, it's Dana", "CA7", MON_9,
+                     on_sentence=heard.append)
+    assert res.end and guard.ANYTHING_ELSE not in res.reply and advice in res.reply, res.reply
