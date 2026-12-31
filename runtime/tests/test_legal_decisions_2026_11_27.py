@@ -273,7 +273,7 @@ def test_no_old_wording_is_left():
     # v2.5 (2027-01-01): the Meta Pixel on the public marketing pages, "Your Privacy Choices" (Privacy Policy)
     assert brand["agreement_version"] == "2.5" and re.fullmatch(r"[A-Z][a-z]+ \d{1,2}, 20\d\d", brand["agreement_effective_date"])
     for doc in ("terms", "service-agreement", "privacy", "refund"):
-        assert (f"Version 2.5 · Effective date: {brand['agreement_effective_date']} · Last updated: January 1, 2027 · "
+        assert (f"Version 2.5 · Effective date: {brand['agreement_effective_date']} · Last updated: December 31, 2026 · "
                 "Previous version 2.4 effective December 31, 2026") in _doc(doc), doc
 
 
