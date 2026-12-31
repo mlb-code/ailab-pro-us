@@ -152,6 +152,7 @@ async function main() {
     ok(/Go-live is automatic: finish the 5 steps left/.test(await body(page)), 'automatic go-live panel');
     ok(await page.$('#panel #setVoice #rxVoiceSave') !== null && /Receptionist voice \(optional\)/.test(await body(page)) && /Go-live is automatic: finish the 5 steps left/.test(await body(page)),
       'setup: the voice choice is offered under the steps, optional, and is not one of the steps');
+    ok((await page.$$eval('#panel #setVoice [data-vsample]', b => b.map(x => x.dataset.vsample).join())) === 'jessica,sarah,eric,chris', 'setup: a play button for each voice there too');
     ok(await page.$('#ob-sms') === null && (await page.$$('.obstep')).length === 6, 'texting off: no texting registration step (6 steps shown)');
     ok(/^0 of 5 steps done\. Optional: “Connect other tools”\./.test(await page.$eval('#obCount', e => e.innerText)), 'checklist count = the home count (required steps), optional step named');
     // a home-service trade with no service area yet (an optional extra since the short setup): one quiet reminder, never a step
@@ -266,6 +267,36 @@ async function main() {
     ok((await page.$eval('#setVoice #rxVoice', e => e.value)) === 'jessica' && (await tenantOf(page)).config.voice.voice_key === undefined &&
       (await page.$$eval('#rxVoice option', o => o.map(x => x.textContent).join('|'))) === 'Jessica: woman, warm and bright|Sarah: woman, mature and reassuring|Eric: man, smooth and trustworthy|Chris: man, natural and down-to-earth',
       'voice setting: four voices, Jessica shown while nothing is chosen');
+    // a recording of each voice: one play button per voice, nothing loaded before a press, one at a time, never a selection or a save
+    const VKEYS = ['jessica', 'sarah', 'eric', 'chris'];
+    const vb = () => page.$$eval('#setVoice [data-vsample]', b => b.map(x => [x.dataset.vsample, x.dataset.vsampleSrc.split('?')[0], /\?v=[0-9a-f]{10}$/.test(x.dataset.vsampleSrc), x.tagName, x.textContent, x.getAttribute('aria-label'), x.getAttribute('aria-pressed')]));
+    ok(JSON.stringify(await vb()) === JSON.stringify(VKEYS.map(k => [k, '/assets/voices/' + k + '.mp3', true, 'BUTTON', 'Play sample', 'Play a sample of ' + k[0].toUpperCase() + k.slice(1), 'false'])),
+      'voice samples: a real button per voice, pointing at its own file [' + JSON.stringify(await vb()) + ']');
+    ok(VKEYS.every(k => fs.statSync(path.join(SITE, 'assets/voices', k + '.mp3')).size > 20000) &&
+      (await page.evaluate(ks => Promise.all(ks.map(k => fetch('/assets/voices/' + k + '.mp3').then(r => r.ok && r.arrayBuffer()).then(b => !!b && b.byteLength > 20000))), VKEYS)).every(Boolean),
+      'voice samples: the four files exist, are not empty and are served');
+    ok(/Press play to hear each voice\. This is how your receptionist sounds on calls\./.test(await body(page)) && await page.$('#setVoice audio') === null &&
+      !(await page.evaluate(() => performance.getEntriesByType('resource').some(r => /\/assets\/voices\/.*\.mp3/.test(r.name) && r.initiatorType !== 'fetch'))),
+      'voice samples: the helper line, and no recording is loaded before a press');
+    // a stand-in for the browser's player (no sound in a headless run): what was asked to play, pause, and one that refuses
+    await page.evaluate(() => { window.__au = []; window.Audio = function (src) { const a = { src, paused: true, l: {}, addEventListener(t, f) { a.l[t] = f; },
+      play() { a.paused = false; return window.__auReject ? Promise.reject(new Error('NotAllowedError')) : Promise.resolve(); }, pause() { a.paused = true; } }; window.__au.push(a); return a; }; });
+    const pressed = () => page.$$eval('#setVoice [data-vsample]', b => b.map(x => x.getAttribute('aria-pressed') + ':' + x.textContent + ':' + x.getAttribute('aria-label')).join('|'));
+    const idle = VKEYS.map(k => 'false:Play sample:Play a sample of ' + k[0].toUpperCase() + k.slice(1));
+    const playing = i => idle.map((x, j) => j === i ? 'true:Stop:Stop the sample of ' + VKEYS[i][0].toUpperCase() + VKEYS[i].slice(1) : x).join('|');
+    await click(page, '[data-vsample="sarah"]');
+    ok(await pressed() === playing(1) && (await page.evaluate(() => window.__au.map(a => a.src.split('?')[0] + ':' + a.paused).join())) === '/assets/voices/sarah.mp3:false', 'voice samples: play starts that voice [' + await pressed() + ']');
+    await click(page, '[data-vsample="jessica"]');
+    ok(await pressed() === playing(0) && (await page.evaluate(() => window.__au.map(a => a.paused).join())) === 'true,false', 'voice samples: starting another stops the first');
+    await click(page, '[data-vsample="jessica"]');
+    ok(await pressed() === idle.join('|') && (await page.evaluate(() => window.__au.map(a => a.paused).join())) === 'true,true', 'voice samples: pressing again stops it');
+    await click(page, '[data-vsample="eric"]'); await page.evaluate(() => window.__au[window.__au.length - 1].l.ended());
+    ok(await pressed() === idle.join('|'), 'voice samples: the button goes back when the recording ends');
+    await page.evaluate(() => { window.__auReject = true; }); await click(page, '[data-vsample="chris"]');
+    ok(await pressed() === idle.join('|') && (await page.$eval('#rxMsg_voice', e => e.textContent)) === '', 'voice samples: a refused play is quiet');
+    await page.focus('[data-vsample="sarah"]'); await page.evaluate(() => { window.__auReject = false; }); await page.keyboard.press('Enter'); await sleep(100);
+    ok(await pressed() === playing(1), 'voice samples: the keyboard works'); await page.keyboard.press('Enter'); await sleep(100);
+    ok((await page.$eval('#rxVoice', e => e.value)) === 'jessica' && (await tenantOf(page)).config.voice.voice_key === undefined, 'voice samples: playing neither selects nor saves a voice');
     await page.select('#rxVoice', 'eric'); await click(page, '#rxVoiceSave');
     ok((await tenantOf(page)).config.voice.voice_key === 'eric' && (await tenantOf(page)).config.voice.tts_voice === undefined, 'voice saved as its key');
     ok(await page.evaluate(() => window.Backend.getTenant().then(t => window.Backend.setReceptionistVoice(t.id, 'cjVigY5qzO86Huf0OWal')).then(() => false, e => /invalid_setting:voice/.test(e.message || e.code || ''))),

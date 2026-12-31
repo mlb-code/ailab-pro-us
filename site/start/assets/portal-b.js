@@ -18,7 +18,7 @@
    is kept, with the restart button (numberRelease; home.js adds the same line to the home status). */
 (function () {
   // content-hash version, filled in by tools/asset_version.py (no stale copy after a deploy)
-  const AV = /*asset-v*/{"/assets/paypal_checkout.mjs":"e8c38070e2","/assets/voices.json":"f81b46366c"}/*/asset-v*/;
+  const AV = /*asset-v*/{"/assets/paypal_checkout.mjs":"e8c38070e2","/assets/voices.json":"f81b46366c","/assets/voices/jessica.mp3":"05eb424f2d","/assets/voices/sarah.mp3":"8416131119","/assets/voices/eric.mp3":"8a523b3fc3","/assets/voices/chris.mp3":"fdba15f665"}/*/asset-v*/;
   const S = window.Start, B = window.Backend, TS = window.TenantSchema, Q = window.StartQ;
   const esc = s => S.esc(s);
   const DAYS = [['mon', 'Monday'], ['tue', 'Tuesday'], ['wed', 'Wednesday'], ['thu', 'Thursday'], ['fri', 'Friday'], ['sat', 'Saturday'], ['sun', 'Sunday']];
@@ -178,7 +178,8 @@
     d.ob = (ob || []).filter(o => o.client_id === d.client.id || !o.client_id); d.tenant = tenant; d.requests = reqs || [];
     if (isPlan(d) && !textingOn()) d.ob = d.ob.filter(o => o.key !== 'sms');   // texting off: no texting step (it is optional for go-live)
     // the voices an owner can choose (config/voices.json); without the list the voice setting is simply not shown
-    d.voices = isRcp(d) && tenant ? await fetch('/assets/voices.json' + (AV['/assets/voices.json'] ? '?v=' + AV['/assets/voices.json'] : '')).then(r => r.json()).catch(() => null) : null;
+    if (isRcp(d) && tenant && !voicesP) voicesP = fetch('/assets/voices.json' + (AV['/assets/voices.json'] ? '?v=' + AV['/assets/voices.json'] : '')).then(r => r.json()).catch(() => { voicesP = null; return null; });
+    d.voices = isRcp(d) && tenant ? await voicesP : null;   // fetched once: a redraw after a save does not wait for it again
     cur = d;
     d.billing = isPlan(d) && B.getBilling ? await B.getBilling().catch(() => null) : null;
     if (tenant && isRcp(d)) {
@@ -379,7 +380,36 @@
   // The receptionist's voice (2026-12-31): optional. No choice = the default voice of config/voices.json; the tenant config
   // keeps only the key (voice.voice_key, public.set_receptionist_voice). Shown under the setup steps and in My receptionist >
   // Settings; never a step, never part of go-live.
+  let voicesP = null;   // the catalogue, fetched once
   let cur = null;   // the portal data of the last load (the Save button is bound once, on the document)
+  // A short recording of each voice (site/assets/voices/<key>.mp3, made with the same voice and model the calls use). The
+  // files are listed in the asset map above, so a voice without a recording simply has no play button. Nothing is loaded
+  // until the owner presses play, and playing never selects or saves a voice.
+  const sampleUrl = key => { const u = '/assets/voices/' + key + '.mp3'; return AV[u] ? u + '?v=' + AV[u] : ''; };
+  function voiceSamplesHtml(cat) {
+    const rows = cat.voices.filter(v => sampleUrl(v.key)).map(v => '<li><span>' + esc(v.name) + '</span> <button type="button" class="linkbtn" data-vsample="' + esc(v.key) +
+      '" data-vsample-src="' + esc(sampleUrl(v.key)) + '" data-vname="' + esc(v.name) + '" aria-pressed="false" aria-label="Play a sample of ' + esc(v.name) + '">Play sample</button></li>').join('');
+    return rows ? '<p class="muted small" id="rxVoiceSamplesH">Press play to hear each voice. This is how your receptionist sounds on calls.</p><ul class="vsamples" aria-labelledby="rxVoiceSamplesH">' + rows + '</ul>' : '';
+  }
+  let sample = null;   // { key, audio }: the one recording that is playing
+  function stopSample() {
+    if (sample) { try { sample.audio.pause(); } catch (e) { /* nothing is playing */ } sample = null; }
+    S.$$('[data-vsample]').forEach(b => { b.textContent = 'Play sample'; b.setAttribute('aria-pressed', 'false'); b.setAttribute('aria-label', 'Play a sample of ' + b.dataset.vname); });
+  }
+  document.addEventListener('click', e => {
+    const b = e.target && e.target.closest ? e.target.closest('[data-vsample]') : null; if (!b) return;
+    const key = b.dataset.vsample, same = sample && sample.key === key;
+    stopSample();
+    if (same) return;   // pressed again: stop
+    let audio;
+    try { audio = new Audio(b.dataset.vsampleSrc); } catch (er) { return; }
+    const mine = sample = { key, audio };
+    const over = () => { if (sample === mine) stopSample(); };
+    audio.addEventListener('ended', over); audio.addEventListener('error', over);
+    b.textContent = 'Stop'; b.setAttribute('aria-pressed', 'true'); b.setAttribute('aria-label', 'Stop the sample of ' + b.dataset.vname);
+    const p = audio.play();
+    if (p && p.catch) p.catch(over);   // blocked or failed: back to "Play sample", no message
+  });
   function voiceHtml(d) {
     const cat = d.voices;
     if (!isRcp(d) || !d.tenant || !cat || !(cat.voices || []).length || messageMode(d)) return '';
@@ -389,6 +419,7 @@
       '<p class="muted small" id="rxVoiceHint">Choose the voice your callers hear. You can skip this: ' + esc(def) + ' is used unless you pick another.</p>' +
       '<div class="field"><label for="rxVoice">Voice</label><select class="select" id="rxVoice" aria-describedby="rxVoiceHint">' +
       cat.voices.map(v => '<option value="' + esc(v.key) + '"' + (v.key === sel ? ' selected' : '') + '>' + esc(v.label) + '</option>').join('') + '</select></div>' +
+      voiceSamplesHtml(cat) +
       '<div id="rxMsg_voice" aria-live="polite"></div><button type="button" class="btn btn--primary btn--sm" id="rxVoiceSave">Save voice</button></section>';
   }
   document.addEventListener('click', async e => {

@@ -458,3 +458,6 @@ html:has(#saComposer) .toast{bottom:calc(var(--sa-composer-h,130px) + var(--sa-k
 .fw-morelist{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:8px}
 .fw-morelist li{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;overflow-wrap:anywhere}
 .fw-skipped{color:var(--err)}
+/* receptionist voice: one short recording per voice (portal-b.js voiceSamplesHtml) */
+.vsamples{list-style:none;margin:4px 0 8px;padding:0;display:flex;flex-wrap:wrap;gap:0 20px}
+.vsamples li{display:flex;align-items:center;gap:8px}
