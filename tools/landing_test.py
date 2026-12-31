@@ -202,6 +202,11 @@ for rel in ('index.html', 'firstring/index.html', 'home-services/index.html', 'r
     check(f'{rel}: "From {ctx.tokens["from_price"]}/mo" price line', f'From {ctx.tokens["from_price"]} /mo' in re.sub(r'\s+', ' ', v) or
           f'From {ctx.tokens["from_price"]}/mo' in re.sub(r'\s+', ' ', v))
     check(f'{rel}: footer links the Refund Policy', 'href="/legal/refund/">Refund Policy</a>' in pages[rel])
+# Meta Pixel (2026-12-31): every generated page's footer links "Your Privacy Choices", and the Privacy Policy has that anchor
+check('every page footer links Your Privacy Choices',
+      all('href="/legal/privacy/#your-privacy-choices">Your Privacy Choices</a>' in h for r, h in pages.items() if r.endswith('.html')))
+check('Privacy Policy has the your-privacy-choices anchor, once',
+      open(os.path.join(bl.SITE, 'legal', 'privacy', 'index.html'), encoding='utf-8').read().count('id="your-privacy-choices"') == 1)
 check('/real-estate/: product name "FirstRing AI Lead Assistant" on the pricing block', 'Pricing · FirstRing AI Lead Assistant' in pages['real-estate/index.html'])
 check('/demo/ buttons lead to the plans (no offer=RCP link)', 'offer=RCP' not in pages['demo/index.html'] and '/firstring/#pricing' in pages['demo/index.html'])
 web = pages['website/index.html']

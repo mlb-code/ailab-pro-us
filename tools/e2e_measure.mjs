@@ -14,9 +14,11 @@
 //      and still no clarity.ms request and no window.clarity on any landing page, the portal / sign-in under /start, the
 //      quote page or the admin; measure.js has no Clarity loader at all.
 //   2b. Meta Pixel: fbevents.js requested, queue = set autoConfig false -> init (no advanced matching) -> PageView; track()
-//      maps quote_submit -> Lead and pay_click -> InitiateCheckout, everything else trackCustom; loaded on the portal, never on
-//      the quote page.
-//   3. Global Privacy Control or Do Not Track on: nothing loads even with IDs set.
+//      maps quote_submit -> Lead and pay_click -> InitiateCheckout, everything else trackCustom. The pixel loads on the public landing pages
+//      only: never on the portal / sign-in under /start, the quote page, the legal pages or the admin (2026-12-31), and what
+//      a landing page sends is PageView plus the CTA click names with {page: <path>}, nothing else.
+//   3. Global Privacy Control or Do Not Track on: nothing loads even with IDs set, on every landing page, the portal,
+//      the quote page and the Privacy Policy page; a CTA click sends nothing either.
 //   4. First-touch UTM: kept from the first utm_* URL, not overwritten, stored on the questionnaire when it is created.
 //   node tools/e2e_measure.mjs            (own static server on E2E_PORT, default: a free port)
 import http from 'node:http';
@@ -130,6 +132,23 @@ try {
     ok(m && JSON.stringify(JSON.parse(unesc(m[1]))) === want, u + ': generated data-measure equals brand.json analytics (rebuild if not)');
     ok(!/clarity/i.test(html), u + ': no Clarity anywhere in the generated page');
   }
+  // measure.js is included only by the landing pages, the portal and the quote page: nowhere else can a tag load
+  {
+    const withMeasure = [];
+    const walk = d => { for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const f = path.join(d, e.name);
+      if (e.isDirectory()) walk(f);
+      else if (e.name.endsWith('.html') && /measure\.js/.test(fs.readFileSync(f, 'utf8'))) withMeasure.push('/' + path.relative(SITE, f).replace(/index\.html$/, ''));
+    } };
+    walk(SITE);
+    const wantPages = [...LANDING, '/start/', '/start/q/', '/quote/'].sort();
+    ok(JSON.stringify(withMeasure.sort()) === JSON.stringify(wantPages), 'measure.js is included exactly by the landing pages, /start/, /start/q/ and /quote/ (' + withMeasure.join(' ') + ')');
+    for (const f of ['start/assets/common.js', 'quote/assets/quote.js']) {
+      const src = fs.readFileSync(path.join(SITE, f), 'utf8');
+      const inits = src.match(/Measure\.init\([^;]*;/g) || [];
+      ok(inits.length === 1 && /meta:\s*false/.test(inits[0]), f + ': its one Measure.init call passes meta: false');
+    }
+  }
   idMode = 'shipped';
   if (A.ga4_id) {
     {
@@ -147,6 +166,13 @@ try {
       const { page, rec } = await newPage(browser);
       await page.goto(BASE + '/quote/#t=fixture', { waitUntil: 'load' }); await settle();
       ok(rec.tags.length === 1 && rec.tags[0].includes('googletagmanager.com/gtag/js?id=' + A.ga4_id), '/quote/: GA4 only, with the shipped ID (' + rec.tags.join(', ') + ')');
+      await page.browserContext().close();
+    }
+    {
+      const { page, rec } = await newPage(browser);
+      await page.goto(BASE + '/start/', { waitUntil: 'load' }); await settle();
+      ok(rec.tags.length === 1 && rec.tags[0].includes('googletagmanager.com/gtag/js?id=' + A.ga4_id), '/start/: GA4 only, with the shipped ID (' + rec.tags.join(', ') + ')');
+      ok(await page.evaluate(() => typeof window.fbq === 'undefined'), '/start/: no fbq with the shipped config');
       await page.browserContext().close();
     }
   } else {
@@ -195,6 +221,10 @@ try {
     await clickNoNav(page, 'a[href^="tel:"][data-ev]'); await sleep(100);
     const telEv = await page.$eval('a[href^="tel:"][data-ev]', a => a.getAttribute('data-ev'));
     ok(events(rec).includes(telEv), 'demo line click -> event "' + telEv + '"');
+    {
+      const tc = (await fbqCalls(page)).find(c => c[0] === 'trackCustom' && c[1] === telEv);
+      ok(tc && tc.length === 3 && JSON.stringify(tc[2]) === JSON.stringify({ page: '/' }), 'demo line click -> the pixel gets the event name and {page} only');
+    }
     // 2026-11-25: the landing CTAs are "Start free trial" (FirstRing monthly plans) -> trial_start, pointing to /start/?plan=FR_*
     ok(await page.$$eval('[data-ev="' + evName('trial', 'start') + '"]', as => as.length > 0 && as.every(a => /^\/start\/\?plan=FR_[A-Z]+/.test(a.getAttribute('href') || ''))),
        'trial CTAs carry data-ev trial_start and point to /start/?plan=FR_*');
@@ -204,6 +234,12 @@ try {
       const q = await fbqCalls(page);
       ok(q.some(c => c[0] === 'trackCustom' && c[1] === evName('trial', 'start')), 'trial_start -> fbq trackCustom trial_start (unmapped event)');
       ok(q.some(c => c[0] === 'trackCustom' && c[1] === telEv), 'demo line click -> fbq trackCustom ' + telEv);
+      // everything a landing page sends by itself: set autoConfig, init, one PageView (no params), CTA names with {page}
+      const pv = q.filter(c => c[0] === 'track');
+      ok(pv.length === 1 && pv[0][1] === 'PageView' && pv[0].length === 2, 'landing: the only standard event is one PageView, without params');
+      ok(q.every(c => ['set', 'init', 'track', 'trackCustom'].includes(c[0])), 'landing: no other fbq call type');
+      ok(q.filter(c => c[0] === 'trackCustom').every(c => c.length === 3 && JSON.stringify(Object.keys(c[2])) === '["page"]' && c[2].page === '/'),
+        'landing: every custom event carries {page: <path>} and nothing else');
       // mapped funnel events -> standard Meta events (fired through the public API: the submit / pay steps live on other pages)
       await page.evaluate((a, b) => { window.Measure.track(a, { page: '/x' }); window.Measure.track(b, { method: 'upwork' }); }, evName('quote', 'submit'), evName('pay', 'click'));
       const q2 = await fbqCalls(page);
@@ -230,12 +266,14 @@ try {
     ok(rec.tags.some(u => u.includes(GA)), 'portal loads GA4');
     ok(!rec.tags.some(u => /clarity\.ms/.test(u)) && await page.evaluate(() => typeof window.clarity === 'undefined'),
       'sign-in / portal: no session-replay tag');
-    ok(rec.tags.some(u => u.includes('connect.facebook.net')), 'portal loads the Meta Pixel (page views + funnel names only)');
-    ok((await fbqCalls(page)).some(c => c[0] === 'init' && c[1] === PX), 'portal: fbq init with the configured ID');
+    ok(!rec.tags.some(u => /facebook\.net/.test(u)), 'portal / sign-in never loads the Meta Pixel');
+    ok(await page.evaluate(() => typeof window.fbq === 'undefined' && window.Measure.loaded.meta === false), 'portal: no fbq, loaded.meta false');
     await page.type('#p_full_name', 'Dana Measure'); await page.type('#p_company', 'Measure HVAC'); await page.type('#p_phone', '7135550199');
     await page.click('#pSave');
     await page.waitForFunction(() => location.pathname.startsWith('/start/q/'), { timeout: 10000 }); await settle();
     ok(events(rec).includes(evName('quote', 'start')), 'questionnaire created -> quote_start');
+    ok(!rec.tags.some(u => /facebook\.net/.test(u)) && await page.evaluate(() => typeof window.fbq === 'undefined'),
+      'questionnaire (/start/q/) never loads the Meta Pixel');
     const qn = await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('aplp_mock_db_v1') || '{}'); return (d.questionnaires || []).slice(-1)[0]; });
     ok(qn && qn.utm && qn.utm.utm_source === 'facebook' && qn.utm.utm_campaign === 'launch_oct' && qn.utm.landing_path === '/', 'first-touch UTM stored on the questionnaire');
     await page.browserContext().close();
@@ -245,8 +283,23 @@ try {
     const { page, rec } = await newPage(browser);
     await page.goto(BASE + u, { waitUntil: 'load' }); await settle();
     ok(rec.tags.some(t => t.includes(GA)), u + ': GA4 loads');
+    ok(rec.tags.filter(t => t.includes('connect.facebook.net/en_US/fbevents.js')).length === 1, u + ': Meta Pixel loads (public marketing page)');
     ok(!rec.tags.some(t => /clarity\.ms/.test(t)) && await page.evaluate(() => typeof window.clarity === 'undefined'),
       u + ': no session-replay tag (clarity_id in the served config is ignored)');
+    await page.browserContext().close();
+  }
+  CASE = 'pixel-free pages';
+  for (const u of ['/start/', '/start/?offer=WEB', '/start/admin/', '/quote/#t=fixture', '/quote/?t=fixture-upworklink']) {
+    const { page, rec } = await newPage(browser);
+    await page.goto(BASE + u, { waitUntil: 'load' }); await settle();
+    ok(!rec.tags.some(t => /facebook\.net/.test(t)) && await page.evaluate(() => typeof window.fbq === 'undefined'), u + ': no Meta Pixel');
+    await page.browserContext().close();
+  }
+  for (const u of ['/legal/privacy/', '/legal/terms/', '/legal/service-agreement/', '/legal/refund/']) {
+    const { page, rec } = await newPage(browser);
+    await page.goto(BASE + u, { waitUntil: 'load' }); await settle();
+    ok(rec.tags.length === 0 && rec.calls.length === 0, u + ': legal page loads no measurement tag (' + rec.tags.join(', ') + ')');
+    ok(await page.evaluate(() => typeof window.fbq === 'undefined' && typeof window.gtag === 'undefined'), u + ': no fbq / gtag');
     await page.browserContext().close();
   }
   {
@@ -289,9 +342,10 @@ try {
   // ------------------------------------------------------------------ 3. GPC / DNT: nothing even with IDs
   for (const priv of ['gpc', 'dnt']) {
     CASE = priv;
-    for (const u of ['/', '/start/', '/quote/#t=fixture']) {
+    for (const u of [...LANDING, '/start/', '/quote/#t=fixture', '/legal/privacy/']) {
       const { page, rec } = await newPage(browser, { privacy: priv });
       await page.goto(BASE + u, { waitUntil: 'load' }); await settle();
+      if (LANDING.includes(u) && await page.$('[data-ev]')) { await clickNoNav(page, '[data-ev]'); await sleep(100); }
       ok(rec.tags.length === 0 && rec.calls.length === 0, u + ': no tag, no dataLayer call');
       ok(await page.evaluate(() => typeof window.fbq === 'undefined'), u + ': no fbq');
       await page.browserContext().close();

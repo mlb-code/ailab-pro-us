@@ -8,7 +8,7 @@
 
   // content-hash versions, filled in by tools/asset_version.py (a new config = a new URL, so no browser or CDN copy of the
   // old file is used after a deploy)
-  const AV = /*asset-v*/{"/assets/brand.json":"07ece84f52","/assets/pricebook.json":"c3a63a254b"}/*/asset-v*/;
+  const AV = /*asset-v*/{"/assets/brand.json":"fafa8407c0","/assets/pricebook.json":"c3a63a254b"}/*/asset-v*/;
   const vurl = u => u + (AV[u] ? '?v=' + AV[u] : '');
   let BRAND = {}, PB = {}, cfgOk = false;
   const pause = ms => new Promise(r => setTimeout(r, ms));
@@ -38,12 +38,12 @@
         '<span>' + esc((BRAND.disclaimers && BRAND.disclaimers.footer) || '') + sup + '</span></div>';
     }
   }
-  // GA4 + Meta Pixel only when their IDs are configured (brand.json analytics.ga4_id / meta_pixel_id): /assets/measure.js.
-  // No session replay (Microsoft Clarity was removed from the site, legal decisions 2026-11-27, Privacy Policy §3.3); the
-  // pixel gets page views and funnel event names only (nothing typed is sent). Never on the admin screens.
+  // GA4 only when its ID is configured (brand.json analytics.ga4_id): /assets/measure.js. The Meta Pixel is never loaded
+  // in the portal (meta: false): it runs on the public marketing pages only (Privacy Policy §3.3). No session replay
+  // (Microsoft Clarity was removed from the site, legal decisions 2026-11-27). Never on the admin screens.
   function analytics() {
     if (!window.Measure || /^\/start\/admin\//.test(location.pathname)) return;
-    window.Measure.init(BRAND.analytics);
+    window.Measure.init(BRAND.analytics, { meta: false });
   }
   // Funnel events must be declared in brand.json analytics.events; the name is built from parts so it lives only there.
   function trackFunnel(parts, params) { if (window.Measure) window.Measure.trackFunnel(parts, params); }

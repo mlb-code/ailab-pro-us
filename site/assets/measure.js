@@ -1,7 +1,8 @@
 /* Site measurement (launch readiness, 2026-10-25). One file for landing pages, the client portal (/start) and /quote.
    window.Measure.init(cfg, opts)  cfg = brand.json analytics {ga4_id, meta_pixel_id, events}; opts:
      gaConfig  extra gtag('config') params (the quote page passes a token-free page_location)
-     meta      false = never load the Meta Pixel on this page (the quote page: its URL carries the private quote token)
+     meta      false = never load the Meta Pixel on this page (the quote page: its URL carries the private quote token;
+               the client portal under /start: the pixel runs on the public marketing pages only)
    No session replay (legal decisions 2026-11-27, Privacy Policy §3.3): Microsoft Clarity was removed from the site; this
    file has no loader for it or for any other session-replay tool, whatever the config says.
    Rules:
