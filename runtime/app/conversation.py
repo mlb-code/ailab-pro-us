@@ -769,7 +769,8 @@ class Engine:
             return self._voice_claude(tenant, ts, c, channel, now, policy, actions, notes, text, day, done,
                                       on_sentence, t_start, caller_ctx)
         result = run_turn(self.llm, cfg, channel, c.messages, self._user_content(tenant, channel, text, now, policy, c, caller_ctx),
-                          lambda name, args: self._execute(tenant, ts, c, channel, now, policy, actions, name, args))
+                          lambda name, args: self._execute(tenant, ts, c, channel, now, policy, actions, name, args),
+                          settle=lambda: c.meta.pop("settle", None))
         c.claude_calls += result.claude_calls
         c.cost_usd += result.cost_usd
         self.add_spend(tenant, day, result.cost_usd, channel)
@@ -785,7 +786,9 @@ class Engine:
 
         c.messages = result.messages
         self._out_of_area_lead(c, actions, notes, text, cfg)
-        checked = guard.check_reply(result.text, cfg, channel, **_backing(c))
+        # the end was refused (the message was just taken): no goodbye in this reply, the question closes it
+        checked = guard.check_reply(guard.without_goodbye(result.text) if result.settled else result.text, cfg, channel,
+                                    **_backing(c))
         notes.extend(f"reply:{v}" for v in checked.violations)
         if "unbacked_action" in checked.violations:
             self._alert(c, actions, "lead", "Customer asked for a change the assistant cannot make")
@@ -793,6 +796,12 @@ class Engine:
         self._model_emergency(c, actions, notes, checked.text)  # on the reply as checked, before the price follow-up
         dialing = any(a["type"] == "dial" for a in actions)
         reply = checked.text
+        if result.settled:
+            notes.append("settled:anything_else")
+            if not guard.asks_anything_else(reply):
+                if sms and len(reply) + 1 + len(result.settled) > guard.SMS_REPLY_MAX:
+                    reply = reply[:guard.SMS_REPLY_MAX - len(result.settled) - 2].rstrip() + "…"
+                reply = f"{reply} {result.settled}".strip()
         follow = guard.PriceFollowUp(cfg)
         if _price_said(c, cfg) and _follow_up_ok(c, cfg, reply):
             reply = follow.apply(checked).text
@@ -913,10 +922,18 @@ class Engine:
                 return follow.apply(checked)
             return checked
 
-        speaker = Speaker(check, on_sentence, fillers=fillers if self.settings.voice_fillers else None)
+        def hold(sentence: str) -> bool:
+            """A goodbye waits for the tools of its response while the end of the conversation can still be refused
+            (general account, no message before this turn, "anything else?" not asked yet): see end_conversation."""
+            return (guard.says_goodbye(sentence) and guard.is_general(cfg) and not guard.legal_intake(cfg)
+                    and (not c.message or c.meta.get("message_turn") == len(c.transcript))
+                    and not any(t.get("who") == "assistant" and guard.asks_anything_else(t.get("text")) for t in c.transcript))
+
+        speaker = Speaker(check, on_sentence, fillers=fillers if self.settings.voice_fillers else None, hold=hold)
         first_llm: list[float] = []
 
         def on_call() -> None:
+            speaker.release()   # the tools of the last response ran and none refused the goodbye: it is said now
             call_start[0] = time.perf_counter()
 
         def streamed(fn: Any) -> Any:
@@ -941,7 +958,15 @@ class Engine:
 
         result = run_turn(self.llm, cfg, channel, c.messages, self._user_content(tenant, channel, text, now, policy, c, caller_ctx),
                           execute, on_text=on_text, on_response=on_response, on_call=on_call,
-                          on_tool=on_tool)
+                          on_tool=on_tool, settle=lambda: c.meta.pop("settle", None))
+        if result.settled:
+            # the end was refused: the goodbye written next to it is never said, the question closes the turn
+            notes.append("settled:anything_else")
+            speaker.release(drop=guard.says_goodbye)
+            if not guard.asks_anything_else(speaker.text):
+                speaker.say(result.settled)
+        else:
+            speaker.release()
         c.claude_calls += result.claude_calls
         c.cost_usd += result.cost_usd
         self.add_spend(tenant, day, result.cost_usd)
@@ -1461,6 +1486,9 @@ class Engine:
                     and not any(t.get("who") == "assistant" and guard.asks_anything_else(t.get("text")) for t in c.transcript)):
                 # the message was taken in this very turn: the caller is asked whether there is anything else first
                 # (tester's report 2026-12-30: the call was closed on a caller who had another question)
+                # The code closes this turn itself with the question (Engine._settled): the model is not called again,
+                # so it cannot insist on ending, and the goodbye it wrote next to this call is not said.
+                c.meta["settle"] = guard.anything_else("es" in cfg.voice.languages and c.meta.get("lang") == "es")
                 return {"ok": False, "reason": "ask_anything_else", "note": guard.ANYTHING_ELSE_NOTE}
             c.ended = True
             c.meta["closed_by_assistant"] = True  # app.voice finalize: this call was finished, not cut short

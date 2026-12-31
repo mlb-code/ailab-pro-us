@@ -376,7 +376,6 @@ def test_the_eden_call_is_not_ended_in_the_reply_that_takes_the_message(tmp_path
         said("Happy to help with tutoring lessons. May I have your name?"),
         said("Thanks, Eden. Is this phone number the best one to call you back on?"),
         eden(), end_with("The team has your message, Eden, and will get back to you. Goodbye!"),
-        said("The team has your message, Eden. Is there anything else I can help with?"),
         eden("Looking for tutoring lessons. Also asks whether lessons can be on weekends."),
         said("I'll add that question to the message for the team. Is there anything else I can help with?"),
         end_with("You're welcome, Eden. Goodbye!"), said(""),
@@ -385,15 +384,92 @@ def test_the_eden_call_is_not_ended_in_the_reply_that_takes_the_message(tmp_path
     eng.handle(t, "voice", CALLER, "I'm looking for tutoring lessons.", "c1", MON_10)
     eng.handle(t, "voice", CALLER, "Eden.", "c1", MON_10)
     r = eng.handle(t, "voice", CALLER, "Yeah.", "c1", MON_10)
-    assert {"ok": False, "reason": "ask_anything_else", "note": guard.ANYTHING_ELSE_NOTE} in got
-    assert not r.end and r.reply.endswith("Is there anything else I can help with?") and leads(r.actions)
+    # the refusal closes the turn in code (review 2026-12-31): the model is not called again and no goodbye is said
+    assert r.reply == "One moment. The team has your message, Eden, and will get back to you. Is there anything else I can help with?"
+    assert not r.end and leads(r.actions) and got == [{"ok": True}]
     c = eng.convo(t, "voice", CALLER, "c1")
+    assert json.loads(c.messages[-2]["content"][0]["content"]) == {"ok": False, "reason": "ask_anything_else",
+                                                                   "note": guard.ANYTHING_ELSE_NOTE}
+    assert c.messages[-1] == {"role": "assistant", "content": [{"type": "text", "text": guard.ANYTHING_ELSE}]}
     assert not c.ended and c.message["summary"] == "Looking for tutoring lessons."
     r = eng.handle(t, "voice", CALLER, "Yes, do you have lessons on weekends?", "c1", MON_10)   # her other question
     assert not r.end and "add that question to the message" in r.reply
     assert eng.convo(t, "voice", CALLER, "c1").message["summary"].endswith("can be on weekends.")
     r = eng.handle(t, "voice", CALLER, "No, that's all. Thank you.", "c1", MON_10)
     assert r.end and got[-1] == {"ok": True} and eng.convo(t, "voice", CALLER, "c1").meta["closed_by_assistant"]
+
+
+BYE = "The team has your message, Eden. Goodbye!"
+
+
+@pytest.mark.parametrize("channel", ["voice", "sms", "chat"])
+def test_a_refused_end_says_no_goodbye_and_an_insisting_model_cannot_break_the_turn(tmp_path, channel):
+    """Review 2026-12-31: the caller heard "...Goodbye! Is there anything else I can help with?", and a model that called
+    end_conversation three times in one turn got "Sorry, I'm having trouble on my end". After the one refusal the code
+    closes the turn itself: the question, no goodbye, no further model call."""
+    eng, t = engine(tmp_path, "demo-salon", [eden(), end_with(BYE), end_with("Goodbye, Eden!"), end_with("Goodbye!"),
+                                             end_with("Bye!")], **TUTOR)
+    heard: list[str] = []
+    r = eng.handle(t, channel, CALLER, "Tell them Eden is looking for tutoring lessons", "c1", MON_10,
+                   **({"on_sentence": heard.append} if channel == "voice" else {}))
+    said_ = ["The team has your message, Eden.", "Is there anything else I can help with?"]
+    if channel == "voice":
+        said_.insert(0, "One moment.")                                      # the fixed filler while the message is stored
+    assert r.reply == " ".join(said_)
+    assert not r.end and "settled:anything_else" in r.guard and not any(n.startswith("fallback") for n in r.guard)
+    assert r.claude_calls == 2 and len(eng.llm.mock.script) == 3            # the insisting answers were never asked for
+    if channel == "voice":
+        assert heard == said_
+    c = eng.convo(t, channel, CALLER, "c1")
+    assert not c.ended and "settle" not in c.meta and "goodbye" not in " ".join(x["text"] for x in c.transcript).lower()
+
+
+def test_message_and_end_in_one_response_on_a_call(tmp_path):
+    both = {"content": [{"type": "text", "text": "Got it, Eden. Thanks for calling. Goodbye!"}, eden()["content"][-1],
+                        END["content"][0]], "stop_reason": "tool_use"}
+    eng, t = engine(tmp_path, "demo-salon", [both, end_with("Goodbye!")], **TUTOR)
+    heard: list[str] = []
+    r = eng.handle(t, "voice", CALLER, "Tell them Eden is looking for tutoring lessons", "c1", MON_10, on_sentence=heard.append)
+    assert heard == ["Got it, Eden.", "Is there anything else I can help with?"] and r.reply == " ".join(heard)
+    assert not r.end and r.claude_calls == 1 and leads(r.actions)
+
+
+def test_a_refused_end_that_already_asked_does_not_ask_twice(tmp_path):
+    eng, t = engine(tmp_path, "demo-salon", [eden(), end_with("The team has your message. Is there anything else I can help with?")],
+                    **TUTOR)
+    r = eng.handle(t, "voice", CALLER, "Tell them Eden is looking for tutoring lessons", "c1", MON_10)
+    assert r.reply == "One moment. The team has your message. Is there anything else I can help with?" and not r.end
+
+
+def test_a_refused_end_in_spanish_uses_the_spanish_question(tmp_path):
+    eng, t = engine(tmp_path, "demo-salon", [eden(), end_with("El equipo tiene su mensaje, Eden. ¡Hasta luego!")],
+                    **{**TUTOR, "voice__languages": ["en", "es"]})
+    r = eng.handle(t, "voice", CALLER, "Hola, necesito dejar un mensaje, soy Eden, busco clases", "c1", MON_10)
+    assert r.reply == "Un momento. El equipo tiene su mensaje, Eden. ¿Le puedo ayudar en algo más?" and not r.end
+    assert guard.asks_anything_else(r.reply)
+
+
+def test_an_allowed_goodbye_is_still_said_in_order(tmp_path):
+    """The goodbye only waits for the tools of its own response: when the end is allowed the caller hears it as before."""
+    eng, t = engine(tmp_path, "demo-salon", [end_with("No problem. Thanks for calling, goodbye!"), said("")], **TUTOR)
+    heard: list[str] = []
+    r = eng.handle(t, "voice", CALLER, "Never mind, I'll call back later, bye", "c1", MON_10, on_sentence=heard.append)
+    assert r.end and heard == ["No problem.", "Thanks for calling, goodbye!"] and r.reply == " ".join(heard)
+    eng, t = engine(tmp_path / "b", "demo-salon", [said("You're welcome. Goodbye!")], **TUTOR)
+    heard = []
+    eng.handle(t, "voice", CALLER, "Thanks, that's all", "c2", MON_10, on_sentence=heard.append)
+    assert heard == ["You're welcome.", "Goodbye!"]
+
+
+@pytest.mark.parametrize("line, bye", [
+    ("Goodbye!", True), ("Thanks for calling, Eden.", True), ("Have a great day!", True), ("Bye, Eden.", True),
+    ("¡Hasta luego!", True), ("Gracias por llamar.", True), ("Take care.", True),
+    ("The team has your message, Eden.", False), ("I'll pass that on.", False), ("Is there anything else I can help with?", False),
+    ("We are open today until 5 PM.", False),
+])
+def test_what_counts_as_a_goodbye(line, bye):
+    assert guard.says_goodbye(line) is bye
+    assert guard.without_goodbye(f"Got it. {line}") == ("Got it." if bye else f"Got it. {line}")
 
 
 def test_the_end_is_allowed_once_anything_else_was_asked_or_in_a_later_turn(tmp_path):

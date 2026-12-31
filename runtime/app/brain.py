@@ -900,6 +900,7 @@ class BrainResult:
     error: str = ""
     timings: list[dict[str, Any]] = field(default_factory=list)  # live: per Claude call first_text_ms/total_ms
     llm_ms: float = 0.0  # wall time spent inside Claude calls (latency budget: server time = total - llm_ms)
+    settled: str = ""  # the fixed sentence that closed the turn in code after a tool refusal (run_turn `settle`)
 
 
 ToolExecutor = Callable[[str, dict[str, Any]], dict[str, Any]]
@@ -972,8 +973,13 @@ def run_turn(llm: LLMClient, cfg: TenantConfig, channel: str, history: list[dict
              on_text: Callable[[str], None] | None = None,
              on_response: Callable[[str | None], None] | None = None,
              on_call: Callable[[], None] | None = None,
-             on_tool: Callable[[str], None] | None = None) -> BrainResult:
+             on_tool: Callable[[str], None] | None = None,
+             settle: Callable[[], str | None] | None = None) -> BrainResult:
     """One customer turn: call Claude, run tools, repeat until Claude answers in text.
+
+    `settle()` is asked after each round of tools: a sentence means the code closes this turn with it (a tool was
+    refused and the reply is fixed, e.g. "Is there anything else I can help with?"), so Claude is not called again
+    in this turn and cannot insist. The sentence is stored as the assistant's last words; the caller decides how to say it.
 
     `history` is never mutated; on success `result.messages` is the new, append-only history.
     Voice: `on_text` gets every text delta as it streams (a preamble before a tool call included) and
@@ -1021,5 +1027,10 @@ def run_turn(llm: LLMClient, cfg: TenantConfig, channel: str, history: list[dict
                             **({"is_error": True} if result.get("ok") is False else {})})
         messages.append({"role": "user", "content": results})
         reply.add(said, tools=[u["name"] for u in uses], failed=any(r.get("is_error") for r in results))
+        final = settle() if settle is not None else None
+        if final:
+            messages.append({"role": "assistant", "content": [{"type": "text", "text": final}]})
+            out.text, out.messages, out.settled = reply.text(), messages, final
+            return out
     out.error = "too_many_iterations"
     return out

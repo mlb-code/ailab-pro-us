@@ -44,8 +44,13 @@ TOOL_FILLERS_ES = {"get_availability": "Déjeme revisar la agenda.", "book_slot"
 
 class Speaker:
     def __init__(self, check: Callable[[str], ReplyCheck], sink: Callable[[str], None] | None = None,
-                 max_sentences: int = VOICE_MAX_SENTENCES, fillers: dict[str, str] | None = None):
+                 max_sentences: int = VOICE_MAX_SENTENCES, fillers: dict[str, str] | None = None,
+                 hold: Callable[[str], bool] | None = None):
         self.check = check
+        # `hold(sentence)` true = do not speak it yet (a goodbye next to an end_conversation that may be refused): it and
+        # what follows it wait for release(), which the engine calls once the tools of that response have run.
+        self.hold = hold
+        self._held: list[str] = []
         self.fillers = fillers or {}
         self._filled = False
         self.sink = sink
@@ -75,7 +80,16 @@ class Speaker:
         rest, self._buf = self._buf, ""
         if stop_reason != "max_tokens":
             self._sentence(rest)
+        if stop_reason != "tool_use":
+            self.release()   # no tool will run: nothing can refuse the goodbye
         self._count = 0
+
+    def release(self, drop: Callable[[str], bool] | None = None) -> None:
+        """Speak the held sentences in order; those for which `drop` is true are never spoken."""
+        held, self._held = self._held, []
+        for sentence in held:
+            if drop is None or not drop(sentence):
+                self._speak(sentence)
 
     def tool_started(self, name: str) -> None:
         """Claude began a tool call. Nothing said yet this turn -> speak the fixed filler for that tool."""
@@ -111,6 +125,14 @@ class Speaker:
             self.repeated.append(sentence)
             return
         self._count += 1
+        if self._held or (self.hold is not None and self.hold(sentence)):
+            self._held.append(sentence)
+            return
+        self._speak(sentence)
+
+    def _speak(self, sentence: str) -> None:
+        if self.blocked or _norm(sentence) in self._said:
+            return
         checked = self.check(sentence)
         if checked.violations:
             self.violations.extend(checked.violations)

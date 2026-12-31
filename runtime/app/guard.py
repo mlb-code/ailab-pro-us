@@ -1174,6 +1174,27 @@ AFTER_MESSAGE_BYE_ES = "Gracias por llamar. El equipo tiene su mensaje. Hasta lu
 
 def asks_anything_else(text: str | None) -> bool:
     return bool(re.search(r"\banything else\b[^.!?]*\?|\balgo m[aá]s\b[^.!?]*\?", text or "", re.I))
+# A sentence that says goodbye. When the end of the conversation is refused (the message was just taken), the caller hears
+# none of them in that turn, only the question (review 2026-12-31: "...Goodbye! Is there anything else I can help with?").
+_FAREWELL = re.compile(r"\b(?:good[- ]?bye|bye(?:[- ]bye)?|take care|thank(?:s| you) (?:so much |again )?for (?:calling|reaching out|"
+                       r"contacting)|have a (?:great|good|nice|wonderful|lovely|blessed) (?:day|one|evening|night|weekend|"
+                       r"afternoon|morning|rest of)|talk (?:to you )?soon|adi[oó]s|hasta (?:luego|pronto)|gracias por (?:llamar|"
+                       r"comunicarse)|que (?:le vaya|tenga)\b[^.!?]*\b(?:bien|d[ií]a|tarde|noche))\b", re.I)
+
+
+def says_goodbye(sentence: str | None) -> bool:
+    return bool(_FAREWELL.search(sentence or ""))
+
+
+def without_goodbye(text: str | None) -> str:
+    """The reply without its goodbye sentences"""
+    return " ".join(x for x in re.split(r"(?<=[.!?])\s+", (text or "").strip()) if x and not says_goodbye(x))
+
+
+def anything_else(es: bool = False) -> str:
+    return LEGAL_ANYTHING_ELSE_ES if es else ANYTHING_ELSE   # the Spanish twin of the same sentence (law-firm intake)
+
+
 CALLBACK_ADD = "I'll add that question to the message for the team."   # a later question, after the offer was accepted
 
 
