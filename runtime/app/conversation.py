@@ -12,7 +12,9 @@ to `calls` / `sms_messages`. All row access goes through `store.for_tenant()`.
 """
 from __future__ import annotations
 
+import copy
 import re
+import threading
 
 import hashlib
 import logging
@@ -236,6 +238,7 @@ class TurnResult:
 
 
 MEMORY_CONVOS = 500  # in-process cache size; the state store is the source of truth
+LIVE_CALL_SECONDS = 30 * 60  # a call in progress is answered from memory no longer than this since its last save
 
 
 class Engine:
@@ -248,6 +251,10 @@ class Engine:
         self.state = state or StateStore(store, memory_fallback=settings.is_sim)
         self.usage = UsageMeter(self.state)
         self.convos: dict[tuple[str, str, str], Convo] = {}
+        # Calls in progress (settings.voice_state_cache): the last saved state of each, so a turn does not read it back
+        # from the database. A copy goes in and a copy comes out; the database is written on every durable save.
+        self._live: dict[str, tuple[float, dict[str, Any]]] = {}
+        self._live_lock = threading.Lock()
 
     # --- persisted state (runtime_state) ----------------------------------------------------
     @staticmethod
@@ -295,8 +302,8 @@ class Engine:
             self.state.incr(chat_spend_key(tenant.id, day), usd, tenant.id)
             self.state.incr(chat_spend_key("global", day), usd)
             return
-        self.state.incr(f"spend:{tenant.id}:{day}", usd, tenant.id)
-        self.state.incr(f"spend:global:{day}", usd)
+        # one read for both counters, then one write each (was: two reads and a write per counter)
+        self.state.incr_many([(f"spend:{tenant.id}:{day}", usd, tenant.id), (f"spend:global:{day}", usd, None)])
 
     def budget_reason(self, tenant: TenantRecord, channel: str, day: str) -> str:
         """'global' | 'tenant' | '' for this channel's pool (chat: 'chat_global' | 'chat_tenant')."""
@@ -306,8 +313,11 @@ class Engine:
             why = guard.budget_reason(self.chat_spend(tenant, day), cap, self.chat_global_spend(day),
                                       self.settings.chat_global_daily_budget_usd)
             return f"chat_{why}" if why else ""
-        return guard.budget_reason(self.tenant_spend(tenant, day), cfg.guard.daily_budget_usd,
-                                   self.global_spend(day), self.settings.global_daily_budget_usd)
+        # both counters in one request; always read from the database (a budget is never answered from memory)
+        mine, everyone = f"spend:{tenant.id}:{day}", f"spend:global:{day}"
+        spent = self.state.get_many([mine, everyone])
+        return guard.budget_reason(float(spent.get(mine, 0) or 0), cfg.guard.daily_budget_usd,
+                                   float(spent.get(everyone, 0) or 0), self.settings.global_daily_budget_usd)
 
     # ------------------------------------------------------------------------------------------
     @staticmethod
@@ -317,7 +327,7 @@ class Engine:
     def convo(self, tenant: TenantRecord, channel: str, contact: str, convo_id: str) -> Convo:
         """The conversation, from the state store first (survives restarts, shared by workers)."""
         key = (tenant.id, channel, convo_id)
-        raw = self.state.get(self._convo_key(tenant.id, channel, convo_id))
+        raw = self._stored(tenant.id, channel, convo_id)
         if raw:
             self.convos[key] = Convo.from_dict(raw)
         elif key not in self.convos:
@@ -327,12 +337,49 @@ class Engine:
         return self.convos[key]
 
     def find_convo(self, tenant: TenantRecord, channel: str, convo_id: str) -> Convo | None:
-        raw = self.state.get(self._convo_key(tenant.id, channel, convo_id))
+        raw = self._stored(tenant.id, channel, convo_id)
         return Convo.from_dict(raw) if raw else self.convos.get((tenant.id, channel, convo_id))
 
-    def save_convo(self, c: Convo) -> None:
+    def _caches(self, channel: str) -> bool:
+        return channel == "voice" and bool(getattr(self.settings, "voice_state_cache", False))
+
+    def _stored(self, tenant_id: str, channel: str, convo_id: str) -> dict[str, Any] | None:
+        """The saved conversation. A call in progress is answered from this process (its last saved state), anything
+        else from the database."""
+        key = self._convo_key(tenant_id, channel, convo_id)
+        if not self._caches(channel):
+            return self.state.get(key)
+        with self._live_lock:
+            hit = self._live.get(key)
+        if hit and time.monotonic() - hit[0] < LIVE_CALL_SECONDS:
+            return copy.deepcopy(hit[1])
+        raw = self.state.get(key)
+        if raw and not (raw.get("meta") or {}).get("finalized"):
+            self._keep_live(key, raw)
+        return raw
+
+    def _keep_live(self, key: str, raw: dict[str, Any]) -> None:
+        with self._live_lock:
+            self._live.pop(key, None)
+            self._live[key] = (time.monotonic(), copy.deepcopy(raw))
+            while len(self._live) > MEMORY_CONVOS:
+                self._live.pop(next(iter(self._live)))
+
+    def save_convo(self, c: Convo, durable: bool = True) -> None:
+        """`durable=False` (a call in progress only): the state is kept in this process and the caller writes it to the
+        database a moment later in the same turn (app.voice `_persist`), so one turn is one database write, not two."""
         self.convos[(c.tenant_id, c.channel, c.convo_id)] = c
-        self.state.put(self._convo_key(c.tenant_id, c.channel, c.convo_id), c.to_dict(), c.tenant_id)
+        key, raw = self._convo_key(c.tenant_id, c.channel, c.convo_id), c.to_dict()
+        if self._caches(c.channel):
+            if c.meta.get("finalized"):   # the call is over: later readers (minutes, reports) read the database
+                with self._live_lock:
+                    self._live.pop(key, None)
+            else:
+                self._keep_live(key, raw)
+        elif not durable:
+            durable = True   # nothing holds the state in between: write it now, as before
+        if durable:
+            self.state.put(key, raw, c.tenant_id)
 
     def close(self, tenant: TenantRecord, c: Convo, outcome: str, alert_kind: str | None, summary: str,
               force: bool = False) -> list[dict[str, Any]]:
@@ -486,7 +533,7 @@ class Engine:
 
     # ------------------------------------------------------------------------------------------
     def handle(self, tenant: TenantRecord, channel: str, contact: str, text: str, convo_id: str,
-               now: datetime, num_media: int = 0, on_sentence: Any = None) -> TurnResult:
+               now: datetime, num_media: int = 0, on_sentence: Any = None, persist: bool = True) -> TurnResult:
         """One customer turn. Voice + `on_sentence`: each guarded sentence of Claude's reply is handed
         to `on_sentence` as soon as it is complete (`TurnResult.streamed`); fixed replies are returned only."""
         t_start = time.perf_counter()
@@ -522,7 +569,7 @@ class Engine:
                     self._usage(tenant, ts, "sms", guard.sms_segments(reply), now, actions)
             if notes:
                 ts.log_event("guard", {"convo_id": convo_id, "channel": channel, "rules": notes})
-            self.save_convo(c)
+            self.save_convo(c, durable=persist)   # persist=False: app.voice writes the turn once, right after this
             return TurnResult(reply=reply, end=c.ended, outcome=c.outcome, actions=actions, guard=notes,
                               lang=c.meta.get("lang"), **kw)
 

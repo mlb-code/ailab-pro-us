@@ -75,6 +75,11 @@ class Store(ABC):
     @abstractmethod
     def delete(self, table: str, **eq: Any) -> int: ...
 
+    def select_in(self, table: str, column: str, values: list[Any]) -> list[dict[str, Any]]:
+        """Rows whose `column` is one of `values`. Adapters answer in one request (one round trip instead of one per
+        value); this fallback asks once per value (test doubles)."""
+        return [row for v in dict.fromkeys(values) for row in self.select(table, **{column: v})]
+
     @abstractmethod
     def ping(self) -> bool: ...
 
@@ -223,6 +228,11 @@ class JsonStore(Store):
         with self._lock:
             return [r for r in self._read(table) if all(r.get(k) == v for k, v in eq.items())]
 
+    def select_in(self, table, column, values):
+        wanted = set(values)
+        with self._lock:
+            return [r for r in self._read(table) if r.get(column) in wanted]
+
     def delete(self, table, **eq):
         self._require_filter(eq)
         with self._lock:
@@ -312,6 +322,14 @@ class SupabaseStore(Store):
         self._check_table(table)
         return self._ok(self._client.get(f"/{table}", params={"select": "*", **self._filters(eq)})).json()
 
+    def select_in(self, table, column, values):
+        self._check_table(table)
+        if not values:
+            return []
+        # PostgREST `in.("a","b")`: every value double-quoted, so ':' ',' and '-' in a key are plain characters
+        quoted = ",".join('"' + str(v).replace("\\", "\\\\").replace('"', '\\"') + '"' for v in dict.fromkeys(values))
+        return self._ok(self._client.get(f"/{table}", params={"select": "*", column: f"in.({quoted})"})).json()
+
     def delete(self, table, **eq):
         self._check_table(table)
         self._require_filter(eq)
@@ -388,9 +406,10 @@ class TenantStore:
         col = self._col(table)
         if col in patch and patch[col] != self.tenant_id:
             raise StoreError(f"cross-tenant access refused on {table}")
-        if not self.select(table, id=row_id):
-            return None
-        return self.store.update(table, row_id, patch)
+        if col == "id":   # the tenant's own row
+            return self.store.update(table, row_id, patch) if row_id == self.tenant_id else None
+        # one conditional write (the row must belong to this tenant) instead of a read and then a write
+        return self.store.update_if(table, row_id, {col: self.tenant_id}, patch)
 
     def delete(self, table: str, **eq: Any) -> int:
         self.store._require_filter(eq)
@@ -440,7 +459,13 @@ class StateStore:
 
     If the backing store fails and `memory_fallback` is on (simulator), values live in memory
     instead; in production a store failure raises so limits are never silently reset.
+
+    Round trips (voice latency, 2026-12-31): the row id of a key is remembered once it was read or written, so `put`
+    is one write instead of a read and a write; `get_many` / `incr_many` read several keys in one request. Only ids
+    are remembered, never values: every `get` still reads the database.
     """
+
+    IDS_MAX = 4096
 
     def __init__(self, store: Store, memory_fallback: bool = False):
         self.store = store
@@ -448,9 +473,26 @@ class StateStore:
         self.memory: dict[str, Any] = {}
         self.degraded = False
         self._lock = threading.RLock()
+        self._ids: dict[str, str] = {}   # key -> row id (never a value)
 
     def _rows(self, key: str) -> list[dict[str, Any]]:
-        return self.store.select("runtime_state", key=key)
+        rows = self.store.select("runtime_state", key=key)
+        if rows:
+            self._remember(key, rows[0].get("id"))
+        return rows
+
+    def _remember(self, key: str, row_id: Any) -> None:
+        if not row_id:
+            return
+        with self._lock:
+            self._ids.pop(key, None)
+            self._ids[key] = row_id
+            while len(self._ids) > self.IDS_MAX:
+                self._ids.pop(next(iter(self._ids)))
+
+    def forget(self, key: str) -> None:
+        with self._lock:
+            self._ids.pop(key, None)
 
     def get(self, key: str, default: Any = None) -> Any:
         if self.degraded:
@@ -464,16 +506,42 @@ class StateStore:
             return self.memory.get(key, default)
         return rows[0]["value"] if rows else default
 
+    def get_many(self, keys: list[str]) -> dict[str, Any]:
+        """The values of several keys in one request (a key with no row is left out)."""
+        if self.degraded:
+            return {k: self.memory[k] for k in keys if k in self.memory}
+        try:
+            rows = self.store.select_in("runtime_state", "key", list(keys))
+        except StoreError:
+            if not self.memory_fallback:
+                raise
+            self.degraded = True
+            return {k: self.memory[k] for k in keys if k in self.memory}
+        out: dict[str, Any] = {}
+        for row in rows:
+            if row.get("key") in keys and row["key"] not in out:   # the first row of a key, as `get` reads it
+                out[row["key"]] = row["value"]
+                self._remember(row["key"], row.get("id"))
+        return out
+
+    def _write(self, key: str, value: Any, tenant_id: str | None) -> None:
+        row = {"value": value, "updated_at": utcnow_iso()}
+        known = self._ids.get(key)
+        if known and self.store.update("runtime_state", known, row) is not None:
+            return
+        if known:   # the remembered row is gone (retention, a reset): look again
+            self.forget(key)
+        rows = self._rows(key)
+        if rows:
+            self.store.update("runtime_state", rows[0]["id"], row)
+        else:
+            self._remember(key, self.store.insert("runtime_state", {"key": key, "tenant_id": tenant_id, **row}).get("id"))
+
     def put(self, key: str, value: Any, tenant_id: str | None = None) -> None:
         with self._lock:
             if not self.degraded:
                 try:
-                    rows = self._rows(key)
-                    row = {"value": value, "updated_at": utcnow_iso()}
-                    if rows:
-                        self.store.update("runtime_state", rows[0]["id"], row)
-                    else:
-                        self.store.insert("runtime_state", {"key": key, "tenant_id": tenant_id, **row})
+                    self._write(key, value, tenant_id)
                     return
                 except StoreError:
                     if not self.memory_fallback:
@@ -490,6 +558,16 @@ class StateStore:
                 value = max(floor, round(value, 6))
             self.put(key, value, tenant_id)
             return value
+
+    def incr_many(self, items: list[tuple[str, float, str | None]]) -> dict[str, float]:
+        """`incr` for several (key, amount, tenant_id) under the one lock: one read for all of them, then one write each."""
+        with self._lock:
+            have = self.get_many([k for k, _, _ in items])
+            out: dict[str, float] = {}
+            for key, amount, tenant_id in items:
+                out[key] = float(have.get(key, 0) or 0) + amount
+                self.put(key, out[key], tenant_id)
+            return out
 
 
 def from_settings(settings) -> Store:

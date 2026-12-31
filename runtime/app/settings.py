@@ -119,6 +119,10 @@ class Settings:
     # A short caller prompt that looks unfinished ("How long is", "Per") is held this long and joined with the next one
     # before the turn runs (app.voice_stream.RelaySession._collect). 0 = off (default); about 0.9 when switched on.
     voice_fragment_hold_s: float = 0.0
+    # Voice latency (2026-12-31): the state of a call in progress is also kept in this process, so a turn does not read it
+    # back from the database three times. Every change is still written to the database. Needs ONE runtime process
+    # (railway.toml: --workers 1, one replica); with more than one, set VOICE_STATE_CACHE=0.
+    voice_state_cache: bool = True
     # Relay socket closed without an `end` from us: wait this long for /voice/relay-end (-> continue with
     # <Gather>) or the call status callback (-> finalize) before closing the call ourselves.
     voice_relay_grace_s: float = 20.0
@@ -249,6 +253,7 @@ def load(env: dict[str, str] | None = None) -> Settings:
         voice_tts_wps=float(env.get("VOICE_TTS_WPS", "2.5")),
         voice_greeting_hold=(env.get("VOICE_GREETING_HOLD") or "1").strip().lower()
         not in ("0", "false", "no", "off"),
+        voice_state_cache=(env.get("VOICE_STATE_CACHE") or "1").strip().lower() not in ("0", "false", "no", "off"),
         voice_fragment_hold_s=max(0.0, min(float(env.get("VOICE_FRAGMENT_HOLD_SECONDS") or "0"), 3.0)),
         voice_relay_grace_s=float(env.get("VOICE_RELAY_GRACE_SECONDS", "20")),
         legal_hold_max_s=float(env.get("LEGAL_HOLD_MAX_SECONDS", "90")),

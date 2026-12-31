@@ -1,0 +1,336 @@
+"""Database round trips of a voice turn (latency work 2026-12-31).
+
+Live calls made about 17 sequential database requests per voice turn, 4 of them before the first spoken sentence.
+Now: the state of a call in progress is answered from this process (every change is still written to the database),
+both spend counters are one request, a state write does not read first, and the turn is written once.
+"""
+from __future__ import annotations
+
+import threading
+import httpx
+import pytest
+
+from app.conversation import Engine
+from app.llm import LLMClient, LLMError
+from app.store import JsonStore, StateStore, StoreError, SupabaseStore
+from sim import harness
+
+SID = "CAround"
+OPS = ("select", "select_in", "insert", "update", "update_if", "delete")
+
+
+def said(text: str) -> dict:
+    return {"content": [{"type": "text", "text": text}], "stop_reason": "end_turn"}
+
+
+ZIP = said("Sure, I can help with that. What ZIP code is the home in?")
+
+
+def build(tmp_path, script=None, slug="demo-hvac", sid=SID, **env):
+    sim = harness.build(tmp_path, llm=LLMClient(harness.sim_settings(tmp_path), script=script or [ZIP] * 6, mode="mock"),
+                        general=True, **env)
+    tenant = sim.tenant(slug)
+    start(sim, tenant, sid)
+    return sim, tenant
+
+
+def start(sim, tenant, sid, caller=harness.CALLER):
+    sim.twilio.start_call(tenant.twilio_number, caller, sid)
+    sim.rt.flow.notice_heard(tenant, sid, sim.rt.now())
+
+
+def count(store) -> list[tuple[str, str]]:
+    """Every call that reaches the store from now on, in order: (operation, table)."""
+    seen: list[tuple[str, str]] = []
+    for name in OPS:
+        def wrapped(*a, _orig=getattr(store, name), _name=name, **k):
+            seen.append((_name, a[0]))
+            return _orig(*a, **k)
+        setattr(store, name, wrapped)
+    return seen
+
+
+def stored(sim, tenant, sid=SID) -> dict:
+    return sim.store.select("runtime_state", key=f"convo:{tenant.id}:voice:{sid}")[0]["value"]
+
+
+def texts(raw: dict) -> list[str]:
+    return [t["text"] for t in raw["transcript"]]
+
+
+# --- the count --------------------------------------------------------------------------------------------------------
+def test_a_voice_turn_reads_once_before_the_first_sentence_and_writes_the_turn_once(tmp_path):
+    sim, tenant = build(tmp_path)
+    flow = sim.rt.flow
+    flow.turn(tenant, SID, harness.CALLER, "Hello", sim.rt.now(), on_sentence=lambda s: None)   # the day's counters exist
+    seen = count(sim.store)
+    before: list[int] = []
+    flow.turn(tenant, SID, harness.CALLER, "My AC stopped cooling", sim.rt.now(), on_sentence=lambda s: before.append(len(seen)))
+    assert before[0] == 1 and seen[0] == ("select_in", "runtime_state")       # the two spend counters, one request
+    assert seen == [("select_in", "runtime_state"),                           # budget check (always from the database)
+                    ("select_in", "runtime_state"), ("update", "runtime_state"), ("update", "runtime_state"),  # spend
+                    ("update", "runtime_state"),                              # the conversation, once
+                    ("update_if", "calls")]                                   # the call row (transcript, outcome)
+    raw = stored(sim, tenant)
+    assert texts(raw)[-2:] == ["My AC stopped cooling", "Sure, I can help with that. What ZIP code is the home in?"]
+    assert sim.store.select("calls", call_sid=SID)[0]["transcript"] == raw["transcript"]
+
+
+def test_without_the_cache_every_read_goes_to_the_database_and_handle_saves_itself(tmp_path):
+    sim, tenant = build(tmp_path, VOICE_STATE_CACHE="0")
+    assert sim.rt.settings.voice_state_cache is False
+    sim.rt.flow.turn(tenant, SID, harness.CALLER, "Hello", sim.rt.now())
+    seen = count(sim.store)
+    sim.rt.flow.turn(tenant, SID, harness.CALLER, "My AC stopped cooling", sim.rt.now())
+    assert seen.count(("select", "runtime_state")) == 3 and seen.count(("update", "runtime_state")) == 4
+    assert not sim.rt.engine._live
+    assert texts(stored(sim, tenant))[-1].endswith("What ZIP code is the home in?")
+
+
+# --- nothing is lost --------------------------------------------------------------------------------------------------
+def test_the_database_holds_every_turn_and_a_restart_continues_the_call(tmp_path):
+    sim, tenant = build(tmp_path)
+    for line in ("Hello", "My AC stopped cooling"):
+        sim.rt.flow.turn(tenant, SID, harness.CALLER, line, sim.rt.now())
+        raw = stored(sim, tenant)
+        assert raw == sim.rt.engine.find_convo(tenant, "voice", SID).to_dict() and texts(raw)[-2] == line
+    again = harness.build(tmp_path, llm=LLMClient(harness.sim_settings(tmp_path), script=[ZIP], mode="mock"), seed=False)
+    assert not again.rt.engine._live                                          # a new process: nothing in memory
+    c = again.rt.engine.find_convo(tenant, "voice", SID)
+    assert texts(c.to_dict()) == texts(raw) and c.meta["turns"] == 2
+    again.rt.flow.turn(tenant, SID, harness.CALLER, "It is 78701", again.rt.now())
+    assert again.rt.engine.find_convo(tenant, "voice", SID).meta["turns"] == 3
+
+
+def test_a_hang_up_in_the_middle_of_a_turn_keeps_the_turn(tmp_path):
+    sim, tenant = build(tmp_path)
+    flow, mock = sim.rt.flow, sim.rt.engine.llm.mock
+    thinking, go = threading.Event(), threading.Event()
+    respond = mock.respond
+
+    def slow(request):
+        thinking.set()
+        assert go.wait(5)
+        return respond(request)
+    mock.respond = slow
+    turn = threading.Thread(target=flow.turn, args=(tenant, SID, harness.CALLER, "My AC stopped cooling", sim.rt.now()))
+    turn.start()
+    assert thinking.wait(5)
+    out: dict = {}
+    end = threading.Thread(target=lambda: out.update(flow.finalize(tenant, SID, sim.rt.now())))   # the caller hung up
+    end.start()
+    end.join(0.2)
+    assert end.is_alive()                                # the hang-up waits for the turn: it never sees half a turn
+    go.set()
+    turn.join(5), end.join(5)
+    assert not turn.is_alive() and not end.is_alive() and sim.rt.drain(5)
+    raw = stored(sim, tenant)
+    assert raw["meta"]["finalized"] and "My AC stopped cooling" in texts(raw) and raw["outcome"] == out["outcome"]
+    assert sim.store.select("calls", call_sid=SID)[0]["transcript"] == raw["transcript"]
+    assert not sim.rt.engine._live                       # the call is over: nothing of it stays in memory
+    assert [a["kind"] for a in sim.rt.alert_log] == ["lead"]       # the owner's "caller hung up" alert, once
+    assert flow.finalize(tenant, SID, sim.rt.now()) == {}          # a second status callback changes nothing
+
+
+def test_a_failed_model_call_is_saved_like_any_turn(tmp_path):
+    sim, tenant = build(tmp_path)
+
+    def broken(request):
+        raise LLMError("down")
+    sim.rt.engine.llm.mock.respond = broken
+    seen = count(sim.store)
+    turn = sim.rt.flow.turn(tenant, SID, harness.CALLER, "My AC stopped cooling", sim.rt.now())
+    assert "trouble" in turn.reply and ("update_if", "calls") in seen
+    raw = stored(sim, tenant)
+    assert texts(raw)[-2:] == ["My AC stopped cooling", turn.reply] and raw["outcome"] == "message"
+    assert raw == sim.rt.engine.find_convo(tenant, "voice", SID).to_dict()
+
+
+def test_a_tool_that_fails_is_saved_like_any_turn(tmp_path):
+    book = {"content": [{"type": "tool_use", "id": "toolu_x", "name": "check_availability", "input": {"day": "not a day"}}],
+            "stop_reason": "tool_use"}
+    sim, tenant = build(tmp_path, [book, said("Sorry, which day works for you?")])
+    turn = sim.rt.flow.turn(tenant, SID, harness.CALLER, "Can someone come out?", sim.rt.now())
+    raw = stored(sim, tenant)
+    assert turn.reply and texts(raw)[-1] == turn.reply.split("One moment. ")[-1] or texts(raw)[-1] == turn.reply
+    assert raw == sim.rt.engine.find_convo(tenant, "voice", SID).to_dict()
+
+
+def test_a_store_failure_at_the_end_of_a_turn_surfaces_and_the_next_turn_writes_everything(tmp_path):
+    sim, tenant = build(tmp_path)
+    update, fail = sim.store.update, [True]
+
+    def flaky(table, row_id, patch):
+        if table == "runtime_state" and isinstance(patch.get("value"), dict) and "transcript" in patch["value"] and fail[0]:
+            raise StoreError("supabase PATCH -> 503")
+        return update(table, row_id, patch)
+    sim.store.update = flaky
+    sim.rt.state.memory_fallback = False                                      # production: a store failure is not hidden
+    with pytest.raises(StoreError):
+        sim.rt.flow.turn(tenant, SID, harness.CALLER, "My AC stopped cooling", sim.rt.now())
+    assert "My AC stopped cooling" not in texts(stored(sim, tenant))          # the database missed this turn
+    fail[0] = False
+    sim.rt.flow.turn(tenant, SID, harness.CALLER, "Are you there?", sim.rt.now())
+    assert [t for t in texts(stored(sim, tenant)) if t in ("My AC stopped cooling", "Are you there?")] == [
+        "My AC stopped cooling", "Are you there?"]                            # ...and has both now, in order
+
+
+# --- two calls at once, and a change between calls ----------------------------------------------------------------------
+def test_two_calls_for_one_tenant_at_once_do_not_mix(tmp_path):
+    sim, tenant = build(tmp_path, sid="CAone")
+    start(sim, tenant, "CAtwo", "+15125550188")
+    flow, errors = sim.rt.flow, []
+
+    def talk(sid, caller, lines):
+        try:
+            for line in lines:
+                flow.turn(tenant, sid, caller, line, sim.rt.now())
+        except Exception as exc:  # noqa: BLE001
+            errors.append(exc)
+    a = threading.Thread(target=talk, args=("CAone", harness.CALLER, ["one a", "one b", "one c"]))
+    b = threading.Thread(target=talk, args=("CAtwo", "+15125550188", ["two a", "two b", "two c"]))
+    a.start(), b.start(), a.join(10), b.join(10)
+    assert not errors
+    for sid, mine, other in (("CAone", "one", "two"), ("CAtwo", "two", "one")):
+        raw = stored(sim, tenant, sid)
+        said_ = [t["text"] for t in raw["transcript"] if t["who"] == "customer"]
+        assert said_ == [f"{mine} a", f"{mine} b", f"{mine} c"] and not any(other in t for t in texts(raw))
+        assert raw == sim.rt.engine.find_convo(tenant, "voice", sid).to_dict() and raw["meta"]["turns"] == 3
+
+
+def test_a_config_change_between_calls_is_used_by_the_next_call(tmp_path):
+    sim, tenant = build(tmp_path)
+    sim.rt.flow.turn(tenant, SID, harness.CALLER, "Hello", sim.rt.now())
+    sim.rt.flow.finalize(tenant, SID, sim.rt.now())
+    row = sim.store.select("tenants", id=tenant.id)[0]
+    row["config"]["business"]["name"] = "Northwind Air"
+    sim.store.update("tenants", tenant.id, {"config": row["config"]})
+    twiml = sim.twilio.start_call(tenant.twilio_number, harness.CALLER, "CAnext")[1].text
+    assert "Northwind Air" in twiml and tenant.config.business.name not in twiml
+
+
+def test_the_budget_is_read_from_the_database_on_every_turn(tmp_path):
+    """Billing is never answered from memory: a counter another writer raised stops the very next turn."""
+    sim, tenant = build(tmp_path)
+    flow = sim.rt.flow
+    assert "ZIP" in flow.turn(tenant, SID, harness.CALLER, "My AC stopped cooling", sim.rt.now()).reply
+    spend = [r for r in sim.store._read("runtime_state") if r["key"].startswith(f"spend:{tenant.id}:")]
+    if spend:
+        sim.store.update("runtime_state", spend[0]["id"], {"value": 10_000})
+    else:
+        from zoneinfo import ZoneInfo
+        local = sim.rt.now().astimezone(ZoneInfo(tenant.config.business.timezone)).date().isoformat()
+        sim.store.insert("runtime_state", {"key": f"spend:{tenant.id}:{local}", "tenant_id": tenant.id, "value": 10_000})
+    turn = flow.turn(tenant, SID, harness.CALLER, "It is 78701", sim.rt.now())
+    assert "ZIP" not in turn.reply and stored(sim, tenant)["outcome"] == "message"
+
+
+# --- 911 does not wait on anything new ----------------------------------------------------------------------------------
+def test_the_911_line_needs_none_of_the_new_reads(tmp_path):
+    sim, tenant = build(tmp_path)
+
+    def never(*a, **k):
+        raise AssertionError("the emergency line must not wait for this")
+    sim.store.select_in = never
+    seen = count(sim.store)
+    turn = sim.rt.flow.turn(tenant, SID, harness.CALLER, "I smell gas in the house", sim.rt.now())
+    assert "911" in turn.reply and stored(sim, tenant)["outcome"] == "emergency"
+    assert ("update_if", "calls") in seen                # and the turn is written like any other
+
+
+def test_every_utterance_reaches_the_engine_as_before(tmp_path):
+    sim, tenant = build(tmp_path)
+    got: list[str] = []
+    handle = Engine.handle
+
+    def spy(self, tenant, channel, contact, text, *a, **k):
+        got.append(text)
+        return handle(self, tenant, channel, contact, text, *a, **k)
+    Engine.handle = spy
+    try:
+        for line in ("Hello", "", "I smell gas in the house"):
+            sim.rt.flow.turn(tenant, SID, harness.CALLER, line, sim.rt.now())
+    finally:
+        Engine.handle = handle
+    assert got == ["Hello", "", "I smell gas in the house"]
+    assert [t["text"] for t in stored(sim, tenant)["transcript"] if t["who"] == "customer"] == ["Hello", "I smell gas in the house"]
+
+
+# --- the pieces ---------------------------------------------------------------------------------------------------------
+def test_a_state_write_does_not_read_first_once_the_row_is_known(tmp_path):
+    store = JsonStore(tmp_path)
+    state = StateStore(store)
+    seen = count(store)
+    state.put("k", 1)
+    assert seen == [("select", "runtime_state"), ("insert", "runtime_state")]
+    del seen[:]
+    state.put("k", 2)
+    assert seen == [("update", "runtime_state")] and state.get("k") == 2
+    store.delete("runtime_state", key="k")               # retention removed the row: the write finds out and recovers
+    del seen[:]
+    state.put("k", 3)
+    assert seen == [("update", "runtime_state"), ("select", "runtime_state"), ("insert", "runtime_state")]
+    assert state.get("k") == 3 and len(store.select("runtime_state", key="k")) == 1
+    other = StateStore(store)                            # another process wrote: a value is never remembered, only the id
+    other.put("k", 4)
+    assert state.get("k") == 4
+
+
+def test_several_keys_are_read_in_one_request_and_counters_add_up_under_threads(tmp_path):
+    store = JsonStore(tmp_path)
+    state = StateStore(store)
+    state.put("a", 1.5)
+    seen = count(store)
+    assert state.get_many(["a", "b"]) == {"a": 1.5} and seen == [("select_in", "runtime_state")]
+    assert state.incr_many([("a", 0.5, None), ("b", 2, "t1")]) == {"a": 2.0, "b": 2.0}
+    assert store.select("runtime_state", key="b")[0]["tenant_id"] == "t1"
+    workers = [threading.Thread(target=lambda: [state.incr_many([("a", 1, None), ("b", 1, None)]) for _ in range(25)])
+               for _ in range(4)]
+    [w.start() for w in workers], [w.join(10) for w in workers]
+    assert state.get_many(["a", "b"]) == {"a": 102.0, "b": 102.0}
+    assert state.incr("a", 1) == 103.0                   # the single-key counter still agrees with it
+
+
+def test_supabase_reads_several_keys_in_one_request_and_updates_a_tenant_row_in_one(tmp_path):
+    calls: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        if request.method == "GET":
+            return httpx.Response(200, json=[{"id": "r1", "key": "spend:t:2026-12-31", "value": 2}])
+        mine = request.url.params.get("tenant_id") == "eq.t1"
+        return httpx.Response(200, json=[{"id": "c1", "tenant_id": "t1"}] if mine else [])
+    store = SupabaseStore("https://db.example", "key", transport=httpx.MockTransport(handler))
+    assert StateStore(store).get_many(["spend:t:2026-12-31", 'odd"key']) == {"spend:t:2026-12-31": 2}
+    assert len(calls) == 1 and calls[0].url.params["key"] == 'in.("spend:t:2026-12-31","odd\\"key")'
+    del calls[:]
+    assert store.for_tenant("t1").update("calls", "c1", {"outcome": "message"}) == {"id": "c1", "tenant_id": "t1"}
+    assert [c.method for c in calls] == ["PATCH"] and dict(calls[0].url.params) == {"tenant_id": "eq.t1", "id": "eq.c1"}
+    assert store.for_tenant("t2").update("calls", "c1", {"outcome": "message"}) is None      # not this tenant's row
+
+
+def test_a_tenant_scope_still_cannot_touch_another_tenants_row(tmp_path):
+    store = JsonStore(tmp_path)
+    row = store.insert("calls", {"tenant_id": "t1", "call_sid": "CA1", "outcome": None})
+    assert store.for_tenant("t2").update("calls", row["id"], {"outcome": "spam"}) is None
+    assert store.select("calls", id=row["id"])[0]["outcome"] is None
+    assert store.for_tenant("t1").update("calls", row["id"], {"outcome": "message"})["outcome"] == "message"
+    with pytest.raises(StoreError):
+        store.for_tenant("t1").update("calls", row["id"], {"tenant_id": "t2"})
+    assert store.for_tenant("t1").update("tenants", "t2", {"active": False}) is None
+
+
+def test_the_memory_of_a_call_is_a_copy_and_expires(tmp_path, monkeypatch):
+    sim, tenant = build(tmp_path)
+    eng = sim.rt.engine
+    sim.rt.flow.turn(tenant, SID, harness.CALLER, "Hello", sim.rt.now())
+    c = eng.find_convo(tenant, "voice", SID)
+    c.transcript.append({"who": "assistant", "text": "never saved"})
+    c.meta["x"] = 1
+    assert "never saved" not in texts(eng.find_convo(tenant, "voice", SID).to_dict())     # a change that is not saved is not seen
+    assert "x" not in eng.find_convo(tenant, "voice", SID).meta
+    import app.conversation as conv
+    monkeypatch.setattr(conv, "LIVE_CALL_SECONDS", 0)
+    seen = count(sim.store)
+    eng.find_convo(tenant, "voice", SID)
+    assert seen == [("select", "runtime_state")]                                          # too old: the database answers

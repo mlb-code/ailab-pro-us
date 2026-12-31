@@ -317,7 +317,8 @@ class VoiceFlow:
             self.rt.deliver(tenant, actions, call_sid)
             return VoiceTurn(TURN_CAP_TEXT, end=True, outcome=c.outcome, actions=actions)
 
-        res = eng.handle(tenant, "voice", caller, text, call_sid, now, on_sentence=on_sentence)
+        # persist=False: this turn is written to the database once, by _persist below (not also inside handle)
+        res = eng.handle(tenant, "voice", caller, text, call_sid, now, on_sentence=on_sentence, persist=False)
         c = eng.convo(tenant, "voice", caller, call_sid)
         c.meta["turns"] = c.meta.get("turns", 0) + 1
         if guard.is_relay_call(text):  # a relay operator: wait twice as long for replies for the rest of the call
