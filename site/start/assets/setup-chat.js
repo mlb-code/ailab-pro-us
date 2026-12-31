@@ -49,7 +49,8 @@
     st.d = d;
     if (st.disabled) return P().onboardingHtml(d);   // the server switched the assistant off: today's checklist, as is
     const v = view();
-    return P().messageModeHtml(d) + headHtml(d, v) + (v === 'manual' ? manualHtml(d) : chatHtml(d));
+    return P().messageModeHtml(d) + headHtml(d, v) + (v === 'manual' ? manualHtml(d) : chatHtml(d)) +
+      (P().voiceHtml ? P().voiceHtml(d) : '');   // optional: the receptionist's voice (portal-b.js), under the chat or the steps
   }
   function counts(d) {
     const pr = P().obProgress(d), sp = st.progress;

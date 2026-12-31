@@ -18,7 +18,7 @@
    is kept, with the restart button (numberRelease; home.js adds the same line to the home status). */
 (function () {
   // content-hash version, filled in by tools/asset_version.py (no stale copy after a deploy)
-  const AV = /*asset-v*/{"/assets/paypal_checkout.mjs":"e8c38070e2"}/*/asset-v*/;
+  const AV = /*asset-v*/{"/assets/paypal_checkout.mjs":"e8c38070e2","/assets/voices.json":"f81b46366c"}/*/asset-v*/;
   const S = window.Start, B = window.Backend, TS = window.TenantSchema, Q = window.StartQ;
   const esc = s => S.esc(s);
   const DAYS = [['mon', 'Monday'], ['tue', 'Tuesday'], ['wed', 'Wednesday'], ['thu', 'Thursday'], ['fri', 'Friday'], ['sat', 'Saturday'], ['sun', 'Sunday']];
@@ -177,6 +177,9 @@
     const [ob, tenant, reqs] = await Promise.all([B.listOnboarding(), B.getTenant().catch(() => null), B.listRequests()]);
     d.ob = (ob || []).filter(o => o.client_id === d.client.id || !o.client_id); d.tenant = tenant; d.requests = reqs || [];
     if (isPlan(d) && !textingOn()) d.ob = d.ob.filter(o => o.key !== 'sms');   // texting off: no texting step (it is optional for go-live)
+    // the voices an owner can choose (config/voices.json); without the list the voice setting is simply not shown
+    d.voices = isRcp(d) && tenant ? await fetch('/assets/voices.json' + (AV['/assets/voices.json'] ? '?v=' + AV['/assets/voices.json'] : '')).then(r => r.json()).catch(() => null) : null;
+    cur = d;
     d.billing = isPlan(d) && B.getBilling ? await B.getBilling().catch(() => null) : null;
     if (tenant && isRcp(d)) {
       const [usage, calls, sms, bookings] = await Promise.all([B.getUsage(tenant.id).catch(() => null), B.listCalls(tenant.id), B.listSms(tenant.id), B.listBookings(tenant.id)]);
@@ -341,7 +344,7 @@
     return messageModeHtml(d) + '<section class="card obhead"><h2 class="h-card">Your setup checklist</h2><p id="obCount">' + done + ' of ' + pr.total + ' steps done.' + opt + ' Each step saves as you go. Stuck? Use “Need help” in the step and we’ll answer in writing.</p>' +
       '<div class="bar" role="progressbar" aria-label="Setup checklist progress" aria-valuemin="0" aria-valuemax="' + pr.total + '" aria-valuenow="' + done + '"><i style="width:' + pct + '%"></i></div>' +
       '<div class="vslot spaced" data-video="onb-welcome" data-script="01-welcome" hidden></div></section>' +
-      (d.schemaOk === false ? S.msgHtml('Some settings can’t be checked right now. Please reload the page.') : '') + autoGoLiveHtml(d) + stepsHtml(d, false);
+      (d.schemaOk === false ? S.msgHtml('Some settings can’t be checked right now. Please reload the page.') : '') + autoGoLiveHtml(d) + stepsHtml(d, false) + voiceHtml(d);
   }
   /** The checklist steps (one <details> per item). noVideo: the setup assistant's "Edit manually" view (no video slots). */
   function stepsHtml(d, noVideo) {
@@ -372,6 +375,29 @@
     if (det) { state.open = 'faq'; det.open = true; det.scrollIntoView({ block: 'start' }); }
     else if (window.PortalSetupChat && window.PortalSetupChat.openStep) window.PortalSetupChat.openStep('faq');
     const f = S.$('#ob_area'); if (f) f.focus();
+  });
+  // The receptionist's voice (2026-12-31): optional. No choice = the default voice of config/voices.json; the tenant config
+  // keeps only the key (voice.voice_key, public.set_receptionist_voice). Shown under the setup steps and in My receptionist >
+  // Settings; never a step, never part of go-live.
+  let cur = null;   // the portal data of the last load (the Save button is bound once, on the document)
+  function voiceHtml(d) {
+    const cat = d.voices;
+    if (!isRcp(d) || !d.tenant || !cat || !(cat.voices || []).length || messageMode(d)) return '';
+    const key = ((d.tenant.config || {}).voice || {}).voice_key, sel = cat.voices.some(v => v.key === key) ? key : cat.default;
+    const def = (cat.voices.find(v => v.key === cat.default) || cat.voices[0]).name;
+    return '<section class="card set" id="setVoice" aria-labelledby="rxVoiceH"><h3 class="h-sub" id="rxVoiceH">Receptionist voice <span class="muted small">(optional)</span></h3>' +
+      '<p class="muted small" id="rxVoiceHint">Choose the voice your callers hear. You can skip this: ' + esc(def) + ' is used unless you pick another.</p>' +
+      '<div class="field"><label for="rxVoice">Voice</label><select class="select" id="rxVoice" aria-describedby="rxVoiceHint">' +
+      cat.voices.map(v => '<option value="' + esc(v.key) + '"' + (v.key === sel ? ' selected' : '') + '>' + esc(v.label) + '</option>').join('') + '</select></div>' +
+      '<div id="rxMsg_voice" aria-live="polite"></div><button type="button" class="btn btn--primary btn--sm" id="rxVoiceSave">Save voice</button></section>';
+  }
+  document.addEventListener('click', async e => {
+    const b = e.target && e.target.closest ? e.target.closest('#rxVoiceSave') : null; if (!b || !cur || !cur.tenant) return;
+    const key = S.$('#rxVoice').value;
+    b.disabled = true;
+    try { cur.tenant.config = await B.setReceptionistVoice(cur.tenant.id, key); S.toast('Voice saved'); }
+    catch (er) { errBox('rxMsg_voice', [settingsErr(er)]); }
+    b.disabled = false;
   });
   // Questions & answers are optional and never hold up go-live, but with none the receptionist can only take a message when a
   // caller asks something (runtime brain.py). One plain reminder on Home and on My receptionist while the list is empty
@@ -836,7 +862,7 @@
       '<details class="card set" id="setNotify"><summary>Who gets alerts</summary>' + notifyEditor('rxn', cfg.notify) + '<div id="rxMsg_notify" aria-live="polite"></div><button type="button" class="btn btn--primary btn--sm" data-rxsave="notify">Save alerts</button></details>' +
       '<details class="card set" id="setAfter"><summary>' + esc(genWord(d, 'after_summary', 'After hours & on-call number')) + '</summary>' + afterHoursEditor('rxah', (cfg.after_hours || {}).mode, d) + onCallEditor('rxoc', (cfg.handoff || {}).number || (cfg.emergency || {}).dial, d) +
       '<div id="rxMsg_after" aria-live="polite"></div><button type="button" class="btn btn--primary btn--sm" data-rxsave="after">Save</button></details>' +
-      spanishHtml(d, cfg) +
+      voiceHtml(d) + spanishHtml(d, cfg) +
       (isRealEstate(cfg) ? screeningHtml(cfg) : '') + webchatHtml(t, planChat(d, cfg)) +
       (window.PortalDispatch ? window.PortalDispatch.html(d) : '');
   }
@@ -1216,6 +1242,6 @@
   const takeCalendarReturn = () => { const r = state.calendarReturn; state.calendarReturn = null; return r; };
   const setOpen = key => { state.open = key || null; };
   window.PortalB = { appleOn, load, tabs, bind, usageHtml, handleCalendarReturn, toE164, finalPay, finalPayHtml, mountFinalPay, isPlan, planTerms, messageMode, numberRelease, obProgress,
-    messageModeHtml, autoGoLiveHtml, faqReminder, onboardingHtml, stepsHtml, bindOnboarding, bindPlanActions, carrierLabel, helpBox, bindHelp, settingsErr,
+    messageModeHtml, autoGoLiveHtml, faqReminder, voiceHtml, onboardingHtml, stepsHtml, bindOnboarding, bindPlanActions, carrierLabel, helpBox, bindHelp, settingsErr,
     fmtPhone, when, textingOn, takeCalendarReturn, setOpen, genWord };
 })();

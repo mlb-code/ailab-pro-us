@@ -45,7 +45,9 @@ MODULES = [('supabase/functions/_shared/pricing.mjs', ['site/assets/pricing.mjs'
            # both into steps for the portal, the setup chat and the e-mails (checked by tools/carriers_test.py)
            ('config/carriers.json', ['site/assets/carriers.json', 'supabase/functions/_shared/carriers.json']),
            ('config/forwarding.json', ['site/assets/forwarding.json', 'supabase/functions/_shared/forwarding.json', 'runtime/app/forwarding.json']),
-           ('supabase/functions/_shared/forwarding_steps.mjs', ['site/assets/forwarding_steps.mjs'])]
+           ('supabase/functions/_shared/forwarding_steps.mjs', ['site/assets/forwarding_steps.mjs']),
+           # receptionist voices (2026-12-31): the voices an owner can choose; the runtime resolves the key to the id
+           ('config/voices.json', ['runtime/app/voices.json', 'site/assets/voices.json', 'supabase/functions/_shared/voices.json'])]
 # Folders copied file by file (every *.json of the source): source -> target. Same drift check, plus extra files in the target.
 DIRS = [('config/setup_playbooks', 'supabase/functions/_shared/setup_playbooks')]
 BRAND_REQUIRED = ['name', 'domain', 'site_url', 'support_email', 'senders', 'claude', 'niches', 'disclaimers']

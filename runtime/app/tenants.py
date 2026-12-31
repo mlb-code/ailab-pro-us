@@ -71,6 +71,12 @@ class Business(_Strict):
 
 
 class Voice(_Strict):
+    # The owner's choice of receptionist voice: a key of voices.json (app.voices resolves it to the ElevenLabs id). None,
+    # or a key the catalogue does not have = the default voice. Never a voice id: only lower-case keys are accepted.
+    voice_key: str | None = Field(default=None, max_length=20, pattern=r"^[a-z]+$",
+                                  description="Receptionist voice chosen by the owner (a key of voices.json); empty = the default voice")
+    # A voice set by hand for one tenant (an Amazon Polly voice or an ElevenLabs id). The default value is not a choice:
+    # with it the catalogue voice speaks, and this Polly voice only reads <Say> lines (app.voices).
     tts_voice: str = "Polly.Joanna-Neural"
     greeting: str = Field(default="", max_length=400, description="Empty = generated from business name")
     languages: list[Literal["en", "es"]] = Field(default_factory=lambda: ["en"], min_length=1)

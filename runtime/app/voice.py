@@ -48,7 +48,7 @@ from fastapi.concurrency import run_in_threadpool
 from twilio.twiml.voice_response import VoiceResponse
 
 from . import _stubs_b56 as hooks
-from . import guard
+from . import guard, voices
 from .conversation import CLOSED_PRICE_SUMMARY, Convo, declined_pricing
 from . import cost_caps
 from .message_mode import MessageMode, insert_call, notice_completed, notice_record
@@ -163,10 +163,11 @@ def say_voice(voice: str, lang: str = guard.ENGLISH_LANG) -> str:
 
 
 def voice_for(tenant: TenantRecord, lang: str | None) -> tuple[str, str]:
-    """(TTS voice, BCP-47 language) for a turn: the Spanish voice once the caller used Spanish (ADD-ES)."""
+    """(<Say> voice, BCP-47 language) for a turn of the non-streaming path: Spanish once the caller used Spanish (ADD-ES).
+    Always an Amazon Polly voice (<Say> has no ElevenLabs voices): the one that matches the chosen voice (app.voices)."""
     if lang == "es" and "es" in tenant.config.voice.languages:
-        return tenant.config.voice.tts_voice_es, guard.SPANISH_LANG
-    return tenant.config.voice.tts_voice, guard.ENGLISH_LANG
+        return voices.say(tenant.config.voice, "es"), guard.SPANISH_LANG
+    return voices.say(tenant.config.voice), guard.ENGLISH_LANG
 
 
 @dataclass
@@ -692,7 +693,7 @@ async def voice_incoming(request: Request) -> Response:
     if admitted == "reject":
         return _xml(twiml_reject())
     if admitted == "capped":
-        return _xml(twiml_say_hangup(CALL_CAP_TEXT, tenant.config.voice.tts_voice))
+        return _xml(twiml_say_hangup(CALL_CAP_TEXT, voices.say(tenant.config.voice)))
     # concurrent AI-answered calls per tenant + the call's worst-case Twilio cost reserved now (app.cost_caps, item 4)
     if await run_in_threadpool(cost_caps.admit_call, rt.state, tenant, call_sid, now, caps) == "concurrent":
         rt.store.for_tenant(tenant.id).log_event("voice.concurrent_cap", {"call_sid": call_sid})
@@ -704,7 +705,7 @@ async def voice_incoming(request: Request) -> Response:
     if mode == "stream":
         from .voice_stream import relay_twiml
         return _xml(relay_twiml(rt, request, tenant, call_sid))
-    return _xml(twiml_gather(greeting(tenant, sms_on(rt)), tenant.config.voice.tts_voice, barge_in=False,
+    return _xml(twiml_gather(greeting(tenant, sms_on(rt)), voices.say(tenant.config.voice), barge_in=False,
                              hints=speech_hints(tenant.config)))
 
 

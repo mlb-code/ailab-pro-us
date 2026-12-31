@@ -1075,6 +1075,21 @@
     "Voice": {
       "additionalProperties": false,
       "properties": {
+        "voice_key": {
+          "anyOf": [
+            {
+              "maxLength": 20,
+              "pattern": "^[a-z]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Receptionist voice chosen by the owner (a key of voices.json); empty = the default voice",
+          "title": "Voice Key"
+        },
         "tts_voice": {
           "default": "Polly.Joanna-Neural",
           "title": "Tts Voice",

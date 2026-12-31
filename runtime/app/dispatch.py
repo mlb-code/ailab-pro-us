@@ -36,7 +36,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from twilio.twiml.voice_response import VoiceResponse
 
-from . import crypto, guard
+from . import crypto, guard, voices
 from .store import StoreError
 from .tenants import DAYS, DISPATCH_MAX_LEGS, TenantConfig, TenantConfigError, TenantRecord, load_record
 
@@ -244,7 +244,7 @@ class Dispatcher:
         c = self.rt.engine.find_convo(tenant, "voice", call_sid)
         d = (c.meta.get("dispatch") if c else None) or {}
         vr = VoiceResponse()
-        voice = tenant.config.voice.tts_voice
+        voice = voices.say(tenant.config.voice)
         if say:
             vr.say(say, voice=voice)
         legs, i = d.get("legs") or [], int(d.get("leg", 0))
@@ -272,9 +272,9 @@ class Dispatcher:
         line = f"{brief_text(tenant.config.business.name, d['brief'])} Press 1 to take the call."
         g = vr.gather(num_digits=1, timeout=WHISPER_WAIT_S, method="POST",
                       action=f"/voice/dispatch/whisper-ack?d={self.token(tenant, claims['c'], l=claims['l'])}")
-        g.say(line, voice=tenant.config.voice.tts_voice)
+        g.say(line, voice=voices.say(tenant.config.voice))
         g.pause(length=1)
-        g.say(line, voice=tenant.config.voice.tts_voice)
+        g.say(line, voice=voices.say(tenant.config.voice))
         vr.hangup()
         return str(vr)
 
@@ -296,12 +296,12 @@ class Dispatcher:
             d.update({"accepted_leg": leg, "accepted_at": now.isoformat(), "wait_s": wait, "state": "connected"})
             self.rt.engine.save_convo(c)
         self.log(tenant, call_sid, "accepted", leg, d["legs"][leg]["name"], wait, now=now)
-        vr.say(ACCEPT_TEXT, voice=tenant.config.voice.tts_voice)
+        vr.say(ACCEPT_TEXT, voice=voices.say(tenant.config.voice))
         return str(vr)  # end of the whisper document = Twilio bridges the technician to the caller
 
     def leg_result(self, tenant: TenantRecord, call_sid: str, leg: int, status: str, now: datetime) -> str:
         """Dial action of leg `leg`: connected call over -> hang up; else next leg, or the callback promise."""
-        voice = tenant.config.voice.tts_voice
+        voice = voices.say(tenant.config.voice)
         with self.rt.flow._lock(call_sid):
             c = self.rt.engine.find_convo(tenant, "voice", call_sid)
             d = (c.meta.get("dispatch") if c else None) or {}
@@ -455,21 +455,21 @@ class Dispatcher:
         a = self.alert_state(tenant, claims["c"]) or {}
         vr = VoiceResponse()
         if a.get("status") != "open":
-            vr.say("This on-call alert is already taken care of. Thank you. Goodbye.", voice=tenant.config.voice.tts_voice)
+            vr.say("This on-call alert is already taken care of. Thank you. Goodbye.", voice=voices.say(tenant.config.voice))
             vr.hangup()
             return str(vr)
         line = alert_say(tenant.config.business.name, a["brief"])
         g = vr.gather(num_digits=1, timeout=WHISPER_WAIT_S, method="POST",
                       action=f"/voice/dispatch/alert-ack?d={self.token(tenant, claims['c'], i=claims.get('i'))}")
-        g.say(line, voice=tenant.config.voice.tts_voice)
+        g.say(line, voice=voices.say(tenant.config.voice))
         g.pause(length=1)
-        g.say(line, voice=tenant.config.voice.tts_voice)
+        g.say(line, voice=voices.say(tenant.config.voice))
         vr.hangup()
         return str(vr)
 
     def alert_ack(self, claims: dict[str, Any], tenant: TenantRecord, digits: str, now: datetime) -> str:
         vr = VoiceResponse()
-        voice = tenant.config.voice.tts_voice
+        voice = voices.say(tenant.config.voice)
         a = self.alert_state(tenant, claims["c"]) or {}
         target = next((t for t in a.get("targets") or [] if t["id"] == claims.get("i")), None)
         if (digits or "").strip() != "1" or target is None or not self.acknowledge(tenant, claims["c"], target["name"], "call", now):

@@ -42,10 +42,10 @@ from starlette.websockets import WebSocketDisconnect
 from twilio.request_validator import RequestValidator
 from twilio.twiml.voice_response import VoiceResponse
 
-from . import crypto, guard
+from . import crypto, guard, voices
 from .runtime_ctx import Runtime
 from .tenants import TenantConfigError, TenantRecord, load_record
-from .voice import (DIAL_TIMEOUT_S, REPEAT_TEXT, TWIML, _say, notice_then_ask, say_voice, sms_on, speech_hints,
+from .voice import (DIAL_TIMEOUT_S, REPEAT_TEXT, TWIML, _say, notice_then_ask, sms_on, speech_hints,
                     twiml_gather, twiml_say_hangup)
 
 log = logging.getLogger("rt.voice_stream")
@@ -84,10 +84,8 @@ def ws_base(rt: Runtime, request_or_ws: Any) -> str:
 
 
 def tts(tenant: TenantRecord, lang: str | None = None) -> tuple[str, str]:
-    voice = tenant.config.voice.tts_voice_es if lang == "es" else tenant.config.voice.tts_voice
-    if voice.startswith("Polly."):
-        return "Amazon", voice.removeprefix("Polly.")
-    return "ElevenLabs", voice
+    """(ttsProvider, voice) of the relay: the owner's chosen voice (app.voices), or the tenant's own `tts_voice`."""
+    return voices.relay(tenant.config.voice, lang)
 
 
 def relay_twiml(rt: Runtime, request: Request, tenant: TenantRecord, call_sid: str) -> str:
@@ -95,9 +93,9 @@ def relay_twiml(rt: Runtime, request: Request, tenant: TenantRecord, call_sid: s
     provider, voice = tts(tenant)
     en, es, ask = notice_then_ask(tenant, sms_on(rt))
     vr = VoiceResponse()
-    _say(vr, en, say_voice(tenant.config.voice.tts_voice), guard.ENGLISH_LANG)  # the notice, before anything listens
+    _say(vr, en, voices.say(tenant.config.voice), guard.ENGLISH_LANG)  # the notice, before anything listens
     if es:  # ADD-ES: the Spanish notice in the Spanish voice, also before the relay starts
-        _say(vr, es, say_voice(tenant.config.voice.tts_voice_es, guard.SPANISH_LANG), guard.SPANISH_LANG)
+        _say(vr, es, voices.say(tenant.config.voice, "es"), guard.SPANISH_LANG)
     connect = vr.connect(action="/voice/relay-end", method="POST")
     relay = connect.conversation_relay(
         url=f"{ws_base(rt, request)}/voice/relay?t={token}", welcome_greeting=ask,

@@ -82,7 +82,8 @@ def test_relay_twiml_declares_the_spanish_language(tmp_path, demo_raw):
     _, resp = sim.twilio.start_call(sim.tenant("demo-hvac").twilio_number, harness.CALLER)
     tw = parse_twiml(resp.text)
     assert tw.relay["language"] == "en-US" and tw.relay_langs == ["es-US"]
-    assert 'voice="Lupe-Neural"' in resp.text and 'ttsProvider="Amazon"' in resp.text
+    # 2026-12-31: the default voice is the ElevenLabs catalogue voice, and it speaks the Spanish turns too (app.voices)
+    assert resp.text.count('voice="cgSgspJ2msm6clMCkdW9-v4"') == 2 and 'ttsProvider="Amazon"' not in resp.text
     sim.store.upsert_tenant(load_record(demo_raw))
     _, resp = sim.twilio.start_call(sim.tenant("demo-hvac").twilio_number, "+17135550124")
     assert parse_twiml(resp.text).relay_langs == []

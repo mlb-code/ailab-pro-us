@@ -61,7 +61,8 @@ def test_relay_twiml(tmp_path):
     root = valid_xml(r.text)
     relay = root.find("Connect/ConversationRelay")
     assert root.find("Connect").get("action") == "/voice/relay-end"
-    assert relay.get("ttsProvider") == "Amazon" and relay.get("voice") == "Joanna-Neural"
+    # 2026-12-31: the default receptionist voice is ElevenLabs "Jessica" on v4 (config/voices.json, app.voices)
+    assert relay.get("ttsProvider") == "ElevenLabs" and relay.get("voice") == "cgSgspJ2msm6clMCkdW9-v4"
     # the notice is a <Say> BEFORE <Connect> (nothing listens while it plays); the relay itself only asks the question
     assert [c.tag for c in root] == ["Say", "Connect"] and "transcribed" in root.find("Say").text
     assert root.find("Say").get("voice") == "Polly.Joanna-Neural"

@@ -1240,6 +1240,18 @@
       },
       // ---------------------------------------------------------- tenant (receptionist)
       getTenant() { return run(x => tenantRow(x.tenant)); },
+      // same rule as public.set_receptionist_voice: one of the listed keys, never a voice id; only voice.voice_key changes
+      setReceptionistVoice(tenantId, key) {
+        return run(x => {
+          if (!(ownsTenant(x, tenantId) || isAdmin(x))) throw err('not_your_tenant');
+          if (['jessica', 'sarah', 'eric', 'chris'].indexOf(key) === -1) throw err('invalid_setting:voice');
+          const t = x.db.tenants.find(tt => tt.id === tenantId);
+          t.config = Object.assign({}, t.config || {}, { voice: Object.assign({}, (t.config || {}).voice || {}, { voice_key: key }) }); t.updated_at = now();
+          const c = x.db.clients.find(cc => cc.id === t.client_id) || {};
+          x.db.events.push({ id: uuid(), actor: 'client:' + x.u.id, entity: 'tenant', entity_id: t.id, user_id: c.user_id || null, type: 'settings_updated', payload: { fields: ['voice'] }, client_visible: true, created_at: now() });
+          return clone(t.config);
+        });
+      },
       updateTenantSettings(tenantId, patch) {
         return run(x => {
           if (!(ownsTenant(x, tenantId) || isAdmin(x))) throw err('not_your_tenant');

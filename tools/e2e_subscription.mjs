@@ -150,6 +150,8 @@ async function main() {
     ok(/^\+171355501\d\d$/.test(t.twilio_number) && t.twilio_number !== t.config.business.main_phone, 'dry-run number near the area code (fictional 555-01xx), never the business line');
     await portal(page, 'onboarding');
     ok(/Go-live is automatic: finish the 5 steps left/.test(await body(page)), 'automatic go-live panel');
+    ok(await page.$('#panel #setVoice #rxVoiceSave') !== null && /Receptionist voice \(optional\)/.test(await body(page)) && /Go-live is automatic: finish the 5 steps left/.test(await body(page)),
+      'setup: the voice choice is offered under the steps, optional, and is not one of the steps');
     ok(await page.$('#ob-sms') === null && (await page.$$('.obstep')).length === 6, 'texting off: no texting registration step (6 steps shown)');
     ok(/^0 of 5 steps done\. Optional: “Connect other tools”\./.test(await page.$eval('#obCount', e => e.innerText)), 'checklist count = the home count (required steps), optional step named');
     // a home-service trade with no service area yet (an optional extra since the short setup): one quiet reminder, never a step
@@ -260,6 +262,16 @@ async function main() {
     await setVal(page, '#rxf_q0', 'Do you service Trane units?'); await setVal(page, '#rxf_a0', 'Yes, all major brands.');
     await click(page, '[data-rxsave="faq"]'); await sleep(300);
     ok((await tenantOf(page)).config.faq.length === 1 && await page.$('#faqReminder') === null, 'an answer saved: the reminder is gone');
+    // the receptionist's voice: optional, Jessica unless the owner picks another; only the key is stored, never a voice id
+    ok((await page.$eval('#setVoice #rxVoice', e => e.value)) === 'jessica' && (await tenantOf(page)).config.voice.voice_key === undefined &&
+      (await page.$$eval('#rxVoice option', o => o.map(x => x.textContent).join('|'))) === 'Jessica: woman, warm and bright|Sarah: woman, mature and reassuring|Eric: man, smooth and trustworthy|Chris: man, natural and down-to-earth',
+      'voice setting: four voices, Jessica shown while nothing is chosen');
+    await page.select('#rxVoice', 'eric'); await click(page, '#rxVoiceSave');
+    ok((await tenantOf(page)).config.voice.voice_key === 'eric' && (await tenantOf(page)).config.voice.tts_voice === undefined, 'voice saved as its key');
+    ok(await page.evaluate(() => window.Backend.getTenant().then(t => window.Backend.setReceptionistVoice(t.id, 'cjVigY5qzO86Huf0OWal')).then(() => false, e => /invalid_setting:voice/.test(e.message || e.code || ''))),
+      'a voice id is refused');
+    await portal(page, 'receptionist');
+    ok((await page.$eval('#rxVoice', e => e.value)) === 'eric' && (await tenantOf(page)).config.voice.voice_key === 'eric', 'the chosen voice is shown after a reload');
     await portal(page);
 
     // ---------------------------------------------------------------- Billing: minutes per plan, trial cap, upgrade

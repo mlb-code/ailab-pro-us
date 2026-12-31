@@ -1,0 +1,11 @@
+{
+  "_comment": "The receptionist voices an owner can choose (ElevenLabs, spoken through Twilio ConversationRelay). Source of truth: tools/sync_config.py copies this file to runtime/app/, site/assets/ and supabase/functions/_shared/. The tenant config stores only the key (voice.voice_key); the runtime resolves it to the id. Swapping a voice = changing its id here. `model` is appended to the id for ConversationRelay (<id>-<model>). `say` / `say_es` are the Amazon Polly voices of the same gender for <Say> (the call notice before the relay and the non-streaming fallback): <Say> has no ElevenLabs voices.",
+  "default": "jessica",
+  "model": "v4",
+  "voices": [
+    { "key": "jessica", "name": "Jessica", "id": "cgSgspJ2msm6clMCkdW9", "label": "Jessica: woman, warm and bright", "say": "Polly.Joanna-Neural", "say_es": "Polly.Lupe-Neural" },
+    { "key": "sarah", "name": "Sarah", "id": "EXAVITQu4vr4xnSDxMaL", "label": "Sarah: woman, mature and reassuring", "say": "Polly.Joanna-Neural", "say_es": "Polly.Lupe-Neural" },
+    { "key": "eric", "name": "Eric", "id": "cjVigY5qzO86Huf0OWal", "label": "Eric: man, smooth and trustworthy", "say": "Polly.Matthew-Neural", "say_es": "Polly.Pedro-Neural" },
+    { "key": "chris", "name": "Chris", "id": "iP95p4xoKVk53GoZ742B", "label": "Chris: man, natural and down-to-earth", "say": "Polly.Matthew-Neural", "say_es": "Polly.Pedro-Neural" }
+  ]
+}

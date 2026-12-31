@@ -192,6 +192,8 @@
         return must(await sb.from('tenants').select('id,client_id,slug,status,twilio_number,config').order('created_at', { ascending: false }).limit(1).maybeSingle());
       },
       async updateTenantSettings(tenantId, patch) { return must(await sb.rpc('update_tenant_settings', { p_tenant_id: tenantId, p_patch: patch })); },
+      // the receptionist's voice: one key of /assets/voices.json (20261231100000_us_receptionist_voice.sql)
+      async setReceptionistVoice(tenantId, key) { return must(await sb.rpc('set_receptionist_voice', { p_tenant_id: tenantId, p_voice: key })); },
       // ADD-DISPATCH: on-call editor + urgent call log (supabase/migrations/20261023100000_us_dispatch.sql)
       async saveDispatch(tenantId, patch) { return must(await sb.rpc('update_dispatch_settings', { p_tenant_id: tenantId, p_patch: patch })); },
       async listDispatchEvents(tenantId, limit) {
@@ -313,7 +315,7 @@
     'deleteQuestionnaire', 'listAttachments', 'uploadAttachment', 'removeAttachment', 'downloadUrl', 'listQuotes',
     'getClient', 'listPayments', 'notify', 'payCreate', 'payCapture',
     // phase B (B7)
-    'listOnboarding', 'updateOnboarding', 'startForwardingTest', 'calendarConnectUrl', 'appleCalendar', 'getTenant', 'updateTenantSettings',
+    'listOnboarding', 'updateOnboarding', 'startForwardingTest', 'calendarConnectUrl', 'appleCalendar', 'getTenant', 'updateTenantSettings', 'setReceptionistVoice',
     'listCalls', 'listSms', 'listBookings', 'getUsage', 'listRequests', 'createRequest', 'saveRequest', 'cancelRequest',
     'listRequestAttachments', 'uploadRequestAttachment', 'removeRequestAttachment',
     'saveDispatch', 'listDispatchEvents', 'markDispatchHandled',
