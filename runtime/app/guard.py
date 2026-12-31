@@ -1184,7 +1184,12 @@ _BYE_UNIT = (r"(?i:good[- ]?bye|bye(?:[- ]bye)?|take care|talk (?:to you )?soon|
              r"have a (?:great|good|nice|wonderful|lovely|blessed) (?:day|one|evening|night|weekend|afternoon|morning)|"
              r"adi[oó]s|hasta (?:luego|pronto)|gracias por (?:llamar|su llamada|comunicarse)|cu[ií]dese|"
              r"que (?:le vaya bien|tenga (?:un |una )?(?:buen|buena|excelente|lindo|linda) (?:d[ií]a|tarde|noche)))")
-_BYE_NAME = r"(?:[A-ZÀ-Ý][\w'’-]*(?: [A-ZÀ-Ý][\w'’-]*)?)"       # the caller's (or the business's) name: capitalized, two words at most
+# never a day, a month or "Today": "Thanks for calling Tuesday." says when they called, it is not a goodbye to someone
+# (April, May, June and August stay names: people are called that)
+_NOT_A_NAME = (r"(?!(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day\b|(?:January|February|March|July|"
+               r"September|October|November|December|Today|Tomorrow|Tonight|Yesterday|Earlier|Lunes|Martes|Mi[eé]rcoles|"
+               r"Jueves|Viernes|S[aá]bado|Domingo|Hoy|Ayer|Ma[nñ]ana)\b)")
+_BYE_NAME = rf"(?:{_NOT_A_NAME}[A-ZÀ-Ý][\w'’-]*(?: {_NOT_A_NAME}[A-ZÀ-Ý][\w'’-]*)?)"       # the caller's (or the business's) name: capitalized, two words at most
 _BYE_LEAD = r"(?i:ok(?:ay)?|all ?right|great|perfect|thanks|thank you|you'?re welcome|and|bueno|gracias|de nada|y)"
 _FAREWELL = re.compile(rf"^\W*(?:{_BYE_LEAD}\W+)*(?:{_BYE_NAME}\W+)?{_BYE_UNIT}(?:\W+{_BYE_NAME})?"
                        rf"(?:\W+(?:(?i:and|y)\W+)?{_BYE_UNIT}(?:\W+{_BYE_NAME})?)*\W*$")
@@ -1255,12 +1260,12 @@ _NAME_ASK = re.compile(rf"\byour {_NAME_KIND}name\b(?! (?:as|is|down)\b)[^.!?,;:
                        rf"\b(?:catch|get|hear) your {_NAME_KIND}name\b(?! (?:as|is|down)\b)|"
                        r"\b(?:have|get|take) (?:a|the) name\b(?! (?:of|on)\b)[^.!?,;:]*\?|"
                        r"\bwhat(?:'s|’s| is| was) the name\b(?! (?:of|on)\b)[^.!?,;:]*\?|\band the name\s*\?|"
-                       r"\bwhat name (?:should|shall|can|do) i\b[^.!?]*\?|\bwho(?:'s|’s| is) calling\b|"
-                       r"\bwho(?:m)? (?:am i|do i have the pleasure of) (?:speaking|talking) (?:with|to)\b|"
+                       r"\bwhat name (?:should|shall|can|do) i\b[^.!?]*\?|\bwho(?:'s|’s| is) calling\b[^.!?]*\?|"
+                       r"\bwho(?:m)? (?:am i|do i have the pleasure of) (?:speaking|talking) (?:with|to)\b[^.!?]*\?|"
                        r"\b(?:su|tu) nombre(?: completo)?\b(?! (?:como|es)\b)[^.!?,;:]*\?|"
                        r"\b(?:su|tu) nombre(?: completo)?,? por favor\b|\ba nombre de qui[eé]n\b|"
-                       r"\bc[oó]mo (?:se llama|te llamas)\b(?! (?:el|la|los|las|su|tu)\b)|"
-                       r"\bcon qui[eé]n (?:hablo|tengo el gusto)\b", re.I)
+                       r"\bc[oó]mo (?:se llama|te llamas)\b(?! (?:el|la|los|las|su|tu)\b)[^.!?]*\?|"
+                       r"\bcon qui[eé]n (?:hablo|tengo el gusto)\b[^.!?]*\?", re.I)
 NAME_ASKS_MAX = 2
 NAME_ASKED_NOTE = (" You have already asked for the customer's name. Do not ask for it again: if you take a "
                    "message, call take_message with name null.")
@@ -2095,7 +2100,14 @@ _SPELLED = re.compile(r"(?<![A-Za-z])[A-Za-z](?:[\s.\-]+[A-Za-z](?![A-Za-z])){2,
 
 
 def join_spelled(name: str | None) -> str:
-    return _SPELLED.sub(lambda m: re.sub(r"[^A-Za-z]", "", m.group(0)).capitalize(), str(name or "")).strip()
+    text = str(name or "")
+
+    def joined(m: re.Match) -> str:
+        letters = re.sub(r"[^A-Za-z]", "", m.group(0))
+        if len(letters) == 3 and re.match(r"\s+[A-Za-z]{2,}", text[m.end():]):
+            return m.group(0)   # three letters before a surname are initials ("J. R. R. Tolkien"), not a spelled name
+        return letters.capitalize()
+    return _SPELLED.sub(joined, text).strip()
 
 
 def find_email(text: str) -> str | None:

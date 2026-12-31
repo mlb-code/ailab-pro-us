@@ -53,6 +53,7 @@ class Speaker:
         self.hold = hold
         self.urgent = urgent
         self._held: list[str] = []
+        self._held_opening = False
         self.fillers = fillers or {}
         self._filled = False
         self.sink = sink
@@ -129,7 +130,16 @@ class Speaker:
         self._count += 1
         if self.urgent is not None and self.urgent(sentence):
             self.release()
-        elif self._held or (self.hold is not None and self.hold(sentence)):
+        elif self.hold is not None and self.hold(sentence):
+            if not self._held:
+                self._held_opening = not self.spoken   # a reply that STARTS with the goodbye-like sentence
+            self._held.append(sentence)
+            return
+        elif self._held and self._held_opening:
+            # "Thanks for calling! Our hours are 9 to 5." opened the reply with a goodbye-like sentence and goes on with
+            # content: it was not a closing, so nothing waits for the tools (the whole reply would be spoken late)
+            self.release()
+        elif self._held:
             self._held.append(sentence)
             return
         self._speak(sentence)
