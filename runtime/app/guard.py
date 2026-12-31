@@ -1201,13 +1201,18 @@ CALLBACK_ADD = "I'll add that question to the message for the team."   # a later
 # Asking for the caller's OWN name (tester call 2026-12-30: asked four times, also after "No"). Counted per assistant line.
 # A question that only mentions a name is not one: "What's the business name on the policy?", "Is the appointment under
 # another name?", "I have your name as Dana, is this number the best one?" (review 2026-12-31).
-_NAME_ASK = re.compile(r"\byour (?:full |first |last )?name\b(?! (?:as|is|down)\b)[^.!?,;:]*\?|"
-                       r"\bneed your (?:full |first |last )?name\b|\byour (?:full |first |last )?name,? please\b|"
+_NAME_KIND = r"(?:full |first |last |complete |first and last )?"
+_NAME_ASK = re.compile(rf"\byour {_NAME_KIND}name\b(?! (?:as|is|down)\b)[^.!?,;:]*\?|\byour {_NAME_KIND}name is\s*\?|"
+                       rf"\bneed your {_NAME_KIND}name\b|\byour {_NAME_KIND}name,? please\b|"
+                       rf"\b(?:catch|get|hear) your {_NAME_KIND}name\b(?! (?:as|is|down)\b)|"
                        r"\b(?:have|get|take) (?:a|the) name\b(?! (?:of|on)\b)[^.!?,;:]*\?|"
-                       r"\bwhat name (?:should|shall|can|do) i\b[^.!?]*\?|"
+                       r"\bwhat(?:'s|’s| is| was) the name\b(?! (?:of|on)\b)[^.!?,;:]*\?|\band the name\s*\?|"
+                       r"\bwhat name (?:should|shall|can|do) i\b[^.!?]*\?|\bwho(?:'s|’s| is) calling\b|"
                        r"\bwho(?:m)? (?:am i|do i have the pleasure of) (?:speaking|talking) (?:with|to)\b|"
-                       r"\b(?:su|tu) nombre\b(?! (?:como|es)\b)[^.!?,;:]*\?|\b(?:su|tu) nombre,? por favor\b|"
-                       r"\bc[oó]mo se llama\b(?! (?:el|la|su)\b)|\bcon qui[eé]n (?:hablo|tengo el gusto)\b", re.I)
+                       r"\b(?:su|tu) nombre(?: completo)?\b(?! (?:como|es)\b)[^.!?,;:]*\?|"
+                       r"\b(?:su|tu) nombre(?: completo)?,? por favor\b|\ba nombre de qui[eé]n\b|"
+                       r"\bc[oó]mo (?:se llama|te llamas)\b(?! (?:el|la|los|las|su|tu)\b)|"
+                       r"\bcon qui[eé]n (?:hablo|tengo el gusto)\b", re.I)
 NAME_ASKS_MAX = 2
 NAME_ASKED_NOTE = (" You have already asked for the customer's name. Do not ask for it again: if you take a "
                    "message, call take_message with name null.")

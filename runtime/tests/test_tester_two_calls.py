@@ -86,7 +86,12 @@ def test_the_general_prompts_carry_the_two_rules(tmp_path, channel, booking):
     ("What is the name of the course you asked about?", False), ("What's the business name on the policy?", False),
     ("Is the appointment under another name?", False), ("I have your name as Dana, is this number the best one?", False),
     ("Can I get the name of the business?", False), ("¿Cuál es el nombre del negocio?", False),
-    ("¿Cómo se llama el curso?", False),
+    ("¿Cómo se llama el curso?", False), ("What's the name on the policy?", False),
+    # the usual ways of asking again are counted, or the cap of two would not engage (review 2026-12-31, round 2)
+    ("Can I have your first and last name?", True), ("I didn't catch your name, could you repeat it?", True),
+    ("Sorry, what was the name again?", True), ("And the name?", True), ("And your name is?", True),
+    ("May I ask who's calling?", True), ("¿Cómo te llamas?", True), ("¿Me dice su nombre completo, por favor?", True),
+    ("¿A nombre de quién dejo el mensaje?", True),
 ])
 def test_what_counts_as_asking_for_the_name(line, asks):
     assert guard.asks_name(line) is asks
