@@ -20,12 +20,21 @@ from typing import Any
 
 from twilio.twiml.voice_response import VoiceResponse
 
-from . import cost_caps, guard
+from . import cost_caps, guard, voices
 from . import plans as plans_mod
 
 log = logging.getLogger("rt.message_mode")
 
-VOICE = "Polly.Joanna-Neural"
+VOICE = voices.LEGACY_DEFAULT
+
+
+def _voice(tenant: Any) -> str:
+    """The <Say> voice of this account, chosen like on every other call (app.voices.say): the Polly voice that matches
+    the receptionist voice the owner picked; the default when the config has none."""
+    try:
+        return voices.say(tenant.config.voice)
+    except Exception:  # noqa: BLE001 - message mode must always answer
+        return VOICE
 THANKS = "Thank you. We've passed your message on, and someone will call you back. Goodbye."
 RETRY = "Sorry, I didn't catch that. Please say your name, your phone number and what you need."
 NO_MESSAGE = "Sorry, we didn't get a message. Please call again when you're ready. Goodbye."
@@ -89,7 +98,7 @@ class MessageMode:
             ts.log_event("message_mode.call", {"call_sid": call_sid, "reason": why})
         self.rt.state.put(_flag(call_sid), {"reason": why}, tenant.id)
         vr = VoiceResponse()
-        vr.say(text, voice=VOICE)  # the notice plays in full before we listen
+        vr.say(text, voice=_voice(tenant))  # the notice plays in full before we listen
         _listen(vr)
         return str(vr)
 
@@ -111,12 +120,12 @@ class MessageMode:
         vr = VoiceResponse()
         if retry:
             self.rt.state.put(_flag(call_sid), {**(flag if isinstance(flag, dict) else {}), "retried": True}, tenant.id)
-            _listen(vr).say(reply, voice=VOICE)  # the notice was heard already: the caller may talk over this line
+            _listen(vr).say(reply, voice=_voice(tenant))  # the notice was heard already: the caller may talk over this line
             return str(vr)
         if said:
             self.alert(tenant, caller, "voice", f"Message taken (your receptionist is in message-only mode): {said}",
                        f"mm:{call_sid}")
-        vr.say(reply, voice=VOICE)
+        vr.say(reply, voice=_voice(tenant))
         vr.hangup()
         return str(vr)
 

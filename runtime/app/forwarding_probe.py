@@ -54,6 +54,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, Response
 from twilio.twiml.voice_response import VoiceResponse
 
+from . import voices
 from .area_codes import state_for_area
 from .runtime_ctx import who
 from .settings import REPO_DIR, brand
@@ -332,7 +333,7 @@ class Prober:
             self._finish(rec, "answered_elsewhere", now, {"answered_by": by} if by else None)
         vr = VoiceResponse()
         product = _product()
-        vr.say(str(self.cfg["probe"]["announcement"]).replace("{product}", product), voice="Polly.Joanna-Neural")
+        vr.say(str(self.cfg["probe"]["announcement"]).replace("{product}", product), voice=voices.LEGACY_DEFAULT)
         vr.hangup()
         return str(vr)
 

@@ -21,7 +21,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from twilio.twiml.messaging_response import MessagingResponse
 from twilio.twiml.voice_response import VoiceResponse
 
-from . import guard
+from . import guard, voices
 from .message_mode import insert_call, notice_completed, notice_record
 from .runtime_ctx import Runtime, who
 from .tenants import TenantConfigError, load_record
@@ -29,7 +29,7 @@ from .tenants import TenantConfigError, load_record
 log = logging.getLogger("rt.safe")
 
 KIND = "tenant_config_invalid"
-SAFE_VOICE = "Polly.Joanna-Neural"
+SAFE_VOICE = voices.LEGACY_DEFAULT   # the config cannot be read: no chosen voice to follow
 FALLBACK_TZ = "America/New_York"
 
 

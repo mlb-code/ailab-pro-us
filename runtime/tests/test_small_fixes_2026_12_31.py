@@ -106,3 +106,35 @@ def test_no_anything_else_after_er_advice(tmp_path, demo_raw):
     res = eng.handle(t, "voice", harness.CALLER, "please take a message for the team, it's Dana", "CA7", MON_9,
                      on_sentence=heard.append)
     assert res.end and guard.ANYTHING_ELSE not in res.reply and advice in res.reply, res.reply
+
+
+# --- 9: no <Say> voice is written out in message mode, safe mode or the forwarding check ---------------------------------
+def test_the_three_say_places_use_the_voice_selection():
+    import pathlib
+    from app import forwarding_probe, message_mode, voice_safe, voices
+    for mod in (forwarding_probe, message_mode, voice_safe):
+        assert "Polly." not in pathlib.Path(mod.__file__).read_text(), mod.__name__
+    assert message_mode.VOICE == voice_safe.SAFE_VOICE == voices.LEGACY_DEFAULT == "Polly.Joanna-Neural"   # as before
+
+
+@pytest.mark.parametrize("key, voice", [(None, "Polly.Joanna-Neural"), ("jessica", "Polly.Joanna-Neural"),
+                                        ("eric", "Polly.Matthew-Neural")])
+def test_message_mode_speaks_in_the_voice_that_matches_the_owners_choice(tmp_path, demo_raw, key, voice):
+    import xml.etree.ElementTree as ET
+    from app import plans
+    from app.tenants import load_record
+    from sim import harness
+    from test_firstring_plans import FIXTURE, with_plan
+    plans.set_catalog(FIXTURE, {"trial_minutes": 100})
+    try:
+        raw = with_plan(demo_raw, status="canceled", service="message_only", service_reason="canceled")
+        if key:
+            raw["config"]["voice"]["voice_key"] = key
+        s = harness.build(tmp_path)
+        rec = s.store.upsert_tenant(load_record(raw))
+        _, first = s.twilio.start_call(rec.twilio_number, harness.CALLER)
+    finally:
+        plans.set_catalog(None)
+    assert "can't take your call live" in first.text
+    says = ET.fromstring(first.text).iter("Say")
+    assert [x.get("voice") for x in says] == [voice]
