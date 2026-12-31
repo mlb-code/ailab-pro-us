@@ -368,6 +368,7 @@
     const cal = S.BRAND.calendly_url ? '<p class="muted small spaced">Prefer a quick 15-min video call? <a href="' + S.esc(S.BRAND.calendly_url) + '" target="_blank" rel="noopener">Pick a time</a>.</p>' : '';
     return pick + '<section class="card status"><h2 class="h-card">' + (pick ? 'Need a business website instead?' : 'Where things stand') + '</h2>' + (pick ? '' : '<ol class="stepper" aria-label="Progress" style="--steps:' + (st.stages || STAGES).length + '">' + steps + '</ol>') +
       '<p class="status__text">' + S.esc(st.text) + '</p>' + (btn ? '<div class="btn-row">' + btn + '</div>' : '') + '</section>' +
+      (window.PortalB && window.PortalB.faqReminder ? window.PortalB.faqReminder(d) : '') +
       '<div id="homeMsg"></div>' + list + cal;
   }
 

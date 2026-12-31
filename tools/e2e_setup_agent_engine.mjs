@@ -321,7 +321,7 @@ async function journey() {
     await sleep(200);
     ok((await item(page, 'calendar')).status === 'done', 'calendar done after the OAuth return (event calendar_returned)');
     // the optional extras: offered once, in one message, before call forwarding; nothing waits for them
-    ok(/That's everything your receptionist needs\./.test(await lastText(page)) && /Is that the number your customers call\?/.test(await lastText(page)), 'the closing message with the optional extras, then call forwarding');
+    ok(/Your receptionist has the basics\. It has no prepared answers yet, so when a caller asks a question it takes a message\./.test(await lastText(page)) && /Is that the number your customers call\?/.test(await lastText(page)), 'the closing message with the optional extras, then call forwarding');
     ok((await db(page)).provisioning_jobs.find(j => j.kind === 'number').status === 'pending', 'call forwarding reached: the engine asked for the number (request_my_number), once');
     ok((await page.$$eval(chipSel, c => c.map(x => x.textContent))).join('|') === 'Add your service area|Add prices|Add questions & answers|Add an on-call number|Connect other tools', 'the optional extras as choices');
     ok((await item(page, 'tools')).status === 'todo' && /4 of 5 steps done/.test(await page.textContent('#obCount')), 'other tools: still open in the checklist, never asked; 4 of 5');

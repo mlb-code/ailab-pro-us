@@ -112,7 +112,7 @@ Deno.test(`[${WIRE}] journey (home services): starter card, hours, calendar, for
   await t.db.update(t.items.calendar, "done", { provider: "google", connected_at: new Date().toISOString(), booking_mode: null });
   r = await send(t, model, { type: "event", event: "calendar_returned" });
   // the one closing message: the optional extras, then call forwarding
-  eq(lastText(r), "Google Calendar connected. That's everything your receptionist needs. Optional extras are below: add one now, or any time later here or in the checklist. " +
+  eq(lastText(r), "Google Calendar connected. Your receptionist has the basics. It has no prepared answers yet, so when a caller asks a question it takes a message. Add questions & answers below, or another extra, now or any time later here or in the checklist. " +
     "Last step: call forwarding. Your business number is (713) 555-0100. Is that the number your customers call?");
   eq(blocks(r, "choices")[0].options, [{ id: "later:area", label: "Add your service area" }, { id: "later:prices", label: "Add prices" },
     { id: "later:faq", label: "Add questions & answers" }, { id: "later:on_call", label: "Add an on-call number" }, { id: "later:tools", label: "Connect other tools" }]);

@@ -321,7 +321,7 @@ async function journey() {
     const allA = await page.evaluate(() => JSON.stringify(window.__sa || []) + document.querySelector('#saLog').outerHTML + JSON.stringify(Object.assign({}, sessionStorage)) + JSON.stringify(window.StartMock.admin.db()));
     ok(!allA.includes('qwer-tyui') && !allA.includes('qwertyuiopasdfgh') && !allA.includes('owner@icloud.com'), 'Apple: the sign-in is in no chat request, no chat bubble, no storage');
     // the one closing message: everything needed is done; the optional extras, then call forwarding
-    ok(/Apple Calendar connected\. That’s everything your receptionist needs\. Optional extras are below/.test(await lastText(page)) && /Is that the number your customers call/.test(await lastText(page)), 'after the calendar: the closing message, then call forwarding [' + await lastText(page) + ']');
+    ok(/Apple Calendar connected\. Your receptionist has the basics\. It has no prepared answers yet, so when a caller asks a question it takes a message\. Add questions & answers below/.test(await lastText(page)) && /Is that the number your customers call/.test(await lastText(page)), 'after the calendar: the closing message, then call forwarding [' + await lastText(page) + ']');
     const extras = () => page.$$eval('#saLog .sa-chips.sa-live .chip', c => c.map(x => x.textContent.trim()).join('|'));
     ok(await extras() === 'Add your service area|Add prices|Add questions & answers|Add an on-call number|Connect other tools', 'the optional extras [' + await extras() + ']');
     ok(/4 of 5 steps done/.test(await page.textContent('#obCount')), 'every required step but call forwarding is done: 4 of 5 [' + await page.textContent('#obCount') + ']');

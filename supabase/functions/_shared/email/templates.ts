@@ -79,6 +79,10 @@ const portal = (b: EmailBrand, tab = "") => `${siteUrl(b)}/start/${tab ? "#" + t
 const admin = (b: EmailBrand, route: string) => `${siteUrl(b)}/start/admin/#${route}`;
 const itemName = (code: string) => PRICEBOOK.items.find((i) => i.code === code)?.name ?? code;
 const depositPct = () => Number((PRICEBOOK.rules as Record<string, unknown>).deposit_pct ?? 50);
+/** went_live: questions & answers are optional, so the list may be empty at go-live. The mail's context does not carry the
+ *  list (private.email_context), so the line is worded to be true either way; the button opens the page with the editor. */
+const FAQ_LINE = "If you have not added questions & answers yet, your receptionist takes a message when a caller asks a question. " +
+  "Add them in your portal under My receptionist, Settings.";
 const isReceptionist = (ctx: EmailCtx) => (ctx.client?.products ?? ["RCP"]).some((p) => p === "RCP" || p === "BNDL");
 /** FirstRing monthly plan client (no quote, no final payment; go-live is automatic) */
 const isPlan = (ctx: EmailCtx) => ctx.client?.billing_mode === "subscription";
@@ -624,7 +628,7 @@ export const TEMPLATES: Record<string, TemplateDef> = {
         { p: `${hi(ctx)} ${rcp ? "your AI receptionist is live." : "your website is live."}` },
         { title: "What happens now", list: rcp
           ? ["Missed calls forwarded to your receptionist number are answered.", "You get an email for every lead.",
-            "Each evening you get a short summary of the day.", "Need a change? Open a request in your portal and follow its status there."]
+            "Each evening you get a short summary of the day.", FAQ_LINE, "Need a change? Open a request in your portal and follow its status there."]
           : ["Your site is online at your domain.", "Need a change? Open a request in your portal and follow its status there."] },
         { facts: [[rcp ? "Receptionist number" : "", num],
           ...(isPlan(ctx) ? [["Plan", planName(ctx.subscription?.plan_code)] as [string, string]]

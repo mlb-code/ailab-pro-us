@@ -603,6 +603,10 @@ function serverAnswer(c: Ctx, topic: Topic | null, raw: string): { td: any; lead
 const LATER_LABEL: Record<string, [string, string]> = { area: ["Add your service area", "Add the areas you cover"], prices: ["Add prices", "Add prices"],
   faq: ["Add questions & answers", "Add questions & answers"], on_call: ["Add an on-call number", "Add a number to ring"], tools: ["Connect other tools", "Connect other tools"] };
 const LATER_TEXT = "That's everything your receptionist needs. Optional extras are below: add one now, or any time later here or in the checklist.";
+// With no questions & answers yet the closing message must not say nothing is missing (tester's calls 2026-12-30: an empty FAQ,
+// every caller question became a message). They stay optional and never hold up go-live.
+const LATER_TEXT_NO_FAQ = "Your receptionist has the basics. It has no prepared answers yet, so when a caller asks a question it takes a message. " +
+  "Add questions & answers below, or another extra, now or any time later here or in the checklist.";
 const LATER_MORE = "Want to add anything else?";
 /** The optional topics this account can still add (not answered, and not ruled out by its playbook or meeting type). */
 function laterOpen(c: Ctx): Topic[] {
@@ -615,7 +619,7 @@ function offerLater(c: Ctx, lead: string): boolean {
   c.state.later_offered = true; c.state.later_more = false;
   const open = laterOpen(c);
   if (!open.length) return false;
-  c.text.push(`${lead ? lead + " " : ""}${again ? LATER_MORE : LATER_TEXT}`);
+  c.text.push(`${lead ? lead + " " : ""}${again ? LATER_MORE : open.includes("faq") ? LATER_TEXT_NO_FAQ : LATER_TEXT}`);
   choices(c, "later", open.map((t) => [`later:${t}`, LATER_LABEL[t][c.snap.niche === "home_services" ? 0 : 1]]));
   return true;
 }

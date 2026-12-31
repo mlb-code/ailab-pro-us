@@ -78,7 +78,7 @@ async function salon() {
   t.w.credentials.add(`${t.tenantId}:apple`);
   await t.db.update(t.items.calendar, "done", { provider: "apple", connected_at: "2026-11-29T10:00:00.000Z", booking_mode: null });
   r = await send(t, model, { type: "event", event: "calendar_returned" });
-  assert(/^Apple Calendar connected\. That's everything your receptionist needs\./.test(lastText(r)), lastText(r));
+  assert(/^Apple Calendar connected\. Your receptionist has the basics\. It has no prepared answers yet, so when a caller asks a question it takes a message\./.test(lastText(r)), lastText(r));
   assert(/Is that the number your customers call\?/.test(lastText(r)), lastText(r));
   // the optional extras, in a general account's words (no service area: customers come to the salon)
   eq(blocks(r, "choices")[0].options.map((o: any) => o.label), ["Add prices", "Add questions & answers", "Add a number to ring", "Connect other tools"]);

@@ -101,7 +101,7 @@ Deno.test("short setup, a trade (plumber, known from the business name): 3 inter
   assert(o.log.length <= MAX_INTERACTIONS && seconds(o.log) <= CLAIM_SECONDS, `${o.log.length} interactions, ${seconds(o.log)} s`);
   // the extras are offered once, in this one message, and nothing waits for them
   eq(blocks(r, "choices")[0].options.map((x: any) => x.id), LATER_TOPICS.map((x) => `later:${x}`));
-  assert(/That's everything your receptionist needs\./.test(lastText(r)), lastText(r));
+  assert(/Your receptionist has the basics\. It has no prepared answers yet, so when a caller asks a question it takes a message\./.test(lastText(r)), lastText(r));
   await forwarding(t, o);
   eq(t.item("tools").status, "todo", "optional: still open in the checklist, never asked");
 });

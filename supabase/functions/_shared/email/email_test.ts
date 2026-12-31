@@ -590,6 +590,10 @@ Deno.test("FirstRing plan mails: trial reminder, message mode, restored, no go-l
   const live = render("went_live", { ...s.went_live.ctx, client: { ...s.went_live.ctx.client!, billing_mode: "subscription" },
     subscription: { plan_code: "FR_PRO", status: "active" } });
   assert(!/Monthly/.test(live.text) && (!pro || live.text.includes(pro.name)), "plan went_live shows the plan, not a quote fee");
+  assert(live.text.includes("If you have not added questions & answers yet, your receptionist takes a message when a caller asks a question. " +
+    "Add them in your portal under My receptionist, Settings."), "went_live says what happens while the questions & answers are empty");
+  assert(!render("went_live", { ...s.went_live.ctx, client: { ...s.went_live.ctx.client!, products: ["WEB"] } }).text.includes("questions & answers"),
+    "a website-only client gets no receptionist line");
   eq([TEMPLATES.admin_provisioning_alert.audience, TEMPLATES.admin_billing_request.audience, TEMPLATES.trial_ending.transactional], ["admin", "admin", true]);
 });
 

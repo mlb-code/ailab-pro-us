@@ -220,7 +220,9 @@
       const open = laterOpen(env, c), again = !!S.later_offered;
       S.later_offered = true; S.later_more = false;
       if (open.length) {
-        prefix = (prefix || '') + (again ? 'Want to add anything else? ' : 'That’s everything your receptionist needs. Optional extras are below: add one now, or any time later here or in the checklist. ');
+        prefix = (prefix || '') + (again ? 'Want to add anything else? ' : open.indexOf('faq') !== -1
+          ? 'Your receptionist has the basics. It has no prepared answers yet, so when a caller asks a question it takes a message. Add questions & answers below, or another extra, now or any time later here or in the checklist. '
+          : 'That’s everything your receptionist needs. Optional extras are below: add one now, or any time later here or in the checklist. ');
         pre = pre.concat([{ type: 'choices', id: 'later', options: open.map(x => ({ id: 'later:' + x, label: LATER_LABEL[x][isGen(env) || isRE(env) ? 1 : 0] })) }]);
       }
     }

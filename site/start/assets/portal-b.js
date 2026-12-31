@@ -373,6 +373,23 @@
     else if (window.PortalSetupChat && window.PortalSetupChat.openStep) window.PortalSetupChat.openStep('faq');
     const f = S.$('#ob_area'); if (f) f.focus();
   });
+  // Questions & answers are optional and never hold up go-live, but with none the receptionist can only take a message when a
+  // caller asks something (runtime brain.py). One plain reminder on Home and on My receptionist while the list is empty
+  // (tester's calls 2026-12-30: the owner did not know the list was empty).
+  const FAQ_REMINDER = 'Your receptionist has no prepared answers yet. When a caller asks a question, it takes a message for you.';
+  function faqReminder(d) {
+    if (!isRcp(d) || !d.tenant || ['testing', 'live', 'paused'].indexOf(d.client.status) === -1 || messageMode(d)) return '';
+    if ((((d.tenant.config || {}).faq) || []).length) return '';
+    return '<div class="notice notice--warn" role="status" id="faqReminder">' + esc(FAQ_REMINDER) + ' <button type="button" class="linkbtn" id="faqReminderGo">Add questions &amp; answers</button></div>';
+  }
+  // its button opens the editor in My receptionist > Settings (from Home: that tab first)
+  document.addEventListener('click', e => {
+    const b = e.target && e.target.closest ? e.target.closest('#faqReminderGo') : null; if (!b) return;
+    if (!S.$('#setFaq')) { const tab = S.$('#tab-receptionist'); if (tab) tab.click(); }
+    const det = S.$('#setFaq'); if (!det) return;
+    det.open = true; det.scrollIntoView({ block: 'start' });
+    const f = S.$('#rxf_q0'); if (f) f.focus();
+  });
   // plan clients: no "Request go-live" and no final payment; the server goes live after the automatic test calls
   function autoGoLiveHtml(d) {
     if (!isPlan(d)) return '';
@@ -809,6 +826,7 @@
     return messageModeHtml(d) + '<section class="card rx"><div class="rx__h"><div><h2 class="h-card">Your receptionist</h2><p>' + pill(paused ? 'paused' : t.status, st) + (t.twilio_number ? ' <span class="mono">' + esc(fmtPhone(t.twilio_number)) + '</span>' : '') + '</p></div>' +
       '<button type="button" class="btn btn--sm ' + (paused ? 'btn--primary' : 'btn--ghost') + '" id="rxPause" aria-pressed="' + paused + '">' + (paused ? 'Resume AI' : 'Pause AI') + '</button></div>' +
       '<p class="muted small" id="rxPauseHint">While paused, the AI assistant doesn’t talk to callers or send texts. Resume any time.</p><div id="rxMsg" aria-live="polite"></div></section>' +
+      faqReminder(d) +
       '<h2 class="h-sec">Recent calls</h2>' + (calls ? '<ul class="calls">' + calls + '</ul>' : '<div class="empty">No calls yet. Calls your receptionist answers show up here with a summary and transcript.</div>') +
       '<h2 class="h-sec">Text messages</h2>' + (sms ? '<ul class="calls">' + sms + '</ul>' : '<div class="empty">No text conversations yet.</div>') +
       '<h2 class="h-sec">Bookings</h2>' + (bookings ? '<ul class="calls">' + bookings + '</ul>' : '<div class="empty">No bookings yet.</div>') +
@@ -1198,6 +1216,6 @@
   const takeCalendarReturn = () => { const r = state.calendarReturn; state.calendarReturn = null; return r; };
   const setOpen = key => { state.open = key || null; };
   window.PortalB = { appleOn, load, tabs, bind, usageHtml, handleCalendarReturn, toE164, finalPay, finalPayHtml, mountFinalPay, isPlan, planTerms, messageMode, numberRelease, obProgress,
-    messageModeHtml, autoGoLiveHtml, onboardingHtml, stepsHtml, bindOnboarding, bindPlanActions, carrierLabel, helpBox, bindHelp, settingsErr,
+    messageModeHtml, autoGoLiveHtml, faqReminder, onboardingHtml, stepsHtml, bindOnboarding, bindPlanActions, carrierLabel, helpBox, bindHelp, settingsErr,
     fmtPhone, when, textingOn, takeCalendarReturn, setOpen, genWord };
 })();

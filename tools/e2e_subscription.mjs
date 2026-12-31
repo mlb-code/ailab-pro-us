@@ -247,6 +247,20 @@ async function main() {
     ok(tpl.includes('ready_to_test') && tpl.includes('went_live') && !tpl.includes('final_payment_due'), 'ready_to_test + went_live e-mails, no final payment');
     await portal(page);
     ok(/You’re live on Pro/.test(await body(page)), 'home: live on the plan');
+    // questions & answers empty: one plain reminder on Home and on My receptionist; its button opens the editor (never a go-live gate)
+    const FAQ_REMINDER = 'Your receptionist has no prepared answers yet. When a caller asks a question, it takes a message for you.';
+    ok(await page.$('#faqReminder') === null, 'questions & answers saved: no reminder on Home');
+    await page.evaluate(() => window.Backend.getTenant().then(t => window.Backend.updateTenantSettings(t.id, { faq: [] })));
+    await portal(page);
+    ok((await tenantOf(page)).config.faq.length === 0 && (await page.$eval('#faqReminder', e => e.firstChild.textContent.trim())) === FAQ_REMINDER, 'questions & answers empty: the reminder on Home');
+    await click(page, '#faqReminderGo');
+    ok((await page.$eval('#tab-receptionist', e => e.getAttribute('aria-selected'))) === 'true' && (await page.$eval('#setFaq', e => e.open)) &&
+      (await page.evaluate(() => document.activeElement && document.activeElement.id)) === 'rxf_q0' && await page.$('#panel #faqReminder') !== null,
+      '"Add questions & answers" opens My receptionist with the editor open and focused; the reminder is there too');
+    await setVal(page, '#rxf_q0', 'Do you service Trane units?'); await setVal(page, '#rxf_a0', 'Yes, all major brands.');
+    await click(page, '[data-rxsave="faq"]'); await sleep(300);
+    ok((await tenantOf(page)).config.faq.length === 1 && await page.$('#faqReminder') === null, 'an answer saved: the reminder is gone');
+    await portal(page);
 
     // ---------------------------------------------------------------- Billing: minutes per plan, trial cap, upgrade
     console.log('billing');
