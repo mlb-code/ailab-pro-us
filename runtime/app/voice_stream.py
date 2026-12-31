@@ -355,11 +355,7 @@ class RelaySession:
         return sink
 
     def _note_interrupt(self, msg: dict[str, Any]) -> None:
-        eng = self.rt.engine
-        c = eng.find_convo(self.tenant, "voice", self.call_sid)
-        if c is not None:
-            c.meta["interrupts"] = int(c.meta.get("interrupts", 0)) + 1
-            eng.save_convo(c)
+        self.rt.flow.note_interrupt(self.tenant, self.call_sid)
 
 
 @router.post("/voice/relay-end")

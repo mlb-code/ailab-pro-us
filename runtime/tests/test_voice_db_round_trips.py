@@ -470,3 +470,33 @@ def test_the_turn_is_in_the_database_when_lead_created_is_emitted_on_a_held_aler
     [seen] = at_emit
     assert seen["outcome"] == "message" and not seen["emitted"]
     assert (seen["convo"].get("message") or {}).get("name") == "John Carter" and UTTER in texts(seen["convo"])
+
+
+def test_an_interrupt_note_never_overwrites_a_finalized_call(tmp_path):
+    """RelaySession._note_interrupt read and saved the conversation without the call's lock (review 2026-12-31): a count
+    read before the hang-up was saved after it and the conversation in the database was no longer finalized."""
+    import time
+    from types import SimpleNamespace
+    from app.voice_stream import RelaySession
+    sim, tenant = build(tmp_path, VOICE_STATE_CACHE="0")       # every read is a copy from the database, as with 2 processes
+    eng, flow = sim.rt.engine, sim.rt.flow
+    find = eng.find_convo
+    reading = threading.Event()
+
+    def slow_find(*a, **k):
+        c = find(*a, **k)
+        if threading.current_thread() is not threading.main_thread():
+            reading.set()
+            time.sleep(0.2)                                    # the interrupt holds an old copy while the call ends
+        return c
+    eng.find_convo = slow_find
+    session = SimpleNamespace(rt=sim.rt, tenant=tenant, call_sid=SID)
+    t = threading.Thread(target=RelaySession._note_interrupt, args=(session, {}))
+    t.start()
+    assert reading.wait(2)
+    with flow._lock(SID):                                      # the hang-up: finalize marks the call and saves it
+        c = find(tenant, "voice", SID)
+        c.meta["finalized"] = True
+        eng.save_convo(c)
+    t.join(5)
+    assert stored(sim, tenant)["meta"].get("finalized") is True

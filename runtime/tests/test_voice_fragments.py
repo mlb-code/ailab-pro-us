@@ -64,6 +64,9 @@ class FakeFlow:
     def notice_heard(self, *_a):
         pass
 
+    def note_interrupt(self, *_a):   # VoiceFlow.note_interrupt (2026-12-31): the count is saved under the call's lock
+        pass
+
     def turn(self, _tenant, _sid, _caller, text, _now, sink=None):
         self.turns.append((text, sink is not None))
         return VoiceTurn(reply="Okay.", end=text == "bye")

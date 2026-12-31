@@ -213,6 +213,18 @@ class VoiceFlow:
                 self._locks.clear()
             return self._locks.setdefault(call_sid, threading.Lock())
 
+    def note_interrupt(self, tenant: TenantRecord, call_sid: str) -> None:
+        """The caller spoke over the assistant: counted on the conversation. Under the call's lock, like every other
+        read-change-save of a call: without it a count read before the call was finalized could be saved after it and
+        bring back the unfinalized conversation (the call would be finalized, and its alert sent, a second time)."""
+        with self._lock(call_sid):
+            eng = self.rt.engine
+            c = eng.find_convo(tenant, "voice", call_sid)
+            if c is None or c.meta.get("finalized"):
+                return
+            c.meta["interrupts"] = int(c.meta.get("interrupts", 0)) + 1
+            eng.save_convo(c)
+
     # --- admission: blocklist + per-number call cap -------------------------------------------
     def admit(self, tenant: TenantRecord, caller: str, now: datetime) -> str:
         """'ok' | 'capped' (one short sentence, then hang up) | 'reject' (busy, no answer)."""
