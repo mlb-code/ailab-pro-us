@@ -376,8 +376,38 @@ class Engine:
         if kind in c.alerted:
             return
         c.alerted.add(kind)
+        if kind == "lead":
+            c.meta["lead_sent"] = summary   # what the owner was told (Engine._follow_up compares the final message with it)
         actions.append({"type": "alert", "kind": kind, "summary": summary, "urgency": c.urgency,
                         "contact": c.contact, "channel": c.channel, "convo_id": c.convo_id})
+
+    @staticmethod
+    def _substance(text: Any) -> str:
+        return re.sub(r"[\W_]+", " ", str(text or "")).strip().lower()
+
+    def _follow_up(self, c: Convo, actions: list) -> None:
+        """The lead alert goes out once per conversation, and the message can still change after it: a later question is
+        added to it, a call-back number turns out incomplete, an answer comes late. The owner must end up with the final
+        message, so ONE follow-up alert carries it when it differs in substance from what the alert said. On a call: when
+        the call is over (app.voice finalize). By text there is no hang-up to wait for: when the message changes. Never
+        more than one per conversation, and nothing while a message is still held back."""
+        if ("lead" not in c.alerted or not c.message or not c.meta.get("message_taken") or c.meta.get("lead_updated")
+                or c.meta.get("transcript_withheld") or c.meta.get("legal_hold") or c.meta.get("callback_hold") is not None):
+            return
+        sent = c.meta.get("lead_sent")
+        if sent is None or self._substance(sent) == self._substance(c.message["summary"]):
+            return
+        c.meta["lead_updated"] = True
+        c.meta["lead_sent"] = c.message["summary"]
+        actions.append({"type": "alert", "kind": "lead", "updated": True, "summary": c.message["summary"],
+                        "urgency": c.urgency, "contact": c.contact, "channel": c.channel, "convo_id": c.convo_id})
+
+    def follow_up(self, tenant: TenantRecord, c: Convo) -> list[dict[str, Any]]:
+        actions: list[dict[str, Any]] = []
+        self._follow_up(c, actions)
+        if actions:
+            self.save_convo(c)
+        return actions
 
     # --- law-firm intake: "already represented by another lawyer?" is asked and written down by code -----------------------
     @staticmethod
@@ -399,8 +429,9 @@ class Engine:
         """On a call the firm's alert waits for the answer (take_message below); it goes out with the answer, or with
         a line saying there was none when the call ends first. Never lost: Engine.close and app.voice finalize call this."""
         held = c.meta.pop("callback_hold", None)
-        if held is not None and c.message and "lead" not in c.alerted and not c.meta.get("legal_hold"):
-            # general account: the caller gave an incomplete call-back number and the call ended before a full one
+        if held is not None and c.message and not c.meta.get("legal_hold"):
+            # general account: the caller gave an incomplete call-back number and the call ended before a full one.
+            # The line is written also when the alert went out earlier in the call: the follow-up carries it then.
             self._incomplete_number_line(c, held)
             self._alert(c, actions, "lead", c.message["summary"])
         if not c.meta.pop("legal_hold", None) or not c.message:
@@ -1398,8 +1429,11 @@ class Engine:
                     hold = channel == "voice" and "lead" not in c.alerted
                     if hold:
                         c.meta["legal_hold"] = True
+            c.meta["message_taken"] = True
             if not hold:
                 self._alert(c, actions, "lead", c.message["summary"])
+                if channel != "voice":   # by text nothing marks the end: a changed message goes to the owner now, once
+                    self._follow_up(c, actions)
             out = {"ok": True}
             c.meta["message_turn"] = len(c.transcript)   # end_conversation in this same turn is refused once (below)
             if incomplete is not None:

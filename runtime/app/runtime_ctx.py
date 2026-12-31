@@ -94,7 +94,9 @@ class Runtime:
             if a.get("type") == "alert":
                 if self.alert_log is not None:
                     self.alert_log.append({**a, "tenant_id": tenant.id, "ref": ref})
-                self._submit(hooks.owner_alert, self.store, self.state, tenant, a, f"{ref}:{a.get('kind')}")
+                # (the one follow-up with the final message, Engine._follow_up, has its own key)
+                self._submit(hooks.owner_alert, self.store, self.state, tenant, a,
+                             f"{ref}:{a.get('kind')}" + (":update" if a.get("updated") else ""))
 
     def emit(self, tenant: TenantRecord, event: str, payload: dict[str, Any], key: str) -> None:
         """Lifecycle event for Zapier/reports (B6 decides whether the tenant subscribed to it)."""

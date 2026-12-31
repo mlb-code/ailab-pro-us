@@ -466,6 +466,7 @@ class VoiceFlow:
                         if a.get("type") == "alert" and a.get("kind") == "lead":
                             a["missed"] = True
             actions = [*actions, *eng.release_held(tenant, c)]   # law-firm intake: a message still waiting for an answer
+            actions = [*actions, *eng.follow_up(tenant, c)]      # the message changed after the alert: the final one, once
             c.ended = True
             c.meta["finalized"] = True
             c.meta.setdefault("duration_s", int((now - datetime.fromisoformat(c.meta["started_at"])).total_seconds()))

@@ -250,13 +250,16 @@ class Notifier:
             lead["missed"] = True
         if a.get("closed"):  # the assistant closed the call with no booking and no message (app.voice finalize)
             lead["closed"] = True
+        updated = kind == "lead" and bool(a.get("updated"))  # the message changed after the alert (Engine._follow_up)
+        if updated:
+            lead["updated"] = True
         subject, text, html, sms = T.lead_alert(tenant.config.business.name, kind, lead, T.labels(tenant.config))
-        key = f"{kind}:{idem}"
+        key = f"{kind}:{idem}" + (":update" if updated else "")
         out = self._owner_email(tenant, "lead_alert", subject, text, html, key)
         out += self._owner_sms(tenant, "lead_alert", sms, key)
         if not self.policy.sms_enabled and not tenant.config.notify.email:
             out += self._lead_email_fallback(tenant, subject, text, html, key)
-        if self.zapier:
+        if self.zapier and not updated:   # the follow-up is for the owner: no second lead.created for the same lead
             data = {k: lead.get(k) for k in ("name", "phone", "address", "job_type", "urgency", "summary", "channel")}
             data["kind"] = kind
             data["conversation_id"] = idem
