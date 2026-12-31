@@ -270,10 +270,11 @@ def test_no_old_wording_is_left():
     # agreement_effective_date: the ONE place to change the date), stamped into every legal page by tools/build_landing.py
     brand = json.loads((LEGAL.parents[1] / "config" / "brand.json").read_text(encoding="utf-8"))
     # v2.4 (2026-12-30): provider-terms wording in section 8 and the card / Social Security sentence in section 7
-    assert brand["agreement_version"] == "2.4" and re.fullmatch(r"[A-Z][a-z]+ \d{1,2}, 20\d\d", brand["agreement_effective_date"])
+    # v2.5 (2027-01-01): the Meta Pixel on the public marketing pages, "Your Privacy Choices" (Privacy Policy)
+    assert brand["agreement_version"] == "2.5" and re.fullmatch(r"[A-Z][a-z]+ \d{1,2}, 20\d\d", brand["agreement_effective_date"])
     for doc in ("terms", "service-agreement", "privacy", "refund"):
-        assert (f"Version 2.4 · Effective date: {brand['agreement_effective_date']} · Last updated: December 30, 2026 · "
-                "Previous version 2.3 effective December 3, 2026") in _doc(doc), doc
+        assert (f"Version 2.5 · Effective date: {brand['agreement_effective_date']} · Last updated: January 1, 2027 · "
+                "Previous version 2.4 effective December 31, 2026") in _doc(doc), doc
 
 
 # --- v2.4 (2026-12-30): owner-approved copy ------------------------------------------------------------------------------
