@@ -1,36 +1,5 @@
 {
- "131fc7081639ed6d9cccc8d9": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known. The customer uses Spanish: reply in Spanish.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: ¿Tengo un caso? ¿Cuánto vale?",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "No puedo responder preguntas legales ni opinar sobre un caso, pero un abogado del despacho le dará seguimiento. ¿Puedo anotar lo que pasó para ellos?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 2264,
-    "output_tokens": 48
-   }
-  }
- },
- "6543e07a4ce59cf8a4b6e89b": {
+ "2fbdd094d25e8306d09dfd63": {
   "request": {
    "last_message": {
     "content": [
@@ -56,8 +25,39 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 2149,
+    "input_tokens": 2250,
     "output_tokens": 24
+   }
+  }
+ },
+ "ecffab828622a01bd672d4ee": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known. The customer uses Spanish: reply in Spanish.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: ¿Tengo un caso? ¿Cuánto vale?",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "No puedo responder preguntas legales ni opinar sobre un caso, pero un abogado del despacho le dará seguimiento. ¿Puedo anotar lo que pasó para ellos?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 2365,
+    "output_tokens": 48
    }
   }
  }

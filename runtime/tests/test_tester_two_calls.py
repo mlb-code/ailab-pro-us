@@ -308,3 +308,97 @@ def test_a_spelled_name_in_a_booking_is_one_word_too(tmp_path):
     eng.handle(t, "sms", CALLER, "the first one, D A N A Lee", "c1", MON_10)
     c = eng.convo(t, "sms", CALLER, "c1")
     assert c.booking and c.collected["name"] == "Dana Lee", (r.reply, c.booking)
+
+
+# --- 8: the call is not rushed to an end (tester's report and the "Eden" call) ------------------------------------------------
+VAGUE = ('If the request is vague ("I\'m looking for lessons"), first ask one short question about what exactly they '
+         "need, so the message is useful to the team.")
+AFTER = ('In that same reply ask once: "Is there anything else I can help with?" and do not say goodbye yet. If they ask '
+         "something else, answer it, or call take_message again with the updated summary. Call end_conversation only "
+         "after they say no or goodbye.")
+END = {"content": [{"type": "tool_use", "id": "toolu_test_end", "name": "end_conversation", "input": {}}], "stop_reason": "tool_use"}
+
+
+def eden(summary="Looking for tutoring lessons."):
+    return tool("take_message", {"name": "Eden", "summary": summary, "urgency": "normal", "address": None,
+                                 "job_type": None, "callback_phone": None, "contact": None})
+
+
+def end_with(text: str) -> dict:
+    return {"content": [{"type": "text", "text": text}, END["content"][0]], "stop_reason": "tool_use"}
+
+
+@pytest.mark.parametrize("channel", ["voice", "sms", "chat"])
+@pytest.mark.parametrize("booking", [False, True])
+def test_the_general_prompts_ask_about_a_vague_request_and_ask_anything_else_before_goodbye(tmp_path, channel, booking):
+    _eng, t = engine(tmp_path, "demo-salon", **{**TUTOR, "booking__enabled": booking})
+    prompt = brain.system_prompt(t.config, channel)
+    assert VAGUE in prompt and AFTER in prompt
+    if not booking:
+        assert "Then end_conversation." not in prompt and "Then call end_conversation." not in prompt
+
+
+def test_the_eden_call_is_not_ended_in_the_reply_that_takes_the_message(tmp_path):
+    """The model does what it did on the live call (message, goodbye and end in one go): the end is refused once, the
+    caller is asked whether there is anything else, and her next question is handled."""
+    eng, t = engine(tmp_path, "demo-salon", [
+        said("Happy to help with tutoring lessons. May I have your name?"),
+        said("Thanks, Eden. Is this phone number the best one to call you back on?"),
+        eden(), end_with("The team has your message, Eden, and will get back to you. Goodbye!"),
+        said("The team has your message, Eden. Is there anything else I can help with?"),
+        eden("Looking for tutoring lessons. Also asks whether lessons can be on weekends."),
+        said("I'll add that question to the message for the team. Is there anything else I can help with?"),
+        end_with("You're welcome, Eden. Goodbye!"), said(""),
+    ], **TUTOR)
+    got = tool_results(eng)
+    eng.handle(t, "voice", CALLER, "I'm looking for tutoring lessons.", "c1", MON_10)
+    eng.handle(t, "voice", CALLER, "Eden.", "c1", MON_10)
+    r = eng.handle(t, "voice", CALLER, "Yeah.", "c1", MON_10)
+    assert {"ok": False, "reason": "ask_anything_else", "note": guard.ANYTHING_ELSE_NOTE} in got
+    assert not r.end and r.reply.endswith("Is there anything else I can help with?") and leads(r.actions)
+    c = eng.convo(t, "voice", CALLER, "c1")
+    assert not c.ended and c.message["summary"] == "Looking for tutoring lessons."
+    r = eng.handle(t, "voice", CALLER, "Yes, do you have lessons on weekends?", "c1", MON_10)   # her other question
+    assert not r.end and "add that question to the message" in r.reply
+    assert eng.convo(t, "voice", CALLER, "c1").message["summary"].endswith("can be on weekends.")
+    r = eng.handle(t, "voice", CALLER, "No, that's all. Thank you.", "c1", MON_10)
+    assert r.end and got[-1] == {"ok": True} and eng.convo(t, "voice", CALLER, "c1").meta["closed_by_assistant"]
+
+
+def test_the_end_is_allowed_once_anything_else_was_asked_or_in_a_later_turn(tmp_path):
+    eng, t = engine(tmp_path, "demo-salon", [eden(), said("The team has your message. Is there anything else I can help with?"),
+                                             end_with("Goodbye!"), said("")], **TUTOR)
+    got = tool_results(eng)
+    assert not eng.handle(t, "voice", CALLER, "Tell them Eden called about lessons", "c1", MON_10).end
+    assert eng.handle(t, "voice", CALLER, "No thanks, bye", "c1", MON_10).end and got[-1] == {"ok": True}
+
+
+@pytest.mark.parametrize("slug", ["demo-hvac", "demo-realty", "demo-law"])
+def test_other_account_types_end_as_before(tmp_path, slug):
+    eng, t = engine(tmp_path, slug, [eden(), end_with("The team has your message. Goodbye!"), said("")])
+    got = tool_results(eng)
+    eng.handle(t, "sms", CALLER, "Please take a message, I'm Eden", "c1", MON_10)
+    assert {"ok": True} in got and not any(g.get("reason") == "ask_anything_else" for g in got)
+
+
+def test_silence_after_anything_else_closes_politely(tmp_path):
+    eng, t = engine(tmp_path, "demo-salon", [eden(), said("The team has your message, Eden. Is there anything else I can help with?")],
+                    **TUTOR)
+    eng.handle(t, "voice", CALLER, "I'm Eden, looking for tutoring lessons", "c1", MON_10)
+    r = eng.handle(t, "voice", CALLER, "", "c1", MON_10)
+    assert r.reply == "Thanks for calling. The team has your message. Goodbye." and r.end and r.outcome == "message"
+    assert "didn't catch" not in r.reply and "silence:after_message" in r.guard and not leads(r.actions)   # the lead went out before
+
+
+def test_silence_before_a_message_is_as_before(tmp_path):
+    eng, t = engine(tmp_path, "demo-salon", [said("Happy to help. Is there anything else you can tell me about it?")], **TUTOR)
+    eng.handle(t, "voice", CALLER, "I'm looking for tutoring lessons", "c1", MON_10)
+    r = eng.handle(t, "voice", CALLER, "", "c1", MON_10)
+    assert r.reply.startswith("Sorry, I didn't catch that.") and not r.end
+
+
+def test_the_spanish_close(tmp_path):
+    assert guard.AFTER_MESSAGE_BYE_ES == "Gracias por llamar. El equipo tiene su mensaje. Hasta luego."
+    for line, asks in (("Is there anything else I can help with?", True), ("Anything else?", True),
+                       ("¿Le puedo ayudar en algo más?", True), ("I can't help with anything else.", False)):
+        assert guard.asks_anything_else(line) is asks

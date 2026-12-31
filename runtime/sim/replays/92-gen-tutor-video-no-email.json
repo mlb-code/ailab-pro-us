@@ -1,5 +1,5 @@
 {
- "030660ce7fbcc236cc76914a": {
+ "20049d805d6e17a5e0c717c5": {
   "request": {
    "last_message": {
     "content": [
@@ -35,12 +35,40 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 2196,
+    "input_tokens": 2297,
     "output_tokens": 64
    }
   }
  },
- "0ba9450af0b696838b49bae9": {
+ "24d2a0ccf86dcbd0d52fb3bf": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"note\": \"Exact start times: say them as written, never as a range. Other times may be free: if the customer asks for another day or time of day, call get_availability again with date_from and time.\", \"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12 at 11 AM\", \"slot_id\": \"2026-10-12T11:00-11:30\"}, {\"label\": \"Monday Oct 12 at 1 PM\", \"slot_id\": \"2026-10-12T13:00-13:30\"}, {\"label\": \"Tuesday Oct 13 at 9 AM\", \"slot_id\": \"2026-10-13T09:00-09:30\"}]}",
+      "tool_use_id": "toolu_mock_001",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "I have Monday Oct 12 at 11 AM or Monday Oct 12 at 1 PM. Which works better?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 2005,
+    "output_tokens": 26
+   }
+  }
+ },
+ "8df9c60d2395f824e61f9b0f": {
   "request": {
    "last_message": {
     "content": [
@@ -72,68 +100,12 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1714,
+    "input_tokens": 1815,
     "output_tokens": 36
    }
   }
  },
- "0ed84f87f0ec6ebc86f43c83": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"label\": \"Monday Oct 12 at 1 PM\", \"note\": \"Say the business will send them the video call link before the appointment.\", \"ok\": true}",
-      "tool_use_id": "toolu_mock_009",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "You're all set for Monday Oct 12 at 1 PM. Bright Path Tutoring will send you the video call link before then.",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 2332,
-    "output_tokens": 34
-   }
-  }
- },
- "765b35710acbc64f2b406756": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"note\": \"Exact start times: say them as written, never as a range. Other times may be free: if the customer asks for another day or time of day, call get_availability again with date_from and time.\", \"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12 at 11 AM\", \"slot_id\": \"2026-10-12T11:00-11:30\"}, {\"label\": \"Monday Oct 12 at 1 PM\", \"slot_id\": \"2026-10-12T13:00-13:30\"}, {\"label\": \"Tuesday Oct 13 at 9 AM\", \"slot_id\": \"2026-10-13T09:00-09:30\"}]}",
-      "tool_use_id": "toolu_mock_001",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "I have Monday Oct 12 at 11 AM or Monday Oct 12 at 1 PM. Which works better?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1905,
-    "output_tokens": 26
-   }
-  }
- },
- "955719b223865d1826dad1a6": {
+ "c816a6a690579bdf7032b34a": {
   "request": {
    "last_message": {
     "content": [
@@ -159,12 +131,12 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 2096,
+    "input_tokens": 2197,
     "output_tokens": 25
    }
   }
  },
- "c161172e36e3acf37ad593b7": {
+ "cc017fb9b8a8c750fe17987d": {
   "request": {
    "last_message": {
     "content": [
@@ -190,8 +162,36 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 2003,
+    "input_tokens": 2104,
     "output_tokens": 20
+   }
+  }
+ },
+ "d1e5341f677c9e3e7098a2d0": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"label\": \"Monday Oct 12 at 1 PM\", \"note\": \"Say the business will send them the video call link before the appointment.\", \"ok\": true}",
+      "tool_use_id": "toolu_mock_009",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "You're all set for Monday Oct 12 at 1 PM. Bright Path Tutoring will send you the video call link before then.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 2432,
+    "output_tokens": 34
    }
   }
  }

@@ -1,73 +1,5 @@
 {
- "1f971abe067fcc7ce956130f": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: I need a full groom for my dog",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Sure, I can help with that. What's the ZIP code of the address?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1608,
-    "output_tokens": 23
-   }
-  }
- },
- "5f0d58faa73a33e17abaaad4": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: 60614",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "id": "toolu_mock_003",
-     "input": {
-      "date_from": null,
-      "job_type": "Full groom",
-      "zip": "60614"
-     },
-     "name": "get_availability",
-     "type": "tool_use"
-    }
-   ],
-   "stop_reason": "tool_use",
-   "usage": {
-    "input_tokens": 1701,
-    "output_tokens": 36
-   }
-  }
- },
- "634090a6b24595857f50f0cc": {
+ "0c5f6140b14581da16b647a9": {
   "request": {
    "last_message": {
     "content": [
@@ -103,12 +35,108 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 2136,
+    "input_tokens": 2237,
     "output_tokens": 70
    }
   }
  },
- "b5ca4991fa0a5f948e1c08d9": {
+ "2b8505aa7bdea9476a3bb658": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"label\": \"Monday Oct 12, 1 PM to 5 PM\", \"ok\": true}",
+      "tool_use_id": "toolu_mock_011",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "You're all set for Monday Oct 12, 1 PM to 5 PM.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 2357,
+    "output_tokens": 19
+   }
+  }
+ },
+ "2becc5f992817f6fc2f8a31b": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: 60614",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "id": "toolu_mock_003",
+     "input": {
+      "date_from": null,
+      "job_type": "Full groom",
+      "zip": "60614"
+     },
+     "name": "get_availability",
+     "type": "tool_use"
+    }
+   ],
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 1802,
+    "output_tokens": 36
+   }
+  }
+ },
+ "30d3216b193bc356e3f422c2": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: I need a full groom for my dog",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Sure, I can help with that. What's the ZIP code of the address?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1709,
+    "output_tokens": 23
+   }
+  }
+ },
+ "97bab75b9c54a85131a91cde": {
   "request": {
    "last_message": {
     "content": [
@@ -131,12 +159,12 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1846,
+    "input_tokens": 1946,
     "output_tokens": 29
    }
   }
  },
- "d5f57eb25881a66be92086b7": {
+ "b310c9b1aa9154a726fd067a": {
   "request": {
    "last_message": {
     "content": [
@@ -162,12 +190,12 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1947,
+    "input_tokens": 2048,
     "output_tokens": 20
    }
   }
  },
- "d63c26a6c938c4c2652e806a": {
+ "da83cd670177bc3f3791acbe": {
   "request": {
    "last_message": {
     "content": [
@@ -193,36 +221,8 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 2040,
+    "input_tokens": 2141,
     "output_tokens": 20
-   }
-  }
- },
- "fafa19d6d74c54d6439a29d6": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"label\": \"Monday Oct 12, 1 PM to 5 PM\", \"ok\": true}",
-      "tool_use_id": "toolu_mock_011",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "You're all set for Monday Oct 12, 1 PM to 5 PM.",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 2256,
-    "output_tokens": 19
    }
   }
  }

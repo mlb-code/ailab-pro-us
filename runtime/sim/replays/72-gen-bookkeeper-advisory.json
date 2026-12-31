@@ -1,12 +1,15 @@
 {
- "2a8c8efc824fb1cc5c667ae4": {
+ "5d567e5d2c9c48f45a82a2dc": {
   "request": {
    "last_message": {
     "content": [
      {
-      "content": "{\"note\": \"Exact start times: say them as written, never as a range. Other times may be free: if the customer asks for another day or time of day, call get_availability again with date_from and time.\", \"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12 at 11:30 AM\", \"slot_id\": \"2026-10-12T11:30-12:00\"}, {\"label\": \"Monday Oct 12 at 1 PM\", \"slot_id\": \"2026-10-12T13:00-13:30\"}, {\"label\": \"Tuesday Oct 13 at 9 AM\", \"slot_id\": \"2026-10-13T09:00-09:30\"}]}",
-      "tool_use_id": "toolu_mock_003",
-      "type": "tool_result"
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:02 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: The second one",
+      "type": "text"
      }
     ],
     "role": "user"
@@ -16,86 +19,18 @@
   "response": {
    "content": [
     {
-     "text": "I have Monday Oct 12 at 11:30 AM or Monday Oct 12 at 1 PM. Which works better?",
+     "text": "Great. What name should I put the appointment under?",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 2087,
-    "output_tokens": 27
+    "input_tokens": 2288,
+    "output_tokens": 20
    }
   }
  },
- "66a272dee9d52f42feea7ab4": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: Okay. Then I'd like a new client consultation",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "id": "toolu_mock_003",
-     "input": {
-      "date_from": null,
-      "job_type": "New client consultation",
-      "time": null
-     },
-     "name": "get_availability",
-     "type": "tool_use"
-    }
-   ],
-   "stop_reason": "tool_use",
-   "usage": {
-    "input_tokens": 1893,
-    "output_tokens": 39
-   }
-  }
- },
- "af0d0ef70684e8cdf125d3b5": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: Quick question, can I deduct my home office?",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "I can't answer tax or financial questions on this call, but the person who handles that will call you back. Can I get your name?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1774,
-    "output_tokens": 39
-   }
-  }
- },
- "c69a4c1b6c9ec8ab91ee71fe": {
+ "5f64516d78fb50629429b6dd": {
   "request": {
    "last_message": {
     "content": [
@@ -130,12 +65,12 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 2313,
+    "input_tokens": 2414,
     "output_tokens": 66
    }
   }
  },
- "d69ac0e685f55941cbc829e3": {
+ "b23ed3261b1804244831b336": {
   "request": {
    "last_message": {
     "content": [
@@ -158,21 +93,49 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 2428,
+    "input_tokens": 2529,
     "output_tokens": 17
    }
   }
  },
- "f04f10da75d145770bdc8ed6": {
+ "ba460bac6b260bf68929e1ef": {
   "request": {
    "last_message": {
     "content": [
      {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:02 AM. The business is open now. The customer's phone number is already known.",
+      "content": "{\"note\": \"Exact start times: say them as written, never as a range. Other times may be free: if the customer asks for another day or time of day, call get_availability again with date_from and time.\", \"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12 at 11:30 AM\", \"slot_id\": \"2026-10-12T11:30-12:00\"}, {\"label\": \"Monday Oct 12 at 1 PM\", \"slot_id\": \"2026-10-12T13:00-13:30\"}, {\"label\": \"Tuesday Oct 13 at 9 AM\", \"slot_id\": \"2026-10-13T09:00-09:30\"}]}",
+      "tool_use_id": "toolu_mock_003",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "I have Monday Oct 12 at 11:30 AM or Monday Oct 12 at 1 PM. Which works better?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 2188,
+    "output_tokens": 27
+   }
+  }
+ },
+ "c8cca0c719427a07c12d0927": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known.",
       "type": "text"
      },
      {
-      "text": "Customer: The second one",
+      "text": "Customer: Okay. Then I'd like a new client consultation",
       "type": "text"
      }
     ],
@@ -183,14 +146,51 @@
   "response": {
    "content": [
     {
-     "text": "Great. What name should I put the appointment under?",
+     "id": "toolu_mock_003",
+     "input": {
+      "date_from": null,
+      "job_type": "New client consultation",
+      "time": null
+     },
+     "name": "get_availability",
+     "type": "tool_use"
+    }
+   ],
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 1994,
+    "output_tokens": 39
+   }
+  }
+ },
+ "ce79a48993f94232d5771a7f": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: Quick question, can I deduct my home office?",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "I can't answer tax or financial questions on this call, but the person who handles that will call you back. Can I get your name?",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 2187,
-    "output_tokens": 20
+    "input_tokens": 1874,
+    "output_tokens": 39
    }
   }
  }

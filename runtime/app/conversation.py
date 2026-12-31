@@ -581,6 +581,14 @@ class Engine:
             c.silent_in_a_row += 1
             policy = guard.silence_policy(c.silent_in_a_row, c.ever_spoke)
             notes.append(f"silence:{policy}")
+            last_said = next((t.get("text") for t in reversed(c.transcript) if t.get("who") == "assistant"), "")
+            if (policy == "reprompt" and c.message and guard.is_general(cfg) and not guard.legal_intake(cfg)
+                    and guard.asks_anything_else(last_said)):
+                # the message is taken and "anything else?" got no answer: a polite close, not "Sorry, I didn't catch that"
+                notes.append("silence:after_message")
+                self._release_held(c, actions)
+                c.meta["closed_by_assistant"] = True
+                return done(guard.AFTER_MESSAGE_BYE_ES if es() else guard.AFTER_MESSAGE_BYE, end=True, outcome="message")
             if policy == "reprompt":
                 if not c.ever_spoke:  # silence right after the greeting: nothing was said, so nothing was missed
                     return done(guard.FIRST_REPROMPT_TEXT_ES if es() else reprompt_for(c.transcript, first=True))
@@ -1393,6 +1401,7 @@ class Engine:
             if not hold:
                 self._alert(c, actions, "lead", c.message["summary"])
             out = {"ok": True}
+            c.meta["message_turn"] = len(c.transcript)   # end_conversation in this same turn is refused once (below)
             if incomplete is not None:
                 out["note"] = guard.CALLBACK_NUMBER_SAVED_NOTE
             if c.offered == {} and "outside" in c.message["summary"].lower() and visits_customer(cfg):
@@ -1409,6 +1418,12 @@ class Engine:
             return {"ok": True, "action": "message"}
 
         if name == "end_conversation":
+            if (guard.is_general(cfg) and not guard.legal_intake(cfg) and c.outcome != "emergency"
+                    and c.meta.get("message_turn") == len(c.transcript)
+                    and not any(t.get("who") == "assistant" and guard.asks_anything_else(t.get("text")) for t in c.transcript)):
+                # the message was taken in this very turn: the caller is asked whether there is anything else first
+                # (tester's report 2026-12-30: the call was closed on a caller who had another question)
+                return {"ok": False, "reason": "ask_anything_else", "note": guard.ANYTHING_ELSE_NOTE}
             c.ended = True
             c.meta["closed_by_assistant"] = True  # app.voice finalize: this call was finished, not cut short
             return {"ok": True}

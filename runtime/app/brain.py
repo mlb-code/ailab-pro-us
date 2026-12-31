@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Any, Callable
 
-from .guard import (CALLBACK_ADD, CALLBACK_ASK, CALLBACK_OFFERS, GENERAL_PRICE_TEXT, LEGAL_INTAKE_RULE, PAYMENT_STOP_TEXT,
+from .guard import (ANYTHING_ELSE, CALLBACK_ADD, CALLBACK_ASK, CALLBACK_OFFERS, GENERAL_PRICE_TEXT, LEGAL_INTAKE_RULE, PAYMENT_STOP_TEXT,
                     PAYMENT_STOP_TEXT_ES, SMS_REPLY_MAX, health_intake, is_general, legal_intake, profession_rules,
                     scrub_sensitive, scrub_sensitive_deep)
 from .llm import LLMClient, LLMError
@@ -116,6 +116,14 @@ LEAVING_RULE = ("- If the customer does not want to leave a message, or says the
 # 2026-12-31 (tester call): "333999000" was taken as a call-back number. The tool refuses an incomplete number too.
 NUMBER_RULE = ("- A different number to call back: a US phone number has 10 digits. Read it back digit by digit before "
                "you save it; if it is not 10 digits, ask for the full number.")
+# 2026-12-31 (tester's report: "too focused on getting the caller's name and ending the call"): a vague request gets one
+# question before the name, and after a message the caller is asked whether there is anything else before any goodbye.
+# The tool refuses to end the conversation in the turn that took the message (Engine._execute, end_conversation).
+VAGUE_RULE = ('If the request is vague ("I\'m looking for lessons"), first ask one short question about what exactly '
+              "they need, so the message is useful to the team.")
+AFTER_MESSAGE_RULE = (f'In that same reply ask once: "{ANYTHING_ELSE}" and do not say goodbye yet. If they ask something '
+                      "else, answer it, or call take_message again with the updated summary. Call end_conversation only "
+                      "after they say no or goodbye.")
 DECLINED_RULE = ("- After the customer says no to booking, do not offer booking again in this conversation unless they "
                  "ask for it; offer to take a message instead.")
 
@@ -420,17 +428,18 @@ def _general_voice_prompt(cfg: TenantConfig) -> str:
                 f"slot_id ({book_phone}). {m.get('confirm', 'Confirm in one sentence')}, then end_conversation. "
                 f"Say goodbye once, in the same reply as end_conversation; after it returns, write nothing.{area}\n"
                 f"Cannot book ({'out of area, ' if on_site else ''}no slots, after-hours message mode, nothing listed "
-                "fits, or caller prefers): get the caller's name and ask if this number is the best one to call back, "
-                "then take_message with a short summary of why they called and any date, place or detail they gave "
-                "(don't ask permission), and say the team has the message.")
+                f"fits, or caller prefers): {VAGUE_RULE} Then get the caller's name and ask if this number is the best "
+                "one to call back, then take_message with a short summary of why they called and any date, place or "
+                f"detail they gave (don't ask permission), and say the team has the message. {AFTER_MESSAGE_RULE}")
         slots = ("- Only offer slots from get_availability. Never promise a time or say an appointment is booked unless "
                  "book_slot succeeded."
                  "\n" + DECLINED_RULE)
     else:
         goal = "take a message for the team"
-        flow = ("Flow: ask what the caller needs, one question at a time. Get the caller's name and ask if this number "
-                "is the best one to call back, then take_message with a short summary of why they called and any date, "
-                "place or detail they gave (don't ask permission), and say the team has the message and will get back to them. Then end_conversation. Say "
+        flow = (f"Flow: ask what the caller needs, one question at a time. {VAGUE_RULE} Then get the caller's name and "
+                "ask if this number is the best one to call back, then take_message with a short summary of why they "
+                "called and any date, place or detail they gave (don't ask permission), and say the team has the message "
+                f"and will get back to them. {AFTER_MESSAGE_RULE} Say "
                 "goodbye once, in the same reply as end_conversation; after it returns, write nothing.")
         slots = "- You cannot book: never offer, suggest or promise a day or a time."
     return f"""You are the {GENERAL_MARKER} that answers calls and messages for {b.name}.{f['kind']} Your job: find out what the caller needs, answer from the facts below, then {goal}.
@@ -491,20 +500,20 @@ def _general_text_prompt(cfg: TenantConfig, style: str, channel: str = "") -> st
             steps += ("\nA ZIP code that is not in the service area list means you cannot book: call take_message in "
                       "that same reply, without asking first.")
         steps += (f"\nIf you cannot book ({'outside the service area, ' if on_site else ''}no slots, after-hours message "
-                  "mode, nothing listed fits, or the customer prefers it), get their name, then call take_message with a "
-                  "short summary of why they contacted us and any date, place or detail they gave (do not ask permission "
-                  "first), and tell the customer you passed their message to the team.")
+                  f"mode, nothing listed fits, or the customer prefers it): {VAGUE_RULE} Then get their name, then call "
+                  "take_message with a short summary of why they contacted us and any date, place or detail they gave (do "
+                  f"not ask permission first), and tell the customer you passed their message to the team. {AFTER_MESSAGE_RULE}")
         slots = ("- Only offer slots returned by get_availability. Never promise a time or say an appointment is booked "
                  "unless book_slot succeeded."
                  "\n" + DECLINED_RULE)
     else:
         goal = "take a message for the team"
-        steps = ("1. Find out what the customer needs. Ask one question at a time.\n"
+        steps = (f"1. Find out what the customer needs. Ask one question at a time. {VAGUE_RULE}\n"
                  f"2. Get their name. {known}\n"
                  "3. Call take_message with a short summary of why they contacted us and any date, place or detail they "
                  "gave (do not ask permission first), and tell the customer the team has the message and will get back "
                  "to them.\n"
-                 "4. Then call end_conversation. Say goodbye once, in the same reply as end_conversation; after it "
+                 f"4. {AFTER_MESSAGE_RULE} Say goodbye once, in the same reply as end_conversation; after it "
                  "returns, write nothing.")
         slots = "- You cannot book: never offer, suggest or promise a day or a time."
     return f"""You are the {GENERAL_MARKER} that answers calls and messages for {b.name}.{f['kind']} Your job: find out what the customer needs, answer from the facts below, and {goal}.

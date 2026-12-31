@@ -1,42 +1,5 @@
 {
- "0ba9450af0b696838b49bae9": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: I'd like to book a trial lesson",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "id": "toolu_mock_001",
-     "input": {
-      "date_from": null,
-      "job_type": "Trial lesson",
-      "time": null
-     },
-     "name": "get_availability",
-     "type": "tool_use"
-    }
-   ],
-   "stop_reason": "tool_use",
-   "usage": {
-    "input_tokens": 1714,
-    "output_tokens": 36
-   }
-  }
- },
- "6aa7893ea996392d133958b1": {
+ "061d80cd587206266b1a3b4b": {
   "request": {
    "last_message": {
     "content": [
@@ -62,21 +25,21 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 2003,
+    "input_tokens": 2104,
     "output_tokens": 20
    }
   }
  },
- "73529de804ca47eb1f78de57": {
+ "1218e43a34d0f44997684ba0": {
   "request": {
    "last_message": {
     "content": [
      {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:02 AM. The business is open now. The customer's phone number is already known.",
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:03 AM. The business is open now. The customer's phone number is already known.",
       "type": "text"
      },
      {
-      "text": "Customer: I'm Ana Ruiz",
+      "text": "Customer: ana.ruiz@example.com",
       "type": "text"
      }
     ],
@@ -87,18 +50,18 @@
   "response": {
    "content": [
     {
-     "text": "Thanks, Ana. What e-mail address should we send the video call link to?",
+     "text": "I have ana.ruiz@example.com. Is that right?",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 2096,
-    "output_tokens": 25
+    "input_tokens": 2296,
+    "output_tokens": 18
    }
   }
  },
- "765b35710acbc64f2b406756": {
+ "24d2a0ccf86dcbd0d52fb3bf": {
   "request": {
    "last_message": {
     "content": [
@@ -121,12 +84,12 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1905,
+    "input_tokens": 2005,
     "output_tokens": 26
    }
   }
  },
- "b01c68ef024d462b3c75c4f5": {
+ "605c6889052469814fa21ae7": {
   "request": {
    "last_message": {
     "content": [
@@ -149,12 +112,12 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 2437,
+    "input_tokens": 2537,
     "output_tokens": 40
    }
   }
  },
- "c082cb5b215e7943f2473da2": {
+ "88f7339c11dab8fe1dc8801a": {
   "request": {
    "last_message": {
     "content": [
@@ -190,21 +153,21 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 2283,
+    "input_tokens": 2384,
     "output_tokens": 69
    }
   }
  },
- "d7781508489e2e87e81f8e6d": {
+ "8df9c60d2395f824e61f9b0f": {
   "request": {
    "last_message": {
     "content": [
      {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:03 AM. The business is open now. The customer's phone number is already known.",
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
       "type": "text"
      },
      {
-      "text": "Customer: ana.ruiz@example.com",
+      "text": "Customer: I'd like to book a trial lesson",
       "type": "text"
      }
     ],
@@ -215,14 +178,51 @@
   "response": {
    "content": [
     {
-     "text": "I have ana.ruiz@example.com. Is that right?",
+     "id": "toolu_mock_001",
+     "input": {
+      "date_from": null,
+      "job_type": "Trial lesson",
+      "time": null
+     },
+     "name": "get_availability",
+     "type": "tool_use"
+    }
+   ],
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 1815,
+    "output_tokens": 36
+   }
+  }
+ },
+ "e2076967155bfaddf645a898": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:02 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: I'm Ana Ruiz",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Thanks, Ana. What e-mail address should we send the video call link to?",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 2195,
-    "output_tokens": 18
+    "input_tokens": 2196,
+    "output_tokens": 25
    }
   }
  }

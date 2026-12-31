@@ -1,5 +1,126 @@
 {
- "075f1bbd90b41656206b4c76": {
+ "0760cb9ac4a00c6efbdd57dc": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:02 AM. The business is open now. The customer's phone number is already known. In your last reply the price sentence was replaced, and the customer heard this instead: \"I don't have that price in front of me. I can take a message and have the team call you back with pricing. Would you like that?\" If they agree, ask for their name and call take_message; do not offer booking again unless they ask.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: Yes please",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "I'll pass that to the team so they can get back to you. What's your name?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1931,
+    "output_tokens": 25
+   }
+  }
+ },
+ "76fc8443e6ea0c37ac0fbeb9": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: How much is a bouquet?",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Our team will go over pricing with you directly. Would you like me to check the available times?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1628,
+    "output_tokens": 31
+   }
+  }
+ },
+ "7fc341774ac0746b5ba5c946": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"ok\": true}",
+      "tool_use_id": "toolu_mock_009",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Thanks, Dana. I've passed your message to the team, and someone will get back to you soon.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 2216,
+    "output_tokens": 30
+   }
+  }
+ },
+ "bb77d79898aa7acb1e057f45": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:03 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: This is Dana Miller",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Thanks, Dana. Is this number the best one to call you back?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 2030,
+    "output_tokens": 22
+   }
+  }
+ },
+ "c32189d4741bf242801bf674": {
   "request": {
    "last_message": {
     "content": [
@@ -33,102 +154,12 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 2023,
+    "input_tokens": 2124,
     "output_tokens": 54
    }
   }
  },
- "1a80c2cc9a0d72dc96c537a5": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:02 AM. The business is open now. The customer's phone number is already known. In your last reply the price sentence was replaced, and the customer heard this instead: \"I don't have that price in front of me. I can take a message and have the team call you back with pricing. Would you like that?\" If they agree, ask for their name and call take_message; do not offer booking again unless they ask.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: Yes please",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "I'll pass that to the team so they can get back to you. What's your name?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1830,
-    "output_tokens": 25
-   }
-  }
- },
- "57154bc699e09e71dd8b8612": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"ok\": true}",
-      "tool_use_id": "toolu_mock_009",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Thanks, Dana. I've passed your message to the team, and someone will get back to you soon.",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 2116,
-    "output_tokens": 30
-   }
-  }
- },
- "ed71e57f4c6a34b4136d3111": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: How much is a bouquet?",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Our team will go over pricing with you directly. Would you like me to check the available times?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1527,
-    "output_tokens": 31
-   }
-  }
- },
- "f523d3751bef75266aa23249": {
+ "e3b7fb6d5322fe70c735f709": {
   "request": {
    "last_message": {
     "content": [
@@ -154,39 +185,8 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1643,
+    "input_tokens": 1744,
     "output_tokens": 35
-   }
-  }
- },
- "fc38e536f33298bfc569a05d": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:03 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: This is Dana Miller",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Thanks, Dana. Is this number the best one to call you back?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1930,
-    "output_tokens": 22
    }
   }
  }

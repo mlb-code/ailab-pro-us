@@ -1,5 +1,33 @@
 {
- "389c3f15d58be115ae6bd612": {
+ "21570fe999594b562ffd3b3a": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"call_number\": \"(713) 555-0123\", \"label\": \"Monday Oct 12 at 11 AM\", \"note\": \"Say the business will call them at call_number at that time.\", \"ok\": true}",
+      "tool_use_id": "toolu_mock_009",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "You're all set for Monday Oct 12 at 11 AM. Summit Business Coaching will call you at (713) 555-0123 then.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 2444,
+    "output_tokens": 33
+   }
+  }
+ },
+ "623cb0edb22f2aa0c65ad2ce": {
   "request": {
    "last_message": {
     "content": [
@@ -25,40 +53,12 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 2106,
+    "input_tokens": 2207,
     "output_tokens": 20
    }
   }
  },
- "4c5c2b0a74524cb1df6cb30f": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"call_number\": \"(713) 555-0123\", \"label\": \"Monday Oct 12 at 11 AM\", \"note\": \"Say the business will call them at call_number at that time.\", \"ok\": true}",
-      "tool_use_id": "toolu_mock_009",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "You're all set for Monday Oct 12 at 11 AM. Summit Business Coaching will call you at (713) 555-0123 then.",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 2343,
-    "output_tokens": 33
-   }
-  }
- },
- "5d84910a4b1e1ddc17411b1b": {
+ "9513972568b389a662996025": {
   "request": {
    "last_message": {
     "content": [
@@ -81,12 +81,12 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1904,
+    "input_tokens": 2005,
     "output_tokens": 26
    }
   }
  },
- "6183b8b0736c0b6803106501": {
+ "99a85639de15c4b68e41f573": {
   "request": {
    "last_message": {
     "content": [
@@ -121,43 +121,12 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 2206,
+    "input_tokens": 2307,
     "output_tokens": 60
    }
   }
  },
- "ccc8b81b5012d4e875c109ba": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known: (713) 555-0123.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: The first one works",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Great. What name should I put the appointment under?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 2008,
-    "output_tokens": 20
-   }
-  }
- },
- "e192c58560176a0f2a13d191": {
+ "9d33389866685f31f031099e": {
   "request": {
    "last_message": {
     "content": [
@@ -189,8 +158,39 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1714,
+    "input_tokens": 1815,
     "output_tokens": 36
+   }
+  }
+ },
+ "fffbed16d0f02b4e921e74cd": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known: (713) 555-0123.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: The first one works",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Great. What name should I put the appointment under?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 2109,
+    "output_tokens": 20
    }
   }
  }

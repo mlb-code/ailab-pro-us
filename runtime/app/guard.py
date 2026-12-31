@@ -1164,6 +1164,16 @@ _LEAD_IN_WORDS = 3  # "Fair question,", "As I said,", "For color,": more than th
 CALLBACK_OFFERS = ("I can have someone from the team call you back about that.",
                    "I can have someone from the team get back to you about that.")
 CALLBACK_ASK = "Would you like that?"
+# after a message was taken (general accounts): asked once before any goodbye; a silence after it closes the call politely
+ANYTHING_ELSE = "Is there anything else I can help with?"
+ANYTHING_ELSE_NOTE = ("The message was just taken: do not end yet. Tell the customer the team has the message and ask "
+                      f'once: "{ANYTHING_ELSE}" End the conversation only after they say no or goodbye.')
+AFTER_MESSAGE_BYE = "Thanks for calling. The team has your message. Goodbye."
+AFTER_MESSAGE_BYE_ES = "Gracias por llamar. El equipo tiene su mensaje. Hasta luego."
+
+
+def asks_anything_else(text: str | None) -> bool:
+    return bool(re.search(r"\banything else\b[^.!?]*\?|\balgo m[aá]s\b[^.!?]*\?", text or "", re.I))
 CALLBACK_ADD = "I'll add that question to the message for the team."   # a later question, after the offer was accepted
 
 
