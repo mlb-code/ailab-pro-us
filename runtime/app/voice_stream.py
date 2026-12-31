@@ -113,7 +113,7 @@ def relay_tuning(raw: str) -> dict[str, Any]:
         return {}
     try:
         given = json.loads(raw)
-    except ValueError:
+    except (ValueError, RecursionError):   # RecursionError: absurdly deep nesting
         log.warning("VOICE_RELAY_ATTRS is not valid JSON: ignored")
         return {}
     if not isinstance(given, dict):

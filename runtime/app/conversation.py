@@ -353,10 +353,9 @@ class Engine:
             hit = self._live.get(key)
         if hit and time.monotonic() - hit[0] < LIVE_CALL_SECONDS:
             return copy.deepcopy(hit[1])
-        raw = self.state.get(key)
-        if raw and not (raw.get("meta") or {}).get("finalized"):
-            self._keep_live(key, raw)
-        return raw
+        # A row read here is never put into memory: only a save does that (save_convo). A reader that does not hold the
+        # call's lock (a status callback, a report) could otherwise bring an old copy back after a restart.
+        return self.state.get(key)
 
     def _keep_live(self, key: str, raw: dict[str, Any]) -> None:
         with self._live_lock:

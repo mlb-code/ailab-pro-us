@@ -32,6 +32,7 @@ turn arrived; `message_mode.notice_record`). A caller who objects to recording e
 """
 from __future__ import annotations
 
+import copy
 import logging
 import math
 import re
@@ -331,6 +332,10 @@ class VoiceFlow:
         if not reply and not end:  # e.g. over the reply limit: never leave a caller in dead air
             reply, end = CALL_CAP_TEXT, True
             c.transcript.append({"who": "assistant", "text": reply})
+        # An alert is built by the delivery queue from the conversation IN THE DATABASE (hooks_b56._saved_convo,
+        # crm.base), not from this process: the turn is written before anything is handed over, so the owner's alert
+        # never goes out without the caller's details and a taken message survives a crash right after this line.
+        written = self._persist(tenant, c) if res.actions else None
         self.rt.deliver(tenant, res.actions, call_sid)
         after_turn(self.rt, tenant, c, now)
         if c.meta.get("legal_hold") and not c.meta.get("legal_hold_due"):
@@ -340,7 +345,7 @@ class VoiceFlow:
         if res.first_sentence_ms is not None:  # Claude turns: [to first sentence, Claude share of it] ms
             c.meta["first_sentence"] = (c.meta.get("first_sentence") or []) + [
                 [res.first_sentence_ms, res.first_sentence_llm_ms or 0.0]]
-        self._persist(tenant, c)
+        self._persist(tenant, c, written)   # the timing of this turn; the call row only if it changed since `written`
         streamed = res.streamed and reply == res.reply
         return VoiceTurn(reply, end=end, dial=dial, outcome=c.outcome, actions=res.actions, streamed=streamed,
                          lang=res.lang or c.meta.get("lang"), dispatch=bool(dispatching),
@@ -513,17 +518,23 @@ class VoiceFlow:
         self.rt.deliver(tenant, actions, f"usage:{now:%Y-%m}")
         return actions
 
-    def _persist(self, tenant: TenantRecord, c: Convo) -> None:
-        self.rt.engine.save_convo(c)
-        row_id = c.meta.get("call_row_id")
+    def _persist(self, tenant: TenantRecord, c: Convo, written: dict[str, Any] | None = None) -> dict[str, Any] | None:
+        """Write the conversation and the call row. `written` = what an earlier _persist of this turn already wrote:
+        the part that did not change since is not written again. Returns what is in the database now."""
+        raw = c.to_dict()
+        if written is None or written.get("convo") != raw:
+            self.rt.engine.save_convo(c)
+        row_id, patch = c.meta.get("call_row_id"), None
         if row_id:
-            patch = {"transcript": c.transcript, "outcome": c.outcome, "summary": summary(c, tenant.config),
+            patch = {"transcript": list(c.transcript), "outcome": c.outcome, "summary": summary(c, tenant.config),
                      "cost_usd": round(c.cost_usd, 4)}
             if c.meta.get("transcript_withheld"):
                 patch["transcript_withheld"] = True
             if "duration_s" in c.meta:
                 patch["duration_s"] = c.meta["duration_s"]
-            self.rt.store.for_tenant(tenant.id).update("calls", row_id, patch)
+            if written is None or written.get("call") != patch:
+                self.rt.store.for_tenant(tenant.id).update("calls", row_id, patch)
+        return {"convo": copy.deepcopy(raw), "call": copy.deepcopy(patch)}
 
 
 def summary(c: Convo, cfg: Any = None) -> str:

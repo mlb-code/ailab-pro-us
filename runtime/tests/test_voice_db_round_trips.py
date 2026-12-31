@@ -6,6 +6,7 @@ both spend counters are one request, a state write does not read first, and the 
 """
 from __future__ import annotations
 
+import json
 import threading
 import httpx
 import pytest
@@ -42,9 +43,11 @@ def start(sim, tenant, sid, caller=harness.CALLER):
 def count(store) -> list[tuple[str, str]]:
     """Every call that reaches the store from now on, in order: (operation, table)."""
     seen: list[tuple[str, str]] = []
+    me = threading.current_thread()
     for name in OPS:
         def wrapped(*a, _orig=getattr(store, name), _name=name, **k):
-            seen.append((_name, a[0]))
+            if threading.current_thread() is me:      # this thread only: the delivery queue has its own writes
+                seen.append((_name, a[0]))
             return _orig(*a, **k)
         setattr(store, name, wrapped)
     return seen
@@ -334,3 +337,113 @@ def test_the_memory_of_a_call_is_a_copy_and_expires(tmp_path, monkeypatch):
     seen = count(sim.store)
     eng.find_convo(tenant, "voice", SID)
     assert seen == [("select", "runtime_state")]                                          # too old: the database answers
+
+
+# --- an alert is built from the database: the turn is there before it is handed over (review 2026-12-31) ----------------
+MESSAGE = {"content": [{"type": "tool_use", "id": "toolu_m", "name": "take_message", "input": {
+    "summary": "Caller John Carter, AC stopped cooling, Katy.", "urgency": "normal", "name": "John Carter",
+    "address": "1200 Pin Oak Rd, Katy, TX 77494", "job_type": "AC repair", "callback_phone": None, "contact": None}}],
+    "stop_reason": "tool_use"}
+UTTER = "My AC stopped cooling, this is John Carter in Katy"
+
+
+def test_the_turn_is_in_the_database_when_the_alert_is_handed_over(tmp_path):
+    sim, tenant = build(tmp_path, [MESSAGE, said("I've passed your message to the team.")])
+    at_deliver: list[dict] = []
+    deliver = sim.rt.deliver
+
+    def spy(tenant_, actions, ref):
+        if any(a.get("type") == "alert" for a in actions):
+            at_deliver.append({"convo": stored(sim, tenant), "call": sim.store.select("calls", call_sid=SID)[0]})
+        return deliver(tenant_, actions, ref)
+    sim.rt.deliver = spy
+    sim.rt.flow.turn(tenant, SID, harness.CALLER, UTTER, sim.rt.now())
+    [seen] = at_deliver
+    assert seen["convo"]["message"]["name"] == "John Carter" and "Pin Oak" in json.dumps(seen["convo"])
+    assert UTTER in texts(seen["convo"]) and texts(seen["convo"])[-1].endswith("I've passed your message to the team.")
+    assert seen["call"]["transcript"] == seen["convo"]["transcript"] and seen["call"]["outcome"] == "message"
+
+
+def test_what_the_delivery_queue_reads_for_the_alert_has_the_callers_details(tmp_path):
+    from app import hooks_b56
+    sim, tenant = build(tmp_path, [MESSAGE, said("I've passed your message to the team.")])
+    read: list = []
+    original = hooks_b56._convo_from_store
+
+    def spy(store, tenant_, alert):
+        c = original(store, tenant_, alert)
+        read.append((dict(c.message or {}), list(getattr(c, "said", []) or [])))
+        return c
+    hooks_b56._convo_from_store = spy
+    update = sim.store.update
+
+    def slow(table, row_id, patch):          # a slow database: the queue thread would win the race against a late save
+        import time
+        time.sleep(0.05)
+        return update(table, row_id, patch)
+    sim.store.update = slow
+    try:
+        sim.rt.flow.turn(tenant, SID, harness.CALLER, UTTER, sim.rt.now())
+        assert sim.rt.drain(5)
+        hooks_b56.queue_for(sim.store, sim.rt.state).drain()
+    finally:
+        hooks_b56._convo_from_store = original
+    assert read and all(m.get("name") == "John Carter" for m, _ in read)
+
+
+def test_a_crash_right_after_the_alert_is_handed_over_keeps_the_message(tmp_path):
+    sim, tenant = build(tmp_path, [MESSAGE, said("I've passed your message to the team.")])
+
+    def crash(*a, **k):
+        raise RuntimeError("process died")
+    import app.voice as voice
+    after = voice.after_turn
+    voice.after_turn = crash
+    try:
+        with pytest.raises(RuntimeError):
+            sim.rt.flow.turn(tenant, SID, harness.CALLER, UTTER, sim.rt.now())
+    finally:
+        voice.after_turn = after
+    again = harness.build(tmp_path, seed=False)          # the process comes back: only the database is left
+    c = again.rt.engine.find_convo(tenant, "voice", SID)
+    assert c.message["name"] == "John Carter" and c.outcome == "message" and UTTER in texts(c.to_dict())
+    assert again.store.select("calls", call_sid=SID)[0]["outcome"] == "message"
+
+
+def test_an_alert_turn_costs_one_more_write_and_a_plain_turn_none(tmp_path):
+    sim, tenant = build(tmp_path, [ZIP, MESSAGE, said("I've passed your message to the team."), ZIP])
+    flow = sim.rt.flow
+    flow.turn(tenant, SID, harness.CALLER, "Hello", sim.rt.now())
+    convo, rows = [], []
+    update, update_if = sim.store.update, sim.store.update_if
+
+    def on_update(table, row_id, patch):
+        if table == "runtime_state" and isinstance(patch.get("value"), dict) and "transcript" in patch["value"]:
+            convo.append(len(patch["value"]["transcript"]))
+        return update(table, row_id, patch)
+
+    def on_update_if(table, row_id, expect, patch):
+        if table == "calls" and "transcript" in patch:
+            rows.append(len(patch["transcript"]))
+        return update_if(table, row_id, expect, patch)
+    sim.store.update, sim.store.update_if = on_update, on_update_if
+    flow.turn(tenant, SID, harness.CALLER, UTTER, sim.rt.now())
+    # the conversation: before the alert, by sms_outbound.after_turn (its own save, as always) and at the end;
+    # the call row once, because it did not change after the alert
+    assert len(convo) == 3 and len(rows) == 1
+    del convo[:], rows[:]
+    seen = count(sim.store)
+    flow.turn(tenant, SID, harness.CALLER, "Thanks", sim.rt.now())
+    assert len(convo) == 1 and len(rows) == 1      # a turn with nothing to hand over: one write each, as before
+    assert len(seen) == 6
+
+
+def test_a_reader_never_puts_a_row_into_memory(tmp_path):
+    sim, tenant = build(tmp_path)
+    sim.rt.flow.turn(tenant, SID, harness.CALLER, "Hello", sim.rt.now())
+    again = harness.build(tmp_path, seed=False)          # after a restart nothing is in memory
+    eng = again.rt.engine
+    assert eng.find_convo(tenant, "voice", SID) is not None and eng.convo(tenant, "voice", harness.CALLER, SID)
+    assert not eng._live                                 # ...and reading does not put anything there
+    again.rt.flow.turn(tenant, SID, harness.CALLER, "My AC stopped cooling", again.rt.now())
+    assert list(eng._live)                               # a save under the call's lock does

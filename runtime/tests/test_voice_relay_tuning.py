@@ -74,3 +74,7 @@ def test_no_listed_name_is_one_the_runtime_sets_itself():
     ours = {"url", "welcomeGreeting", "welcomeGreetingInterruptible", "interruptible", "language", "ttsProvider", "voice",
             "transcriptionProvider", "dtmfDetection", "hints"}
     assert not ours & set(RELAY_TUNING)
+
+
+def test_absurdly_nested_json_is_ignored_too():
+    assert relay_tuning("[" * 100_000 + "]" * 100_000) == {}

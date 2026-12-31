@@ -122,6 +122,9 @@ class Settings:
     # Voice latency (2026-12-31): the state of a call in progress is also kept in this process, so a turn does not read it
     # back from the database three times. Every change is still written to the database. Needs ONE runtime process
     # (railway.toml: --workers 1, one replica); with more than one, set VOICE_STATE_CACHE=0.
+    # WARNING: exactly one runtime process. With two replicas (or workers) a call can be answered by one process and
+    # ended by another, and the copies in memory then disagree: calls are corrupted (double or missing alerts, lost
+    # turns). Set VOICE_STATE_CACHE=0 unless a single replica is confirmed for the service.
     voice_state_cache: bool = True
     # Extra <ConversationRelay> attributes for end-of-turn tuning, a JSON object, e.g. {"speechTimeout": 600}. Empty (the
     # default) = the TwiML is exactly what it was. Only the names in app.voice_stream.RELAY_TUNING are passed on, each with
