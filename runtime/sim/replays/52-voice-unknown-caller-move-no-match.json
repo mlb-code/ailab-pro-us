@@ -1,5 +1,33 @@
 {
- "1edc33b470cb283ab6a91e3d": {
+ "037935bff859928e8da5bd47": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"ok\": true}",
+      "tool_use_id": "toolu_mock_007",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Got it. I've passed your message to the team and someone will get back to you soon.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1762,
+    "output_tokens": 28
+   }
+  }
+ },
+ "0df46bc694d1356d66150cf5": {
   "request": {
    "last_message": {
     "content": [
@@ -29,48 +57,12 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1659,
+    "input_tokens": 1678,
     "output_tokens": 45
    }
   }
  },
- "4ee5d2434a216a2016dc878b": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: I need to move my appointment",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "id": "toolu_mock_001",
-     "input": {
-      "name": null,
-      "phone": null
-     },
-     "name": "find_my_booking",
-     "type": "tool_use"
-    }
-   ],
-   "stop_reason": "tool_use",
-   "usage": {
-    "input_tokens": 1375,
-    "output_tokens": 28
-   }
-  }
- },
- "cf920794ebdcb7990276c062": {
+ "444e56546b1eafc35a0dc43a": {
   "request": {
    "last_message": {
     "content": [
@@ -101,19 +93,22 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1577,
+    "input_tokens": 1595,
     "output_tokens": 32
    }
   }
  },
- "d3624b4d61dddb4ac4c1d560": {
+ "a2fb5a0ce137284134045fb0": {
   "request": {
    "last_message": {
     "content": [
      {
-      "content": "{\"ok\": true}",
-      "tool_use_id": "toolu_mock_007",
-      "type": "tool_result"
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: I need to move my appointment",
+      "type": "text"
      }
     ],
     "role": "user"
@@ -123,18 +118,23 @@
   "response": {
    "content": [
     {
-     "text": "Got it. I've passed your message to the team and someone will get back to you soon.",
-     "type": "text"
+     "id": "toolu_mock_001",
+     "input": {
+      "name": null,
+      "phone": null
+     },
+     "name": "find_my_booking",
+     "type": "tool_use"
     }
    ],
-   "stop_reason": "end_turn",
+   "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1743,
+    "input_tokens": 1393,
     "output_tokens": 28
    }
   }
  },
- "fe74c81278f9de6ef2c3b628": {
+ "ff5566ee8494ebad636caafe": {
   "request": {
    "last_message": {
     "content": [
@@ -158,7 +158,7 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1453,
+    "input_tokens": 1472,
     "output_tokens": 34
    }
   }

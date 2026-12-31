@@ -1,47 +1,11 @@
 {
- "2d95ef210b2746d279681a98": {
+ "1c004353b4e9b07d5963c429": {
   "request": {
    "last_message": {
     "content": [
      {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: Hi, I'd like to book a color appointment",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "id": "toolu_mock_001",
-     "input": {
-      "date_from": null,
-      "job_type": "Color"
-     },
-     "name": "get_availability",
-     "type": "tool_use"
-    }
-   ],
-   "stop_reason": "tool_use",
-   "usage": {
-    "input_tokens": 1539,
-    "output_tokens": 31
-   }
-  }
- },
- "67739cf9100af04abc5bd27f": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"label\": \"Monday Oct 12, 1 PM to 5 PM\", \"ok\": true}",
-      "tool_use_id": "toolu_mock_005",
+      "content": "{\"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12, 1 PM to 5 PM\", \"slot_id\": \"2026-10-12T13:00-17:00\"}, {\"label\": \"Tuesday Oct 13, 9 AM to 12 PM\", \"slot_id\": \"2026-10-13T09:00-12:00\"}, {\"label\": \"Tuesday Oct 13, 1 PM to 5 PM\", \"slot_id\": \"2026-10-13T13:00-17:00\"}]}",
+      "tool_use_id": "toolu_mock_001",
       "type": "tool_result"
      }
     ],
@@ -52,18 +16,18 @@
   "response": {
    "content": [
     {
-     "text": "You're all set for Monday Oct 12, 1 PM to 5 PM.",
+     "text": "I have Monday Oct 12, 1 PM to 5 PM or Tuesday Oct 13, 9 AM to 12 PM. Which works better?",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1896,
-    "output_tokens": 19
+    "input_tokens": 1697,
+    "output_tokens": 29
    }
   }
  },
- "bf6fe6f4b8382d99c2dd34be": {
+ "56f94e6cff3f3a4764728206": {
   "request": {
    "last_message": {
     "content": [
@@ -98,18 +62,54 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1785,
+    "input_tokens": 1804,
     "output_tokens": 61
    }
   }
  },
- "c6e4d96489f6f8fefd2bef8d": {
+ "719ecdc49721ab4df9196b3f": {
   "request": {
    "last_message": {
     "content": [
      {
-      "content": "{\"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12, 1 PM to 5 PM\", \"slot_id\": \"2026-10-12T13:00-17:00\"}, {\"label\": \"Tuesday Oct 13, 9 AM to 12 PM\", \"slot_id\": \"2026-10-13T09:00-12:00\"}, {\"label\": \"Tuesday Oct 13, 1 PM to 5 PM\", \"slot_id\": \"2026-10-13T13:00-17:00\"}]}",
-      "tool_use_id": "toolu_mock_001",
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: Hi, I'd like to book a color appointment",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "id": "toolu_mock_001",
+     "input": {
+      "date_from": null,
+      "job_type": "Color"
+     },
+     "name": "get_availability",
+     "type": "tool_use"
+    }
+   ],
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 1558,
+    "output_tokens": 31
+   }
+  }
+ },
+ "869cac57829e5235646138c0": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"label\": \"Monday Oct 12, 1 PM to 5 PM\", \"ok\": true}",
+      "tool_use_id": "toolu_mock_005",
       "type": "tool_result"
      }
     ],
@@ -120,14 +120,14 @@
   "response": {
    "content": [
     {
-     "text": "I have Monday Oct 12, 1 PM to 5 PM or Tuesday Oct 13, 9 AM to 12 PM. Which works better?",
+     "text": "You're all set for Monday Oct 12, 1 PM to 5 PM.",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1678,
-    "output_tokens": 29
+    "input_tokens": 1915,
+    "output_tokens": 19
    }
   }
  }

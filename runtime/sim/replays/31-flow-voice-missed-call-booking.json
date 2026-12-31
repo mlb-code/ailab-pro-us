@@ -1,33 +1,5 @@
 {
- "3a7ac1294413f26339f64ff4": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"label\": \"Monday Oct 12, 12 PM to 4 PM\", \"ok\": true}",
-      "tool_use_id": "toolu_mock_005",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "You're all set for Monday Oct 12, 12 PM to 4 PM.",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1628,
-    "output_tokens": 19
-   }
-  }
- },
- "3f905382f009ce473286651a": {
+ "51dfd98a6e8d4cc2ebe7d86f": {
   "request": {
    "last_message": {
     "content": [
@@ -50,12 +22,105 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1378,
+    "input_tokens": 1397,
     "output_tokens": 34
    }
   }
  },
- "486a07557a876a6b26fcb266": {
+ "61f9bd201571554967e7c4d2": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: My furnace stopped working, I'm in 77019",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "id": "toolu_mock_001",
+     "input": {
+      "date_from": null,
+      "job_type": "Furnace repair",
+      "zip": "77019"
+     },
+     "name": "get_availability",
+     "type": "tool_use"
+    }
+   ],
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 1251,
+    "output_tokens": 37
+   }
+  }
+ },
+ "6a31e20f14c62db5b478f74b": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"ok\": true}",
+      "tool_use_id": "toolu_mock_009",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Thanks for contacting Cool Breeze HVAC. Have a great day!",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1801,
+    "output_tokens": 21
+   }
+  }
+ },
+ "9d68a9350cd8b9e0a0940f2a": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"label\": \"Monday Oct 12, 12 PM to 4 PM\", \"ok\": true}",
+      "tool_use_id": "toolu_mock_005",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "You're all set for Monday Oct 12, 12 PM to 4 PM.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1646,
+    "output_tokens": 19
+   }
+  }
+ },
+ "a43a294d882e04bf6334d385": {
   "request": {
    "last_message": {
     "content": [
@@ -91,12 +156,12 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1502,
+    "input_tokens": 1521,
     "output_tokens": 75
    }
   }
  },
- "86d64933f3086b45703fae20": {
+ "a673200168c64aef119e1e46": {
   "request": {
    "last_message": {
     "content": [
@@ -126,73 +191,8 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1718,
+    "input_tokens": 1736,
     "output_tokens": 26
-   }
-  }
- },
- "a9813ccef1a92029ef7f5470": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"ok\": true}",
-      "tool_use_id": "toolu_mock_009",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Thanks for contacting Cool Breeze HVAC. Have a great day!",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1783,
-    "output_tokens": 21
-   }
-  }
- },
- "efea192abdb1fe9ec3b62ddf": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: My furnace stopped working, I'm in 77019",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "id": "toolu_mock_001",
-     "input": {
-      "date_from": null,
-      "job_type": "Furnace repair",
-      "zip": "77019"
-     },
-     "name": "get_availability",
-     "type": "tool_use"
-    }
-   ],
-   "stop_reason": "tool_use",
-   "usage": {
-    "input_tokens": 1233,
-    "output_tokens": 37
    }
   }
  }

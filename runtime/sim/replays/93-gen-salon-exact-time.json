@@ -1,5 +1,5 @@
 {
- "1a2407fffc19691479f916fb": {
+ "15a182bac5631fb4f9e2d396": {
   "request": {
    "last_message": {
     "content": [
@@ -31,12 +31,68 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1609,
+    "input_tokens": 1627,
     "output_tokens": 35
    }
   }
  },
- "3a42771cd9c1af7f6e5bbb07": {
+ "2c5afee7cef44bea329886d6": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"label\": \"Monday Oct 12 at 1 PM\", \"ok\": true}",
+      "tool_use_id": "toolu_mock_007",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "You're all set for Monday Oct 12 at 1 PM.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 2118,
+    "output_tokens": 17
+   }
+  }
+ },
+ "a2c094e96e200a6bf14515de": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"note\": \"Exact start times: say them as written, never as a range. Other times may be free: if the customer asks for another day or time of day, call get_availability again with date_from and time.\", \"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12 at 11 AM\", \"slot_id\": \"2026-10-12T11:00-11:30\"}, {\"label\": \"Monday Oct 12 at 1 PM\", \"slot_id\": \"2026-10-12T13:00-13:30\"}, {\"label\": \"Tuesday Oct 13 at 9 AM\", \"slot_id\": \"2026-10-13T09:00-09:30\"}]}",
+      "tool_use_id": "toolu_mock_001",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "I have Monday Oct 12 at 11 AM or Monday Oct 12 at 1 PM. Which works better?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1816,
+    "output_tokens": 26
+   }
+  }
+ },
+ "defc8b0d2ccf0a1b7af5ced5": {
   "request": {
    "last_message": {
     "content": [
@@ -71,68 +127,12 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1991,
+    "input_tokens": 2010,
     "output_tokens": 59
    }
   }
  },
- "a40bb085be7be3f42b964101": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"label\": \"Monday Oct 12 at 1 PM\", \"ok\": true}",
-      "tool_use_id": "toolu_mock_007",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "You're all set for Monday Oct 12 at 1 PM.",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 2099,
-    "output_tokens": 17
-   }
-  }
- },
- "d171247924a3f84d052e7f64": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"note\": \"Exact start times: say them as written, never as a range. Other times may be free: if the customer asks for another day or time of day, call get_availability again with date_from and time.\", \"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12 at 11 AM\", \"slot_id\": \"2026-10-12T11:00-11:30\"}, {\"label\": \"Monday Oct 12 at 1 PM\", \"slot_id\": \"2026-10-12T13:00-13:30\"}, {\"label\": \"Tuesday Oct 13 at 9 AM\", \"slot_id\": \"2026-10-13T09:00-09:30\"}]}",
-      "tool_use_id": "toolu_mock_001",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "I have Monday Oct 12 at 11 AM or Monday Oct 12 at 1 PM. Which works better?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1798,
-    "output_tokens": 26
-   }
-  }
- },
- "f6f51ca641f4cea2e60a092f": {
+ "f42ea417fee386b804c0e5a4": {
   "request": {
    "last_message": {
     "content": [
@@ -158,7 +158,7 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1897,
+    "input_tokens": 1915,
     "output_tokens": 20
    }
   }

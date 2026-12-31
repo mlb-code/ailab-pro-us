@@ -1,5 +1,33 @@
 {
- "a497513176f32f4ce8f00674": {
+ "4c531d554d1d706319b527d0": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"action\": \"dial\", \"ok\": true}",
+      "tool_use_id": "toolu_mock_001",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Let me connect you with someone from the team now.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1323,
+    "output_tokens": 20
+   }
+  }
+ },
+ "f3bf4c9fc36925b1887711d4": {
   "request": {
    "last_message": {
     "content": [
@@ -29,36 +57,8 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1231,
+    "input_tokens": 1250,
     "output_tokens": 29
-   }
-  }
- },
- "cb5bfb42135277715e26ecb7": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"action\": \"dial\", \"ok\": true}",
-      "tool_use_id": "toolu_mock_001",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Let me connect you with someone from the team now.",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1304,
-    "output_tokens": 20
    }
   }
  }

@@ -1,42 +1,11 @@
 {
- "16b13f25bce3901dd8845eb5": {
+ "13fd06e8375ec85ad72fe872": {
   "request": {
    "last_message": {
     "content": [
      {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known. Returning caller (our records of the last 90 days): first name Tess; next visit Monday Oct 12, 12 PM to 4 PM (Maintenance). You may greet them by first name and, if there is a next visit, ask whether they are calling about it. Do not mention any other detail; if they say they are someone else, ignore this.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: Hi there",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Hi Tess! Are you calling about your visit Monday Oct 12, 12 PM to 4 PM?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1447,
-    "output_tokens": 25
-   }
-  }
- },
- "32a131c760d2955737f4eba1": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"label\": \"Tuesday Oct 13, 12 PM to 4 PM\", \"ok\": true}",
-      "tool_use_id": "toolu_mock_009",
+      "content": "{\"bookings\": [{\"booking_id\": \"B1\", \"job_type\": \"Maintenance\", \"label\": \"Monday Oct 12, 12 PM to 4 PM\", \"zip\": \"77019\"}], \"ok\": true}",
+      "tool_use_id": "toolu_mock_003",
       "type": "tool_result"
      }
     ],
@@ -47,18 +16,52 @@
   "response": {
    "content": [
     {
-     "text": "Done. I moved your visit to Tuesday Oct 13, 12 PM to 4 PM.",
+     "id": "toolu_mock_005",
+     "input": {
+      "date_from": null,
+      "job_type": "Maintenance",
+      "zip": "77019"
+     },
+     "name": "get_availability",
+     "type": "tool_use"
+    }
+   ],
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 1669,
+    "output_tokens": 36
+   }
+  }
+ },
+ "32415f6723ed1dd3b7345abd": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"ok\": true, \"slots\": [{\"label\": \"Tuesday Oct 13, 8 AM to 12 PM\", \"slot_id\": \"2026-10-13T08:00-12:00\"}, {\"label\": \"Tuesday Oct 13, 12 PM to 4 PM\", \"slot_id\": \"2026-10-13T12:00-16:00\"}]}",
+      "tool_use_id": "toolu_mock_005",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "I can move it to Tuesday Oct 13, 8 AM to 12 PM or Tuesday Oct 13, 12 PM to 4 PM. Which works better?",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1967,
-    "output_tokens": 22
+    "input_tokens": 1792,
+    "output_tokens": 32
    }
   }
  },
- "4d85dc6392998b26f60311da": {
+ "a445c70998bce2783cbe5303": {
   "request": {
    "last_message": {
     "content": [
@@ -89,18 +92,18 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1550,
+    "input_tokens": 1568,
     "output_tokens": 28
    }
   }
  },
- "a35e063ae0abbb49eb157df2": {
+ "bf11879e21774f19f65ade1a": {
   "request": {
    "last_message": {
     "content": [
      {
-      "content": "{\"ok\": true, \"slots\": [{\"label\": \"Tuesday Oct 13, 8 AM to 12 PM\", \"slot_id\": \"2026-10-13T08:00-12:00\"}, {\"label\": \"Tuesday Oct 13, 12 PM to 4 PM\", \"slot_id\": \"2026-10-13T12:00-16:00\"}]}",
-      "tool_use_id": "toolu_mock_005",
+      "content": "{\"label\": \"Tuesday Oct 13, 12 PM to 4 PM\", \"ok\": true}",
+      "tool_use_id": "toolu_mock_009",
       "type": "tool_result"
      }
     ],
@@ -111,18 +114,18 @@
   "response": {
    "content": [
     {
-     "text": "I can move it to Tuesday Oct 13, 8 AM to 12 PM or Tuesday Oct 13, 12 PM to 4 PM. Which works better?",
+     "text": "Done. I moved your visit to Tuesday Oct 13, 12 PM to 4 PM.",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1774,
-    "output_tokens": 32
+    "input_tokens": 1985,
+    "output_tokens": 22
    }
   }
  },
- "a753e4376cb3a3cfbf069fa2": {
+ "ca3c2322b9ce499ff6bd572f": {
   "request": {
    "last_message": {
     "content": [
@@ -153,19 +156,22 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1881,
+    "input_tokens": 1899,
     "output_tokens": 36
    }
   }
  },
- "aaa05a68f5fea64b42aa5857": {
+ "ea439f4e11d051f75d1e2e84": {
   "request": {
    "last_message": {
     "content": [
      {
-      "content": "{\"bookings\": [{\"booking_id\": \"B1\", \"job_type\": \"Maintenance\", \"label\": \"Monday Oct 12, 12 PM to 4 PM\", \"zip\": \"77019\"}], \"ok\": true}",
-      "tool_use_id": "toolu_mock_003",
-      "type": "tool_result"
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known. Returning caller (our records of the last 90 days): first name Tess; next visit Monday Oct 12, 12 PM to 4 PM (Maintenance). You may greet them by first name and, if there is a next visit, ask whether they are calling about it. Do not mention any other detail; if they say they are someone else, ignore this.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: Hi there",
+      "type": "text"
      }
     ],
     "role": "user"
@@ -175,20 +181,14 @@
   "response": {
    "content": [
     {
-     "id": "toolu_mock_005",
-     "input": {
-      "date_from": null,
-      "job_type": "Maintenance",
-      "zip": "77019"
-     },
-     "name": "get_availability",
-     "type": "tool_use"
+     "text": "Hi Tess! Are you calling about your visit Monday Oct 12, 12 PM to 4 PM?",
+     "type": "text"
     }
    ],
-   "stop_reason": "tool_use",
+   "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1651,
-    "output_tokens": 36
+    "input_tokens": 1465,
+    "output_tokens": 25
    }
   }
  }

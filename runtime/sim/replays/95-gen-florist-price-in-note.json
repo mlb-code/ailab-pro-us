@@ -1,36 +1,5 @@
 {
- "4d8147d4e027c253029cc1d5": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: And the extra large one?",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "The extra large bouquet is $40.",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1578,
-    "output_tokens": 15
-   }
-  }
- },
- "809bc4a22a62c7b4e0cb3721": {
+ "135e193e8fb5668148bca804": {
   "request": {
    "last_message": {
     "content": [
@@ -56,8 +25,39 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1490,
+    "input_tokens": 1508,
     "output_tokens": 13
+   }
+  }
+ },
+ "2209240b66df33986d8143e8": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: And the extra large one?",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "The extra large bouquet is $40.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1597,
+    "output_tokens": 15
    }
   }
  }

@@ -55,6 +55,25 @@ TOKEN_TTL_S = 900
 NOTICE_REASK = "Sorry, I missed that. How can I help?"
 
 
+# Stage 2 of "the assistant answered half a sentence" (VOICE_FRAGMENT_HOLD_SECONDS, off by default): a short prompt with
+# no end punctuation whose last word cannot end a sentence is held for a moment and joined with what comes next.
+FRAGMENT_MAX_WORDS = 8
+FRAGMENT_MAX_HOLDS = 2   # per turn: the caller is never kept waiting longer than twice the hold
+_DANGLING = frozenset(
+    "a an the some any my your our their his her this these is are was am be to for of per with without from about in on "
+    "at by and or but so because if how what when where which who i i'd i'm i'll we we'd we're like "
+    "un una el la los las de del para por con en y o que mi su es".split())
+
+
+def looks_unfinished(text: str) -> bool:
+    """A short prompt that stops in the middle of a sentence: "I'd like to have some", "Per", "How long is"."""
+    t = (text or "").strip()
+    words = t.split()
+    if not words or len(words) > FRAGMENT_MAX_WORDS or t[-1] in ".?!":
+        return False
+    return words[-1].strip(",;:").lower().replace("\u2019", "'") in _DANGLING
+
+
 def ws_base(rt: Runtime, request_or_ws: Any) -> str:
     base = rt.settings.public_base_url
     if not base:
@@ -198,8 +217,15 @@ class RelaySession:
                 log.info("relay: speech during the welcome question discarded")
                 continue
             spoke_over_notice = False
+            said, closed = str(msg.get("voicePrompt") or ""), False
+            if self.rt.settings.voice_fragment_hold_s > 0 and not msg.get("_silence"):
+                said, closed = await self._collect(said)
+            if closed:   # the socket closed while a fragment was held: the words are still processed, nothing is spoken
+                await run_in_threadpool(flow.turn, self.tenant, self.call_sid, self.caller, said, now(), None)
+                await run_in_threadpool(flow.relay_lost, self.tenant, self.call_sid, now())
+                return
             turn = await run_in_threadpool(flow.turn, self.tenant, self.call_sid, self.caller,
-                                           str(msg.get("voicePrompt") or ""), now(), self._sentence_sink())
+                                           said, now(), self._sentence_sink())
             ending = bool(turn.end or turn.dial or turn.dispatch)
             want = guard.SPANISH_LANG if turn.lang == "es" and "es" in self.tenant.config.voice.languages else guard.ENGLISH_LANG
             if want != self.lang and not turn.streamed:  # ADD-ES: switch TTS + STT before the reply is spoken
@@ -222,6 +248,45 @@ class RelaySession:
                 return
             # a relay call (legal decisions item 19): twice VOICE_SILENCE_SECONDS before a turn counts as silent
             timeout = self.rt.settings.voice_silence_s * (2 if turn.relay else 1) + speaking_seconds(self.rt, turn.reply)
+
+    def _urgent(self, said: str) -> bool:
+        """Words about danger are never held back, not for a moment"""
+        return bool(guard.present_danger(said) or guard.detect_emergency(said, self.tenant.config))
+
+    async def _collect(self, said: str) -> tuple[str, bool]:
+        """(the caller's words for this turn, the socket closed meanwhile). Prompts that queued up while the last turn
+        was running are joined to this one; then a short prompt that looks unfinished waits up to
+        `voice_fragment_hold_s` for its rest, at most FRAGMENT_MAX_HOLDS times. A held prompt is never dropped: when
+        nothing follows, or the socket closes, it is returned as it is."""
+        hold_s, holds = self.rt.settings.voice_fragment_hold_s, 0
+        while True:
+            while not self.queue.empty():           # already waiting: no delay
+                more = self.queue.get_nowait()
+                if more is None:
+                    return said, True
+                said = await self._joined(said, more)
+            if self._urgent(said) or holds >= FRAGMENT_MAX_HOLDS or not looks_unfinished(said):
+                return said, False
+            holds += 1
+            try:
+                more = await asyncio.wait_for(self.queue.get(), hold_s)
+            except asyncio.TimeoutError:
+                return said, False                    # nothing followed: the fragment is the turn
+            if more is None:
+                return said, True
+            said = await self._joined(said, more)
+
+    async def _joined(self, said: str, msg: dict[str, Any]) -> str:
+        kind = msg.get("type")
+        if kind == "interrupt":
+            await run_in_threadpool(self._note_interrupt, msg)
+        elif kind == "error":
+            log.warning("relay error message: %s", str(msg.get("description", ""))[:120])
+        elif kind == "prompt" and msg.get("last", True):
+            more = str(msg.get("voicePrompt") or "").strip()
+            if more:
+                return f"{said.strip()} {more}".strip()
+        return said
 
     def _sentence_sink(self):
         """Called from the worker thread for each guarded sentence: send it now, in order, as a

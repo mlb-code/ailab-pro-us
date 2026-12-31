@@ -1,5 +1,36 @@
 {
- "3dc5139b82abf459ce9fa768": {
+ "2bb4dfd08152ed3c0902ff73": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:03 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: No police, the landlord's insurance has not called",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Are you already represented by another lawyer for this matter?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 2434,
+    "output_tokens": 23
+   }
+  }
+ },
+ "372d8669eb854857eaa7e939": {
   "request": {
    "last_message": {
     "content": [
@@ -25,74 +56,12 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 2314,
+    "input_tokens": 2333,
     "output_tokens": 19
    }
   }
  },
- "5c1efe75e05e60757bd9dd3b": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: I fell down the stairs at my apartment building",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "I'm sorry to hear that. When and where did it happen?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 2121,
-    "output_tokens": 20
-   }
-  }
- },
- "81e2b886cfe90639b0ffb6f3": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:04 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: Yes, I already have a lawyer but I am not happy with him",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Thank you. What name should I give the firm?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 2521,
-    "output_tokens": 18
-   }
-  }
- },
- "9e1715397ba1fee87bf71f2a": {
+ "4021b27cb04fdf81b2ea540c": {
   "request": {
    "last_message": {
     "content": [
@@ -118,12 +87,102 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 2216,
+    "input_tokens": 2235,
     "output_tokens": 19
    }
   }
  },
- "a763060d1c5972039b719c6d": {
+ "aff915cf7acaf926dfb07e91": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: I fell down the stairs at my apartment building",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "I'm sorry to hear that. When and where did it happen?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 2139,
+    "output_tokens": 20
+   }
+  }
+ },
+ "b210782d6b4649d43ddca5f5": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"ok\": true}",
+      "tool_use_id": "toolu_mock_011",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Thanks, Sam. I've passed your message to the team, and someone will get back to you soon.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 2779,
+    "output_tokens": 29
+   }
+  }
+ },
+ "cd80b5371ef0ed73f5309cc8": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:04 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: Yes, I already have a lawyer but I am not happy with him",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Thank you. What name should I give the firm?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 2540,
+    "output_tokens": 18
+   }
+  }
+ },
+ "e92add0a4ec76a9e0c373e89": {
   "request": {
    "last_message": {
     "content": [
@@ -157,67 +216,8 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 2613,
+    "input_tokens": 2632,
     "output_tokens": 108
-   }
-  }
- },
- "bcbc7cc1192f161dfb962c9e": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"ok\": true}",
-      "tool_use_id": "toolu_mock_011",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Thanks, Sam. I've passed your message to the team, and someone will get back to you soon.",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 2760,
-    "output_tokens": 29
-   }
-  }
- },
- "bd5005c3be2541e2530e1f60": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:03 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: No police, the landlord's insurance has not called",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Are you already represented by another lawyer for this matter?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 2415,
-    "output_tokens": 23
    }
   }
  }

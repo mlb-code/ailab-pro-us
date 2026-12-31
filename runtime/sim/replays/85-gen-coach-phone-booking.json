@@ -1,14 +1,14 @@
 {
- "02909ded07330a8fa83eb5cd": {
+ "389c3f15d58be115ae6bd612": {
   "request": {
    "last_message": {
     "content": [
      {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known: (713) 555-0123.",
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:02 AM. The business is open now. The customer's phone number is already known: (713) 555-0123.",
       "type": "text"
      },
      {
-      "text": "Customer: Hi, I'd like to book an intro call",
+      "text": "Customer: My name is Dana Wu",
       "type": "text"
      }
     ],
@@ -19,24 +19,74 @@
   "response": {
    "content": [
     {
-     "id": "toolu_mock_001",
-     "input": {
-      "date_from": null,
-      "job_type": "Intro call",
-      "time": null
-     },
-     "name": "get_availability",
-     "type": "tool_use"
+     "text": "Thanks, Dana. Should we call you at (713) 555-0123?",
+     "type": "text"
     }
    ],
-   "stop_reason": "tool_use",
+   "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1696,
-    "output_tokens": 36
+    "input_tokens": 2106,
+    "output_tokens": 20
    }
   }
  },
- "0faba5f6b9ee2ebc16ee05bf": {
+ "4c5c2b0a74524cb1df6cb30f": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"call_number\": \"(713) 555-0123\", \"label\": \"Monday Oct 12 at 11 AM\", \"note\": \"Say the business will call them at call_number at that time.\", \"ok\": true}",
+      "tool_use_id": "toolu_mock_009",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "You're all set for Monday Oct 12 at 11 AM. Summit Business Coaching will call you at (713) 555-0123 then.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 2343,
+    "output_tokens": 33
+   }
+  }
+ },
+ "5d84910a4b1e1ddc17411b1b": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"note\": \"Exact start times: say them as written, never as a range. Other times may be free: if the customer asks for another day or time of day, call get_availability again with date_from and time.\", \"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12 at 11 AM\", \"slot_id\": \"2026-10-12T11:00-11:30\"}, {\"label\": \"Monday Oct 12 at 1 PM\", \"slot_id\": \"2026-10-12T13:00-13:30\"}, {\"label\": \"Tuesday Oct 13 at 9 AM\", \"slot_id\": \"2026-10-13T09:00-09:30\"}]}",
+      "tool_use_id": "toolu_mock_001",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "I have Monday Oct 12 at 11 AM or Monday Oct 12 at 1 PM. Which works better?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1904,
+    "output_tokens": 26
+   }
+  }
+ },
+ "6183b8b0736c0b6803106501": {
   "request": {
    "last_message": {
     "content": [
@@ -71,40 +121,12 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 2188,
+    "input_tokens": 2206,
     "output_tokens": 60
    }
   }
  },
- "69babdf1d8a4ea34d32aacaa": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"note\": \"Exact start times: say them as written, never as a range. Other times may be free: if the customer asks for another day or time of day, call get_availability again with date_from and time.\", \"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12 at 11 AM\", \"slot_id\": \"2026-10-12T11:00-11:30\"}, {\"label\": \"Monday Oct 12 at 1 PM\", \"slot_id\": \"2026-10-12T13:00-13:30\"}, {\"label\": \"Tuesday Oct 13 at 9 AM\", \"slot_id\": \"2026-10-13T09:00-09:30\"}]}",
-      "tool_use_id": "toolu_mock_001",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "I have Monday Oct 12 at 11 AM or Monday Oct 12 at 1 PM. Which works better?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1886,
-    "output_tokens": 26
-   }
-  }
- },
- "8f442ba762e65a0cdc61fab1": {
+ "ccc8b81b5012d4e875c109ba": {
   "request": {
    "last_message": {
     "content": [
@@ -130,49 +152,21 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1990,
+    "input_tokens": 2008,
     "output_tokens": 20
    }
   }
  },
- "9aadd6135304d0d3171a7caa": {
+ "e192c58560176a0f2a13d191": {
   "request": {
    "last_message": {
     "content": [
      {
-      "content": "{\"call_number\": \"(713) 555-0123\", \"label\": \"Monday Oct 12 at 11 AM\", \"note\": \"Say the business will call them at call_number at that time.\", \"ok\": true}",
-      "tool_use_id": "toolu_mock_009",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "You're all set for Monday Oct 12 at 11 AM. Summit Business Coaching will call you at (713) 555-0123 then.",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 2325,
-    "output_tokens": 33
-   }
-  }
- },
- "d9084e40786bd9e71e0d9e22": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:02 AM. The business is open now. The customer's phone number is already known: (713) 555-0123.",
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known: (713) 555-0123.",
       "type": "text"
      },
      {
-      "text": "Customer: My name is Dana Wu",
+      "text": "Customer: Hi, I'd like to book an intro call",
       "type": "text"
      }
     ],
@@ -183,14 +177,20 @@
   "response": {
    "content": [
     {
-     "text": "Thanks, Dana. Should we call you at (713) 555-0123?",
-     "type": "text"
+     "id": "toolu_mock_001",
+     "input": {
+      "date_from": null,
+      "job_type": "Intro call",
+      "time": null
+     },
+     "name": "get_availability",
+     "type": "tool_use"
     }
    ],
-   "stop_reason": "end_turn",
+   "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 2088,
-    "output_tokens": 20
+    "input_tokens": 1714,
+    "output_tokens": 36
    }
   }
  }

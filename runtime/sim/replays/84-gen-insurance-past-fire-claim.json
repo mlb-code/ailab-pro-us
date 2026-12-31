@@ -1,33 +1,5 @@
 {
- "232ba69ca717b9d65ad3f936": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"ok\": true}",
-      "tool_use_id": "toolu_mock_007",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Thanks, Alex. I've passed your message to the team, and someone will get back to you soon.",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 2198,
-    "output_tokens": 30
-   }
-  }
- },
- "50b7d42a0773afbcc5b6d10d": {
+ "38de9f5d7e4bae1920a80e29": {
   "request": {
    "last_message": {
     "content": [
@@ -53,22 +25,19 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1725,
+    "input_tokens": 1744,
     "output_tokens": 25
    }
   }
  },
- "6e5e80b31d2dcebfaf10c1b5": {
+ "3a355a18b3ff1aea6e6169ad": {
   "request": {
    "last_message": {
     "content": [
      {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:02 AM. The business is open now. The customer's phone number is already known. You have already asked for the customer's name. Do not ask for it again: if you take a message, call take_message with name null.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: My name is Alex Kim",
-      "type": "text"
+      "content": "{\"ok\": true}",
+      "tool_use_id": "toolu_mock_007",
+      "type": "tool_result"
      }
     ],
     "role": "user"
@@ -78,49 +47,18 @@
   "response": {
    "content": [
     {
-     "text": "Thanks, Alex. Is this number the best one to call you back?",
+     "text": "Thanks, Alex. I've passed your message to the team, and someone will get back to you soon.",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1972,
-    "output_tokens": 22
+    "input_tokens": 2216,
+    "output_tokens": 30
    }
   }
  },
- "ccdc6635a261337e724d4453": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: Also our basement flooded last week and someone broke into the garage last night",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "I'll pass that to the team so they can get back to you. What's your name?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1840,
-    "output_tokens": 25
-   }
-  }
- },
- "d4d611db25ec041d8a0057b0": {
+ "407fec56f8cadd3ec38e173b": {
   "request": {
    "last_message": {
     "content": [
@@ -154,8 +92,70 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 2098,
+    "input_tokens": 2116,
     "output_tokens": 61
+   }
+  }
+ },
+ "5f3f08af75d8eb94767f764c": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:02 AM. The business is open now. The customer's phone number is already known. You have already asked for the customer's name. Do not ask for it again: if you take a message, call take_message with name null.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: My name is Alex Kim",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Thanks, Alex. Is this number the best one to call you back?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1990,
+    "output_tokens": 22
+   }
+  }
+ },
+ "cf82e16b4d28751190cd6d63": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: voice. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: Also our basement flooded last week and someone broke into the garage last night",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "I'll pass that to the team so they can get back to you. What's your name?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1858,
+    "output_tokens": 25
    }
   }
  }
