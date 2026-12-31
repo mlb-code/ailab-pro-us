@@ -339,7 +339,9 @@ try {
     await page.browserContext().close();
   }
   for (const f of ['start/index.html', 'start/q/index.html', 'start/admin/index.html', 'legal/privacy/index.html', 'legal/terms/index.html',
-    'legal/service-agreement/index.html', 'legal/refund/index.html']) {
+    'legal/service-agreement/index.html', 'legal/refund/index.html', '_styleguide/index.html', 'demo-site/home-services/index.html',
+    'demo-site/home-services/services/index.html', 'demo-site/home-services/about/index.html',
+    'demo-site/home-services/reviews/index.html', 'demo-site/home-services/contact/index.html']) {
     ok(/<meta name="referrer" content="strict-origin">/.test(fs.readFileSync(path.join(SITE, f), 'utf8')), f + ': referrer policy strict-origin');
   }
   ok(/<meta name="referrer" content="no-referrer">/.test(fs.readFileSync(path.join(SITE, 'quote/index.html'), 'utf8')), 'quote page: referrer policy no-referrer');

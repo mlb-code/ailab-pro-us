@@ -286,6 +286,7 @@ def head(title, desc, path, extra_ld=None):
 <title>{e(title)}</title>
 <meta name="description" content="{e(desc)}">
 <meta name="robots" content="{robots}">
+<meta name="referrer" content="strict-origin">
 <link rel="canonical" href="{e(canon)}">
 <meta name="theme-color" content="{COL['ink']}">
 <meta property="og:type" content="website">
