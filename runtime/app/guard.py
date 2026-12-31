@@ -1201,17 +1201,46 @@ def safety_talk(text: str | None) -> bool:
     return bool(_SAFETY_TALK.search(text or ""))
 
 
-def says_goodbye(sentence: str | None) -> bool:
-    return bool(_FAREWELL.match(sentence or "")) and not safety_talk(sentence)
+def says_goodbye(sentence: str | None, business: str = "") -> bool:
+    """`business` = the business's own name: "Thanks for calling Copperleaf Air & Plumbing." is a goodbye too, whatever
+    the name looks like (the name slot of the pattern takes two capitalized words at most)."""
+    if safety_talk(sentence):
+        return False
+    plain = (sentence or "").replace(business, "") if business else (sentence or "")
+    return bool(_FAREWELL.match(sentence or "") or (plain.strip(" .!,") and _FAREWELL.match(plain)))
 
 
-def without_goodbye(text: str | None) -> str:
+def without_goodbye(text: str | None, business: str = "") -> str:
     """The reply without the sentences that are only a goodbye"""
-    return " ".join(x for x in re.split(r"(?<=[.!?])\s+", (text or "").strip()) if x and not says_goodbye(x))
+    return " ".join(x for x in re.split(r"(?<=[.!?])\s+", (text or "").strip()) if x and not says_goodbye(x, business))
 
 
 def anything_else(es: bool = False) -> str:
     return LEGAL_ANYTHING_ELSE_ES if es else ANYTHING_ELSE   # the Spanish twin of the same sentence (law-firm intake)
+
+
+# The customer asks, in this turn, for a message to be taken or for a call back ("Please just take a message for the
+# team.", "Can someone call me back?"). Read sentence by sentence; a sentence that says no to it is not a request
+# ("I don't want to leave a message"). The end of the conversation is refused once while such a request is open
+# (live call 2026-12-31, home-services demo: the call was closed on "No thanks, I do not want to book anything right now.
+# Please just take a message for the team." and the lead had no name).
+_MESSAGE_ASK = re.compile(
+    r"\b(?:take|leave|pass (?:on|along)|give (?:them|him|her|the team|the office)|write down|jot down) (?:down )?"
+    r"(?:a|my|the|this)? ?(?:short |quick )?message\b|\bcall me back\b|\bcall back from\b|"
+    r"\b(?:have|get|ask|tell) (?:someone|somebody|them|him|her|the team|the owner|a person|an agent|a technician) "
+    r"(?:to )?(?:call|ring|phone|get back to|reach out to|contact) me\b|"
+    r"\b(?:tomar?|tome|dejar(?:le|les)?|dejo|deje|pasar(?:le|les)?) (?:un |el |mi )?(?:mensaje|recado)\b|"
+    r"\bque me (?:llamen|llame|devuelvan la llamada|regresen la llamada)\b", re.I)
+_MESSAGE_ASK_NOT = re.compile(r"\b(?:don'?t|do not|not|no need|won'?t|never ?mind|rather not|without|no quiero|no necesito|"
+                              r"no hace falta|sin)\b", re.I)
+MESSAGE_FIRST_NOTE = ("The customer just asked you to take a message. Do not end the conversation and do not say goodbye: "
+                      "ask for what is still missing (one question), or call take_message now with what you have.")
+
+
+def asks_for_message(text: str | None) -> bool:
+    """The customer's words ask for a message to be taken or for a call back (and do not say no to it)"""
+    return any(_MESSAGE_ASK.search(x) and not _MESSAGE_ASK_NOT.search(x)
+               for x in re.split(r"(?<=[.!?])\s+|[;\n]", text or ""))
 
 
 CALLBACK_ADD = "I'll add that question to the message for the team."   # a later question, after the offer was accepted
@@ -1237,11 +1266,19 @@ NAME_ASKED_NOTE = (" You have already asked for the customer's name. Do not ask 
                    "message, call take_message with name null.")
 
 
-def name_asked_note(transcript: list[dict] | None, said: str) -> str:
-    """The note for the model's turn: the name was asked twice already, or the customer just said no to it"""
+# home services and real estate: a booking needs the name (book_slot requires it), so the note leaves that open
+NAME_ASKED_NOTE_BOOKING = (" You have already asked for the customer's name. Do not ask for it again unless they are "
+                           "booking and the booking needs it: if you take a message, call take_message with name null.")
+
+
+def name_asked_note(transcript: list[dict] | None, said: str, booking: bool = False) -> str:
+    """The note for the model's turn: the name was asked twice already, or the customer just said no to it.
+    `booking` = an account whose booking needs the name (home services, real estate)."""
     lines = [t for t in transcript or [] if t.get("who") == "assistant"]
     declined = bool(lines and asks_name(lines[-1].get("text")) and (_NO.search(said or "") or _NO_ES.search(said or "")))
-    return NAME_ASKED_NOTE if declined or name_questions(transcript) >= NAME_ASKS_MAX else ""
+    if not (declined or name_questions(transcript) >= NAME_ASKS_MAX):
+        return ""
+    return NAME_ASKED_NOTE_BOOKING if booking else NAME_ASKED_NOTE
 
 
 def asks_name(text: str | None) -> bool:

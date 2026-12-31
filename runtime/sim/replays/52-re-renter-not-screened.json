@@ -1,72 +1,5 @@
 {
- "47cb7f4ebfbed4e518aafb69": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"note\": \"renters are not screened further: take_message for the team\", \"ok\": true, \"saved\": [\"area\", \"has_agent\", \"intent\", \"price_range\", \"timeline\"]}",
-      "tool_use_id": "toolu_mock_007",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "id": "toolu_mock_009",
-     "input": {
-      "address": "Hyde Park",
-      "job_type": null,
-      "name": null,
-      "summary": "Renter inquiry: renter, Hyde Park",
-      "urgency": "normal"
-     },
-     "name": "take_message",
-     "type": "tool_use"
-    }
-   ],
-   "stop_reason": "tool_use",
-   "usage": {
-    "input_tokens": 2159,
-    "output_tokens": 51
-   }
-  }
- },
- "633e0fd54e86d702459aa2ab": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:02 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: Around $1,800",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Are you already working with an agent?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1928,
-    "output_tokens": 17
-   }
-  }
- },
- "a1f55d096482741cac1bb6c9": {
+ "3241be35a85f48c1a2f3d5c3": {
   "request": {
    "last_message": {
     "content": [
@@ -104,22 +37,19 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 2014,
+    "input_tokens": 2085,
     "output_tokens": 67
    }
   }
  },
- "f84681afb5e2a2418eeb5a6e": {
+ "4982a2d55e3d2395acd26c44": {
   "request": {
    "last_message": {
     "content": [
      {
-      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: Hi, I'm looking for an apartment to rent in Hyde Park",
-      "type": "text"
+      "content": "{\"note\": \"renters are not screened further: take_message for the team\", \"ok\": true, \"saved\": [\"area\", \"has_agent\", \"intent\", \"price_range\", \"timeline\"]}",
+      "tool_use_id": "toolu_mock_007",
+      "type": "tool_result"
      }
     ],
     "role": "user"
@@ -129,18 +59,26 @@
   "response": {
    "content": [
     {
-     "text": "What's your timeline, roughly when would you like to move?",
-     "type": "text"
+     "id": "toolu_mock_009",
+     "input": {
+      "address": "Hyde Park",
+      "job_type": null,
+      "name": null,
+      "summary": "Renter inquiry: renter, Hyde Park",
+      "urgency": "normal"
+     },
+     "name": "take_message",
+     "type": "tool_use"
     }
    ],
-   "stop_reason": "end_turn",
+   "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1747,
-    "output_tokens": 22
+    "input_tokens": 2231,
+    "output_tokens": 51
    }
   }
  },
- "f9836e8b4d0f6939d78d0288": {
+ "67a0ac8c1d88cbd8b2f39575": {
   "request": {
    "last_message": {
     "content": [
@@ -166,12 +104,74 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1840,
+    "input_tokens": 1912,
     "output_tokens": 16
    }
   }
  },
- "fd152075815a7b1197ef6aa7": {
+ "6e123b7793f53c99b47abe67": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:02 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: Around $1,800",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Are you already working with an agent?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1999,
+    "output_tokens": 17
+   }
+  }
+ },
+ "ac3d1b8f2f85d21956740f65": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: Hi, I'm looking for an apartment to rent in Hyde Park",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "What's your timeline, roughly when would you like to move?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1819,
+    "output_tokens": 22
+   }
+  }
+ },
+ "b8d3722f59da04d06abd483d": {
   "request": {
    "last_message": {
     "content": [
@@ -194,7 +194,7 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 2249,
+    "input_tokens": 2321,
     "output_tokens": 25
    }
   }

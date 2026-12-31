@@ -1,40 +1,5 @@
 {
- "825a21cedc5cec98901b0d28": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"ok\": false, \"reason\": \"after_hours_message_only\"}",
-      "is_error": true,
-      "tool_use_id": "toolu_mock_001",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "id": "toolu_mock_003",
-     "input": {
-      "name": null,
-      "summary": "Customer needs service: My AC is blowing warm air, zip 77002",
-      "urgency": "normal"
-     },
-     "name": "take_message",
-     "type": "tool_use"
-    }
-   ],
-   "stop_reason": "tool_use",
-   "usage": {
-    "input_tokens": 1348,
-    "output_tokens": 47
-   }
-  }
- },
- "ac45d98f8bfa83efefac265e": {
+ "1bf1869ab4122a547567985d": {
   "request": {
    "last_message": {
     "content": [
@@ -57,12 +22,12 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1434,
+    "input_tokens": 1505,
     "output_tokens": 28
    }
   }
  },
- "be4ec13b8ca0d0f587e1c7e9": {
+ "9a88efd41f5c568b0913b303": {
   "request": {
    "last_message": {
     "content": [
@@ -94,8 +59,43 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1258,
+    "input_tokens": 1329,
     "output_tokens": 36
+   }
+  }
+ },
+ "ccebd5659300094f77588757": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"ok\": false, \"reason\": \"after_hours_message_only\"}",
+      "is_error": true,
+      "tool_use_id": "toolu_mock_001",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "id": "toolu_mock_003",
+     "input": {
+      "name": null,
+      "summary": "Customer needs service: My AC is blowing warm air, zip 77002",
+      "urgency": "normal"
+     },
+     "name": "take_message",
+     "type": "tool_use"
+    }
+   ],
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 1419,
+    "output_tokens": 47
    }
   }
  }

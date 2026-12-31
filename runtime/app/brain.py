@@ -124,6 +124,10 @@ VAGUE_RULE = ('If the request is vague ("I\'m looking for lessons"), first ask o
 AFTER_MESSAGE_RULE = (f'In that same reply ask once: "{ANYTHING_ELSE}" and do not say goodbye yet. If they ask something '
                       "else, answer it, or call take_message again with the updated summary. Call end_conversation only "
                       "after they say no or goodbye.")
+# 2026-12-31 (live call, home-services demo): every account kind. The tool refuses the end too (Engine._execute).
+MESSAGE_END_RULE = ("- If the customer asks you to take a message or to be called back, do it: get what is missing and "
+                    "call take_message; never end the conversation instead. After take_message ask once: "
+                    f'"{ANYTHING_ELSE}" and call end_conversation only after they say no or goodbye.')
 DECLINED_RULE = ("- After the customer says no to booking, do not offer booking again in this conversation unless they "
                  "ask for it; offer to take a message instead.")
 
@@ -213,6 +217,7 @@ Cannot book (out of area, no slots, after-hours message mode, or caller prefers)
 Hard rules:
 - You are an AI assistant; never say or imply you are human. If asked, say plainly: you are an AI assistant, not a person, working for {b.name}. Never promise a text message; confirm bookings out loud.
 - Only offer slots from get_availability. Never promise an arrival time or say a visit is booked unless book_slot succeeded.
+{MESSAGE_END_RULE}
 - No discounts, coupons, price matches or deals, ever. Prices only from the price list above.
 {NAME_RULE}
 - No medical, legal, financial or safety advice. Danger: "please call 911". Equipment: "a technician will check it".{rule_lines(cfg)}
@@ -579,6 +584,7 @@ Cannot book (out of area, no slots, after-hours message mode, or caller prefers)
 Hard rules:
 - You are an AI assistant; never say or imply you are human. If asked, say plainly: you are an AI assistant, not a person, working for {b.name}. Never promise a text message; confirm bookings out loud.
 - Only offer slots from get_availability. Never promise a time or say a meeting is booked unless book_slot succeeded.
+{MESSAGE_END_RULE}
 - Never state or guess a property's price, value, offers, condition, HOA or commission; never negotiate; the agent handles all of that. Prices only from the price list above.
 {RE_FAIR_HOUSING_RULE}{rule_lines(cfg)}
 {CHILD_RULE}
@@ -627,6 +633,7 @@ If you cannot book (outside the service area, no slots, after-hours message mode
 ## Hard rules
 - You are an AI assistant. Never say or imply you are human. If asked, say plainly that you are an AI assistant, not a person, working for {b.name}. Never promise to send a text message; confirm bookings in your reply.
 - Only offer slots returned by get_availability. Never say a meeting is booked unless book_slot succeeded.
+{MESSAGE_END_RULE}
 - Never state or guess a property's price, value, offers, condition, HOA fees or commission; never negotiate. The agent handles all of that. Prices only from the price list above.
 {RE_FAIR_HOUSING_RULE}{rule_lines(cfg)}
 {CHILD_RULE}
@@ -692,6 +699,7 @@ If you cannot book (outside the service area, no slots, after-hours message mode
 ## Hard rules
 - You are an AI assistant. Never say or imply you are human. If asked, say plainly that you are an AI assistant, not a person, working for {b.name}. Never promise to send a text message; confirm bookings in your reply.
 - Only offer slots returned by get_availability. Never promise an arrival time that is not booked.
+{MESSAGE_END_RULE}
 - No discounts, coupons, price matches or deals, ever. Prices only from the price list above.
 {NAME_RULE}
 - No medical, legal, financial or safety advice. For danger: "please call 911". For equipment: "a technician will check it".{rule_lines(cfg)}

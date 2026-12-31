@@ -1,33 +1,5 @@
 {
- "037935bff859928e8da5bd47": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"ok\": true}",
-      "tool_use_id": "toolu_mock_007",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Got it. I've passed your message to the team and someone will get back to you soon.",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1762,
-    "output_tokens": 28
-   }
-  }
- },
- "0df46bc694d1356d66150cf5": {
+ "4888ee582d6e7cf7338d11db": {
   "request": {
    "last_message": {
     "content": [
@@ -57,12 +29,41 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1678,
+    "input_tokens": 1749,
     "output_tokens": 45
    }
   }
  },
- "444e56546b1eafc35a0dc43a": {
+ "4bd791bab0e48d7a383a5aa8": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"ok\": false, \"reason\": \"no_booking\"}",
+      "is_error": true,
+      "tool_use_id": "toolu_mock_001",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "I can't find a booking for this number. What phone number is the booking under, and what name is it under?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1543,
+    "output_tokens": 34
+   }
+  }
+ },
+ "561bb3ee7de5a18ec6b82e38": {
   "request": {
    "last_message": {
     "content": [
@@ -93,12 +94,12 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1595,
+    "input_tokens": 1666,
     "output_tokens": 32
    }
   }
  },
- "a2fb5a0ce137284134045fb0": {
+ "e6072aa38c2148c85be58180": {
   "request": {
    "last_message": {
     "content": [
@@ -129,19 +130,18 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1393,
+    "input_tokens": 1465,
     "output_tokens": 28
    }
   }
  },
- "ff5566ee8494ebad636caafe": {
+ "f571134308f8ec57223e13b3": {
   "request": {
    "last_message": {
     "content": [
      {
-      "content": "{\"ok\": false, \"reason\": \"no_booking\"}",
-      "is_error": true,
-      "tool_use_id": "toolu_mock_001",
+      "content": "{\"ok\": true}",
+      "tool_use_id": "toolu_mock_007",
       "type": "tool_result"
      }
     ],
@@ -152,14 +152,14 @@
   "response": {
    "content": [
     {
-     "text": "I can't find a booking for this number. What phone number is the booking under, and what name is it under?",
+     "text": "Got it. I've passed your message to the team and someone will get back to you soon.",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1472,
-    "output_tokens": 34
+    "input_tokens": 1833,
+    "output_tokens": 28
    }
   }
  }

@@ -117,18 +117,21 @@ def test_where_appointments_happen():
 # offer lessons in English"). The tools did not move.
 # 2026-12-31: the two voice prompts were re-hashed on purpose: one added line, brain.UNFINISHED_RULE ("Go ahead." when the
 # caller's words stop mid-sentence). The text prompts and the tools did not move.
+# 2026-12-31: all six prompts were re-hashed on purpose: one added line, brain.MESSAGE_END_RULE (a customer who asks for a
+# message gets one, and "anything else?" is asked after it: live call on the home-services demo); checked that removing
+# that line gives the previous hashes. The tools did not move.
 BEFORE = {
-    "demo-hvac:voice:prompt": "c97115240d09162d31c218dfa1dd6fa3eccadb2b5e9054b149768a3381e4be84",
+    "demo-hvac:voice:prompt": "e6fe3491d333b38a24da857dd7749470034ca10c7dcf1635384d4795b664e7e2",
     "demo-hvac:voice:tools": "1615f928fcea6f7b65df4a2a76fa41284da615f9ef9c074a90accb929e74c39f",
-    "demo-hvac:sms:prompt": "3559c06238f494c297d693f51adcba49aa17bb69a8e0325a8b0f2a5fc0790a51",
+    "demo-hvac:sms:prompt": "e17f608a0b3eb4497c2833fd83a8a13750bd7f6cd530c447327ec28b9a1ea74d",
     "demo-hvac:sms:tools": "25547050fa8ca6042700e0261ea1de53594be71d10ae38e7fdba5078a0b00319",
-    "demo-hvac:chat:prompt": "bd6d9b8f952296facf208a692e6dce4a85589461117a79e4cb620f9101b0fb26",
+    "demo-hvac:chat:prompt": "485fa49c9b83dfe7cfba6ef679369909e6a8f3203374d651bd98eb6890ed30b2",
     "demo-hvac:chat:tools": "bdb362e75cd2b46e1470d5562a3b3dc510be59169deb1ab803537281c37ede5b",
-    "demo-realty:voice:prompt": "e08bd7155f885e9e94aacd809eceaadd291851196d7c989c04b46a5d8ac28409",
+    "demo-realty:voice:prompt": "f64be75b4f212c9c39ab30d05d2ac864a97df88673a654459ff3760783605a4c",
     "demo-realty:voice:tools": "712a077dc9dc1a8943426fb129b1e677eefb0080debf815f986103b2d41873c4",
-    "demo-realty:sms:prompt": "c554259d74cc6bef1c386a16b81ddba27d45871714f96395e1d0bcd6bfa3b790",
+    "demo-realty:sms:prompt": "ba15a9afe14d8938637bbee7bb5438fb04282c0e939574269e5dd2deb4357fd3",
     "demo-realty:sms:tools": "daeab6fccbb869baa5ff7a16a54da756495000c8dfe1888a94ca30e17f4310a3",
-    "demo-realty:chat:prompt": "1eb8b22aca9a2c7c66b88356bd4b4c7d70cb66ef4733247cfbd91cccda00b7a4",
+    "demo-realty:chat:prompt": "c23d2f5585564c38d81c9e58f917ec4d5b7e0567275c344ed73bd1e4bc327ce0",
     "demo-realty:chat:tools": "0848675673918a59169a3c58a43fcc0a699038a602fa3d4cff5a3e9ae4f04b66",
 }
 

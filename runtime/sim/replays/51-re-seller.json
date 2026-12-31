@@ -1,67 +1,5 @@
 {
- "0acb74ea96df84d1c3d07761": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:02 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: 4512 Berkman Dr, Austin 78723",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Are you already working with an agent?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1938,
-    "output_tokens": 17
-   }
-  }
- },
- "22ff676aab861827bbf99592": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: Later this year, we're relocating for work",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "What's the address of the property?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1846,
-    "output_tokens": 16
-   }
-  }
- },
- "5b1f0e9de222c7b12081b645": {
+ "03f39eadc0eb4c46d3b29b6b": {
   "request": {
    "last_message": {
     "content": [
@@ -97,49 +35,18 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 2433,
+    "input_tokens": 2504,
     "output_tokens": 93
    }
   }
  },
- "79feaf4572789b9147bc4ac4": {
+ "2cdac1e67d5e22b2cca4ee00": {
   "request": {
    "last_message": {
     "content": [
      {
-      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: I'm thinking about selling my home in Mueller",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "What's your timeline, roughly when would you like to move?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1745,
-    "output_tokens": 22
-   }
-  }
- },
- "7ce5bfc79780a104779db60f": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"label\": \"Monday Oct 12, 3 PM to 5 PM\", \"ok\": true}",
-      "tool_use_id": "toolu_mock_013",
+      "content": "{\"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12, 1 PM to 3 PM\", \"slot_id\": \"2026-10-12T13:00-15:00\"}, {\"label\": \"Monday Oct 12, 3 PM to 5 PM\", \"slot_id\": \"2026-10-12T15:00-17:00\"}, {\"label\": \"Tuesday Oct 13, 10 AM to 12 PM\", \"slot_id\": \"2026-10-13T10:00-12:00\"}]}",
+      "tool_use_id": "toolu_mock_009",
       "type": "tool_result"
      }
     ],
@@ -150,52 +57,18 @@
   "response": {
    "content": [
     {
-     "text": "You're all set for Monday Oct 12, 3 PM to 5 PM. Jenna will see you then.",
+     "text": "Jenna can meet Monday Oct 12, 1 PM to 3 PM or Monday Oct 12, 3 PM to 5 PM. Which works better?",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 2576,
-    "output_tokens": 25
+    "input_tokens": 2393,
+    "output_tokens": 31
    }
   }
  },
- "81a9912814cba71c454e08ac": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"meeting_type\": \"Listing consultation\", \"ok\": true, \"saved\": [\"area\", \"has_agent\", \"intent\", \"property_address\", \"timeline\"]}",
-      "tool_use_id": "toolu_mock_007",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "id": "toolu_mock_009",
-     "input": {
-      "date_from": null,
-      "job_type": "Listing consultation",
-      "zip": "78723"
-     },
-     "name": "get_availability",
-     "type": "tool_use"
-    }
-   ],
-   "stop_reason": "tool_use",
-   "usage": {
-    "input_tokens": 2175,
-    "output_tokens": 39
-   }
-  }
- },
- "e19c8c2c3b78af2099aba3b0": {
+ "4823dc7d57bb5a481959e741": {
   "request": {
    "last_message": {
     "content": [
@@ -233,18 +106,80 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 2027,
+    "input_tokens": 2098,
     "output_tokens": 77
    }
   }
  },
- "f7b572d5880864b1b42f8f93": {
+ "7968de2655b4a2fb31ff505c": {
   "request": {
    "last_message": {
     "content": [
      {
-      "content": "{\"ok\": true, \"slots\": [{\"label\": \"Monday Oct 12, 1 PM to 3 PM\", \"slot_id\": \"2026-10-12T13:00-15:00\"}, {\"label\": \"Monday Oct 12, 3 PM to 5 PM\", \"slot_id\": \"2026-10-12T15:00-17:00\"}, {\"label\": \"Tuesday Oct 13, 10 AM to 12 PM\", \"slot_id\": \"2026-10-13T10:00-12:00\"}]}",
-      "tool_use_id": "toolu_mock_009",
+      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:01 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: Later this year, we're relocating for work",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "What's the address of the property?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1918,
+    "output_tokens": 16
+   }
+  }
+ },
+ "c452290f0c90f6de4c50995c": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: I'm thinking about selling my home in Mueller",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "What's your timeline, roughly when would you like to move?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1817,
+    "output_tokens": 22
+   }
+  }
+ },
+ "c5ff3c1ba1fe5ce5a5505db9": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"label\": \"Monday Oct 12, 3 PM to 5 PM\", \"ok\": true}",
+      "tool_use_id": "toolu_mock_013",
       "type": "tool_result"
      }
     ],
@@ -255,14 +190,79 @@
   "response": {
    "content": [
     {
-     "text": "Jenna can meet Monday Oct 12, 1 PM to 3 PM or Monday Oct 12, 3 PM to 5 PM. Which works better?",
+     "text": "You're all set for Monday Oct 12, 3 PM to 5 PM. Jenna will see you then.",
      "type": "text"
     }
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 2322,
-    "output_tokens": 31
+    "input_tokens": 2647,
+    "output_tokens": 25
+   }
+  }
+ },
+ "dce11f484ded469229665fb7": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"meeting_type\": \"Listing consultation\", \"ok\": true, \"saved\": [\"area\", \"has_agent\", \"intent\", \"property_address\", \"timeline\"]}",
+      "tool_use_id": "toolu_mock_007",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "id": "toolu_mock_009",
+     "input": {
+      "date_from": null,
+      "job_type": "Listing consultation",
+      "zip": "78723"
+     },
+     "name": "get_availability",
+     "type": "tool_use"
+    }
+   ],
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2246,
+    "output_tokens": 39
+   }
+  }
+ },
+ "df6a6a75ae643698c543365f": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:02 AM. The business is open now. The customer's phone number is already known.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: 4512 Berkman Dr, Austin 78723",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Are you already working with an agent?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 2010,
+    "output_tokens": 17
    }
   }
  }

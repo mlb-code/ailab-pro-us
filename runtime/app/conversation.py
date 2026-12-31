@@ -661,7 +661,7 @@ class Engine:
             policy = guard.silence_policy(c.silent_in_a_row, c.ever_spoke)
             notes.append(f"silence:{policy}")
             last_said = next((t.get("text") for t in reversed(c.transcript) if t.get("who") == "assistant"), "")
-            if (policy == "reprompt" and c.message and guard.is_general(cfg) and not guard.legal_intake(cfg)
+            if (policy == "reprompt" and c.message and not guard.legal_intake(cfg)
                     and guard.asks_anything_else(last_said)):
                 # the message is taken and "anything else?" got no answer: a polite close, not "Sorry, I didn't catch that"
                 notes.append("silence:after_message")
@@ -803,10 +803,10 @@ class Engine:
         if not cfg.booking.enabled and policy in ("open", "book_next_day"):
             policy = "no_booking"  # the client chose "take messages only, no booking" (no calendar connected)
         caller_ctx = self._caller_context(tenant, ts, c, now) + self._price_offer_note(c, cfg)
-        # a general account only: asked twice, or just answered with a no: the model is told not to ask again.
-        # Home services and real estate book with a name (book_slot requires it), so the note would contradict their flow.
-        if guard.is_general(cfg) and not c.collected.get("name"):
-            caller_ctx += guard.name_asked_note(c.transcript[:-1], text)
+        # asked twice, or just answered with a no: the model is told not to ask again. Home services and real estate
+        # book with a name (book_slot requires it), so their note leaves the booking's own question open.
+        if not c.collected.get("name"):
+            caller_ctx += guard.name_asked_note(c.transcript[:-1], text, booking=not guard.is_general(cfg))
         if (unseen := c.meta.pop("unseen", None)):
             caller_ctx += UNSEEN_NOTE.format(said=guard.as_data(guard.caller_words(unseen, UNSEEN_MAX)))
         if guard.has_sensitive_removed(text):
@@ -837,8 +837,10 @@ class Engine:
         # the end was refused (the message was just taken): no sentence that is only a goodbye in this reply, the
         # question closes it; a reply that was nothing but a goodbye says the message was taken
         kept = result.text
+        if c.meta.pop("drop_bye", None):   # the end was refused (a message was asked for): its goodbye is not sent
+            kept = guard.without_goodbye(result.text, cfg.business.name) or result.text
         if result.settled:
-            kept = guard.without_goodbye(result.text) or (guard.MESSAGE_TAKEN_ES if es() else guard.MESSAGE_TAKEN)
+            kept = guard.without_goodbye(result.text, cfg.business.name) or (guard.MESSAGE_TAKEN_ES if es() else guard.MESSAGE_TAKEN)
         checked = guard.check_reply(kept, cfg, channel, **_backing(c))
         notes.extend(f"reply:{v}" for v in checked.violations)
         if "unbacked_action" in checked.violations:
@@ -973,10 +975,13 @@ class Engine:
                 return follow.apply(checked)
             return checked
 
+        def is_bye(sentence: str) -> bool:
+            return guard.says_goodbye(sentence, cfg.business.name)
+
         def hold(sentence: str) -> bool:
             """A goodbye waits for the tools of its response while the end of the conversation can still be refused
-            (general account, no message before this turn, "anything else?" not asked yet): see end_conversation."""
-            return (guard.says_goodbye(sentence) and guard.is_general(cfg) and not guard.legal_intake(cfg)
+            (no message before this turn, "anything else?" not asked yet): see end_conversation."""
+            return (is_bye(sentence) and not guard.legal_intake(cfg)
                     and c.outcome != "emergency" and not guard.safety_talk(" ".join(wrote) + " " + speaker.text)
                     and (not c.message or c.meta.get("message_turn") == len(c.transcript))
                     and not any(t.get("who") == "assistant" and guard.asks_anything_else(t.get("text")) for t in c.transcript))
@@ -986,7 +991,10 @@ class Engine:
         first_llm: list[float] = []
 
         def on_call() -> None:
-            speaker.release()   # the tools of the last response ran and none refused the goodbye: it is said now
+            if c.meta.pop("drop_bye", None):   # end_conversation was refused (a message was asked for): no goodbye
+                speaker.release(drop=is_bye)
+            else:
+                speaker.release()   # the tools of the last response ran and none refused the goodbye: it is said now
             call_start[0] = time.perf_counter()
 
         def streamed(fn: Any) -> Any:
@@ -1017,13 +1025,13 @@ class Engine:
         if result.settled:
             # the end was refused: a sentence that is only a goodbye is never said, the question closes the turn
             notes.append("settled:anything_else")
-            speaker.release(drop=guard.says_goodbye)
+            speaker.release(drop=is_bye)
             if not [x for x in speaker.spoken if x not in fillers.values()]:   # the reply was nothing but a goodbye
                 speaker.say(guard.MESSAGE_TAKEN_ES if result.settled == guard.LEGAL_ANYTHING_ELSE_ES else guard.MESSAGE_TAKEN)
             if not guard.asks_anything_else(speaker.text):
                 speaker.say(result.settled)
         else:
-            speaker.release()
+            speaker.release(drop=is_bye) if c.meta.pop("drop_bye", None) else speaker.release()
         c.claude_calls += result.claude_calls
         c.cost_usd += result.cost_usd
         self.add_spend(tenant, day, result.cost_usd)
@@ -1539,7 +1547,7 @@ class Engine:
             return {"ok": True, "action": "message"}
 
         if name == "end_conversation":
-            if (guard.is_general(cfg) and not guard.legal_intake(cfg) and c.outcome != "emergency"
+            if (not guard.legal_intake(cfg) and c.outcome != "emergency"
                     and c.meta.get("message_turn") == len(c.transcript) and not guard.safety_talk(said)
                     and not any(t.get("who") == "assistant" and guard.asks_anything_else(t.get("text")) for t in c.transcript)):
                 # the message was taken in this very turn: the caller is asked whether there is anything else first
@@ -1550,6 +1558,14 @@ class Engine:
                 # nothing is refused, held or dropped, and the turn runs as it always did.
                 c.meta["settle"] = guard.anything_else("es" in cfg.voice.languages and c.meta.get("lang") == "es")
                 return {"ok": False, "reason": "ask_anything_else", "note": guard.ANYTHING_ELSE_NOTE}
+            asked = next((t.get("text") for t in reversed(c.transcript) if t.get("who") == "customer"), "")
+            if (not c.message and not c.booking and c.outcome != "emergency" and not c.meta.get("message_first")
+                    and not guard.safety_talk(said) and guard.asks_for_message(asked)):
+                # the customer asked for a message in this very turn and none was taken: the end is refused once and
+                # the model goes on (it asks for the name or takes the message); the goodbye it wrote is not said
+                c.meta["message_first"] = True
+                c.meta["drop_bye"] = True
+                return {"ok": False, "reason": "message_requested", "note": guard.MESSAGE_FIRST_NOTE}
             c.ended = True
             c.meta["closed_by_assistant"] = True  # app.voice finalize: this call was finished, not cut short
             return {"ok": True}

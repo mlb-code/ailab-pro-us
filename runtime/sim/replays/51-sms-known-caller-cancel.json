@@ -1,5 +1,5 @@
 {
- "34b161710baea6a7e07476dd": {
+ "0b0b6be933a160cde5a8db37": {
   "request": {
    "last_message": {
     "content": [
@@ -30,12 +30,68 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1472,
+    "input_tokens": 1543,
     "output_tokens": 28
    }
   }
  },
- "c19026a1b52b17534facad3c": {
+ "513660b5ec9f8f228e9afe2c": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"bookings\": [{\"booking_id\": \"B1\", \"job_type\": \"AC repair\", \"label\": \"Monday Oct 12, 12 PM to 4 PM\", \"zip\": \"77005\"}], \"ok\": true}",
+      "tool_use_id": "toolu_mock_001",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "I found your AC repair visit Monday Oct 12, 12 PM to 4 PM. Do you want me to cancel it?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1644,
+    "output_tokens": 29
+   }
+  }
+ },
+ "625867fbc3951d00b5f5250d": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"label\": \"Monday Oct 12, 12 PM to 4 PM\", \"ok\": true}",
+      "tool_use_id": "toolu_mock_005",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Done. Your visit Monday Oct 12, 12 PM to 4 PM has been cancelled.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1823,
+    "output_tokens": 23
+   }
+  }
+ },
+ "9cfeff4b6a7f69ee7944f184": {
   "request": {
    "last_message": {
     "content": [
@@ -66,64 +122,8 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1673,
+    "input_tokens": 1744,
     "output_tokens": 29
-   }
-  }
- },
- "c1c4062eac6bf8a3635b6103": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"bookings\": [{\"booking_id\": \"B1\", \"job_type\": \"AC repair\", \"label\": \"Monday Oct 12, 12 PM to 4 PM\", \"zip\": \"77005\"}], \"ok\": true}",
-      "tool_use_id": "toolu_mock_001",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "I found your AC repair visit Monday Oct 12, 12 PM to 4 PM. Do you want me to cancel it?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1572,
-    "output_tokens": 29
-   }
-  }
- },
- "cd8ce8730efb5f30b38f765b": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"label\": \"Monday Oct 12, 12 PM to 4 PM\", \"ok\": true}",
-      "tool_use_id": "toolu_mock_005",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Done. Your visit Monday Oct 12, 12 PM to 4 PM has been cancelled.",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1752,
-    "output_tokens": 23
    }
   }
  }

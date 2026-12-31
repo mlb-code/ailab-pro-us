@@ -1,67 +1,5 @@
 {
- "13fd06e8375ec85ad72fe872": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"bookings\": [{\"booking_id\": \"B1\", \"job_type\": \"Maintenance\", \"label\": \"Monday Oct 12, 12 PM to 4 PM\", \"zip\": \"77019\"}], \"ok\": true}",
-      "tool_use_id": "toolu_mock_003",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "id": "toolu_mock_005",
-     "input": {
-      "date_from": null,
-      "job_type": "Maintenance",
-      "zip": "77019"
-     },
-     "name": "get_availability",
-     "type": "tool_use"
-    }
-   ],
-   "stop_reason": "tool_use",
-   "usage": {
-    "input_tokens": 1669,
-    "output_tokens": 36
-   }
-  }
- },
- "32415f6723ed1dd3b7345abd": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"ok\": true, \"slots\": [{\"label\": \"Tuesday Oct 13, 8 AM to 12 PM\", \"slot_id\": \"2026-10-13T08:00-12:00\"}, {\"label\": \"Tuesday Oct 13, 12 PM to 4 PM\", \"slot_id\": \"2026-10-13T12:00-16:00\"}]}",
-      "tool_use_id": "toolu_mock_005",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "I can move it to Tuesday Oct 13, 8 AM to 12 PM or Tuesday Oct 13, 12 PM to 4 PM. Which works better?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1792,
-    "output_tokens": 32
-   }
-  }
- },
- "a445c70998bce2783cbe5303": {
+ "053b47155ca889d18e965080": {
   "request": {
    "last_message": {
     "content": [
@@ -92,18 +30,18 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1568,
+    "input_tokens": 1639,
     "output_tokens": 28
    }
   }
  },
- "bf11879e21774f19f65ade1a": {
+ "67d5032511feec24301c3383": {
   "request": {
    "last_message": {
     "content": [
      {
-      "content": "{\"label\": \"Tuesday Oct 13, 12 PM to 4 PM\", \"ok\": true}",
-      "tool_use_id": "toolu_mock_009",
+      "content": "{\"bookings\": [{\"booking_id\": \"B1\", \"job_type\": \"Maintenance\", \"label\": \"Monday Oct 12, 12 PM to 4 PM\", \"zip\": \"77019\"}], \"ok\": true}",
+      "tool_use_id": "toolu_mock_003",
       "type": "tool_result"
      }
     ],
@@ -114,18 +52,24 @@
   "response": {
    "content": [
     {
-     "text": "Done. I moved your visit to Tuesday Oct 13, 12 PM to 4 PM.",
-     "type": "text"
+     "id": "toolu_mock_005",
+     "input": {
+      "date_from": null,
+      "job_type": "Maintenance",
+      "zip": "77019"
+     },
+     "name": "get_availability",
+     "type": "tool_use"
     }
    ],
-   "stop_reason": "end_turn",
+   "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1985,
-    "output_tokens": 22
+    "input_tokens": 1741,
+    "output_tokens": 36
    }
   }
  },
- "ca3c2322b9ce499ff6bd572f": {
+ "aac3d71e5f006da5de1dcfa9": {
   "request": {
    "last_message": {
     "content": [
@@ -156,12 +100,68 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1899,
+    "input_tokens": 1970,
     "output_tokens": 36
    }
   }
  },
- "ea439f4e11d051f75d1e2e84": {
+ "c789a35d9db5e35c5b87b6fb": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"label\": \"Tuesday Oct 13, 12 PM to 4 PM\", \"ok\": true}",
+      "tool_use_id": "toolu_mock_009",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Done. I moved your visit to Tuesday Oct 13, 12 PM to 4 PM.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 2056,
+    "output_tokens": 22
+   }
+  }
+ },
+ "e70f6637f371177cf822d0f2": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"ok\": true, \"slots\": [{\"label\": \"Tuesday Oct 13, 8 AM to 12 PM\", \"slot_id\": \"2026-10-13T08:00-12:00\"}, {\"label\": \"Tuesday Oct 13, 12 PM to 4 PM\", \"slot_id\": \"2026-10-13T12:00-16:00\"}]}",
+      "tool_use_id": "toolu_mock_005",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "I can move it to Tuesday Oct 13, 8 AM to 12 PM or Tuesday Oct 13, 12 PM to 4 PM. Which works better?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1864,
+    "output_tokens": 32
+   }
+  }
+ },
+ "f0f1450717a1d41a003a2355": {
   "request": {
    "last_message": {
     "content": [
@@ -187,7 +187,7 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1465,
+    "input_tokens": 1536,
     "output_tokens": 25
    }
   }

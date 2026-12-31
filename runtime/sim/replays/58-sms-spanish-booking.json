@@ -1,33 +1,5 @@
 {
- "069a2fd8349a1b9c913d14d2": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "content": "{\"label\": \"Monday Oct 12, 12 PM to 4 PM\", \"ok\": true}",
-      "tool_use_id": "toolu_mock_007",
-      "type": "tool_result"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Listo, su cita quedó para Monday Oct 12, 12 PM to 4 PM.",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1844,
-    "output_tokens": 22
-   }
-  }
- },
- "6332d0d64e0c92eb0587674b": {
+ "058186bff4c19bdc9df632a3": {
   "request": {
    "last_message": {
     "content": [
@@ -63,12 +35,12 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1716,
+    "input_tokens": 1787,
     "output_tokens": 78
    }
   }
  },
- "72cd98c9bff93230656baf9b": {
+ "28f987349a0d388ca78eb3a6": {
   "request": {
    "last_message": {
     "content": [
@@ -91,43 +63,12 @@
    ],
    "stop_reason": "end_turn",
    "usage": {
-    "input_tokens": 1576,
+    "input_tokens": 1647,
     "output_tokens": 40
    }
   }
  },
- "7c97d34c3e2af07679655cbc": {
-  "request": {
-   "last_message": {
-    "content": [
-     {
-      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known. The customer uses Spanish: reply in Spanish.",
-      "type": "text"
-     },
-     {
-      "text": "Customer: Hola, necesito ayuda, el aire acondicionado no funciona",
-      "type": "text"
-     }
-    ],
-    "role": "user"
-   },
-   "model": "claude-haiku-5-5"
-  },
-  "response": {
-   "content": [
-    {
-     "text": "Lamento escuchar eso. Puedo enviar a un técnico. ¿Cuál es el código postal de la dirección?",
-     "type": "text"
-    }
-   ],
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 1314,
-    "output_tokens": 36
-   }
-  }
- },
- "d8e921b36fbf95926685e30a": {
+ "2a53710a211da04fa3e1191e": {
   "request": {
    "last_message": {
     "content": [
@@ -159,8 +100,67 @@
    ],
    "stop_reason": "tool_use",
    "usage": {
-    "input_tokens": 1431,
+    "input_tokens": 1502,
     "output_tokens": 36
+   }
+  }
+ },
+ "3e6223dd8d1103227b71a95b": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "text": "[context] Channel: sms. Local time: Monday Oct 12 2026, 09:00 AM. The business is open now. The customer's phone number is already known. The customer uses Spanish: reply in Spanish.",
+      "type": "text"
+     },
+     {
+      "text": "Customer: Hola, necesito ayuda, el aire acondicionado no funciona",
+      "type": "text"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Lamento escuchar eso. Puedo enviar a un técnico. ¿Cuál es el código postal de la dirección?",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1385,
+    "output_tokens": 36
+   }
+  }
+ },
+ "7ec0bb28c022ea0e85227826": {
+  "request": {
+   "last_message": {
+    "content": [
+     {
+      "content": "{\"label\": \"Monday Oct 12, 12 PM to 4 PM\", \"ok\": true}",
+      "tool_use_id": "toolu_mock_007",
+      "type": "tool_result"
+     }
+    ],
+    "role": "user"
+   },
+   "model": "claude-haiku-5-5"
+  },
+  "response": {
+   "content": [
+    {
+     "text": "Listo, su cita quedó para Monday Oct 12, 12 PM to 4 PM.",
+     "type": "text"
+    }
+   ],
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1915,
+    "output_tokens": 22
    }
   }
  }

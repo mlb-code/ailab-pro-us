@@ -372,7 +372,8 @@ def test_what_the_delivery_queue_reads_for_the_alert_has_the_callers_details(tmp
 
     def spy(store, tenant_, alert):
         c = original(store, tenant_, alert)
-        read.append((dict(c.message or {}), list(getattr(c, "said", []) or [])))
+        if store is sim.store:   # the queue thread of an earlier test's store may still be delivering: not this call
+            read.append((dict(c.message or {}), list(getattr(c, "said", []) or [])))
         return c
     hooks_b56._convo_from_store = spy
     update = sim.store.update

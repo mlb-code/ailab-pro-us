@@ -130,9 +130,15 @@ def test_voice_speaks_the_message_confirmation_and_the_goodbye_once(tmp_path, de
     script = [resp(text(sent), tool("take_message", {"summary": "AC broken", "urgency": "normal", "name": "Dana",
                                                        "address": None, "job_type": None})),
               resp(text(BYE), tool("end_conversation", {"outcome": "message"}, "t2")),
+              resp(text(BYE), tool("end_conversation", {"outcome": "message"}, "t3")),
               resp(text(BYE))]
     eng, t = engine(tmp_path, demo_raw, script)
     heard: list[str] = []
     res = eng.handle(t, "voice", harness.CALLER, "just take a message", "CA9", MON_9, on_sentence=heard.append)
-    assert heard == [sent, "Thanks for choosing Copperleaf Air & Plumbing.", "Goodbye, Dana!"]
-    assert res.reply == " ".join(heard) and res.end
+    # 2026-12-31: after a message every account kind asks whether there is anything else before the goodbye
+    # (tests/test_end_not_early.py), so the goodbye of this turn is not spoken; the next turn speaks it once.
+    assert heard == [sent, "Thanks for choosing Copperleaf Air & Plumbing.", guard.ANYTHING_ELSE]
+    assert res.reply == " ".join(heard) and not res.end
+    heard.clear()
+    res = eng.handle(t, "voice", harness.CALLER, "no, that's all", "CA9", MON_9, on_sentence=heard.append)
+    assert heard == ["Thanks for choosing Copperleaf Air & Plumbing.", "Goodbye, Dana!"] and res.end
