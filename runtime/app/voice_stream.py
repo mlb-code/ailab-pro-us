@@ -33,6 +33,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 from typing import Any
 
 from fastapi import APIRouter, Request, WebSocket
@@ -88,6 +89,54 @@ def tts(tenant: TenantRecord, lang: str | None = None) -> tuple[str, str]:
     return voices.relay(tenant.config.voice, lang)
 
 
+# End-of-turn tuning (prepared 2026-12-31, OFF by default): optional <ConversationRelay> attributes from the environment
+# (VOICE_RELAY_ATTRS, a JSON object). Only these names pass, each with a value of the listed kind; none of them may
+# replace an attribute this module sets itself. The names exist in the Twilio SDK this runtime ships with; their values
+# and effects have NOT been verified against Twilio's documentation or a live call: verify before switching any on.
+_TOKEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,39}")
+RELAY_TUNING: dict[str, Any] = {
+    "turnDetection": "token",              # how the end of the caller's turn is decided
+    "speechTimeout": ("int", 0, 10_000),   # milliseconds of silence that end a turn (or the token "auto")
+    "partialPrompts": "bool",              # prompts before the caller finished (the session must handle last=false)
+    "interruptSensitivity": "token",       # how easily caller speech interrupts the assistant
+    "ignoreBackchannel": "bool",           # "uh-huh", "okay" while the assistant speaks do not interrupt
+    "speechModel": "token",                # the speech-to-text model of transcriptionProvider
+    "eagerEotThreshold": ("float", 0.0, 1.0),
+    "turnMinSilence": ("int", 0, 10_000),
+}
+
+
+def relay_tuning(raw: str) -> dict[str, Any]:
+    """The checked extra attributes of `VOICE_RELAY_ATTRS`. Anything not understood is left out (and logged by name
+    only): a typo in an environment variable never breaks a call and never reaches Twilio."""
+    if not (raw or "").strip():
+        return {}
+    try:
+        given = json.loads(raw)
+    except ValueError:
+        log.warning("VOICE_RELAY_ATTRS is not valid JSON: ignored")
+        return {}
+    if not isinstance(given, dict):
+        log.warning("VOICE_RELAY_ATTRS is not a JSON object: ignored")
+        return {}
+    out: dict[str, Any] = {}
+    for name, value in given.items():
+        kind = RELAY_TUNING.get(name)
+        ok = False
+        if kind == "bool":
+            ok = isinstance(value, bool)
+        elif kind == "token":
+            ok = isinstance(value, str) and bool(_TOKEN.fullmatch(value))
+        elif isinstance(kind, tuple):
+            number = isinstance(value, (int, float)) and not isinstance(value, bool) and kind[1] <= value <= kind[2]
+            ok = (number and (kind[0] == "float" or isinstance(value, int))) or (name == "speechTimeout" and value == "auto")
+        if ok:
+            out[name] = value
+        else:
+            log.warning("VOICE_RELAY_ATTRS: %s ignored (unknown name or bad value)", str(name)[:40])
+    return out
+
+
 def relay_twiml(rt: Runtime, request: Request, tenant: TenantRecord, call_sid: str) -> str:
     token = crypto.sign(rt.settings.cred_key, {"c": call_sid, "t": tenant.id}, ttl_s=TOKEN_TTL_S)
     provider, voice = tts(tenant)
@@ -101,7 +150,8 @@ def relay_twiml(rt: Runtime, request: Request, tenant: TenantRecord, call_sid: s
         url=f"{ws_base(rt, request)}/voice/relay?t={token}", welcome_greeting=ask,
         welcome_greeting_interruptible="none", interruptible="speech", language=guard.ENGLISH_LANG,
         tts_provider=provider, voice=voice, transcription_provider="Deepgram", dtmf_detection=False,
-        hints=speech_hints(tenant.config) or None)  # the tenant's names, services and FAQ terms, spelled right
+        hints=speech_hints(tenant.config) or None,  # the tenant's names, services and FAQ terms, spelled right
+        **relay_tuning(getattr(rt.settings, "voice_relay_attrs", "")))  # optional end-of-turn tuning: nothing by default
     if "es" in tenant.config.voice.languages:  # ADD-ES: the Spanish voice + STT, switched per turn with a `language` frame
         es_provider, es_voice = tts(tenant, "es")
         relay.language(code=guard.SPANISH_LANG, tts_provider=es_provider, voice=es_voice, transcription_provider="Deepgram")
