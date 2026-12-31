@@ -285,6 +285,19 @@ try {
     // referrer: from the questionnaire (its URL carries the questionnaire id) to the home page by the logo
     CASE = 'referrer';
     ok(/\/start\/q\/\?.*id=/.test(page.url()), 'questionnaire URL carries an id (' + page.url().replace(BASE, '') + ')');
+    // GA never gets the questionnaire id: page_location is the path only on every portal page (2026-12-31)
+    {
+      const qid = new URL(page.url()).searchParams.get('id');
+      const locs = configs(rec).map(c => c[2] && c[2].page_location);
+      ok(qid && qid.length > 5 && locs.length >= 2 && locs[locs.length - 1] === BASE + '/start/q/', 'GA page_location on /start/q/ is the path only (' + locs.join(' ') + ')');
+      ok(locs.every(u => typeof u === 'string' && !/[?&](id|offer|plan|code|token)=|#/.test(u)), 'no portal page passes a query id, offer or token to GA as page_location');
+      ok(!JSON.stringify(rec.calls).includes(qid), 'the questionnaire id never reaches GA (' + rec.calls.length + ' calls)');
+      const p2 = await newPage(browser);
+      await p2.page.goto(BASE + '/start/?plan=FR_STARTER&utm_source=newsletter&id=should-not-leave&utm_campaign=jan#billing', { waitUntil: 'load' }); await settle();
+      const c2 = configs(p2.rec)[0];
+      ok(c2 && c2[2].page_location === BASE + '/start/?utm_source=newsletter&utm_campaign=jan', 'only the campaign parameters stay in page_location (' + (c2 && c2[2].page_location) + ')');
+      await p2.page.browserContext().close();
+    }
     await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.click('a.brandmark')]); await settle();
     const ref = await page.evaluate(() => document.referrer);
     ok(new URL(page.url()).pathname === '/' && ref === BASE + '/', 'logo click from /start/q/?id=… -> home page referrer is the origin only (' + ref + ')');

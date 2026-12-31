@@ -41,9 +41,17 @@
   // GA4 only when its ID is configured (brand.json analytics.ga4_id): /assets/measure.js. The Meta Pixel is never loaded
   // in the portal (meta: false): it runs on the public marketing pages only (Privacy Policy §3.3). No session replay
   // (Microsoft Clarity was removed from the site, legal decisions 2026-11-27). Never on the admin screens.
+  // GA gets a page_location without the query and the fragment: /start/q/?id=<questionnaire id> names one customer's
+  // questionnaire, and sign-in links carry tokens. Only the campaign parameters (utm_*) are kept, for attribution.
+  function cleanLocation() {
+    const keep = new URLSearchParams();
+    new URLSearchParams(location.search).forEach((v, k) => { if (/^utm_(source|medium|campaign|term|content)$/.test(k)) keep.append(k, v); });
+    const q = keep.toString();
+    return location.origin + location.pathname + (q ? '?' + q : '');
+  }
   function analytics() {
     if (!window.Measure || /^\/start\/admin\//.test(location.pathname)) return;
-    window.Measure.init(BRAND.analytics, { meta: false });
+    window.Measure.init(BRAND.analytics, { meta: false, gaConfig: { page_location: cleanLocation() } });
   }
   // Funnel events must be declared in brand.json analytics.events; the name is built from parts so it lives only there.
   function trackFunnel(parts, params) { if (window.Measure) window.Measure.trackFunnel(parts, params); }
