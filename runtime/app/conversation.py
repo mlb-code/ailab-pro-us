@@ -46,16 +46,18 @@ FIRST_REPROMPT_TEXT = "I'm here. How can I help?"
 _QUESTION = re.compile(r"[^.?!]*\?")
 
 
-def reprompt_for(transcript: list[dict], first: bool = False) -> str:
+def reprompt_for(transcript: list[dict], first: bool = False, name_cap: bool = True) -> str:
     """Silence reprompt that repeats the assistant's last open question (e.g. the ZIP), so a caller who pauses
     to look something up is not sent back to "what can we help you with?"; generic ask when there was none.
     `first` = the caller has not said anything yet in this call (silence right after the greeting): nothing was
-    missed, so no "Sorry, I didn't catch that", only "I'm here." and the greeting's own question."""
+    missed, so no "Sorry, I didn't catch that", only "I'm here." and the greeting's own question.
+    `name_cap` = a general account (the name is asked at most twice there); home services and real estate pass False:
+    their booking needs the name, so its question is repeated like any other."""
     for turn in reversed(transcript or []):
         if turn.get("who") == "assistant":
             qs = _QUESTION.findall(turn.get("text") or "")
             if qs and qs[-1].strip():
-                if guard.asks_name(qs[-1]) and guard.name_questions(transcript) >= guard.NAME_ASKS_MAX:
+                if name_cap and guard.asks_name(qs[-1]) and guard.name_questions(transcript) >= guard.NAME_ASKS_MAX:
                     break   # the name was asked twice already: a silence does not ask for it a third time
                 return ("I'm here. " if first else "Sorry, I didn't catch that. ") + qs[-1].strip()
             break
@@ -622,8 +624,8 @@ class Engine:
                 return done(guard.AFTER_MESSAGE_BYE_ES if es() else guard.AFTER_MESSAGE_BYE, end=True, outcome="message")
             if policy == "reprompt":
                 if not c.ever_spoke:  # silence right after the greeting: nothing was said, so nothing was missed
-                    return done(guard.FIRST_REPROMPT_TEXT_ES if es() else reprompt_for(c.transcript, first=True))
-                return done(guard.REPROMPT_TEXT_ES if es() else reprompt_for(c.transcript))
+                    return done(guard.FIRST_REPROMPT_TEXT_ES if es() else reprompt_for(c.transcript, first=True, name_cap=guard.is_general(cfg)))
+                return done(guard.REPROMPT_TEXT_ES if es() else reprompt_for(c.transcript, name_cap=guard.is_general(cfg)))
             if policy == "end_spam":
                 return done("", end=True, outcome="spam")
             self._release_held(c, actions)
@@ -755,7 +757,9 @@ class Engine:
         if not cfg.booking.enabled and policy in ("open", "book_next_day"):
             policy = "no_booking"  # the client chose "take messages only, no booking" (no calendar connected)
         caller_ctx = self._caller_context(tenant, ts, c, now) + self._price_offer_note(c, cfg)
-        if not c.collected.get("name"):   # asked twice, or just answered with a no: the model is told not to ask again
+        # a general account only: asked twice, or just answered with a no: the model is told not to ask again.
+        # Home services and real estate book with a name (book_slot requires it), so the note would contradict their flow.
+        if guard.is_general(cfg) and not c.collected.get("name"):
             caller_ctx += guard.name_asked_note(c.transcript[:-1], text)
         if (unseen := c.meta.pop("unseen", None)):
             caller_ctx += UNSEEN_NOTE.format(said=guard.as_data(guard.caller_words(unseen, UNSEEN_MAX)))

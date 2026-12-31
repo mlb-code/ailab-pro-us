@@ -79,7 +79,14 @@ def test_the_general_prompts_carry_the_two_rules(tmp_path, channel, booking):
     ("And your first name?", True), ("I still need your name, please.", True), ("Who am I speaking with?", True),
     ("Your name, please.", True), ("¿Me puede dar su nombre?", True), ("¿Cómo se llama?", True),
     ("Thanks, Dana. Is this number the best one to call back?", False), ("How can I help?", False),
-    ("I have your name as Dana Lee.", False), ("What is the name of the course you asked about?", True),
+    ("I have your name as Dana Lee.", False), ("What name should I give the team?", True),
+    ("Can I get a name for the message?", True), ("Could you spell your last name for me?", True),
+    ("¿Su nombre, por favor?", True), ("¿Con quién hablo?", True),
+    # a question that only mentions a name is not a question for the caller's own name (review 2026-12-31)
+    ("What is the name of the course you asked about?", False), ("What's the business name on the policy?", False),
+    ("Is the appointment under another name?", False), ("I have your name as Dana, is this number the best one?", False),
+    ("Can I get the name of the business?", False), ("¿Cuál es el nombre del negocio?", False),
+    ("¿Cómo se llama el curso?", False),
 ])
 def test_what_counts_as_asking_for_the_name(line, asks):
     assert guard.asks_name(line) is asks
@@ -147,6 +154,30 @@ def test_a_silence_after_the_second_name_question_through_the_engine(tmp_path):
     assert eng.handle(t, "voice", CALLER, "", "c1", MON_10).reply == "Sorry, I didn't catch that. May I have your name?"
     eng.handle(t, "voice", CALLER, "what?", "c1", MON_10)
     assert eng.handle(t, "voice", CALLER, "", "c1", MON_10).reply == REPROMPT_TEXT
+
+
+@pytest.mark.parametrize("slug", ["demo-hvac", "demo-realty"])
+def test_home_services_and_real_estate_never_get_the_note(tmp_path, slug):
+    """Their booking needs the name (book_slot requires it): the "do not ask again" note is for general accounts only."""
+    eng, t = engine(tmp_path, slug, [said("Sure. May I have your name?"), said("Can I get your name, please?"),
+                                     said("Sorry, what is your name?"), said("May I have your name?")])
+    assert not guard.is_general(t.config)
+    seen = spy_on(eng)
+    for text in ("I need someone to come out", "How much is it?", "No", "Why do you need it?"):
+        eng.handle(t, "voice", CALLER, text, "c1", MON_10)
+    assert len(seen) == 4 and not any(guard.NAME_ASKED_NOTE in x for x in seen)
+    # and a silence repeats their open question like any other, also the third time
+    assert eng.handle(t, "voice", CALLER, "", "c1", MON_10).reply == "Sorry, I didn't catch that. May I have your name?"
+
+
+def test_a_question_that_only_mentions_a_name_is_not_counted(tmp_path):
+    eng, t = engine(tmp_path, "demo-salon", [said("What's the business name on the policy?"), said("Is the appointment under another name?"),
+                                             said("I have your name as Dana, is this number the best one?"), said("Okay.")], **TUTOR)
+    seen = spy_on(eng)
+    for text in ("I have a question about my policy", "Acme", "Not sure", "Yes"):
+        eng.handle(t, "voice", CALLER, text, "c1", MON_10)
+    assert len(seen) == 4 and not any(guard.NAME_ASKED_NOTE in x for x in seen)
+    assert guard.name_questions(eng.convo(t, "voice", CALLER, "c1").transcript) == 0
 
 
 @pytest.mark.parametrize("answer, told", [("No", True), ("No.", True), ("I'd rather not", True), ("nope", True),

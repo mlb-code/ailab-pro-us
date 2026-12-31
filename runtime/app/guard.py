@@ -1177,10 +1177,16 @@ def asks_anything_else(text: str | None) -> bool:
 CALLBACK_ADD = "I'll add that question to the message for the team."   # a later question, after the offer was accepted
 
 
-# Asking for the caller's name (tester call 2026-12-30: asked four times, also after "No"). Counted per assistant line.
-_NAME_ASK = re.compile(r"\b(?:name|nombre)\b[^.!?]*\?|\bneed your (?:full |first |last )?name\b|\bname,? please\b|"
+# Asking for the caller's OWN name (tester call 2026-12-30: asked four times, also after "No"). Counted per assistant line.
+# A question that only mentions a name is not one: "What's the business name on the policy?", "Is the appointment under
+# another name?", "I have your name as Dana, is this number the best one?" (review 2026-12-31).
+_NAME_ASK = re.compile(r"\byour (?:full |first |last )?name\b(?! (?:as|is|down)\b)[^.!?,;:]*\?|"
+                       r"\bneed your (?:full |first |last )?name\b|\byour (?:full |first |last )?name,? please\b|"
+                       r"\b(?:have|get|take) (?:a|the) name\b(?! (?:of|on)\b)[^.!?,;:]*\?|"
+                       r"\bwhat name (?:should|shall|can|do) i\b[^.!?]*\?|"
                        r"\bwho(?:m)? (?:am i|do i have the pleasure of) (?:speaking|talking) (?:with|to)\b|"
-                       r"\bc[oó]mo se llama\b|\bcon qui[eé]n (?:hablo|tengo el gusto)\b", re.I)
+                       r"\b(?:su|tu) nombre\b(?! (?:como|es)\b)[^.!?,;:]*\?|\b(?:su|tu) nombre,? por favor\b|"
+                       r"\bc[oó]mo se llama\b(?! (?:el|la|su)\b)|\bcon qui[eé]n (?:hablo|tengo el gusto)\b", re.I)
 NAME_ASKS_MAX = 2
 NAME_ASKED_NOTE = (" You have already asked for the customer's name. Do not ask for it again: if you take a "
                    "message, call take_message with name null.")
