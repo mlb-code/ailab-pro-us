@@ -479,6 +479,20 @@ for f_ in ('start/index.html', 'start/q/index.html', 'start/admin/index.html'):
     check(f'{f_} keeps its own noindex', '<meta name="robots" content="noindex,nofollow">' in open(os.path.join(bl.SITE, f_), encoding='utf-8').read())
 _off = pages_with_brand(lambda b: b['apple_calendar'].__setitem__('enabled', False))
 check('Apple Calendar switch off: the fact pages name no Apple', not any(bl.apple_flag.leftovers(_off[p.strip('/') + '/index.html']) for p in ('/pricing/', '/facts/', '/about/')))
+# ---- on-call dispatch wording (2027-01): "up to 3 techs" is the runtime's DISPATCH_MAX_LEGS, home services only, the
+# top plan only; the line under the /pricing/ table says what every plan does (one on-call number)
+_legs = int(re.search(r'^DISPATCH_MAX_LEGS = (\d+)$', open(os.path.join(bl.ROOT, 'runtime', 'app', 'tenants.py'), encoding='utf-8').read(), re.M).group(1))
+_dl = ctx.pb['plan_features']['dispatch']
+check(f'the dispatch plan feature says "up to {_legs} techs", the runtime\'s DISPATCH_MAX_LEGS', f'up to {_legs} techs' in _dl['label'])
+check('the dispatch plan feature is for home service companies only', _dl['niches'] == ['home_services'])
+_dplans = [p['name'] for p in ctx.plans if 'dispatch' in p['features']]
+_pv2 = vis(fp['pricing/index.html'])
+check('/pricing/: the line under the plans table names the dispatch plan from the price book and the same number of techs',
+      len(_dplans) == 1 and f'On every plan, an urgent call rings one on-call number if you give it one. The {_dplans[0]} plan adds a rotation of up to {_legs} techs for home service companies.' in _pv2)
+check('/pricing/: that line comes right after the plans table', re.search(r'</table></div>\s*<p>On every plan, an urgent call rings one on-call number', fp['pricing/index.html']) is not None)
+check('the new dispatch label is on the plan cards and the /pricing/ table, the old one nowhere',
+      all(bl.esc(_dl['label']) in fp[r] for r in ('index.html', 'firstring/index.html', 'home-services/index.html', 'pricing/index.html'))
+      and not any('night calls put through' in h for h in fp.values()))
 
 print(f'landing_test: {len(failures)} failed')
 sys.exit(1 if failures else 0)

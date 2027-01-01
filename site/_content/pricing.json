@@ -20,6 +20,7 @@
       "title": "{plans_count} plans, side by side.",
       "blocks": [
         { "plans_table": "full" },
+        { "p": "On every plan, an urgent call rings one on-call number if you give it one. The {plan:FR_BUSINESS} plan adds a rotation of up to 3 techs for home service companies." },
         { "plans_terms": true }
       ]
     },

@@ -1105,7 +1105,7 @@
       "replaces": "ADD-CHAT"
     },
     "dispatch": {
-      "label": "Urgent night calls put through to your on-call tech (set up for you on request)",
+      "label": "On-call dispatch: urgent after-hours calls try up to 3 techs in turn (set up for you on request)",
       "niches": [
         "home_services"
       ],
