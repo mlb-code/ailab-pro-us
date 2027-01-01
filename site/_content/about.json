@@ -1,0 +1,71 @@
+{
+  "$comment": "/about/ (2027-01-01): who is behind the site. Built by tools/build_landing.py info_page(). Only facts from config/brand.json (entity, address, email, business days, {worked_with}) and the live pages: no invented team, history, customers or numbers, no client names. The product name comes from {product}.",
+  "key": "about",
+  "path": "/about/",
+  "og_image": "/assets/og/home.png",
+  "ld_type": "AboutPage",
+  "seo": {
+    "title": "About {brand}: Who Is Behind {product}",
+    "description": "{brand} is a small, founder-run studio that builds AI tools for small US businesses, starting with {product}, an AI phone receptionist. Who we are and how to reach us.",
+    "og_title": "Who is behind {brand}."
+  },
+  "hero": {
+    "eyebrow": "About",
+    "title": "Who is behind *{brand}*.",
+    "lead": "A small, founder-run studio that builds AI tools for small US businesses."
+  },
+  "sections": [
+    {
+      "id": "who",
+      "title": "Who we are.",
+      "blocks": [
+        { "p": "{brand} is the business name of {legal_entity}, an {entity_form}." },
+        { "p": "It is founder-run. You deal with the person who builds the product." },
+        { "p": "We work remotely from {country} and sell to businesses in the United States. {worked_with}." }
+      ]
+    },
+    {
+      "id": "what",
+      "title": "What we make.",
+      "blocks": [
+        {
+          "list": [
+            "{product}, an AI phone receptionist for small businesses. It answers the calls you can't take, books appointments into your calendar and emails you a summary. Plans from {from_price} a month.",
+            "Business websites: 5 pages, built for phones."
+          ]
+        },
+        { "links": [{ "label": "{product}", "href": "/firstring/" }, { "label": "Pricing", "href": "/pricing/" }, { "label": "Business website", "href": "/website/" }] }
+      ]
+    },
+    {
+      "id": "how",
+      "title": "How we work.",
+      "blocks": [
+        {
+          "list": [
+            "No sales calls. You sign up online; a 15-minute video call is optional.",
+            "One monthly price, no setup fee, cancel anytime.",
+            "We say plainly what the product does not do.",
+            "Built with Claude, an AI model made by Anthropic. We are not affiliated with Anthropic, and not endorsed by it."
+          ]
+        },
+        { "links": [{ "label": "The fact sheet", "href": "/facts/" }] }
+      ]
+    },
+    {
+      "id": "contact",
+      "title": "How to reach us.",
+      "blocks": [
+        {
+          "facts": [
+            ["Email", "{support_email}"],
+            ["Address", "{address}."],
+            ["Business days", "{business_days}."],
+            ["Legal entity", "{legal_entity}, {entity_form}."]
+          ]
+        },
+        { "links": [{ "label": "Email us", "href": "mailto:{support_email}" }] }
+      ]
+    }
+  ]
+}

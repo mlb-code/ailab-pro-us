@@ -656,3 +656,43 @@ main>.section:nth-of-type(odd):not(.section--amber){background:none}
   .plans--4{grid-template-columns:1fr;max-width:520px}
 }
 @media (max-width:420px){.plan--pop{box-shadow:5px 5px 0 var(--wd-sun)}}
+
+/* ---------- fact pages: /pricing/, /facts/, /about/ (2027-01-01; tools/build_landing.py info_page) ----------
+   A blue title tile, then plain sections: a heading and a body of paragraphs, tick lists and tables. .ptable = the plans
+   table (one column per plan; it scrolls sideways inside .tblwrap on a narrow screen, the page never does) and, with
+   .ptable--facts, a two-column label / value table that stacks on a phone. */
+.info-hero{max-width:none;margin-bottom:0;padding:clamp(28px,3.6vw,48px)}
+.info-hero h1{max-width:20ch;font-size:clamp(2.3rem,4.6vw,4rem)}
+.info-hero .lead{max-width:60ch;color:var(--fg-2)}
+.info__date{color:var(--fg-3)}
+.info__sec{padding-block:clamp(28px,4.5vh,48px)}
+.info__sec .shead{margin-bottom:20px;max-width:none}
+.info__sec .shead h2{max-width:28ch;font-size:clamp(1.6rem,2.6vw,2.2rem)}
+.info__sec .shead .lead{max-width:70ch;font-size:1.02rem}
+.info__body{display:grid;gap:16px;max-width:920px}
+.info__body>p{max-width:70ch;color:var(--fg-2)}
+.info__links{font-size:.95rem}
+.info__links a{color:var(--wd-blue);font-weight:600}
+.tblwrap{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:20px;background:var(--wd-card)}
+.tblwrap:focus-visible{outline:2px solid var(--wd-blue);outline-offset:2px}
+.ptable{width:100%;border-collapse:collapse;font-size:.95rem}
+.tblwrap .ptable{min-width:680px}
+.ptable th,.ptable td{padding:14px 16px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;color:var(--fg-2)}
+.ptable thead th{font-family:var(--sans-head);font-size:1.08rem;font-weight:700;color:var(--fg)}
+.ptable tbody th{width:34%;font-weight:500;color:var(--fg)}
+.ptable td .num{font-family:var(--sans-head);font-size:1.25rem;font-weight:800;letter-spacing:-.03em;color:var(--fg)}
+.ptable__no{color:var(--fg-3)}
+.ptable tfoot td,.ptable tfoot th,.ptable tbody tr:last-child>*{border-bottom:0}
+.ptable tfoot td,.ptable tfoot th{border-top:1px solid var(--line)}
+.ptable .btn{white-space:nowrap}
+.ptable--facts{border-top:1px solid var(--line)}
+.ptable--facts th,.ptable--facts td{padding-inline:0}
+.ptable--facts td{padding-left:20px}
+.ptable--facts tbody tr:last-child>*{border-bottom:1px solid var(--line)}
+@media (max-width:640px){
+  .ptable--facts,.ptable--facts tbody,.ptable--facts tr,.ptable--facts th,.ptable--facts td{display:block;width:auto}
+  .ptable--facts tbody th{width:auto;padding-bottom:2px;border-bottom:0;font-weight:600}
+  .ptable--facts td{padding-left:0;padding-top:0}
+  .ptable--facts tbody tr:last-child>th{border-bottom:0}
+  .info-hero{padding:26px 22px}
+}

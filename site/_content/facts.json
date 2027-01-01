@@ -1,0 +1,179 @@
+{
+  "$comment": "/facts/ (2027-01-01): a plain fact sheet for search engines and AI assistants. Built by tools/build_landing.py info_page(). Every statement must be true today in the code, config or the live legal pages; prices, minutes, plan names, the trial, the demo number, the entity and the product name come from config through tokens. The storage periods restate Privacy Policy section 7, the minutes rules Terms of Service 6.1: change them only together with the legal pages. Set 'updated' when the facts are re-checked. No promises of results, no customer names, no competitor names or prices.",
+  "key": "facts",
+  "path": "/facts/",
+  "og_image": "/assets/og/firstring.png",
+  "updated": "2027-01-01",
+  "product_ld": {
+    "service_type": "AI phone receptionist for small businesses",
+    "audience": "Small businesses in the United States"
+  },
+  "seo": {
+    "title": "{product} by {brand}: Fact Sheet (Plans, Limits, What It Does Not Do)",
+    "description": "Plain facts about {product} by {brand}, an AI phone receptionist for small US businesses: what it does, who it is for, plans from {from_price}/mo, minute limits, languages, what is stored and what is not offered.",
+    "og_title": "{product} by {brand}: the facts."
+  },
+  "hero": {
+    "eyebrow": "Fact sheet",
+    "title": "{product} by {brand}: the *facts*.",
+    "lead": "What {product} is, what it costs, what it stores and what it does not do. Short, plain and meant to be quoted."
+  },
+  "sections": [
+    {
+      "id": "what",
+      "title": "What it is.",
+      "blocks": [
+        {
+          "facts": [
+            ["Product", "{product} by {brand}."],
+            ["Category", "AI phone receptionist (an AI answering service) for small businesses in the United States."],
+            ["What it does", "Answers the business calls you can't take, answers callers' questions from the answers you give it, books appointments into your calendar or takes a message, and emails you a summary of every call."],
+            ["Calendars", "It books into Google Calendar or Apple Calendar (iCloud)."],
+            ["What callers hear", "The greeting says they are speaking with an AI assistant and that the call may be recorded and transcribed."],
+            ["When it doesn't know", "It takes a message. It does not guess, give advice or make promises for your business."],
+            ["The AI", "It runs on Claude, an AI model made by Anthropic. {brand} is not affiliated with Anthropic."],
+            ["Try it", "Call the demo line, {demo_phone}. It reaches our demo business, {demo_phone_business} in {demo_phone_city}. An AI answers, regular call charges apply, and the call may be recorded and written down as text."]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "who",
+      "title": "Who it is for.",
+      "lead": "Businesses in the United States that get customer calls they can't always answer.",
+      "blocks": [
+        {
+          "list": [
+            "Home service companies: HVAC, plumbing, electrical, roofing and garage door",
+            "Real estate agents",
+            "Appointment-based local businesses, such as salons, fitness studios, pet groomers and auto repair shops"
+          ]
+        },
+        { "p": "**Not a fit yet.** These calls need rules we haven't built yet:" },
+        {
+          "no_list": [
+            "Medical and dental practices",
+            "Therapy, counseling and mental health services",
+            "Law firms and legal services",
+            "Veterinary clinics",
+            "Debt collection and credit repair",
+            "Larger businesses with departments or several locations",
+            "A personal phone line. {product} is for businesses only."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "plans",
+      "title": "Plans and minutes.",
+      "lead": "{plans_prices}",
+      "blocks": [
+        { "plans_table": "short" },
+        {
+          "facts": [
+            ["Free trial", "{trial_days} days, with up to {trial_minutes} voice minutes. A card is needed to start, and the first charge comes when the trial ends. One free trial per business."],
+            ["Contract", "None. {cancel_text}"],
+            ["Refund", "{money_back}"],
+            ["Per-minute billing", "None. Each plan includes a fixed number of voice minutes a month."]
+          ]
+        },
+        { "links": [{ "label": "Full pricing page", "href": "/pricing/" }] }
+      ]
+    },
+    {
+      "id": "limit",
+      "title": "What happens at 100% of your minutes.",
+      "lead": "From the Terms of Service, section 6.1.",
+      "blocks": [
+        {
+          "facts": [
+            ["Alerts", "At 80% and at 100% of your monthly minutes, with a one-click upgrade to the next plan."],
+            ["At 100%, if you don't upgrade", "{product} keeps answering in message mode until your next billing date: it takes the caller's name, number and reason and emails them to you. It does not book visits or answer other questions."],
+            ["Extra charges", "None without your approval. There are no overage charges and no automatic upgrades."],
+            ["Unused minutes", "They do not roll over."],
+            ["Heavy days", "Daily fair-use limits apply. On a day of unusually heavy use, it may answer further calls in message mode even if you have minutes left."]
+          ]
+        },
+        { "links": [{ "label": "Terms of Service", "href": "/legal/terms/" }] }
+      ]
+    },
+    {
+      "id": "languages",
+      "title": "Languages.",
+      "blocks": [
+        {
+          "facts": [
+            ["English", "Every plan."],
+            ["Spanish", "The {plans_spanish} plans. Callers can speak Spanish; your summaries stay in English."]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "forwarding",
+      "title": "How call forwarding works.",
+      "blocks": [
+        {
+          "facts": [
+            ["Your number", "You keep it. {product} gives you one new US phone number for the receptionist."],
+            ["Which calls", "You set your phone to send calls to the new number: only the calls you miss, or every call. With the first choice, calls you pick up never reach it."],
+            ["Setup", "The setup checklist gives the steps for your phone company, including {carriers_main}. Then you check that it works."],
+            ["Go-live", "{go_live_text}"],
+            ["Business days", "{business_days}."]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "data",
+      "title": "What is stored, and for how long.",
+      "lead": "From the Privacy Policy, section 7.",
+      "blocks": [
+        {
+          "facts": [
+            ["Call audio", "Not stored."],
+            ["Call transcripts, call summaries and callers' numbers", "90 days, then deleted automatically."],
+            ["Booking records", "2 years after the appointment date. The copy in your own calendar stays under your control."],
+            ["Your account data", "While you are a client. Deleted 30 days after your service ends, or sooner if you ask."],
+            ["If a caller objects to recording", "It stops and keeps no transcript of the conversation."],
+            ["Use of callers' information", "Never for advertising, and never to train an AI model."],
+            ["Selling personal information", "We do not sell personal information."],
+            ["Where", "Our main systems are in the United States. We are based in {country}."]
+          ]
+        },
+        { "links": [{ "label": "Privacy Policy", "href": "/legal/privacy/" }] }
+      ]
+    },
+    {
+      "id": "not-offered",
+      "title": "What is not offered.",
+      "blocks": [
+        {
+          "no_list": [
+            "Text messages (SMS). Not offered at launch: texting is switched off, and alerts come by email.",
+            "Outbound sales or marketing calls.",
+            "Call recordings. It keeps a written copy of each call, not the audio.",
+            "Voicemail. It does not take or store voicemail.",
+            "Emergency service. It is not a 911 or emergency service and cannot call 911 or send help.",
+            "Putting a call through to a person, except on the {plans_dispatch} plan for home service companies: urgent night calls to your on-call tech, set up on request."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "company",
+      "title": "Who runs it.",
+      "blocks": [
+        {
+          "facts": [
+            ["Business name", "{brand}."],
+            ["Legal entity", "{legal_entity}, {entity_form}."],
+            ["Address", "{address}."],
+            ["Contact", "{support_email}"]
+          ]
+        },
+        { "links": [{ "label": "About {brand}", "href": "/about/" }] }
+      ]
+    }
+  ]
+}

@@ -188,7 +188,7 @@ for rel, niche in NICHE_OF.items():
     else:
         check(f'{rel}: Business plan lists on-call dispatch', bl.esc(pf['dispatch']['label']) in b)
     ld = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', h, re.S).group(1))
-    offers = [o for x in ld['@graph'] if x.get('@type') == 'Service' for o in x.get('offers', [])]
+    offers = [o for x in ld['@graph'] if x.get('@type') == 'SoftwareApplication' for o in x.get('offers', [])]   # product type since 2027-01-01 (was Service)
     check(f'{rel}: JSON-LD offers = the monthly plans', sorted(float(o['price']) for o in offers) == sorted(p['monthly_cents'] / 100 for p in plans)
           and all(o['priceSpecification']['referenceQuantity']['unitCode'] == 'MON' for o in offers))
 for rel in ('index.html', 'firstring/index.html', 'home-services/index.html', 'real-estate/index.html', 'business/index.html', 'demo/index.html'):
@@ -361,6 +361,75 @@ if os.path.exists(rp):
     for lp in ('terms', 'privacy', 'service-agreement'):
         check(f'legal/{lp}: links the Refund Policy', 'href="../refund/">Refund Policy</a>' in open(os.path.join(bl.SITE, 'legal', lp, 'index.html'), encoding='utf-8').read())
 check('build_landing stamps the refund page', 'legal/refund/index.html' in bl.LEGAL_PAGES)
+
+# Fact pages (2027-01-01): /pricing/, /facts/, /about/. In the sitemap, indexable, linked from the nav / footer; the plans
+# table says exactly what the price book says; the product is typed SoftwareApplication with one Offer per plan; the
+# Organization data is filled from brand.json; robots.txt opens /start/ but not the admin or the questionnaire; and the
+# three content files never type the product name, a price or a phrase these pages must not carry.
+fp = page_with([])
+_ld = lambda h: json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', h, re.S).group(1).replace('<\\/', '</'))['@graph']
+_prod = ctx.pb['rules']['subscription']['product']
+check('Ctx.product comes from the price book', ctx.product == _prod and ctx.tokens['product'] == _prod)
+for path in ('/pricing/', '/facts/', '/about/'):
+    rel = path.strip('/') + '/index.html'
+    h = fp[rel]
+    v = vis(h)
+    check(f'{path} in the sitemap', f'<loc>{ctx.site_url}{path}</loc>' in fp['sitemap.xml'])
+    check(f'{path} indexable, self-canonical, one h1', '<meta name="robots" content="index, follow' in h
+          and f'<link rel="canonical" href="{ctx.site_url}{path}">' in h and len(re.findall(r'<h1\b', h)) == 1)
+    check(f'{path} linked from the home page', f'href="{path}"' in fp['index.html'])
+    check(f'{path}: no raw token left', not re.search(r'\{[a-z][a-z0-9_]*(?::[A-Z0-9_.-]+)?\}', v))
+    banned = [w for w in ('HIPAA', 'guarantee you', 'never miss', 'testimonial', '#1', 'cheapest') if w.lower() in v.lower()]
+    check(f'{path}: none of the wording these pages must not carry {banned if banned else ""}', not banned)
+    g = _ld(h)
+    org = next(x for x in g if x['@type'] == 'Organization')
+    check(f'{path}: Organization data from brand.json (name, legal name, logo, e-mail, address, sameAs)',
+          org['name'] == ctx.brand['name'] and org['legalName'] == ctx.brand['legal_entity']['name'] and org['logo'].startswith(ctx.site_url + '/assets/')
+          and org['email'] == ctx.brand['support_email'] and org['address'] == ctx.brand['display_address']
+          and org.get('sameAs', []) == [u for u in ctx.brand['social'].values() if isinstance(u, str) and u.startswith('https://')])
+    raw = open(os.path.join(bl.CONTENT, path.strip('/') + '.json'), encoding='utf-8').read()
+    check(f'{path}: its content file never types the product name (token {{product}})', _prod not in raw)
+    check(f'{path}: its content file types no dollar amount', '$' not in raw.replace('"$comment"', ''))
+check('org logo file exists', os.path.exists(os.path.join(bl.SITE, 'assets', 'gem.png')))
+for path in ('/pricing/', '/facts/'):
+    h = fp[path.strip('/') + '/index.html']
+    tbl = re.search(r'<table class="ptable" id="plans">.*?</table>', h, re.S)
+    check(f'{path}: one plans table', bool(tbl) and h.count('<table class="ptable" id="plans">') == 1)
+    t_ = tbl.group(0) if tbl else ''
+    for p in ctx.plans:
+        check(f'{path}: {p["code"]} in the table with its price-book price and minutes',
+              f'<th scope="col">{p["name"]}</th>' in t_ and f'<b class="num">{bl.money(p["monthly_cents"])}</b>' in t_
+              and f'<td>{p["included_usage"]["voice_minutes"]:,}</td>' in t_)
+    app = next((x for x in _ld(h) if x['@type'] == 'SoftwareApplication'), None)
+    check(f'{path}: product data is a SoftwareApplication named "<product> by <brand>" with one Offer per plan',
+          bool(app) and app['name'] == f'{_prod} by {ctx.brand["name"]}' and
+          [o['price'] for o in app['offers']] == [f'{p["monthly_cents"] / 100:.2f}' for p in ctx.plans])
+_pt = re.search(r'<table class="ptable" id="plans">.*?</table>', fp['pricing/index.html'], re.S).group(0)
+check('/pricing/: a trial button per plan to /start/?plan=<CODE>, with the trial event',
+      all(f'href="/start/?plan={p["code"]}" data-ev="{bl.TRIAL_EV}" data-plan="{p["code"]}"' in _pt for p in ctx.plans))
+check('/pricing/: every plan feature of the price book is a row', all(bl.esc(f['label']) in _pt for k, f in ctx.pb['plan_features'].items() if k != 'spanish'))
+check('/facts/: message mode at 100% of minutes, as Terms 6.1 says', 'keeps answering in message mode until your next billing date' in vis(fp['facts/index.html'])
+      and 'keeps answering in message mode' in open(os.path.join(bl.SITE, 'legal', 'terms', 'index.html'), encoding='utf-8').read())
+check('/facts/: texting is not offered', 'Text messages (SMS). Not offered at launch' in vis(fp['facts/index.html']) and ctx.brand['texting']['enabled'] is False)
+check('/facts/: the 90-day transcript period is the Privacy Policy\'s', '90 days, then deleted automatically' in vis(fp['facts/index.html'])
+      and '90 days, then deleted automatically' in re.sub(r'<[^>]+>', '', open(os.path.join(bl.SITE, 'legal', 'privacy', 'index.html'), encoding='utf-8').read()))
+for rel, h in fp.items():
+    if rel.endswith('.html'):
+        g = _ld(h)
+        check(f'{rel}: no plan list is typed as a plain Service', not any(x['@type'] == 'Service' and isinstance(x.get('offers'), list) for x in g))
+_fr_app = next(x for x in _ld(fp['firstring/index.html']) if x['@type'] == 'SoftwareApplication')
+check('/firstring/ product data speaks about small businesses, not home services (its own page says small businesses)',
+      'home service' not in json.dumps(_fr_app).lower() and 'HVAC' not in json.dumps(_fr_app))
+check('every Offer says the minutes, the languages and the trial', all(
+    f'{p["included_usage"]["voice_minutes"]:,} voice minutes a month' in o['description'] and 'English' in o['description']
+    and f'{ctx.tokens["trial_days"]}-day free trial' in o['description'] for p, o in zip(ctx.plans, _fr_app['offers'])))
+_rb = fp['robots.txt']
+check('robots.txt: /start/ is open (sign-up page, noindex by its own meta tag), the admin, the questionnaire and /quote/ stay closed',
+      'Disallow: /start/\n' not in _rb and all(f'Disallow: {d}\n' in _rb for d in ('/start/admin/', '/start/q/', '/quote/', '/_content/')))
+for f_ in ('start/index.html', 'start/q/index.html', 'start/admin/index.html'):
+    check(f'{f_} keeps its own noindex', '<meta name="robots" content="noindex,nofollow">' in open(os.path.join(bl.SITE, f_), encoding='utf-8').read())
+_off = pages_with_brand(lambda b: b['apple_calendar'].__setitem__('enabled', False))
+check('Apple Calendar switch off: the fact pages name no Apple', not any(bl.apple_flag.leftovers(_off[p.strip('/') + '/index.html']) for p in ('/pricing/', '/facts/', '/about/')))
 
 print(f'landing_test: {len(failures)} failed')
 sys.exit(1 if failures else 0)

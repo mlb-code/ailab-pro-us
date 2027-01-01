@@ -1,0 +1,93 @@
+{
+  "$comment": "/pricing/ (2027-01-01): the plans in one table and the billing rules in plain words. Built by tools/build_landing.py info_page(). Every price, minute count, plan name, trial length and the product name come from config through tokens (see _shared.json, plus {product}, {plan:CODE}, {plans_<feature>}); never type them here. The rules restate Terms of Service 6.1 and the Refund Policy: change them only together with the legal pages. No texting claims, no competitor names or prices.",
+  "key": "pricing",
+  "path": "/pricing/",
+  "og_image": "/assets/og/firstring.png",
+  "product_ld": {
+    "service_type": "AI phone receptionist for small businesses",
+    "audience": "Small businesses in the United States"
+  },
+  "seo": {
+    "title": "{product} Pricing: AI Receptionist Plans from {from_price}/mo | {brand}",
+    "description": "{plans_count} monthly plans for the {product} AI receptionist, from {from_price}/mo. No setup fee, {trial_days}-day free trial, never billed per minute. See what each plan includes.",
+    "og_title": "One monthly price. No setup fee."
+  },
+  "hero": {
+    "eyebrow": "Pricing · {product} by {brand}",
+    "title": "One monthly price. *No setup fee*.",
+    "lead": "{plans_count} plans for the {product} AI receptionist. Pick by how many minutes of calls you need answered each month."
+  },
+  "sections": [
+    {
+      "id": "compare",
+      "title": "{plans_count} plans, side by side.",
+      "blocks": [
+        { "plans_table": "full" },
+        { "plans_terms": true }
+      ]
+    },
+    {
+      "id": "trial",
+      "title": "The free trial.",
+      "blocks": [
+        {
+          "facts": [
+            ["Length", "{trial_days} days, with up to {trial_minutes} voice minutes."],
+            ["Card", "Needed to start. It is not charged until the trial ends."],
+            ["First charge", "The day the trial ends, unless you cancel before then."],
+            ["If you cancel during the trial", "You pay nothing."],
+            ["If the trial minutes run out first", "{product} keeps answering in message mode until the trial ends or you start your paid plan."],
+            ["How many", "One free trial per business."]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "minutes",
+      "title": "When your minutes run out.",
+      "blocks": [
+        { "p": "{minutes_text}" },
+        {
+          "facts": [
+            ["At 80% and at 100%", "You get an alert, with a one-click upgrade to the next plan."],
+            ["At 100%, if you don't upgrade", "{product} keeps answering in message mode until your next billing date: it takes the caller's name, number and reason and emails them to you. It does not book visits or answer other questions."],
+            ["Extra charges", "None without your approval."],
+            ["Unused minutes", "They do not roll over to the next month."],
+            ["Heavy days", "Daily fair-use limits apply on unusually heavy days (Terms of Service, section 6.1)."]
+          ]
+        },
+        { "links": [{ "label": "Terms of Service", "href": "/legal/terms/" }] }
+      ]
+    },
+    {
+      "id": "billing",
+      "title": "Billing, cancelling and refunds.",
+      "blocks": [
+        {
+          "facts": [
+            ["Billing", "Monthly, in US dollars. Sales tax, where your state charges it, is added at checkout."],
+            ["Payment", "By card, through Paddle.com, our reseller and the merchant of record."],
+            ["Contract", "None. {cancel_text}"],
+            ["Refund", "{money_back}"],
+            ["Changing plans", "You can upgrade to the next plan with one click."]
+          ]
+        },
+        { "links": [{ "label": "Refund Policy", "href": "/legal/refund/" }] }
+      ]
+    },
+    {
+      "id": "not-included",
+      "title": "What no plan includes.",
+      "blocks": [
+        {
+          "no_list": [
+            "Text messages (SMS). Texting is switched off for now, so alerts come by email.",
+            "Outbound sales or marketing calls. It answers calls.",
+            "Call recordings. You get a written copy of each call, not the audio."
+          ]
+        },
+        { "links": [{ "label": "Who it is for, and who it is not for yet", "href": "/facts/#who" }, { "label": "Everything in one fact sheet", "href": "/facts/" }] }
+      ]
+    }
+  ]
+}

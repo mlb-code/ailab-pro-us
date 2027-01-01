@@ -5,3 +5,6 @@ http://localhost:8787/real-estate/
 http://localhost:8787/business/
 http://localhost:8787/website/
 http://localhost:8787/demo/
+http://localhost:8787/pricing/
+http://localhost:8787/facts/
+http://localhost:8787/about/

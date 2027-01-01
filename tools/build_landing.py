@@ -1,8 +1,9 @@
 """Build the public landing pages from config + content. Stdlib only. Never edit the generated HTML by hand.
 
-Inputs : config/brand.json, config/pricebook.json, site/_content/{_shared,home,firstring,home-services,real-estate,general,website,reviews}.json
+Inputs : config/brand.json, config/pricebook.json, config/carriers.json, site/_content/{_shared,home,firstring,home-services,real-estate,general,website,reviews,pricing,facts,about}.json
 Outputs: site/index.html (AI Lab Pro house-brand home, home.json), site/firstring/ (FirstRing product page, firstring.json),
          site/home-services/, site/real-estate/, site/business/ (other businesses, general.json), site/website/, site/demo/,
+         site/pricing/, site/facts/, site/about/ (fact pages: pricing.json, facts.json, about.json),
          site/sitemap.xml, site/robots.txt,
          site/assets/og/*.png (only with --og or when missing)
 
@@ -136,6 +137,23 @@ class Ctx:
             'annual_text': annual_text(sub),
         })
         # usage text: the plans' minutes line (v2.0), else config rules.usage_policy.text, else content fallback
+        # Fact pages (/pricing/, /facts/, /about/, 2027-01-01): {product} = the product name (price book
+        # rules.subscription.product: the one place it is read from, so a rename is one config change), {plan:FR_PRO} = a
+        # plan's name, {plans_<feature>} = the plans that carry a plan feature ("Pro and Business"), {carriers_main} = the
+        # phone companies the forwarding step lists first (config/carriers.json), and the business identity from brand.json.
+        self.product = sub.get('product') or (self.plans[0]['product'] if self.plans else '')
+        le = self.brand.get('legal_entity') or {}
+        self.tokens.update({
+            'product': self.product,
+            'legal_entity': le.get('name', ''), 'entity_form': le.get('form', ''),
+            'address': self.brand.get('display_address') or self.brand.get('physical_address', ''),
+            'support_email': self.brand.get('support_email', ''),
+            'carriers_main': carriers_main(),
+        })
+        for p in self.plans:
+            self.tokens[f'plan:{p["code"]}'] = p['name']
+        for key in self.pb.get('plan_features', {}):
+            self.tokens[f'plans_{key}'] = join_and([p['name'] for p in self.plans if key in p['features']])
         usage = st.get('minutes') or (rules.get('usage_policy') or {}).get('text') or self.shared['usage_text_fallback']
         self.page = {}
         self.tokens['usage_text'] = self.t(usage)
@@ -160,6 +178,22 @@ class Ctx:
     def plain(self, s):
         """Token-fill, markup stripped (for attributes and meta text)."""
         return EM_RX.sub(r'\1', re.sub(r'\*\*(.+?)\*\*', r'\1', self.t(s)))
+
+
+def join_and(xs):
+    """'Pro', 'Pro and Business', 'Plus, Pro and Business'."""
+    xs = list(xs)
+    return xs[0] if len(xs) == 1 else (', '.join(xs[:-1]) + ' and ' + xs[-1]) if xs else ''
+
+
+def carriers_main():
+    """The phone companies of config/carriers.json main_carriers, by their label ('' when the file is missing)."""
+    path = os.path.join(ROOT, 'config', 'carriers.json')
+    if not os.path.exists(path):
+        return ''
+    data = load(path)
+    labels = {x['key']: x['label'] for x in data.get('carriers', [])}
+    return join_and([labels[k] for k in data.get('main_carriers', []) if k in labels])
 
 
 NUM_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine']
@@ -599,7 +633,7 @@ def demo_payload(c, keys, contents, cta_href=None):
         d = contents[k]['demo']
         n = contents[k]
         data[k] = {'label': c.brand_niche_label(k), 'business': d['business'], 'line': d['business_line'],
-                   'product': n.get('product_name') or 'FirstRing',
+                   'product': n.get('product_name') or c.product,
                    'cta': cta_href if len(keys) == 1 and cta_href else PLANS_PAGE[k], 'scenarios': d['scenarios']}
     return json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
 
@@ -949,18 +983,32 @@ def plans_mbar(c, href, label=TRIAL_CTA, niche_cta=False):
             f'<a class="btn btn--primary btn--sm" href="{esc(href)}"{nc}>{esc(label)}</a></div>')
 
 
+def plan_languages(p):
+    """'English' or 'English and Spanish' (the plan feature "spanish" of the price book)."""
+    return 'English and Spanish' if 'spanish' in p['features'] else 'English'
+
+
 def plans_ld(c, name, desc, url, service_type, audience):
-    """Service JSON-LD with one monthly Offer per plan (no setup fee)."""
+    """Product JSON-LD (SoftwareApplication, 2027-01-01; before: Service) with one monthly Offer per plan (no setup fee).
+    The name is always "<product> by <brand>" (other products share the short name). Each Offer says, in its description,
+    what the plan includes: minutes, languages, the free trial and the go-live time, all from the price book."""
+    t = c.tokens
     offers = []
     for p in c.plans:
         price = f'{p["monthly_cents"] / 100:.2f}'
+        about = (f'{p["included_usage"]["voice_minutes"]:,} voice minutes a month. {plan_languages(p)}. '
+                 f'{t["trial_days"]}-day free trial (up to {t["trial_minutes"]} minutes). {t["no_setup_text"]} '
+                 f'{go_live_label(p["go_live_business_days"])}.')
         offers.append({'@type': 'Offer', 'name': f'{p["product"]} {p["name"]}', 'url': url.split('#')[0] + '#pricing',
+                       'description': about,
                        'price': price, 'priceCurrency': 'USD', 'availability': 'https://schema.org/InStock',
+                       'eligibleRegion': {'@type': 'Country', 'name': 'United States'},
                        'priceSpecification': {'@type': 'UnitPriceSpecification', 'name': 'Monthly plan', 'price': price,
                                               'priceCurrency': 'USD',
                                               'referenceQuantity': {'@type': 'QuantitativeValue', 'value': 1, 'unitCode': 'MON'}}})
-    return {'@type': 'Service', 'name': name, 'serviceType': service_type, 'description': desc,
-            'provider': {'@id': c.site_url + '/#org'}, 'areaServed': {'@type': 'Country', 'name': 'United States'},
+    return {'@type': 'SoftwareApplication', 'name': f'{name} by {c.brand["name"]}', 'alternateName': name,
+            'applicationCategory': 'BusinessApplication', 'applicationSubCategory': service_type, 'description': desc,
+            'url': url.split('#')[0], 'provider': {'@id': c.site_url + '/#org'},
             'audience': {'@type': 'BusinessAudience', 'name': audience}, 'offers': offers}
 
 
@@ -1041,9 +1089,27 @@ def section_early(c, e, niche):
 
 # ---------------------------------------------------------------- JSON-LD
 def org_ld(c):
-    o = {'@type': 'Organization', '@id': c.site_url + '/#org', 'name': c.brand['name'], 'url': c.site_url + '/'}
-    if c.brand.get('support_email'):
-        o['email'] = c.brand['support_email']
+    """Organization JSON-LD, every value from config/brand.json: name, legal name, logo (the gem), description (the
+    tagline), contact e-mail, the address the footer shows, and sameAs = the public profiles of brand.json social (only the
+    filled-in https ones, the same list the footer links)."""
+    b = c.brand
+    o = {'@type': 'Organization', '@id': c.site_url + '/#org', 'name': b['name'], 'url': c.site_url + '/',
+         'logo': c.site_url + '/assets/gem.png'}
+    legal = (b.get('legal_entity') or {}).get('name')
+    if legal:
+        o['legalName'] = legal
+    if b.get('tagline'):
+        o['description'] = b['tagline']
+    if b.get('support_email'):
+        o['email'] = b['support_email']
+        o['contactPoint'] = {'@type': 'ContactPoint', 'contactType': 'customer support', 'email': b['support_email'],
+                             'availableLanguage': 'English'}
+    shown_address = b.get('display_address') or b.get('physical_address')
+    if shown_address:
+        o['address'] = shown_address
+    same = [u for k, u in (b.get('social') or {}).items() if k in SOCIAL_ICONS and isinstance(u, str) and u.startswith('https://')]
+    if same:
+        o['sameAs'] = same
     return o
 
 
@@ -1097,7 +1163,7 @@ def niche_page(c, key, contents, *, path, canonical=None, year):
     cta_label = TRIAL_CTA
     faqs = faq_items(c, n['faq'])
     canon_url = c.site_url + (canonical or path)
-    product = n.get('product_name') or 'FirstRing'
+    product = n.get('product_name') or c.product
     ld = None
     if index:
         ld = {'@context': 'https://schema.org', '@graph': [
@@ -1200,7 +1266,7 @@ def website_page(c, w, year):
         f'''<section class="section" id="pricing"><div class="wrap">
 <div class="shead"><p class="eyebrow">Pricing</p><h2>Pick one. The price is <em class="em">final</em>.</h2></div>
 <div class="pricing">{price_card(c, 'WEB', href_web, 'Choose this package')}
-<div class="pricing__side"><div class="bundle addfr" id="bundle"><span class="badge">FirstRing</span><h3>{c.h(fr['title'])}</h3><p>{c.h(fr['text'])}</p>
+<div class="pricing__side"><div class="bundle addfr" id="bundle"><span class="badge">{esc(c.product)}</span><h3>{c.h(fr['title'])}</h3><p>{c.h(fr['text'])}</p>
 <a class="btn btn--ghost" href="{esc(fr['href'])}">{c.h(fr['link'])}</a>{video_call_box(c)}</div>{trust_side(c, w['trust'])}</div></div>
 <div class="folds folds--row">{incl_web}{extras_web}</div>
 </div></section>''',
@@ -1223,7 +1289,7 @@ def demo_page(c, contents, year):
     # situations and the top of the phone fit on the first screen. Price + 'Hear it live' sit in the blue tile on wider
     # screens; on phones (<=560px, landing.css) that copy is hidden and the same lines show in a tile after the demo.
     price = (f'<p class="hero__price"><span class="from">From</span> <b class="num">{esc(c.tokens["from_price"])}</b>/mo'
-             f'<span class="tag"><span data-demo-product>{esc(n0.get("product_name") or "FirstRing")}</span> · {esc(c.tokens["trial_days"])}-day free trial</span></p>')
+             f'<span class="tag"><span data-demo-product>{esc(n0.get("product_name") or c.product)}</span> · {esc(c.tokens["trial_days"])}-day free trial</span></p>')
     live = call_line(c, long=True)
     body = [
         head(c, title=title, desc=desc, path=path, og_image='/assets/og/home-services.png', og_title='Try the AI receptionist', jsonld=ld),
@@ -1288,7 +1354,7 @@ def firstring_page(c, fr, contents, year, *, path='/firstring/'):
     title, desc = c.t(seo['title']), c.t(seo['description'])
     ld = {'@context': 'https://schema.org', '@graph': [
         org_ld(c),
-        plans_ld(c, fr['product'], desc, c.site_url + path, n['seo']['service_type'], n['seo']['audience']),
+        plans_ld(c, fr['product'], desc, c.site_url + path, seo['service_type'], seo['audience']),
         faq_ld(faqs)]}
     calls = ''.join(f'<li class="t"><span class="calls__ic">{ICONS[x["icon"]]}</span><h3>{c.h(x["title"])}</h3><p>{c.h(x["text"])}</p></li>'
                     for x in cl['items'])
@@ -1446,7 +1512,7 @@ def house_page(c, h, year, *, signup_href, path='/'):
     title, desc = c.t(seo['title']), c.t(seo['description'])
     ld = {'@context': 'https://schema.org', '@graph': [
         org_ld(c), {'@type': 'WebSite', 'name': c.brand['name'], 'url': c.site_url + '/', 'publisher': {'@id': c.site_url + '/#org'}},
-        plans_ld(c, 'FirstRing', c.t(ar['service']['feature']['text']), c.site_url + '/', ar['service']['feature']['service_type'],
+        plans_ld(c, c.product, c.t(ar['service']['feature']['text']), c.site_url + '/', ar['service']['feature']['service_type'],
                  ar['service']['feature']['audience'])]}
     # call card: the demo phone line (brand.json demo.*); hidden entirely when the number is not configured
     dp = c.brand.get('demo') or {}
@@ -1524,7 +1590,7 @@ def house_page(c, h, year, *, signup_href, path='/'):
 </div>
 </div></section>''',
         # v2.0 (2026-11-25): FirstRing's monthly plans on the home page too (no niche in the sign-up link)
-        section_plans(c, h['pricing'], niche='home_services', link_niche=None, product='FirstRing'),
+        section_plans(c, h['pricing'], niche='home_services', link_niche=None, product=c.product),
         f'''<section class="section" id="trust"><div class="wrap">
 <ul class="trust3">{trust}</ul>
 </div></section>''',
@@ -1536,13 +1602,114 @@ def house_page(c, h, year, *, signup_href, path='/'):
     return '\n'.join(body)
 
 
+# ---------------------------------------------------------------- fact pages: /pricing/, /facts/, /about/ (2027-01-01)
+INFO_FILES = ['pricing.json', 'facts.json', 'about.json']
+
+
+def plans_table(c, niche='home_services', *, full=True, buttons=True):
+    """One HTML table of the plans, every cell from the price book: price, voice minutes, languages, the go-live time and
+    (full) one row per plan feature, then (buttons) a "Start free trial" link per plan. The page engines and assistants
+    quote: the plan cards elsewhere on the site are lists, this is the one <table>."""
+    plans = c.plans
+    pf = c.pb['plan_features']
+    head_cells = ''.join(f'<th scope="col">{esc(p["name"])}</th>' for p in plans)
+    rows = [('Price per month', [f'<b class="num">{money(p["monthly_cents"])}</b>' for p in plans]),
+            ('Voice minutes a month', [f'{p["included_usage"]["voice_minutes"]:,}' for p in plans]),
+            ('Languages', [esc(plan_languages(p)) for p in plans])]
+    if full:
+        keys = []
+        for p in plans:
+            keys += [k for k in p['features'] if k not in keys and k != 'spanish']
+        for k in keys:
+            label = pf[k].get('label', k)
+            rows.append((esc(label), ['<span class="ptable__yes">Included</span>' if k in p['features'] else
+                                      '<span class="ptable__no">Not included</span>' for p in plans]))
+    rows.append(('Live after you finish setup', [f'{p["go_live_business_days"]} business day' + ('' if p['go_live_business_days'] == 1 else 's')
+                                                 for p in plans]))
+    rows.append(('Setup fee', ['None' for _ in plans]))
+    body = ''.join(f'<tr><th scope="row">{k}</th>{"".join(f"<td>{v}</td>" for v in vals)}</tr>' for k, vals in rows)
+    foot = ''
+    if buttons:
+        links = ''.join(f'<td><a class="btn btn--sm{" btn--primary" if p.get("badge") else ""}" href="{esc(plan_href(p["code"]))}" '
+                        f'data-ev="{TRIAL_EV}" data-plan="{esc(p["code"])}">{esc(TRIAL_CTA)}</a></td>' for p in plans)
+        foot = f'<tfoot><tr><th scope="row"><span class="sr-only">Sign up</span></th>{links}</tr></tfoot>'
+    cap = f'{c.product} plans: monthly price, voice minutes and what each plan includes'
+    return (f'<div class="tblwrap" role="region" aria-label="{esc(cap)}" tabindex="0"><table class="ptable" id="plans">'
+            f'<caption class="sr-only">{esc(cap)}</caption><thead><tr><th scope="col"><span class="sr-only">Plan</span></th>{head_cells}</tr></thead>'
+            f'<tbody>{body}</tbody>{foot}</table></div>')
+
+
+def info_block(c, b):
+    """One content block of a fact page. Exactly one of: p (paragraph), list / no_list (tick / dash list), facts (rows
+    of [label, value], a two-column table), links ([{label, href}], one line), plans_table ("full" | "short"),
+    plans_terms (true: the trial / cancel / minutes lines under the plan cards, from the price book)."""
+    mail = c.brand.get('support_email', '')
+    if 'p' in b:
+        return f'<p>{c.h(b["p"])}</p>'
+    if 'list' in b:
+        return '<ul class="ticks">' + ''.join(f'<li>{c.h(x)}</li>' for x in b['list']) + '</ul>'
+    if 'no_list' in b:
+        return '<ul class="ticks ticks--no">' + ''.join(f'<li>{c.h(x)}</li>' for x in b['no_list']) + '</ul>'
+    if 'facts' in b:
+        rows = ''.join(f'<tr><th scope="row">{c.h(k)}</th><td>{c.h(v)}</td></tr>' for k, v in b['facts'])
+        return f'<table class="ptable ptable--facts"><tbody>{rows}</tbody></table>'
+    if 'links' in b:
+        return '<p class="info__links">' + ' · '.join(
+            f'<a href="{esc(x["href"].replace("{support_email}", mail))}">{c.h(x["label"])}</a>' for x in b['links']) + '</p>'
+    if 'plans_table' in b:
+        if b['plans_table'] not in ('full', 'short'):
+            raise SystemExit('build_landing: plans_table must be "full" or "short"')
+        return plans_table(c, full=b['plans_table'] == 'full', buttons=b['plans_table'] == 'full')
+    if b.get('plans_terms') is True:
+        return plans_terms(c)
+    raise SystemExit(f'build_landing: unknown fact-page block {sorted(b)}')
+
+
+def info_page(c, p, year):
+    """A fact page (/pricing/, /facts/, /about/): a blue title tile, then plain sections (heading + blocks) and the
+    closing band. Copy in site/_content/<page>.json; every price, limit, plan name and the product name come from config
+    through tokens, so these pages cannot drift from the plan cards or the legal pages' stamped values."""
+    path = p['path']
+    c.page = {}
+    seo, hero = p['seo'], p['hero']
+    title, desc = c.t(seo['title']), c.t(seo['description'])
+    url = c.site_url + path
+    graph = [org_ld(c), {'@type': p.get('ld_type', 'WebPage'), 'name': title, 'url': url, 'description': desc,
+                         'isPartOf': {'@type': 'WebSite', 'name': c.brand['name'], 'url': c.site_url + '/'},
+                         'about': {'@id': c.site_url + '/#org'}}]
+    if p.get('product_ld'):
+        graph.append(plans_ld(c, c.product, desc, url, p['product_ld']['service_type'], p['product_ld']['audience']))
+    ld = {'@context': 'https://schema.org', '@graph': graph}
+    secs = []
+    for s_ in p['sections']:
+        lead = f'<p class="lead">{c.h(s_["lead"])}</p>' if s_.get('lead') else ''
+        secs.append(f'''<section class="section info__sec" id="{esc(s_['id'])}"><div class="wrap">
+<div class="shead"><h2>{c.h(s_['title'])}</h2>{lead}</div>
+<div class="info__body">{''.join(info_block(c, b) for b in s_['blocks'])}</div>
+</div></section>''')
+    updated = f'<p class="small info__date">Last updated <time datetime="{esc(p["updated"])}">{esc(p["updated"])}</time></p>' if p.get('updated') else ''
+    band = p.get('band') or {}
+    body = [
+        head(c, title=title, desc=desc, path=path, og_image=p['og_image'], og_title=c.t(seo['og_title']), jsonld=ld),
+        nav(c, path, {'label': TRIAL_CTA, 'href': band.get('href', '/firstring/#pricing')}),
+        '<main id="main" class="info">',
+        f'''<section class="section section--first"><div class="wrap">
+<div class="t t--blue shead info-hero"><p class="eyebrow">{c.h(hero['eyebrow'])}</p><h1>{c.h(hero['title'])}</h1>
+<p class="lead">{c.h(hero['lead'])}</p>{updated}</div>
+</div></section>''',
+        *secs,
+        section_band(c, band.get('href', '/firstring/#pricing'), TRIAL_CTA, '/demo/'),
+        '</main>', footer(c, year), '</body>\n</html>\n']
+    return '\n'.join(body)
+
+
 def sitemap(c, paths):
     urls = ''.join(f'<url><loc>{esc(c.site_url + p)}</loc></url>' for p in paths)
     return f'<?xml version="1.0" encoding="UTF-8"?>\n<!-- {MARK} -->\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>\n'
 
 
 def robots(c):
-    return (f'# {MARK}\nUser-agent: *\nAllow: /\nDisallow: /_content/\nDisallow: /_styleguide/\nDisallow: /start/\n'
+    return (f'# {MARK}\nUser-agent: *\nAllow: /\nDisallow: /_content/\nDisallow: /_styleguide/\nDisallow: /start/admin/\nDisallow: /start/q/\n'
             f'Disallow: /quote/\n\nSitemap: {c.site_url}/sitemap.xml\n')
 
 
@@ -1662,6 +1829,10 @@ def build(c):
     indexed = ['/', '/firstring/', '/home-services/', '/real-estate/', general['path'], '/website/', '/demo/']
     if not general_public(c):
         indexed.remove(general['path'])
+    for f in INFO_FILES:   # fact pages (2027-01-01): always public, always in the sitemap
+        info = c.load(os.path.join(CONTENT, f))
+        pages[info['path'].strip('/') + '/index.html'] = info_page(c, info, year)
+        indexed.append(info['path'])
     pages['sitemap.xml'] = sitemap(c, indexed)
     pages['robots.txt'] = robots(c)
     og = [(contents[k]['slug'], c.t(contents[k]['seo']['og_kicker']), c.t(contents[k]['seo']['og_title']), 'PLANS') for k in NICHE_FILES]

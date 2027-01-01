@@ -3,7 +3,8 @@ User-agent: *
 Allow: /
 Disallow: /_content/
 Disallow: /_styleguide/
-Disallow: /start/
+Disallow: /start/admin/
+Disallow: /start/q/
 Disallow: /quote/
 
 Sitemap: https://ailabpro.co/sitemap.xml

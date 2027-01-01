@@ -15,6 +15,10 @@
       "href": "/website/"
     },
     {
+      "label": "Pricing",
+      "href": "/pricing/"
+    },
+    {
       "label": "Demo",
       "href": "/demo/"
     }
@@ -185,7 +189,7 @@
         "links": [
           {
             "label": "Who is behind this",
-            "href": "/#trust"
+            "href": "/about/"
           },
           {
             "label": "How it works",
@@ -214,7 +218,11 @@
           },
           {
             "label": "Pricing",
-            "href": "/firstring/#pricing"
+            "href": "/pricing/"
+          },
+          {
+            "label": "Fact sheet",
+            "href": "/facts/"
           },
           {
             "label": "Book a video call",

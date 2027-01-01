@@ -9,7 +9,9 @@
     "title": "FirstRing: AI Receptionist for Small Businesses | {brand}",
     "description": "FirstRing by {brand} is an AI receptionist for small businesses. It answers the calls you can't take, helps the caller and books the visit on your calendar. From {from_price}/mo, {trial_days}-day free trial.",
     "og_title": "Can't pick up? FirstRing will.",
-    "og_kicker": "FirstRing · AI receptionist for small businesses"
+    "og_kicker": "FirstRing · AI receptionist for small businesses",
+    "service_type": "AI phone receptionist for small businesses",
+    "audience": "Small businesses in the United States"
   },
   "hero": {
     "eyebrow": "FirstRing by {brand} · AI receptionist for small businesses",
