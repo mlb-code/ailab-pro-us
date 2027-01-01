@@ -530,8 +530,8 @@ for rel in _all_art:
     check(f'{rel}: no id is used twice', len(_ids(h)) == len(set(_ids(h))))
     check(f'{rel}: no raw token, no product name in two words', not re.findall(r'\{[a-z][a-z0-9_]*(?::[A-Z0-9_.-]+)?\}', vis(h)) and not bl.TWO_WORD_NAME_RX.search(h))
     check(f'{rel}: the JSON-LD parses and holds the Organization', any(x.get('@id') == _actx.site_url + '/#org' for x in _ld(h)))
-    check(f'{rel}: same header, footer, measurement and closing band as the fact pages; no new script',
-          bl.analytics(_actx) in h and '<header class="nav">' in h and '<footer class="footer">' in h and 'class="section section--amber band"' in h
+    check(f'{rel}: same header, footer and measurement as the fact pages; no new script',
+          bl.analytics(_actx) in h and '<header class="nav">' in h and '<footer class="footer">' in h
           and sorted(set(re.findall(r'<script[^>]*\ssrc="([^"?]*)', h))) == sorted(set(re.findall(r'<script[^>]*\ssrc="([^"?]*)', fp['facts/index.html']))))
     dead = bl.dead_links(ap, [rel])
     check(f'{rel}: every link to this site resolves{" (" + "; ".join(dead) + ")" if dead else ""}', not dead and len(bl.LOCAL_HREF_RX.findall(h)) > 10)
@@ -669,6 +669,20 @@ check('the runtime counts a call in whole minutes, rounded up (90 seconds = 2)',
       'math.ceil(duration_s / 60)' in open(os.path.join(bl.ROOT, 'runtime', 'app', 'voice.py'), encoding='utf-8').read() and -(-90 // 60) == 2)
 check('the rounding sentence about our minutes is not added to the articles (their text is the approved text)',
       not any(_round in h for r, h in fp.items() if r.startswith('articles/')))
+# ---- the shared closing band (owner decision 2027-01-02): never on an article page (/articles/<slug>/), which ends
+# with its own closing section; on the list page and on every other generated page, exactly once
+_band = 'class="section section--amber band"'
+_is_article = lambda r: r.startswith('articles/') and r != 'articles/index.html'
+for label, built in (('live', fp), ('sample', ap)):
+    arts_ = [r for r in built if r.endswith('.html') and _is_article(r)]
+    check(f'{label} build: no article page has the shared closing band ({len(arts_)})',
+          len(arts_) >= 1 and not any(_band in built[r] or 'Try it free for' in vis(built[r]) for r in arts_))
+    check(f'{label} build: the list page and every other page keep the band, once',
+          all(built[r].count(_band) == 1 for r in built if r.endswith('.html') and not _is_article(r)))
+for slug in _live_slugs:
+    h = fp[f'articles/{slug}/index.html']
+    check(f'articles/{slug}/: the article\'s own closing section is still there, after the FAQ and before the sources',
+          re.search(r'<section class="art__sec" id="faq">.*<section class="art__sec" id="[a-z-]+"><h2>.*<section class="art__sec art__sources" id="sources">', h, re.S) is not None)
 
 print(f'landing_test: {len(failures)} failed')
 sys.exit(1 if failures else 0)

@@ -79,7 +79,8 @@ Inline markup in `p`, list items, table cells, `h2`, `lead` and FAQ answers: `**
 shown. The approved words of every published article are pinned in `tools/fixtures/articles-expected/<slug>.txt`. Nothing else: no HTML, no headings inside a block. From a Markdown draft: the front matter
 becomes `slug`, `seo`, `h1`, `lead`, the dates; each `## heading` becomes a section; paragraphs, `-` lists, `1.` lists
 and the table become blocks in order; a "FAQ" section becomes `faq`, a "Sources" section `sources`; a number of ours
-becomes its token. The closing strip ("Try it free") and the header and footer are added by the template.
+becomes its token. The header and footer are added by the template. An article page has no shared closing strip ("Try it free"): it ends
+with its own `closing` section and its sources. The list page `/articles/` keeps the strip.
 
 Data for search engines: Article (author and publisher are the Organization; no person), BreadcrumbList, and FAQPage when
 there is a FAQ.

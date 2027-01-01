@@ -1871,7 +1871,8 @@ def article_path(a):
 
 def article_page(c, a, year):
     """An article: a title tile (crumb, h1, the direct answer, dates), the sections in a reading column, the FAQ, the
-    sources, related pages and the shared closing band. JSON-LD: Organization, Article (author and publisher = the
+    sources and related pages. No shared closing band (owner decision 2027-01-02): an article ends with its own
+    closing section; the list page and every other page keep the band. JSON-LD: Organization, Article (author and publisher = the
     Organization: no invented person), BreadcrumbList and, with a FAQ, FAQPage (the same questions the page shows)."""
     name = a['slug'] + '.json'
     path = article_path(a)
@@ -1936,7 +1937,6 @@ def article_page(c, a, year):
 </div></section>
 <div class="section art__wrap"><div class="wrap"><div class="art__body">{intro}{secs}{faq}{closing}{sources}{related}</div></div></div>
 </article>""",
-        section_band(c, cta['href'], TRIAL_CTA, '/demo/'),
         '</main>', footer(c, year), '</body>\n</html>\n']
     return '\n'.join(body)
 
