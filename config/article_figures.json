@@ -1,0 +1,27 @@
+{
+  "$comment": "Outside figures that articles quote, each with its source. They are NOT our prices. They live here, and reach an article as the token {fig_<key>}, because tools/check_hardcoded.py rejects any dollar amount typed in a source file that equals one of our own prices (these three happen to equal prices of our add-ons). Other outside figures that equal no price of ours stay typed in the article next to their [n] source mark. Read by tools/build_landing.py only; not copied to the site, the runtime or the Edge Functions. Change a value only together with the article's approved text (tools/fixtures/articles-expected/).",
+  "figures": {
+    "getvoip_panel_low": {
+      "text": "$129",
+      "what": "Lowest monthly cost in the comparison's panel of eight AI receptionist services, at 250 calls of two minutes each",
+      "source": "https://getvoip.com/blog/ai-receptionist-pricing/",
+      "as_of": "2026-10-28",
+      "read": "2027-01-01",
+      "used_in": ["ai-receptionist-cost"]
+    },
+    "getvoip_panel_high": {
+      "text": "$500",
+      "what": "Highest monthly cost in the same panel, same workload",
+      "source": "https://getvoip.com/blog/ai-receptionist-pricing/",
+      "as_of": "2026-10-28",
+      "read": "2027-01-01",
+      "used_in": ["ai-receptionist-cost"]
+    },
+    "example_overage_plan": {
+      "text": "$60",
+      "what": "A made-up plan price in the article's overage example (the article says \"Say a plan costs\"); no service is meant",
+      "source": "none: an illustration",
+      "used_in": ["ai-receptionist-cost"]
+    }
+  }
+}

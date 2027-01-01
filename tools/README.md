@@ -44,6 +44,8 @@ published (`make qa-browser` writes its pages to `tools/fixtures/_preview/`, whi
 
 Every text is filled from config through the tokens listed in `site/_content/_shared.json` (`{product}`, `{brand}`,
 `{from_price}`, `{price:FR_PRO.monthly}`, `{minutes:FR_PRO}`, `{plan:FR_PRO}`, `{trial_days}`, `{trial_minutes}` ...).
+An outside figure (a market price, a pay statistic) is typed as it is, next to its source mark; only when it equals one
+of our own prices does it go into `config/article_figures.json` with its source and come back as `{fig_<key>}`.
 Never type the product name, a price of ours or a plan limit: `check_hardcoded.py` and the build reject it. An unknown
 token, a link to a page that does not exist, or the product name written as two words stops the build.
 
@@ -57,8 +59,11 @@ token, a link to a page that does not exist, or the product name written as two 
 | `published`, `updated` | yes | `YYYY-MM-DD`. `updated` is shown only when it differs. |
 | `og_image` | no | An existing image under `/assets/og/` (default: the product's). |
 | `sections` | yes | A list of `{ "id", "h2", "blocks" }`. `id` is the anchor (not `main`, `faq`, `sources`, `related`). |
-| `faq` | no | A list of `{ "q", "a" }`. Shown on the page and, word for word, in the FAQPage data. |
-| `sources` | no | A list of `{ "label", "url" (https), "read": "YYYY-MM-DD" }`. |
+| `intro` | no | Blocks between the title tile and the first heading (a second opening paragraph). |
+| `faq` | no | A list of `{ "q", "a" }`. Shown on the page and, word for word, in the FAQPage data. `faq_title` sets the heading (default "Questions and answers"). |
+| `closing` | no | One more section `{ "id", "h2", "blocks" }`, shown after the FAQ and before the sources. |
+| `sources` | no | A list of `{ "label", "url" (https), "read": "YYYY-MM-DD" }`, shown as the label linked and "Read <date>". With `"text"`, that text is shown instead, as written; it must contain the url and the date as "January 1, 2027". `[1]` in the prose links to source 1. |
+| `sources_note` | no | Paragraphs under the list of sources (or alone, when the article cites none). |
 | `links` | no | Related pages of this site: `{ "label", "href": "/pricing/" }`. |
 
 A block is exactly one of:
@@ -69,8 +74,9 @@ A block is exactly one of:
   is its header; every row is as wide as `head`.
 - `{ "plans_table": "short" }` (or `"full"`): the plans, straight from the price book.
 
-Inline markup in `p`, list items, table cells, `h2`, `lead` and FAQ answers: `**bold**` and `[label](/path/)` or
-`[label](https://...)`. Nothing else: no HTML, no headings inside a block. From a Markdown draft: the front matter
+Inline markup in `p`, list items, table cells, `h2`, `lead` and FAQ answers: `**bold**`, `[label](/path/)` or
+`[label](https://...)`, and `[n]` for source number n. A table's `caption` is its name for screen readers; it is not
+shown. The approved words of every published article are pinned in `tools/fixtures/articles-expected/<slug>.txt`. Nothing else: no HTML, no headings inside a block. From a Markdown draft: the front matter
 becomes `slug`, `seo`, `h1`, `lead`, the dates; each `## heading` becomes a section; paragraphs, `-` lists, `1.` lists
 and the table become blocks in order; a "FAQ" section becomes `faq`, a "Sources" section `sources`; a number of ours
 becomes its token. The closing strip ("Try it free") and the header and footer are added by the template.

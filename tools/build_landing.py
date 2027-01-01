@@ -1,6 +1,6 @@
 """Build the public landing pages from config + content. Stdlib only. Never edit the generated HTML by hand.
 
-Inputs : config/brand.json, config/pricebook.json, config/carriers.json, site/_content/{_shared,home,firstring,home-services,real-estate,general,website,reviews,pricing,facts,about}.json
+Inputs : config/brand.json, config/pricebook.json, config/carriers.json, config/article_figures.json, site/_content/{_shared,home,firstring,home-services,real-estate,general,website,reviews,pricing,facts,about}.json
 Outputs: site/index.html (AI Lab Pro house-brand home, home.json), site/firstring/ (FirstRing product page, firstring.json),
          site/home-services/, site/real-estate/, site/business/ (other businesses, general.json), site/website/, site/demo/,
          site/pricing/, site/facts/, site/about/ (fact pages: pricing.json, facts.json, about.json),
@@ -155,6 +155,9 @@ class Ctx:
             'support_email': self.brand.get('support_email', ''),
             'carriers_main': carriers_main(),
         })
+        # outside figures quoted in articles, each with its source (config/article_figures.json): {fig_<key>}
+        for key, fig in load(os.path.join(ROOT, 'config', 'article_figures.json'))['figures'].items():
+            self.tokens[f'fig_{key}'] = fig['text']
         for p in self.plans:
             self.tokens[f'plan:{p["code"]}'] = p['name']
         for key in self.pb.get('plan_features', {}):
@@ -1734,7 +1737,8 @@ SLUG_RX = re.compile(r'^[a-z0-9]+(?:-[a-z0-9]+)*$')
 DATE_RX = re.compile(r'^(\d{4})-(\d{2})-(\d{2})$')
 MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 LINK_RX = re.compile(r'\[([^\]\n]+)\]\(((?:/|https://)[^)\s]*)\)')
-ARTICLE_IDS = ('main', 'faq', 'sources', 'related')   # ids the article template uses itself
+ARTICLE_IDS = ('main', 'faq', 'sources', 'related')   # ids the article template uses itself (and source-<n>)
+REF_RX = re.compile(r'\[(\d{1,2})\](?!\()')        # [1] in the prose = source number 1 of the article
 TWO_WORD_NAME_RX = re.compile(r'\bFirst\s+Ring\b')    # the product is one word; an article that splits it does not build
 
 
@@ -1744,8 +1748,9 @@ def long_date(iso):
 
 
 def rich(c, s):
-    """Article prose: tokens, HTML-escaped, **bold**, and [label](href) links. href is a path on this site ("/pricing/")
-    or an https:// address (an outside link). Nothing else is markup."""
+    """Article prose: tokens, HTML-escaped, **bold**, [label](href) links and [n] source marks. href is a path on this
+    site ("/pricing/") or an https:// address (an outside link). [n] links to source number n of the article being
+    built (c.sources_n; a number with no such source stops the build). Nothing else is markup."""
     out = html.escape(c.t(s), quote=False)
     out = re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', out)
 
@@ -1753,7 +1758,13 @@ def rich(c, s):
         href = m.group(2)
         ext = ' rel="noopener"' if href.startswith('https://') else ''
         return f'<a href="{html.escape(html.unescape(href), quote=True)}"{ext}>{m.group(1)}</a>'
-    return LINK_RX.sub(link, out)
+
+    def ref(m):
+        n = int(m.group(1))
+        if not 1 <= n <= getattr(c, 'sources_n', 0):
+            raise SystemExit(f'build_landing: article text cites source [{n}], which the article does not list')
+        return f'<a class="art__ref" href="#source-{n}" aria-label="Source {n}">[{n}]</a>'
+    return REF_RX.sub(ref, LINK_RX.sub(link, out))
 
 
 def unrich(c, s):
@@ -1796,10 +1807,12 @@ def load_articles(c, folder=None):
                 bad(f'"{k}" must be a date, YYYY-MM-DD')
         if a['updated'] < a['published']:
             bad('"updated" is before "published"')
-        ids = [s_.get('id') for s_ in a['sections']]
-        if any(not i or not SLUG_RX.match(i) for i in ids) or len(set(ids)) != len(ids) or set(ids) & set(ARTICLE_IDS):
+        secs = a['sections'] + ([a['closing']] if a.get('closing') else [])
+        ids = [s_.get('id') for s_ in secs]
+        if (any(not i or not SLUG_RX.match(i) or i.startswith('source-') for i in ids) or len(set(ids)) != len(ids)
+                or set(ids) & set(ARTICLE_IDS)):
             bad(f'every section needs its own "id" (lowercase, hyphens; not one of {", ".join(ARTICLE_IDS)})')
-        for s_ in a['sections']:
+        for s_ in secs:
             if not s_.get('h2') or not s_.get('blocks'):
                 bad(f'section "{s_["id"]}" needs "h2" and "blocks"')
         for f in a.get('faq') or []:
@@ -1808,6 +1821,8 @@ def load_articles(c, folder=None):
         for src in a.get('sources') or []:
             if not src.get('label') or not str(src.get('url', '')).startswith('https://') or not DATE_RX.match(str(src.get('read', ''))):
                 bad('every source needs "label", an https "url" and the date it was "read" (YYYY-MM-DD)')
+            if src.get('text') and (src['url'] not in src['text'] or long_date(src['read']) not in src['text']):
+                bad('a source with its own "text" must still show its "url" and the date it was read, written like "January 1, 2027"')
         for ln in a.get('links') or []:
             if not ln.get('label') or not str(ln.get('href', '')).startswith('/'):
                 bad('every entry of "links" needs "label" and an "href" on this site (starts with /)')
@@ -1819,7 +1834,8 @@ def load_articles(c, folder=None):
 
 def article_block(c, b, name):
     """One block of an article section. Exactly one of: p (paragraph), list (bullets), steps (numbered list),
-    table ({caption, head: [..], rows: [[..], ..]}; the first cell of a row is its header), plans_table ("full" |
+    table ({caption, head: [..], rows: [[..], ..]}; the first cell of a row is its header; the caption is the
+    table's name for screen readers, not shown), plans_table ("full" |
     "short": the plans, from the price book)."""
     if 'p' in b:
         return f'<p>{rich(c, b["p"])}</p>'
@@ -1836,7 +1852,7 @@ def article_block(c, b, name):
         rows = ''.join(f'<tr><th scope="row">{rich(c, r[0])}</th>' + ''.join(f'<td>{rich(c, x)}</td>' for x in r[1:]) + '</tr>'
                        for r in t['rows'])
         return (f'<div class="tblwrap" role="region" aria-label="{esc(cap)}" tabindex="0"><table class="ptable ptable--art">'
-                f'<caption>{esc(cap)}</caption><thead><tr>{head_}</tr></thead><tbody>{rows}</tbody></table></div>')
+                f'<caption class="sr-only">{esc(cap)}</caption><thead><tr>{head_}</tr></thead><tbody>{rows}</tbody></table></div>')
     if 'plans_table' in b:
         if b['plans_table'] not in ('full', 'short'):
             raise SystemExit(f'build_landing: article {name}: plans_table must be "full" or "short"')
@@ -1865,6 +1881,7 @@ def article_page(c, a, year):
     url = c.site_url + path
     og_image = a.get('og_image') or ARTICLE_OG
     org = {'@id': c.site_url + '/#org'}
+    c.sources_n = len(a.get('sources') or [])   # what a [n] mark in the prose may point at (rich)
     faqs = [(c.t(f['q']), unrich(c, f['a'])) for f in a.get('faq') or []]
     art = {'@type': 'Article', '@id': url + '#article', 'headline': h1, 'description': desc, 'url': url,
            'mainEntityOfPage': url, 'datePublished': a['published'], 'dateModified': a['updated'], 'inLanguage': 'en-US',
@@ -1874,18 +1891,29 @@ def article_page(c, a, year):
     graph = [org_ld(c), art, crumbs_ld(c, [('Home', '/'), ('Articles', ARTICLES_PATH), (h1, path)])]
     if faqs:
         graph.append(faq_ld(faqs))
-    secs = ''.join(f'<section class="art__sec" id="{esc(s_["id"])}"><h2>{rich(c, s_["h2"])}</h2>'
-                   f'{"".join(article_block(c, b, name) for b in s_["blocks"])}</section>' for s_ in a['sections'])
+    def section(s_):
+        return (f'<section class="art__sec" id="{esc(s_["id"])}"><h2>{rich(c, s_["h2"])}</h2>'
+                f'{"".join(article_block(c, b, name) for b in s_["blocks"])}</section>')
+    intro = ''
+    if a.get('intro'):   # paragraphs (or other blocks) between the title tile and the first heading
+        intro = f'<div class="art__sec art__intro">{"".join(article_block(c, b, name) for b in a["intro"])}</div>'
+    secs = ''.join(section(s_) for s_ in a['sections'])
     faq = ''
     if faqs:
-        items = ''.join(f'<details><summary>{esc(q)}</summary><div><p>{esc(ans)}</p></div></details>' for q, ans in faqs)
-        faq = f'<section class="art__sec" id="faq"><h2>Questions and answers</h2><div class="faq">{items}</div></section>'
+        items = ''.join(f'<details><summary>{esc(c.t(f["q"]))}</summary><div><p>{rich(c, f["a"])}</p></div></details>' for f in a['faq'])
+        faq = f'<section class="art__sec" id="faq"><h2>{esc(c.t(a.get("faq_title") or "Questions and answers"))}</h2><div class="faq">{items}</div></section>'
+    closing = section(a['closing']) if a.get('closing') else ''   # the article's own last section: after the FAQ
     sources = ''
-    if a.get('sources'):
-        items = ''.join(f'<li><a href="{esc(s_["url"])}" rel="noopener">{esc(c.t(s_["label"]))}</a> '
-                        f'<span class="art__read">Read <time datetime="{esc(s_["read"])}">{esc(long_date(s_["read"]))}</time></span></li>'
-                        for s_ in a['sources'])
-        sources = f'<section class="art__sec art__sources" id="sources"><h2>Sources</h2><ol>{items}</ol></section>'
+    if a.get('sources') or a.get('sources_note'):
+        # a source with "text" shows exactly that text (it must name the url and the read date: load_articles);
+        # without, the label as a link and "Read <date>"
+        items = ''.join(
+            f'<li id="source-{n}">' + (rich(c, s_['text']) if s_.get('text') else
+                                       f'<a href="{esc(s_["url"])}" rel="noopener">{esc(c.t(s_["label"]))}</a> '
+                                       f'<span class="art__read">Read <time datetime="{esc(s_["read"])}">{esc(long_date(s_["read"]))}</time></span>') + '</li>'
+            for n, s_ in enumerate(a.get('sources') or [], start=1))
+        note = ''.join(f'<p>{rich(c, x)}</p>' for x in a.get('sources_note') or [])
+        sources = (f'<section class="art__sec art__sources" id="sources"><h2>Sources</h2>{f"<ol>{items}</ol>" if items else ""}{note}</section>')
     related = ''
     if a.get('links'):
         items = ''.join(f'<li><a href="{esc(x["href"])}">{esc(c.t(x["label"]))}</a></li>' for x in a['links'])
@@ -1903,10 +1931,10 @@ def article_page(c, a, year):
         '<main id="main" class="info">',
         f"""<article class="art">
 <section class="section section--first"><div class="wrap">
-<header class="t t--blue shead info-hero art-hero"><p class="eyebrow"><a href="{ARTICLES_PATH}">Articles</a></p><h1>{esc(h1)}</h1>
-<p class="lead">{rich(c, a['lead'])}</p><p class="small info__date">{dates}</p></header>
+<header class="t t--blue shead info-hero art-hero"><p class="eyebrow" data-tpl><a href="{ARTICLES_PATH}">Articles</a></p><h1>{esc(h1)}</h1>
+<p class="lead">{rich(c, a['lead'])}</p><p class="small info__date" data-tpl>{dates}</p></header>
 </div></section>
-<div class="section art__wrap"><div class="wrap"><div class="art__body">{secs}{faq}{sources}{related}</div></div></div>
+<div class="section art__wrap"><div class="wrap"><div class="art__body">{intro}{secs}{faq}{closing}{sources}{related}</div></div></div>
 </article>""",
         section_band(c, cta['href'], TRIAL_CTA, '/demo/'),
         '</main>', footer(c, year), '</body>\n</html>\n']

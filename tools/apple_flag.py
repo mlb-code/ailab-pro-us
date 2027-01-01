@@ -30,6 +30,7 @@ OFF_COPY = [
     ('Google Calendar, Apple Calendar (iCloud) and most apps through Zapier', 'Google Calendar and most apps through Zapier'),
     ('Google Calendar, Apple Calendar (iCloud), Zapier included', 'Google Calendar, Zapier included'),
     ('(Google Calendar or Apple Calendar only)', '(Google Calendar only)'),
+    ('from your Google Calendar or Apple Calendar,', 'from your Google Calendar,'),   # articles/plumbing-answering-service
     ('Google Calendar or Apple Calendar (iCloud)', 'Google Calendar'),
 ]
 LEFT = re.compile(r'Apple|iCloud|icloud', re.I)
