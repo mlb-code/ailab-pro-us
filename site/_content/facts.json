@@ -4,10 +4,7 @@
   "path": "/facts/",
   "og_image": "/assets/og/firstring.png",
   "updated": "2027-01-01",
-  "product_ld": {
-    "service_type": "AI phone receptionist for small businesses",
-    "audience": "Small businesses in the United States"
-  },
+  "product_ld": { "anchor": "plans" },
   "seo": {
     "title": "{product} by {brand}: Fact Sheet (Plans, Limits, What It Does Not Do)",
     "description": "Plain facts about {product} by {brand}, an AI phone receptionist for small US businesses: what it does, who it is for, plans from {from_price}/mo, minute limits, languages, what is stored and what is not offered.",
@@ -31,6 +28,7 @@
             ["Calendars", "It books into Google Calendar or Apple Calendar (iCloud)."],
             ["What callers hear", "The greeting says they are speaking with an AI assistant and that the call may be recorded and transcribed."],
             ["When it doesn't know", "It takes a message. It does not guess, give advice or make promises for your business."],
+            ["Passing a call to a person", "If you give it an on-call number, it rings that number for 20 seconds when a caller reports something urgent, or asks for a person during your open hours. If nobody picks up, it takes a message."],
             ["The AI", "It runs on Claude, an AI model made by Anthropic. {brand} is not affiliated with Anthropic."],
             ["Try it", "Call the demo line, {demo_phone}. It reaches our demo business, {demo_phone_business} in {demo_phone_city}. An AI answers, regular call charges apply, and the call may be recorded and written down as text."]
           ]
@@ -91,7 +89,7 @@
             ["At 100%, if you don't upgrade", "{product} keeps answering in message mode until your next billing date: it takes the caller's name, number and reason and emails them to you. It does not book visits or answer other questions."],
             ["Extra charges", "None without your approval. There are no overage charges and no automatic upgrades."],
             ["Unused minutes", "They do not roll over."],
-            ["Heavy days", "Daily fair-use limits apply. On a day of unusually heavy use, it may answer further calls in message mode even if you have minutes left."]
+            ["Heavy days", "Daily fair-use limits apply. On a day of unusually heavy use, it may answer further calls in message mode even if you have minutes left. After many message-mode calls in one day, it may not answer new calls until the next day."]
           ]
         },
         { "links": [{ "label": "Terms of Service", "href": "/legal/terms/" }] }
@@ -132,11 +130,11 @@
         {
           "facts": [
             ["Call audio", "Not stored."],
-            ["Call transcripts, call summaries and callers' numbers", "90 days, then deleted automatically."],
+            ["Call transcripts, call summaries and callers' numbers on call records", "90 days, then deleted automatically."],
             ["Booking records", "2 years after the appointment date. The copy in your own calendar stays under your control."],
-            ["Your account data", "While you are a client. Deleted 30 days after your service ends, or sooner if you ask."],
+            ["Your account data", "While you are a client. Deleted 30 days after your service ends, or sooner if you ask, except the billing, agreement and other records listed in the Privacy Policy, section 7."],
             ["If a caller objects to recording", "It stops and keeps no transcript of the conversation."],
-            ["Use of callers' information", "Never for advertising, and never to train an AI model."],
+            ["Use of callers' information", "We never use callers' information for advertising or to train an AI model."],
             ["Selling personal information", "We do not sell personal information."],
             ["Where", "Our main systems are in the United States. We are based in {country}."]
           ]
@@ -154,8 +152,7 @@
             "Outbound sales or marketing calls.",
             "Call recordings. It keeps a written copy of each call, not the audio.",
             "Voicemail. It does not take or store voicemail.",
-            "Emergency service. It is not a 911 or emergency service and cannot call 911 or send help.",
-            "Putting a call through to a person, except on the {plans_dispatch} plan for home service companies: urgent night calls to your on-call tech, set up on request."
+            "Emergency service. It is not a 911 or emergency service and cannot call 911 or send help."
           ]
         }
       ]

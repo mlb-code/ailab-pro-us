@@ -7,9 +7,7 @@
     "title": "Never Miss a Buyer or Seller Call: AI Lead Response for Agents | {brand}",
     "description": "Missed callers get answered, screened, and booked into your calendar. Leads can go to Follow Up Boss. Monthly plans from {from_price}/mo, {trial_days}-day free trial.",
     "og_title": "Never miss a buyer or seller call.",
-    "og_kicker": "AI lead response for real estate",
-    "service_type": "AI lead response and qualification for real estate agents",
-    "audience": "Real estate agents, teams and small brokerages"
+    "og_kicker": "AI lead response for real estate"
   },
   "hero": {
     "eyebrow": "AI lead response · agents · teams · brokerages",
@@ -477,7 +475,6 @@
       "ref": "cancel"
     }
   ],
-  "service_name": "AI Lead Response & Qualification",
   "product_name": "FirstRing AI Lead Assistant",
   "page_tokens": {
     "assistant": "lead assistant",

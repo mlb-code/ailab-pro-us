@@ -3,10 +3,7 @@
   "key": "pricing",
   "path": "/pricing/",
   "og_image": "/assets/og/firstring.png",
-  "product_ld": {
-    "service_type": "AI phone receptionist for small businesses",
-    "audience": "Small businesses in the United States"
-  },
+  "product_ld": { "anchor": "compare" },
   "seo": {
     "title": "{product} Pricing: AI Receptionist Plans from {from_price}/mo | {brand}",
     "description": "{plans_count} monthly plans for the {product} AI receptionist, from {from_price}/mo. No setup fee, {trial_days}-day free trial, never billed per minute. See what each plan includes.",
@@ -53,7 +50,7 @@
             ["At 100%, if you don't upgrade", "{product} keeps answering in message mode until your next billing date: it takes the caller's name, number and reason and emails them to you. It does not book visits or answer other questions."],
             ["Extra charges", "None without your approval."],
             ["Unused minutes", "They do not roll over to the next month."],
-            ["Heavy days", "Daily fair-use limits apply on unusually heavy days (Terms of Service, section 6.1)."]
+            ["Heavy days", "Daily fair-use limits apply. On a day of unusually heavy use, it may answer further calls in message mode even if you have minutes left. After many message-mode calls in one day, it may not answer new calls until the next day (Terms of Service, section 6.1)."]
           ]
         },
         { "links": [{ "label": "Terms of Service", "href": "/legal/terms/" }] }

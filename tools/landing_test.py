@@ -393,8 +393,8 @@ for path in ('/pricing/', '/facts/', '/about/'):
 check('org logo file exists', os.path.exists(os.path.join(bl.SITE, 'assets', 'gem.png')))
 for path in ('/pricing/', '/facts/'):
     h = fp[path.strip('/') + '/index.html']
-    tbl = re.search(r'<table class="ptable" id="plans">.*?</table>', h, re.S)
-    check(f'{path}: one plans table', bool(tbl) and h.count('<table class="ptable" id="plans">') == 1)
+    tbl = re.search(r'<table class="ptable ptable--plans">.*?</table>', h, re.S)
+    check(f'{path}: one plans table', bool(tbl) and h.count('<table class="ptable ptable--plans">') == 1)
     t_ = tbl.group(0) if tbl else ''
     for p in ctx.plans:
         check(f'{path}: {p["code"]} in the table with its price-book price and minutes',
@@ -404,9 +404,12 @@ for path in ('/pricing/', '/facts/'):
     check(f'{path}: product data is a SoftwareApplication named "<product> by <brand>" with one Offer per plan',
           bool(app) and app['name'] == f'{_prod} by {ctx.brand["name"]}' and
           [o['price'] for o in app['offers']] == [f'{p["monthly_cents"] / 100:.2f}' for p in ctx.plans])
-_pt = re.search(r'<table class="ptable" id="plans">.*?</table>', fp['pricing/index.html'], re.S).group(0)
+_pt = re.search(r'<table class="ptable ptable--plans">.*?</table>', fp['pricing/index.html'], re.S).group(0)
 check('/pricing/: a trial button per plan to /start/?plan=<CODE>, with the trial event',
       all(f'href="/start/?plan={p["code"]}" data-ev="{bl.TRIAL_EV}" data-plan="{p["code"]}"' in _pt for p in ctx.plans))
+check('/pricing/: each trial button has its own accessible name, which starts with the words on it and names the plan',
+      all(f'data-plan="{p["code"]}" aria-label="{bl.esc(bl.TRIAL_CTA)}: {bl.esc(_prod)} {bl.esc(p["name"])}"' in _pt for p in ctx.plans)
+      and len(set(re.findall(r'aria-label="([^"]*)"', _pt))) == len(ctx.plans))
 check('/pricing/: every plan feature of the price book is a row', all(bl.esc(f['label']) in _pt for k, f in ctx.pb['plan_features'].items() if k != 'spanish'))
 check('/facts/: message mode at 100% of minutes, as Terms 6.1 says', 'keeps answering in message mode until your next billing date' in vis(fp['facts/index.html'])
       and 'keeps answering in message mode' in open(os.path.join(bl.SITE, 'legal', 'terms', 'index.html'), encoding='utf-8').read())
@@ -417,6 +420,52 @@ for rel, h in fp.items():
     if rel.endswith('.html'):
         g = _ld(h)
         check(f'{rel}: no plan list is typed as a plain Service', not any(x['@type'] == 'Service' and isinstance(x.get('offers'), list) for x in g))
+# ---- review round 2027-01-01: one product node, Offer anchors that exist, unique ids, table roles, the corrected facts
+_apps = {rel: [x for x in _ld(h) if x['@type'] == 'SoftwareApplication'] for rel, h in fp.items() if rel.endswith('.html')}
+_apps = {rel: v for rel, v in _apps.items() if v}
+check(f'the product is declared on {len(_apps)} pages, once on each', len(_apps) >= 6 and all(len(v) == 1 for v in _apps.values()))
+_core = lambda a: json.dumps({k: v for k, v in a.items() if k != 'offers'}, sort_keys=True)
+check('every page declares the SAME product node (one @id, name, canonical url, description, category, audience)',
+      len({_core(v[0]) for v in _apps.values()}) == 1)
+_one = next(iter(_apps.values()))[0]
+check('the product node: @id and url are the product page, the name is "<product> by <brand>"',
+      _one.get('@id') == ctx.site_url + bl.PRODUCT_PATH + '#product' and _one['url'] == ctx.site_url + bl.PRODUCT_PATH
+      and _one['name'] == f'{_prod} by {ctx.brand["name"]}' and 'aggregateRating' not in _one and 'review' not in _one)
+for rel, v in _apps.items():
+    page_url = ctx.site_url + '/' + rel[:-len('index.html')]
+    urls = {o['url'] for o in v[0]['offers']}
+    anchor = next(iter(urls)).partition('#')[2] if len(urls) == 1 else ''
+    check(f'{rel}: every Offer points at the plans on this page, at an id that exists (#{anchor})',
+          len(urls) == 1 and next(iter(urls)).startswith(page_url + '#') and bool(anchor) and fp[rel].count(f' id="{anchor}"') == 1)
+for rel, h in fp.items():
+    if rel.endswith('.html'):
+        ids = re.findall(r'<[a-zA-Z][^>]*?\sid="([^"]*)"', h)
+        dup = sorted({i for i in ids if ids.count(i) > 1})
+        check(f'{rel}: no id is used twice{" (" + ", ".join(dup) + ")" if dup else ""}', not dup)
+for rel in ('pricing/index.html', 'facts/index.html', 'about/index.html'):
+    h = fp[rel]
+    n_t = h.count('<table class="ptable ptable--facts"')
+    check(f'{rel}: the stacked fact tables keep their table roles ({n_t})', n_t >= 1
+          and h.count('<table class="ptable ptable--facts" role="table"><tbody role="rowgroup">') == n_t
+          and all('<tr>' not in t and '<td>' not in t and t.count('<tr role="row">') == t.count('role="rowheader"') == t.count('<td role="cell">') >= 1
+                  for t in re.findall(r'<table class="ptable ptable--facts".*?</table>', h, re.S)))
+_fv = vis(fp['facts/index.html'])
+_tm = re.sub(r'<[^>]+>', '', open(os.path.join(bl.SITE, 'legal', 'terms', 'index.html'), encoding='utf-8').read())
+_pv = re.sub(r'<[^>]+>', '', open(os.path.join(bl.SITE, 'legal', 'privacy', 'index.html'), encoding='utf-8').read())
+check('/facts/: passing a call to a person is described, not listed as "not offered"',
+      'rings that number for 20 seconds' in _fv and 'Putting a call through to a person' not in _fv)
+_voice = open(os.path.join(bl.ROOT, 'runtime', 'app', 'voice.py'), encoding='utf-8').read()
+check('/facts/: the 20 seconds is the runtime\'s dial timeout', re.search(r'^DIAL_TIMEOUT_S = 20$', _voice, re.M) is not None)
+for rel in ('facts/index.html', 'pricing/index.html'):
+    check(f'{rel}: heavy days say both halves of Terms 6.1 fair use',
+          'may answer further calls in message mode even if you have minutes left' in vis(fp[rel])
+          and 'it may not answer new calls until the next day' in vis(fp[rel])
+          and 'may answer further calls in message mode even if you have minutes left' in _tm
+          and 'it may not answer new calls until the next day' in _tm)
+check('/facts/: the 90 days are about numbers "on call records", and account deletion names its exceptions',
+      "callers' numbers on call records" in _fv and "phone numbers on call records" in _pv
+      and 'or sooner if you ask, except the billing, agreement and other records listed in the Privacy Policy, section 7' in _fv)
+check('/facts/: the advertising / training sentence speaks about us', "We never use callers' information for advertising or to train an AI model." in _fv)
 _fr_app = next(x for x in _ld(fp['firstring/index.html']) if x['@type'] == 'SoftwareApplication')
 check('/firstring/ product data speaks about small businesses, not home services (its own page says small businesses)',
       'home service' not in json.dumps(_fr_app).lower() and 'HVAC' not in json.dumps(_fr_app))

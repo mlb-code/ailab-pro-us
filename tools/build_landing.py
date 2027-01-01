@@ -622,6 +622,7 @@ def transcript(c, demo):
     return f'<details class="more transcript"><summary>{esc(tr["title"])}</summary><div class="stack" style="--stack:10px;margin-top:14px">{"".join(lines)}</div></details>'
 
 
+PRODUCT_PATH = '/firstring/'   # the product page: the canonical url of the product's JSON-LD node (plans_ld)
 PLANS_PAGE = {'home_services': '/firstring/#pricing', 'real_estate': '/real-estate/#pricing'}  # where each niche's plans are
 
 
@@ -988,27 +989,34 @@ def plan_languages(p):
     return 'English and Spanish' if 'spanish' in p['features'] else 'English'
 
 
-def plans_ld(c, name, desc, url, service_type, audience):
+def plans_ld(c, page_url, anchor='pricing'):
     """Product JSON-LD (SoftwareApplication, 2027-01-01; before: Service) with one monthly Offer per plan (no setup fee).
-    The name is always "<product> by <brand>" (other products share the short name). Each Offer says, in its description,
-    what the plan includes: minutes, languages, the free trial and the go-live time, all from the price book."""
+    ONE product node for the whole site: every page that shows the plans declares the same @id, name
+    ("<product> by <brand>": other products share the short name), canonical url (the product page), description,
+    category and audience (c.product_ld, from firstring.json seo; set in build()). Only the Offers' url differs: it
+    points at the plans on the page itself (page_url + '#' + anchor; the anchor must exist there, landing_test checks).
+    Each Offer says, in its description, what the plan includes: minutes, languages, the free trial and the go-live
+    time, all from the price book. No aggregateRating / review: there are none (Search Console may note that)."""
     t = c.tokens
+    base = c.product_ld
+    name, desc, service_type, audience = c.product, base['description'], base['service_type'], base['audience']
+    url = c.site_url + PRODUCT_PATH
     offers = []
     for p in c.plans:
         price = f'{p["monthly_cents"] / 100:.2f}'
         about = (f'{p["included_usage"]["voice_minutes"]:,} voice minutes a month. {plan_languages(p)}. '
                  f'{t["trial_days"]}-day free trial (up to {t["trial_minutes"]} minutes). {t["no_setup_text"]} '
                  f'{go_live_label(p["go_live_business_days"])}.')
-        offers.append({'@type': 'Offer', 'name': f'{p["product"]} {p["name"]}', 'url': url.split('#')[0] + '#pricing',
+        offers.append({'@type': 'Offer', 'name': f'{p["product"]} {p["name"]}', 'url': f'{page_url.split("#")[0]}#{anchor}',
                        'description': about,
                        'price': price, 'priceCurrency': 'USD', 'availability': 'https://schema.org/InStock',
                        'eligibleRegion': {'@type': 'Country', 'name': 'United States'},
                        'priceSpecification': {'@type': 'UnitPriceSpecification', 'name': 'Monthly plan', 'price': price,
                                               'priceCurrency': 'USD',
                                               'referenceQuantity': {'@type': 'QuantitativeValue', 'value': 1, 'unitCode': 'MON'}}})
-    return {'@type': 'SoftwareApplication', 'name': f'{name} by {c.brand["name"]}', 'alternateName': name,
+    return {'@type': 'SoftwareApplication', '@id': url + '#product', 'name': f'{name} by {c.brand["name"]}', 'alternateName': name,
             'applicationCategory': 'BusinessApplication', 'applicationSubCategory': service_type, 'description': desc,
-            'url': url.split('#')[0], 'provider': {'@id': c.site_url + '/#org'},
+            'url': url, 'provider': {'@id': c.site_url + '/#org'},
             'audience': {'@type': 'BusinessAudience', 'name': audience}, 'offers': offers}
 
 
@@ -1168,7 +1176,7 @@ def niche_page(c, key, contents, *, path, canonical=None, year):
     if index:
         ld = {'@context': 'https://schema.org', '@graph': [
             org_ld(c),
-            plans_ld(c, n.get('service_name') or product, desc, canon_url, seo['service_type'], seo['audience']),
+            plans_ld(c, canon_url),
             faq_ld(faqs)]}
     hero = n['hero']
     if early:
@@ -1354,7 +1362,7 @@ def firstring_page(c, fr, contents, year, *, path='/firstring/'):
     title, desc = c.t(seo['title']), c.t(seo['description'])
     ld = {'@context': 'https://schema.org', '@graph': [
         org_ld(c),
-        plans_ld(c, fr['product'], desc, c.site_url + path, seo['service_type'], seo['audience']),
+        plans_ld(c, c.site_url + path),
         faq_ld(faqs)]}
     calls = ''.join(f'<li class="t"><span class="calls__ic">{ICONS[x["icon"]]}</span><h3>{c.h(x["title"])}</h3><p>{c.h(x["text"])}</p></li>'
                     for x in cl['items'])
@@ -1441,7 +1449,7 @@ def general_page(c, g, year):
     faqs = faq_items(c, g['faq'], sizes=(6,))
     canon_url = c.site_url + path
     ld = {'@context': 'https://schema.org', '@graph': [
-        org_ld(c), plans_ld(c, g['product'], desc, canon_url, seo['service_type'], seo['audience']), faq_ld(faqs)]}
+        org_ld(c), plans_ld(c, canon_url), faq_ld(faqs)]}
     tiles = ''.join(f'<li class="t"><span class="calls__ic">{ICONS[x["icon"]]}</span><h3>{c.h(x["title"])}</h3><p>{c.h(x["text"])}</p></li>'
                     for x in oc['items'])
     gets = ''.join(f'<li><span class="calls__ic">{ICONS[x["icon"]]}</span>{c.h(x["text"])}</li>' for x in oc['you_get'])
@@ -1512,8 +1520,7 @@ def house_page(c, h, year, *, signup_href, path='/'):
     title, desc = c.t(seo['title']), c.t(seo['description'])
     ld = {'@context': 'https://schema.org', '@graph': [
         org_ld(c), {'@type': 'WebSite', 'name': c.brand['name'], 'url': c.site_url + '/', 'publisher': {'@id': c.site_url + '/#org'}},
-        plans_ld(c, c.product, c.t(ar['service']['feature']['text']), c.site_url + '/', ar['service']['feature']['service_type'],
-                 ar['service']['feature']['audience'])]}
+        plans_ld(c, c.site_url + '/')]}
     # call card: the demo phone line (brand.json demo.*); hidden entirely when the number is not configured
     dp = c.brand.get('demo') or {}
     num, e164 = str(dp.get('phone_number') or ''), str(dp.get('phone_e164') or '')
@@ -1631,10 +1638,10 @@ def plans_table(c, niche='home_services', *, full=True, buttons=True):
     foot = ''
     if buttons:
         links = ''.join(f'<td><a class="btn btn--sm{" btn--primary" if p.get("badge") else ""}" href="{esc(plan_href(p["code"]))}" '
-                        f'data-ev="{TRIAL_EV}" data-plan="{esc(p["code"])}">{esc(TRIAL_CTA)}</a></td>' for p in plans)
+                        f'data-ev="{TRIAL_EV}" data-plan="{esc(p["code"])}" aria-label="{esc(f"{TRIAL_CTA}: {c.product} {p['name']}")}">{esc(TRIAL_CTA)}</a></td>' for p in plans)
         foot = f'<tfoot><tr><th scope="row"><span class="sr-only">Sign up</span></th>{links}</tr></tfoot>'
     cap = f'{c.product} plans: monthly price, voice minutes and what each plan includes'
-    return (f'<div class="tblwrap" role="region" aria-label="{esc(cap)}" tabindex="0"><table class="ptable" id="plans">'
+    return (f'<div class="tblwrap" role="region" aria-label="{esc(cap)}" tabindex="0"><table class="ptable ptable--plans">'
             f'<caption class="sr-only">{esc(cap)}</caption><thead><tr><th scope="col"><span class="sr-only">Plan</span></th>{head_cells}</tr></thead>'
             f'<tbody>{body}</tbody>{foot}</table></div>')
 
@@ -1651,8 +1658,9 @@ def info_block(c, b):
     if 'no_list' in b:
         return '<ul class="ticks ticks--no">' + ''.join(f'<li>{c.h(x)}</li>' for x in b['no_list']) + '</ul>'
     if 'facts' in b:
-        rows = ''.join(f'<tr><th scope="row">{c.h(k)}</th><td>{c.h(v)}</td></tr>' for k, v in b['facts'])
-        return f'<table class="ptable ptable--facts"><tbody>{rows}</tbody></table>'
+        # explicit roles: on a phone the rows stack (display:block), which would otherwise drop the table semantics
+        rows = ''.join(f'<tr role="row"><th scope="row" role="rowheader">{c.h(k)}</th><td role="cell">{c.h(v)}</td></tr>' for k, v in b['facts'])
+        return f'<table class="ptable ptable--facts" role="table"><tbody role="rowgroup">{rows}</tbody></table>'
     if 'links' in b:
         return '<p class="info__links">' + ' · '.join(
             f'<a href="{esc(x["href"].replace("{support_email}", mail))}">{c.h(x["label"])}</a>' for x in b['links']) + '</p>'
@@ -1678,7 +1686,7 @@ def info_page(c, p, year):
                          'isPartOf': {'@type': 'WebSite', 'name': c.brand['name'], 'url': c.site_url + '/'},
                          'about': {'@id': c.site_url + '/#org'}}]
     if p.get('product_ld'):
-        graph.append(plans_ld(c, c.product, desc, url, p['product_ld']['service_type'], p['product_ld']['audience']))
+        graph.append(plans_ld(c, url, p['product_ld']['anchor']))   # the section that holds the plans table
     ld = {'@context': 'https://schema.org', '@graph': graph}
     secs = []
     for s_ in p['sections']:
@@ -1813,6 +1821,8 @@ def build(c):
     website = c.load(os.path.join(CONTENT, 'website.json'))
     home = c.load(os.path.join(CONTENT, 'home.json'))
     firstring = c.load(os.path.join(CONTENT, 'firstring.json'))
+    c.product_ld = {'description': c.t(firstring['seo']['description']), 'service_type': firstring['seo']['service_type'],
+                    'audience': firstring['seo']['audience']}   # the one product node of every page (plans_ld)
     general = c.load(os.path.join(CONTENT, 'general.json'))
     c.general_path = general['path']   # left out of the footer, the home tile and the sitemap while the page is dark
     c.reviews = load(os.path.join(CONTENT, 'reviews.json'))

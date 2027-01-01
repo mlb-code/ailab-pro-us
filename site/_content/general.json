@@ -9,9 +9,7 @@
     "title": "AI Receptionist for Salons, Studios and Local Businesses | {brand}",
     "description": "FirstRing answers the calls you can't take, answers from your own answers, books the appointment or takes a message, and emails you. From {from_price}/mo, {trial_days}-day free trial.",
     "og_title": "With a client? FirstRing answers.",
-    "og_kicker": "FirstRing · AI receptionist for local businesses",
-    "service_type": "AI phone receptionist for appointment-based local businesses",
-    "audience": "Appointment-based local businesses, studios, shops and independent professionals"
+    "og_kicker": "FirstRing · AI receptionist for local businesses"
   },
   "variants": {
     "setup_fine": {
