@@ -323,7 +323,12 @@
       if (S.ss.get(SU_TRACKED) === ref) return;
       S.ss.set(SU_TRACKED, ref);
     }
-    S.track('sign_up', { method: st.trial ? 'trial' : 'paid', plan: st.plan });
+    // what the server started (billing_checkout_start -> {plan_code, trial}), not what the form shows; the form's
+    // values only when the answer lacks them. Only a plan code of the price book is ever sent.
+    const ck = st.checkout || {};
+    const plan = typeof ck.plan_code === 'string' && planOf(ck.plan_code) ? ck.plan_code : st.plan;
+    const trial = typeof ck.trial === 'boolean' ? ck.trial : st.trial;
+    S.track('sign_up', { method: trial ? 'trial' : 'paid', plan: plan });
   }
   function done() {
     clearIntent();
