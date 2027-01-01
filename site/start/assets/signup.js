@@ -310,9 +310,24 @@
       '<div class="btn-row"><button type="button" class="btn btn--primary" id="payGoPortal">Go to my account</button></div>';
     S.$('#payGoPortal').addEventListener('click', () => { clearIntent(); st.ctx.onDone('home'); });
   }
+  // The completed sign-up, for Google Analytics (2027-01-01): fired only from done(), which runs only after the plan
+  // really exists (Backend.getBilling() shows the subscription the Paddle webhook made, or the demo checkout returned),
+  // and once per checkout: the checkout ref is remembered in this tab (sessionStorage, never sent anywhere), so a second
+  // call or a reload cannot count the same sign-up twice. Parameters: trial or paid, and the plan code. Nothing about
+  // the person or the business (no e-mail, phone, name, ref or questionnaire id). The Meta Pixel never gets it: the
+  // portal loads Measure with meta: false (Privacy Policy 3.3), and GPC / Do Not Track / the visitor's switch stop it.
+  const SU_TRACKED = 'su_tracked_ref';
+  function trackSignUp() {
+    const ref = String((st.checkout && st.checkout.ref) || '');
+    if (ref) {
+      if (S.ss.get(SU_TRACKED) === ref) return;
+      S.ss.set(SU_TRACKED, ref);
+    }
+    S.track('sign_up', { method: st.trial ? 'trial' : 'paid', plan: st.plan });
+  }
   function done() {
     clearIntent();
-    S.track('sign_up', { method: st.trial ? 'trial' : 'paid' });
+    trackSignUp();
     S.toast(st.trial ? 'Your free trial has started.' : 'Your plan has started.', 4000);
     st.ctx.onDone('home');
   }

@@ -24,6 +24,9 @@
 //      already open; with the flag cleared everything loads as before.
 //   3b. Referrer (2026-12-31): the portal and legal pages carry <meta name="referrer" content="strict-origin">, so a landing
 //      page (where the pixel runs) never gets a portal path or query as document.referrer.
+//   3c. Completed sign-up (2027-01-01): the plan sign-up on the mock backend fires GA "sign_up" exactly once, only after the
+//      card step succeeded, with {method, plan} and nothing personal; never to the Meta Pixel; not again after a reload; and
+//      nothing at all with Global Privacy Control on.
 //   4. First-touch UTM: kept from the first utm_* URL, not overwritten, stored on the questionnaire when it is created.
 //   node tools/e2e_measure.mjs            (own static server on E2E_PORT, default: a free port)
 import http from 'node:http';
@@ -48,6 +51,7 @@ const evName = (...p) => { const n = p.join('_'); if (!EV.includes(n)) throw new
 // generated landing pages (parsed and re-encoded, so the patch works whatever IDs are shipped). Every patch is counted:
 // a phase asserts its patch really reached the page, so a test can never silently run on the shipped IDs again.
 let idMode = 'shipped';
+let paddleOff = false;   // 3c: serve brand.json with Paddle off, so the sign-up shows the demo card box (mock backend; nothing reaches paddle.com)
 const patched = { brand: 0, html: 0 };
 const IDS = { empty: { ga4_id: '', clarity_id: '', meta_pixel_id: '' }, test: { ga4_id: GA, clarity_id: CL, meta_pixel_id: PX } };
 const unesc = s => s.replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
@@ -60,7 +64,7 @@ const server = http.createServer((req, rsp) => {
   if (!full.startsWith(SITE) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) { rsp.writeHead(404); rsp.end('not found'); return; }
   let body = fs.readFileSync(full);
   if (idMode !== 'shipped' && p === '/assets/brand.json') {
-    const b = JSON.parse(brandRaw); Object.assign(b.analytics, IDS[idMode]); body = JSON.stringify(b); patched.brand++;
+    const b = JSON.parse(brandRaw); Object.assign(b.analytics, IDS[idMode]); if (paddleOff) b.payments.paddle.enabled = false; body = JSON.stringify(b); patched.brand++;
   } else if (idMode !== 'shipped' && p.endsWith('.html') && MEASURE_ATTR.test(String(body))) {
     body = String(body).replace(MEASURE_ATTR, (_, enc) => {
       const cfg = JSON.parse(unesc(enc)); Object.assign(cfg, IDS[idMode]); patched.html++;
@@ -96,7 +100,7 @@ async function newPage(browser, { privacy } = {}) {
   await page.setRequestInterception(true);
   page.on('request', r => {
     const u = r.url();
-    if (/supabase\.co|anthropic\.com|resend\.com|paypal\.com/.test(u)) { problems.push('live call attempted: ' + u); return r.abort(); }
+    if (/supabase\.co|anthropic\.com|resend\.com|paypal\.com|paddle\.com/.test(u)) { problems.push('live call attempted: ' + u); return r.abort(); }
     if (/googletagmanager\.com|clarity\.ms|connect\.facebook\.net/.test(u)) { rec.tags.push(u); return r.respond({ status: 200, contentType: 'text/javascript', body: '' }); }
     if (/fonts\.(googleapis|gstatic)\.com|cdnjs\.cloudflare\.com/.test(u)) return r.respond({ status: 200, contentType: 'text/css', body: '' });
     r.continue();
@@ -449,6 +453,48 @@ try {
     const { page } = await newPage(browser, { privacy: 'gpc' });
     await page.goto(BASE + '/legal/privacy/', { waitUntil: 'load' }); await settle();
     ok(await page.$eval('#measure-state', e => e.textContent) === 'Your browser sends a privacy signal, so measurement is already off here.', 'with GPC the state line says measurement is already off');
+    await page.browserContext().close();
+  }
+  // ------------------------------------------------------------------ 3c. completed sign-up -> GA sign_up, once
+  paddleOff = true;
+  for (const priv of ['', 'gpc']) {
+    CASE = 'sign_up' + (priv ? ' ' + priv : '');
+    const { page, rec } = await newPage(browser, { privacy: priv });
+    const mail = 'measure-signup' + (priv ? '-' + priv : '') + '@example.com', phone = priv ? '(713) 555-0143' : '(713) 555-0142';
+    const setVal = (sel, v) => page.$eval(sel, (e, val) => { e.value = val; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }, v);
+    const signUps = () => rec.calls.filter(c => c[0] === 'event' && c[1] === 'sign_up');
+    await page.emulateTimezone('America/Chicago');   // a US time zone: the sign-up form then asks for no extra field
+    await page.goto(BASE + '/start/?plan=FR_STARTER&niche=home_services&utm_source=newsletter', { waitUntil: 'load' });
+    await page.waitForSelector('#email');
+    await page.type('#email', mail); await page.click('#sendBtn'); await page.waitForSelector('#mockCode');
+    await page.type('#code', (await page.$eval('#mockCode', e => e.textContent)).trim());
+    await page.waitForSelector('#suForm', { timeout: 10000 });
+    await setVal('#su_name', 'Dana Measure'); await setVal('#su_company', 'Measure Plumbing'); await setVal('#su_phone', phone);
+    const planCode = await page.$eval('input[name=su_plan]:checked', e => e.value);
+    await page.$eval('#suConsent', b => b.click()); await sleep(200);
+    await page.$eval('#suGo', b => b.click());
+    await page.waitForSelector('#demoPay', { timeout: 10000 }); await settle();
+    ok(signUps().length === 0, 'no sign_up while the card step is still open');
+    await page.$eval('#demoPay', b => b.click());
+    await page.waitForSelector('[role=tablist]', { timeout: 10000 }); await settle();
+    const subs = await page.evaluate(() => (JSON.parse(localStorage.getItem('aplp_mock_db_v1') || '{}').subscriptions || []).length);
+    ok(subs === 1, 'the plan really started (one subscription in the mock database)');
+    if (priv) {
+      ok(rec.tags.length === 0 && rec.calls.length === 0, 'Global Privacy Control: the sign-up sends nothing');
+    } else {
+      const su = signUps();
+      ok(su.length === 1, 'completed sign-up -> exactly one sign_up (' + su.length + ')');
+      ok(su[0] && JSON.stringify(su[0][2]) === JSON.stringify({ method: 'trial', plan: planCode }) && /^FR_[A-Z]+$/.test(planCode),
+        'sign_up carries {method, plan} only (' + JSON.stringify(su[0] && su[0][2]) + ')');
+      const sent = JSON.stringify(rec.calls);
+      ok(!/measure-signup|example\.com|555-?0142|7135550142|Dana|Measure Plumbing/.test(sent), 'no e-mail, phone, name or business name in anything sent to GA');
+      const ref = await page.evaluate(() => sessionStorage.getItem('su_tracked_ref'));
+      ok(ref && ref.length > 3 && !sent.includes(ref), 'the checkout ref stays in the tab (never sent)');
+      ok(configs(rec).every(c => typeof c[2].page_location === 'string' && !/[?&](plan|niche|id)=/.test(c[2].page_location)), 'GA page_location keeps only the campaign parameters');
+      ok(!rec.tags.some(u => /facebook\.net/.test(u)) && await page.evaluate(() => typeof window.fbq === 'undefined'), 'the sign-up never reaches the Meta Pixel (portal: meta off)');
+      await page.reload({ waitUntil: 'load' }); await page.waitForSelector('[role=tablist]', { timeout: 10000 }); await settle();
+      ok(signUps().length === 1, 'a reload of the portal does not count the sign-up again');
+    }
     await page.browserContext().close();
   }
 } finally {
