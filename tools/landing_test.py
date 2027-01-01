@@ -655,8 +655,8 @@ for slug in _live_slugs:
           len(re.findall(r'<h1[\s>]', h)) == 1 and len(_ids(h)) == len(set(_ids(h)))
           and [(x['name'], x['acceptedAnswer']['text']) for n in _ld(h) if n['@type'] == 'FAQPage' for x in n['mainEntity']]
           == [(_strip(q), _strip(a_)) for q, a_ in re.findall(r'<details><summary>(.*?)</summary><div><p>(.*?)</p></div></details>', h, re.S)] != [])
-    check(f'{rel}: published {bl.long_date("2027-01-02")}, in the sitemap, linked from the list',
-          '<time datetime="2027-01-02">January 2, 2027</time>' in h and f'/articles/{slug}/</loc>' in fp['sitemap.xml'] and f'href="/articles/{slug}/"' in fp['articles/index.html'])
+    check(f'{rel}: published {bl.long_date("2027-01-01")} (never a future date), in the sitemap, linked from the list',
+          '<time datetime="2027-01-01">January 1, 2027</time>' in h and '2027-01-02' not in h and f'/articles/{slug}/</loc>' in fp['sitemap.xml'] and f'href="/articles/{slug}/"' in fp['articles/index.html'])
 if _live_slugs:
     _off_a = pages_with_brand(lambda b: b['apple_calendar'].__setitem__('enabled', False))
     check('Apple Calendar switch off: no article names Apple', not any(bl.apple_flag.leftovers(h) for r, h in _off_a.items() if r.startswith('articles/')))
@@ -667,8 +667,15 @@ for rel in ('pricing/index.html', 'facts/index.html'):
           vis(fp[rel]).count(_round) == 1 and f'<tr role="row"><th scope="row" role="rowheader">How minutes are counted</th><td role="cell">{_round}</td></tr>' in fp[rel])
 check('the runtime counts a call in whole minutes, rounded up (90 seconds = 2)',
       'math.ceil(duration_s / 60)' in open(os.path.join(bl.ROOT, 'runtime', 'app', 'voice.py'), encoding='utf-8').read() and -(-90 // 60) == 2)
-check('the rounding sentence about our minutes is not added to the articles (their text is the approved text)',
-      not any(_round in h for r, h in fp.items() if r.startswith('articles/')))
+# owner-approved 2027-01-01: the cost article says how we count, in its own words; the runtime check above backs it
+_round_art = 'We round each call up to a full minute, and every answered call counts, including spam and wrong numbers.'
+check('the cost article says we round each call up to a full minute, once, and the runtime does (math.ceil in voice.py)',
+      vis(fp.get('articles/ai-receptionist-cost/index.html', '')).count(_round_art) == 1
+      and 'math.ceil(duration_s / 60)' in open(os.path.join(bl.ROOT, 'runtime', 'app', 'voice.py'), encoding='utf-8').read())
+_fair = 'After many message-mode calls in one day, it may not answer new calls until the next day.'
+for slug in ('ai-receptionist-cost', 'plumbing-answering-service'):
+    check(f'articles/{slug}: the fair-use sentence is on the page, once',
+          vis(fp.get(f'articles/{slug}/index.html', '')).count(_fair) == 1)
 # ---- the shared closing band (owner decision 2027-01-02): never on an article page (/articles/<slug>/), which ends
 # with its own closing section; on the list page and on every other generated page, exactly once
 _band = 'class="section section--amber band"'

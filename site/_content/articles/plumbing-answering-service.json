@@ -10,8 +10,8 @@
   "intro": [
     { "p": "We make one of these options, {product} by {brand}, so we also say below where it falls short." }
   ],
-  "published": "2027-01-02",
-  "updated": "2027-01-02",
+  "published": "2027-01-01",
+  "updated": "2027-01-01",
   "sections": [
     {
       "id": "missed-call",
@@ -102,7 +102,7 @@
           "list": [
             "**It doesn't text.** Alerts come by email. If you won't see an email and won't hear the on-call phone ring at night, it won't solve your night calls.",
             "**It is not an emergency service.** It cannot call 911 or send help. Keep your own emergency plan.",
-            "**Minutes are limited.** At 100% of your monthly minutes, unless you upgrade, it goes into message mode until your next billing date. It then takes only the name, number and reason, and emails them to you. It doesn't book visits. Very heavy days can trigger this sooner.",
+            "**Minutes are limited.** At 100% of your monthly minutes, unless you upgrade, it goes into message mode until your next billing date. It then takes only the name, number and reason, and emails them to you. It doesn't book visits. Very heavy days can trigger this sooner. After many message-mode calls in one day, it may not answer new calls until the next day.",
             "**It makes mistakes.** It can mishear a detail or book the wrong slot, so check the summaries.",
             "**Spanish costs more.** It is included only in the {plan:FR_PRO} ({price:FR_PRO.monthly}) and {plan:FR_BUSINESS} ({price:FR_BUSINESS.monthly}) plans.",
             "**Some tools need extra work.** Outlook and ServiceTitan need custom work, so ask us first."

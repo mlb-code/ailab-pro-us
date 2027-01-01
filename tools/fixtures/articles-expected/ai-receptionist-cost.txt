@@ -37,7 +37,7 @@ What happens when you run out of minutes?
 Ask this before you sign up anywhere. There are two common answers.
 The service keeps working and charges for the extra. Say a plan costs $60 for 100 minutes, then $0.50 for each extra minute. A 160-minute month costs $90. Calls are still handled in full, but the bill is hard to predict.
 The price stays fixed and the service does less. FirstRing works this way. You get an alert at 80% and at 100% of your minutes, with a one-click upgrade to the next plan. If you don't upgrade, it switches to message mode until your next billing date. In message mode it takes the caller's name, number and reason and emails them to you. It does not book visits or answer other questions.
-So there are no overage charges, but there is a real limit. If your busy season doubles your calls, either plan to upgrade or choose a service that bills for extra use. Unused FirstRing minutes do not roll over. Daily fair-use limits also apply, so a day of unusually heavy calls can trigger message mode even if you have minutes left.
+So there are no overage charges, but there is a real limit. If your busy season doubles your calls, either plan to upgrade or choose a service that bills for extra use. Unused FirstRing minutes do not roll over. Daily fair-use limits also apply, so a day of unusually heavy calls can trigger message mode even if you have minutes left. After many message-mode calls in one day, it may not answer new calls until the next day.
 Which costs are easy to miss?
 Get these answers in writing:
 Is there a setup fee?
@@ -46,7 +46,7 @@ Do spam calls and wrong numbers count?
 Is calendar booking in the plan you are looking at, or only in a higher one?
 Does a second language cost more?
 Is there a contract, and when does a cancellation take effect?
-Some of our own answers: FirstRing has no setup fee and no contract. Calendar booking is in every plan. Spanish is only in Pro and Business. You can cancel anytime in your online account, and service stops at the end of the month you paid for.
+Some of our own answers: FirstRing has no setup fee and no contract. Calendar booking is in every plan. Spanish is only in Pro and Business. You can cancel anytime in your online account, and service stops at the end of the month you paid for. We round each call up to a full minute, and every answered call counts, including spam and wrong numbers.
 Also check what is missing. FirstRing does not send text messages, so its alerts come by email. It does not make outbound sales calls or keep call recordings. You get a written copy of each call instead. The full list is on our fact sheet.
 When is an AI receptionist not worth the money?
 Skip it, or wait, if:
