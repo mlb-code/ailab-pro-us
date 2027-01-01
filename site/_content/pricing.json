@@ -47,6 +47,7 @@
         { "p": "{minutes_text}" },
         {
           "facts": [
+            ["How minutes are counted", "Calls are counted in whole minutes, rounded up. A 90-second call uses 2 minutes."],
             ["At 80% and at 100%", "You get an alert, with a one-click upgrade to the next plan."],
             ["At 100%, if you don't upgrade", "{product} keeps answering in message mode until your next billing date: it takes the caller's name, number and reason and emails them to you. It does not book visits or answer other questions."],
             ["Extra charges", "None without your approval."],

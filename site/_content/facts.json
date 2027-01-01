@@ -72,7 +72,8 @@
             ["Free trial", "{trial_days} days, with up to {trial_minutes} voice minutes. A card is needed to start, and the first charge comes when the trial ends. One free trial per business."],
             ["Contract", "None. {cancel_text}"],
             ["Refund", "{money_back}"],
-            ["Per-minute billing", "None. Each plan includes a fixed number of voice minutes a month."]
+            ["Per-minute billing", "None. Each plan includes a fixed number of voice minutes a month."],
+            ["How minutes are counted", "Calls are counted in whole minutes, rounded up. A 90-second call uses 2 minutes."]
           ]
         },
         { "links": [{ "label": "Full pricing page", "href": "/pricing/" }] }

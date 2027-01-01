@@ -660,6 +660,15 @@ for slug in _live_slugs:
 if _live_slugs:
     _off_a = pages_with_brand(lambda b: b['apple_calendar'].__setitem__('enabled', False))
     check('Apple Calendar switch off: no article names Apple', not any(bl.apple_flag.leftovers(h) for r, h in _off_a.items() if r.startswith('articles/')))
+# ---- minute rounding (2027-01-02): /pricing/ and /facts/ say it, in a normal fact row, and the runtime does it
+_round = 'Calls are counted in whole minutes, rounded up. A 90-second call uses 2 minutes.'
+for rel in ('pricing/index.html', 'facts/index.html'):
+    check(f'{rel}: says how call minutes are rounded, once, in a fact row (not small print)',
+          vis(fp[rel]).count(_round) == 1 and f'<tr role="row"><th scope="row" role="rowheader">How minutes are counted</th><td role="cell">{_round}</td></tr>' in fp[rel])
+check('the runtime counts a call in whole minutes, rounded up (90 seconds = 2)',
+      'math.ceil(duration_s / 60)' in open(os.path.join(bl.ROOT, 'runtime', 'app', 'voice.py'), encoding='utf-8').read() and -(-90 // 60) == 2)
+check('the rounding sentence about our minutes is not added to the articles (their text is the approved text)',
+      not any(_round in h for r, h in fp.items() if r.startswith('articles/')))
 
 print(f'landing_test: {len(failures)} failed')
 sys.exit(1 if failures else 0)
