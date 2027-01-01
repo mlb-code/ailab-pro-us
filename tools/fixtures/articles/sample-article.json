@@ -1,0 +1,72 @@
+{
+  "$comment": "SAMPLE ARTICLE. NOT PUBLISHED. A fixture for tools/landing_test.py and the browser gate (make qa-browser): it shows every field and block the article renderer knows. It is never built into site/: real articles live in site/_content/articles/<slug>.json and go in only after the founder approves the text. The format is documented in tools/README.md, section Articles. Facts here come from config through tokens, like on every page.",
+  "slug": "sample-article",
+  "seo": {
+    "title": "Sample Article: How an Article Page Is Laid Out | {brand}",
+    "description": "A sample article for testing the article page of {brand}. It is not published. It shows a lead, sections, a list, steps, a table, a FAQ and sources.",
+    "og_title": "Sample article: how an article page is laid out."
+  },
+  "og_image": "/assets/og/firstring.png",
+  "h1": "Sample article: how an article page is laid out",
+  "lead": "This is the **direct answer**: one or two sentences that answer the question in the title, before anything else. This sample is a test page and is not published.",
+  "summary": "A test page that shows every part of an article. Not published.",
+  "published": "2027-01-02",
+  "updated": "2027-01-03",
+  "sections": [
+    {
+      "id": "paragraphs",
+      "h2": "Paragraphs, bold text and links",
+      "blocks": [
+        { "p": "A paragraph is plain text. It can have **bold words**, a link to a page on this site such as [the pricing page](/pricing/), and a link to an outside page such as [example.com](https://example.com/)." },
+        { "p": "Facts come from config through tokens, so an article can never drift from the plans: {product} by {brand} starts at {from_price} a month, and the {plan:FR_PRO} plan is {price:FR_PRO.monthly} a month with {minutes:FR_PRO} voice minutes. The free trial is {trial_days} days, with up to {trial_minutes} minutes." }
+      ]
+    },
+    {
+      "id": "lists",
+      "h2": "A list and numbered steps",
+      "blocks": [
+        { "list": ["A bullet with a short point", "A bullet with **bold** in it", "A longer bullet that runs over more than one line on a phone, to show how the text wraps under itself and not under the bullet"] },
+        { "steps": ["First step", "Second step, with a link to [the fact sheet](/facts/)", "Third step"] }
+      ]
+    },
+    {
+      "id": "table",
+      "h2": "A table that scrolls on a phone",
+      "blocks": [
+        { "p": "A wide table scrolls sideways inside its own frame on a narrow screen. The page itself never scrolls sideways." },
+        {
+          "table": {
+            "caption": "Sample table: three plans of {product}, from the price book",
+            "head": ["Plan", "Price per month", "Voice minutes a month", "Live after you finish setup"],
+            "rows": [
+              ["{plan:FR_STARTER}", "{price:FR_STARTER.monthly}", "{minutes:FR_STARTER}", "{days:FR_STARTER} business day"],
+              ["{plan:FR_PRO}", "{price:FR_PRO.monthly}", "{minutes:FR_PRO}", "{days:FR_PRO} business day"],
+              ["{plan:FR_BUSINESS}", "{price:FR_BUSINESS.monthly}", "{minutes:FR_BUSINESS}", "{days:FR_BUSINESS} business days"]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "plans",
+      "h2": "The plans table, from the price book",
+      "blocks": [
+        { "plans_table": "short" }
+      ]
+    }
+  ],
+  "faq": [
+    { "q": "Is this sample article published?", "a": "No. It is a test page. It is never built into the site." },
+    { "q": "Where do the prices in an article come from?", "a": "From the price book, through tokens such as the plan price. {product} starts at {from_price} a month." },
+    { "q": "Can an answer have a link?", "a": "Yes, in the page text. The [pricing page](/pricing/) is one. The data for search engines gets the same words without the link." }
+  ],
+  "sources": [
+    { "label": "Example Domain (a placeholder source)", "url": "https://example.com/", "read": "2027-01-02" },
+    { "label": "IANA: example domains", "url": "https://www.iana.org/help/example-domains", "read": "2027-01-02" }
+  ],
+  "links": [
+    { "label": "{product} pricing", "href": "/pricing/" },
+    { "label": "Fact sheet", "href": "/facts/" },
+    { "label": "Try the demo", "href": "/demo/" }
+  ]
+}

@@ -225,6 +225,10 @@
             "href": "/facts/"
           },
           {
+            "label": "Articles",
+            "href": "/articles/"
+          },
+          {
             "label": "Book a video call",
             "href": "{video_call}"
           },
@@ -314,6 +318,17 @@
     "Call recordings (we keep a written copy of each call, not the audio)",
     "Medical records or patient health information (we can't sign a HIPAA agreement)"
   ],
+  "articles": {
+    "$comment": "The /articles/ list page (tools/build_landing.py articles_index_page). It is built, and the footer links it, only when site/_content/articles/ holds at least one article.",
+    "seo": {
+      "title": "Articles: AI Receptionists for Small Businesses | {brand}",
+      "description": "Plain guides from {brand} about answering business calls with an AI receptionist: how it works, what it costs and what to check before you choose one.",
+      "og_title": "Articles from {brand}."
+    },
+    "eyebrow": "Articles",
+    "title": "Plain *guides* for busy phones.",
+    "lead": "How an AI receptionist works, what it costs and what to check before you choose one."
+  },
   "plans": {
     "eyebrow": "Pricing",
     "title": "{plans_count} plans. *No setup fee*."

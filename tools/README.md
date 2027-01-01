@@ -33,3 +33,47 @@ Puppeteer is configured never to download Chrome, see `.puppeteerrc.cjs`).
 
 Make targets: `make serve`, `make secrets`, `make qa-start`, `make qa` (static checks + browser checks; later tasks add their suites).
 Chrome binary for the CDP tools: `CHROME_PATH` env or the standard macOS/Linux locations. Screenshots go to `qa-shots/` (gitignored).
+
+## Articles
+
+`tools/build_landing.py` builds one page per file in `site/_content/articles/<slug>.json` at `/articles/<slug>/`, and the
+list at `/articles/`. While the folder has no article, nothing is built: no list page, no footer link ("Articles" in
+`_shared.json` is hidden), nothing in the sitemap. An article goes in only after the founder approved its text.
+The sample that shows every field is `tools/fixtures/articles/sample-article.json`; it is a test fixture and is never
+published (`make qa-browser` writes its pages to `tools/fixtures/_preview/`, which git ignores).
+
+Every text is filled from config through the tokens listed in `site/_content/_shared.json` (`{product}`, `{brand}`,
+`{from_price}`, `{price:FR_PRO.monthly}`, `{minutes:FR_PRO}`, `{plan:FR_PRO}`, `{trial_days}`, `{trial_minutes}` ...).
+Never type the product name, a price of ours or a plan limit: `check_hardcoded.py` and the build reject it. An unknown
+token, a link to a page that does not exist, or the product name written as two words stops the build.
+
+| Field | Required | What it is |
+|---|---|---|
+| `slug` | yes | The file name without `.json`: lowercase words joined by hyphens. The address is `/articles/<slug>/`. |
+| `seo.title`, `seo.description` | yes | The title tag and the meta description. `seo.og_title` is optional (default: `h1`). |
+| `h1` | yes | The one heading of the page; also the Article headline and the title on the list page. |
+| `lead` | yes | The direct answer: one or two sentences under the heading. |
+| `summary` | no | One line for the list page (default: `seo.description`). |
+| `published`, `updated` | yes | `YYYY-MM-DD`. `updated` is shown only when it differs. |
+| `og_image` | no | An existing image under `/assets/og/` (default: the product's). |
+| `sections` | yes | A list of `{ "id", "h2", "blocks" }`. `id` is the anchor (not `main`, `faq`, `sources`, `related`). |
+| `faq` | no | A list of `{ "q", "a" }`. Shown on the page and, word for word, in the FAQPage data. |
+| `sources` | no | A list of `{ "label", "url" (https), "read": "YYYY-MM-DD" }`. |
+| `links` | no | Related pages of this site: `{ "label", "href": "/pricing/" }`. |
+
+A block is exactly one of:
+
+- `{ "p": "..." }`: a paragraph.
+- `{ "list": ["...", "..."] }`: bullets. `{ "steps": [...] }`: a numbered list.
+- `{ "table": { "caption": "...", "head": ["A", "B"], "rows": [["a1", "b1"], ["a2", "b2"]] } }`: the first cell of a row
+  is its header; every row is as wide as `head`.
+- `{ "plans_table": "short" }` (or `"full"`): the plans, straight from the price book.
+
+Inline markup in `p`, list items, table cells, `h2`, `lead` and FAQ answers: `**bold**` and `[label](/path/)` or
+`[label](https://...)`. Nothing else: no HTML, no headings inside a block. From a Markdown draft: the front matter
+becomes `slug`, `seo`, `h1`, `lead`, the dates; each `## heading` becomes a section; paragraphs, `-` lists, `1.` lists
+and the table become blocks in order; a "FAQ" section becomes `faq`, a "Sources" section `sources`; a number of ours
+becomes its token. The closing strip ("Try it free") and the header and footer are added by the template.
+
+Data for search engines: Article (author and publisher are the Organization; no person), BreadcrumbList, and FAQPage when
+there is a FAQ.

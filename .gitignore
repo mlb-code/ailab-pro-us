@@ -12,3 +12,6 @@ qa-shots/
 docs/research-external/
 !.secrets.env.example
 docs/kits/lawyer-package/*.pdf
+
+# the sample article pages, written by `make qa-browser` (tools/build_landing.py --articles-preview)
+tools/fixtures/_preview/

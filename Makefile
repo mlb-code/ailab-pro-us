@@ -57,7 +57,8 @@ qa-fast: secrets
 # overflow gate self-test + landing pages, legal, quote fixtures, demo website, styleguide (3 engines x 4 widths)
 qa-browser:
 	$(NODE) tools/overflow.mjs --self-test
-	sh tools/with_server.sh 'node tools/overflow.mjs $$(sed "s#^http://localhost:8787#$$BASE#" tools/urls-landing.txt) $$(sed "s#^/#$$BASE/#" tools/urls-extra.txt)'
+	$(PY) tools/build_landing.py --articles-preview tools/fixtures/_preview
+	sh tools/with_server.sh 'node tools/overflow.mjs $$(sed "s#^http://localhost:8787#$$BASE#" tools/urls-landing.txt) $$(sed "s#^/#$$BASE/#" tools/urls-extra.txt) $$(sed "s#^/#$$BASE/#" tools/urls-articles.txt)'
 
 # scripted chat demo: every path in every engine
 qa-demo:

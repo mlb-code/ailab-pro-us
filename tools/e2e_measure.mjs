@@ -135,6 +135,12 @@ try {
   ok(!A.meta_pixel_id || /^[0-9]{6,20}$/.test(A.meta_pixel_id), 'shipped Meta Pixel ID is empty or numeric');
   ok(![A.ga4_id, A.meta_pixel_id].some(v => [GA, CL, PX].includes(v)), 'shipped IDs are not the test IDs');
   const LANDING = ['/', '/firstring/', '/home-services/', '/real-estate/', '/business/', '/website/', '/demo/', '/pricing/', '/facts/', '/about/'];
+  // published articles (none until the first one is approved): the list and every /articles/<slug>/
+  const ART = path.join(SITE, 'articles');
+  if (fs.existsSync(path.join(ART, 'index.html'))) {
+    LANDING.push('/articles/');
+    for (const d of fs.readdirSync(ART).sort()) if (fs.existsSync(path.join(ART, d, 'index.html'))) LANDING.push('/articles/' + d + '/');
+  }
   const want = JSON.stringify({ ga4_id: A.ga4_id || '', meta_pixel_id: A.meta_pixel_id || '', events: A.events || [] });
   for (const u of LANDING) {
     const html = fs.readFileSync(path.join(SITE, u, 'index.html'), 'utf8');

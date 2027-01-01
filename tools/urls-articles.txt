@@ -1,0 +1,2 @@
+/__fixture__/_preview/articles/
+/__fixture__/_preview/articles/sample-article/

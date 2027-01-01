@@ -493,6 +493,126 @@ check('/pricing/: that line comes right after the plans table', re.search(r'</ta
 check('the new dispatch label is on the plan cards and the /pricing/ table, the old one nowhere',
       all(bl.esc(_dl['label']) in fp[r] for r in ('index.html', 'firstring/index.html', 'home-services/index.html', 'pricing/index.html'))
       and not any('night calls put through' in h for h in fp.values()))
+# ---- articles (2027-01): the renderer is tested on the SAMPLE article (tools/fixtures/articles/, never published).
+# With no file in site/_content/articles/ nothing about articles is online: no page, no footer link, no sitemap entry.
+_n_live = len([n for n in os.listdir(bl.ARTICLES_DIR) if n.endswith('.json')]) if os.path.isdir(bl.ARTICLES_DIR) else 0
+_live_art = [r for r in fp if r.startswith('articles/')]
+check(f'live build: {_n_live} article file(s) -> {_n_live + 1 if _n_live else 0} article page(s)', len(_live_art) == (_n_live + 1 if _n_live else 0))
+check('live build: the footer links /articles/ only when the list exists', all(('href="/articles/"' in h) == bool(_n_live) for r, h in fp.items() if r.endswith('.html')))
+check('live build: the sitemap lists /articles/ only when the list exists', ('/articles/</loc>' in fp['sitemap.xml']) == bool(_n_live))
+check('the sample article is not in site/_content (so it is never published)',
+      not os.path.exists(os.path.join(bl.ARTICLES_DIR, 'sample-article.json')) and not os.path.exists(os.path.join(bl.SITE, 'articles', 'sample-article')))
+_actx = bl.Ctx()
+ap = bl.build(_actx, bl.ARTICLES_SAMPLE_DIR)[0]
+_srcs = {n[:-5]: json.load(open(os.path.join(bl.ARTICLES_SAMPLE_DIR, n), encoding='utf-8')) for n in sorted(os.listdir(bl.ARTICLES_SAMPLE_DIR)) if n.endswith('.json')}
+check('sample build: one sample article, marked as not published', list(_srcs) == ['sample-article'] and 'NOT PUBLISHED' in _srcs['sample-article']['$comment'])
+check('sample build: every other page is the same but for the footer link',
+      all(ap[r].replace('<li><a href="/articles/">Articles</a></li>', '') == h for r, h in fp.items() if r.endswith('.html')))
+check('sample build: the footer of every page links the list, in Resources, and the top nav does not',
+      all('<li><a href="/facts/">Fact sheet</a></li><li><a href="/articles/">Articles</a></li>' in h
+          and 'href="/articles/"' not in re.search(r'<nav class="nav__links".*?</nav>', h, re.S).group(0) for r, h in ap.items() if r.endswith('.html')))
+_ids = lambda h: re.findall(r'<[a-zA-Z][^>]*?\sid="([^"]*)"', h)
+_strip = lambda x: html_mod.unescape(re.sub(r'<[^>]+>', '', x))
+import html as html_mod  # noqa: E402
+_text = lambda t: bl.unrich(_actx, t)
+_all_art = ['articles/index.html'] + [f'articles/{s_}/index.html' for s_ in _srcs]
+check('sample build: the list and every article are built', all(r in ap for r in _all_art) and len([r for r in ap if r.startswith('articles/')]) == len(_all_art))
+check('sample build: the sitemap lists the list and every article',
+      all(f'<loc>{_actx.site_url}/{r[:-len("index.html")]}</loc>' in ap['sitemap.xml'] for r in _all_art))
+for rel in _all_art:
+    h = ap[rel]
+    url = _actx.site_url + '/' + rel[:-len('index.html')]
+    check(f'{rel}: index, follow; canonical; OG image that exists',
+          '<meta name="robots" content="index, follow, max-image-preview:large">' in h and f'<link rel="canonical" href="{url}">' in h
+          and os.path.isfile(os.path.join(bl.SITE, re.search(r'og:image" content="' + re.escape(_actx.site_url) + r'/([^"]+)"', h).group(1))))
+    check(f'{rel}: exactly one h1', len(re.findall(r'<h1[\s>]', h)) == 1)
+    check(f'{rel}: no id is used twice', len(_ids(h)) == len(set(_ids(h))))
+    check(f'{rel}: no raw token, no product name in two words', not re.findall(r'\{[a-z][a-z0-9_]*(?::[A-Z0-9_.-]+)?\}', vis(h)) and not bl.TWO_WORD_NAME_RX.search(h))
+    check(f'{rel}: the JSON-LD parses and holds the Organization', any(x.get('@id') == _actx.site_url + '/#org' for x in _ld(h)))
+    check(f'{rel}: same header, footer, measurement and closing band as the fact pages; no new script',
+          bl.analytics(_actx) in h and '<header class="nav">' in h and '<footer class="footer">' in h and 'class="section section--amber band"' in h
+          and sorted(set(re.findall(r'<script[^>]*\ssrc="([^"?]*)', h))) == sorted(set(re.findall(r'<script[^>]*\ssrc="([^"?]*)', fp['facts/index.html']))))
+    dead = bl.dead_links(ap, [rel])
+    check(f'{rel}: every link to this site resolves{" (" + "; ".join(dead) + ")" if dead else ""}', not dead and len(bl.LOCAL_HREF_RX.findall(h)) > 10)
+    check(f'{rel}: every #anchor on the page exists', all(a_ in _ids(h) for a_ in re.findall(r'href="#([^"]+)"', h)))
+for slug, src in _srcs.items():
+    rel = f'articles/{slug}/index.html'
+    h = ap[rel]
+    g = _ld(h)
+    url = f'{_actx.site_url}/articles/{slug}/'
+    art = next(x for x in g if x['@type'] == 'Article')
+    main_ = re.search(r'<main id="main".*?</main>', h, re.S).group(0)
+    check(f'{rel}: title tag, meta description and h1 come from the source',
+          f'<title>{bl.esc(_actx.t(src["seo"]["title"]))}</title>' in h and f'<meta name="description" content="{bl.esc(_actx.t(src["seo"]["description"]))}">' in h
+          and f'<h1>{bl.esc(_text(src["h1"]))}</h1>' in h)
+    check(f'{rel}: Article data: headline = h1, the two dates, author and publisher = the Organization (no person)',
+          art['headline'] == _text(src['h1']) and art['datePublished'] == src['published'] and art['dateModified'] == src['updated']
+          and art['author'] == art['publisher'] == {'@id': _actx.site_url + '/#org'} and art['url'] == art['mainEntityOfPage'] == url
+          and not any(x['@type'] == 'Person' for x in g))
+    check(f'{rel}: og:type article with the two dates; both dates shown',
+          '<meta property="og:type" content="article">' in h and f'article:published_time" content="{src["published"]}"' in h
+          and f'article:modified_time" content="{src["updated"]}"' in h
+          and f'<time datetime="{src["published"]}">{bl.long_date(src["published"])}</time>' in main_ and f'<time datetime="{src["updated"]}">' in main_)
+    crumbs = next(x for x in g if x['@type'] == 'BreadcrumbList')['itemListElement']
+    check(f'{rel}: breadcrumbs Home > Articles > this page', [(x['position'], x['item']) for x in crumbs] == [(1, _actx.site_url + '/'), (2, _actx.site_url + '/articles/'), (3, url)])
+    check(f'{rel}: every section of the source is on the page, in order, with its id',
+          re.findall(r'<section class="art__sec" id="([^"]+)"><h2>', h)[:len(src['sections'])] == [s_['id'] for s_ in src['sections']]
+          and all(bl.esc(_text(s_['h2'])) in h for s_ in src['sections']))
+    page_faq = [(_strip(q), _strip(a_)) for q, a_ in re.findall(r'<details><summary>(.*?)</summary><div><p>(.*?)</p></div></details>', main_, re.S)]
+    ld_faq = [(x['name'], x['acceptedAnswer']['text']) for n in g if n['@type'] == 'FAQPage' for x in n['mainEntity']]
+    check(f'{rel}: the FAQ in the data is the FAQ on the page, word for word ({len(page_faq)})',
+          len(page_faq) == len(src['faq']) >= 1 and page_faq == ld_faq == [(_actx.t(f['q']), _text(f['a'])) for f in src['faq']])
+    check(f'{rel}: every source is listed with its link and the date it was read',
+          all(f'<a href="{bl.esc(s_["url"])}" rel="noopener">{bl.esc(_actx.t(s_["label"]))}</a>' in main_ and f'<time datetime="{s_["read"]}">' in main_ for s_ in src['sources'])
+          and [x['url'] for x in art['citation']] == [s_['url'] for s_ in src['sources']])
+    check(f'{rel}: every related page is linked', all(f'<a href="{bl.esc(x["href"])}">{bl.esc(_actx.t(x["label"]))}</a>' in main_ for x in src['links']))
+    check(f'{rel}: tables sit in a scrolling frame with a caption',
+          main_.count('<table class="ptable ptable--art">') == sum(1 for s_ in src['sections'] for b in s_['blocks'] if 'table' in b) >= 1
+          and all(t.startswith('<div class="tblwrap" role="region"') for t in re.findall(r'<div class="tblwrap"[^>]*><table class="ptable ptable--art">', main_))
+          and len(re.findall(r'<div class="tblwrap" role="region" aria-label="[^"]+" tabindex="0"><table class="ptable ptable--art"><caption>', main_)) == main_.count('ptable--art">'))
+    raw = json.dumps(src, ensure_ascii=False)
+    check(f'{slug}.json: the product name and our prices are never typed (tokens only)', _prod not in raw and '$' not in raw.replace('"$comment"', ''))
+    check(f'{rel}: the product name and the prices on the page are the config\'s',
+          f'{_prod} by {_actx.brand["name"]} starts at {_actx.tokens["from_price"]} a month' in vis(h)
+          and all(f'<td>{bl.money(p["monthly_cents"])}</td>' in main_ for p in _actx.plans if p['code'] in ('FR_STARTER', 'FR_PRO', 'FR_BUSINESS')))
+    check(f'articles/index.html: lists {slug} with its title, one line and date',
+          f'<h2><a href="/articles/{slug}/">{bl.esc(_text(src["h1"]))}</a></h2><p>{bl.esc(_text(src.get("summary") or src["seo"]["description"]))}</p>' in ap['articles/index.html']
+          and f'<time datetime="{src["published"]}">' in ap['articles/index.html'])
+_coll = next(x for x in _ld(ap['articles/index.html']) if x['@type'] == 'CollectionPage')
+check('articles/index.html: the list data points at every article', [x['@id'] for x in _coll['hasPart']] == [f'{_actx.site_url}/articles/{s_}/#article' for s_ in _srcs])
+
+
+def _article_fails(mut):
+    """True when the build refuses the sample article after `mut` changed it."""
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        a = copy.deepcopy(_srcs['sample-article'])
+        mut(a)
+        with open(os.path.join(d, 'sample-article.json'), 'w', encoding='utf-8') as fh:
+            json.dump(a, fh)
+        try:
+            bl.build(bl.Ctx(), d)
+            return False
+        except SystemExit:
+            return True
+
+
+check('the build accepts the sample unchanged (the refusals below are real)', not _article_fails(lambda a: None))
+check('the build refuses an article that writes the product name as two words', _article_fails(lambda a: a['sections'][0]['blocks'].append({'p': 'First Ring answers.'})))
+check('the build refuses an unknown token', _article_fails(lambda a: a.__setitem__('lead', 'Costs {no_such_token}.')))
+check('the build refuses a link to a page that does not exist', _article_fails(lambda a: a['sections'][0]['blocks'].append({'p': 'See [this](/no-such-page/).'})))
+check('the build refuses a slug that is not the file name', _article_fails(lambda a: a.__setitem__('slug', 'other')))
+check('the build refuses "updated" before "published"', _article_fails(lambda a: a.__setitem__('updated', '2026-01-01')))
+check('the build refuses two sections with one id', _article_fails(lambda a: a['sections'][1].__setitem__('id', a['sections'][0]['id'])))
+check('the build refuses a section id the template uses (faq)', _article_fails(lambda a: a['sections'][0].__setitem__('id', 'faq')))
+check('the build refuses a source without the date it was read', _article_fails(lambda a: a['sources'][0].pop('read')))
+check('the build refuses a table row of the wrong width', _article_fails(lambda a: a['sections'][2]['blocks'][1]['table']['rows'][0].pop()))
+check('the build refuses an unknown block', _article_fails(lambda a: a['sections'][0]['blocks'].append({'html': '<b>x</b>'})))
+check('article text is escaped: typed HTML is shown as text, never run',
+      '&lt;script&gt;' in bl.rich(_actx, '<script>alert(1)</script>') and '<script' not in bl.rich(_actx, '[x](https://a.example/"onmouseover="y)'))
+_urls_art = [u.strip() for u in open(os.path.join(bl.ROOT, 'tools', 'urls-articles.txt'), encoding='utf-8') if u.strip()]
+check('the browser gate (tools/urls-articles.txt) covers the list and every sample article',
+      sorted(_urls_art) == sorted('/__fixture__/_preview/' + r[:-len('index.html')] for r in _all_art))
 
 print(f'landing_test: {len(failures)} failed')
 sys.exit(1 if failures else 0)

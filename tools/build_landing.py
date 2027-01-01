@@ -4,6 +4,8 @@ Inputs : config/brand.json, config/pricebook.json, config/carriers.json, site/_c
 Outputs: site/index.html (AI Lab Pro house-brand home, home.json), site/firstring/ (FirstRing product page, firstring.json),
          site/home-services/, site/real-estate/, site/business/ (other businesses, general.json), site/website/, site/demo/,
          site/pricing/, site/facts/, site/about/ (fact pages: pricing.json, facts.json, about.json),
+         site/articles/ (the list) and site/articles/<slug>/ for every site/_content/articles/<slug>.json (none = no
+         /articles/ at all: no list page, no footer link, nothing in the sitemap). Format: tools/README.md "Articles".
          site/sitemap.xml, site/robots.txt,
          site/assets/og/*.png (only with --og or when missing)
 
@@ -12,6 +14,9 @@ usage:
   python3 tools/build_landing.py --check    rebuild in memory; exit 1 if any generated text file differs (no writes)
   python3 tools/build_landing.py --og       force re-render of the OG images (needs `npm install`)
   python3 tools/build_landing.py --list     print the URLs of every generated page (used by tools/urls-landing.txt)
+  python3 tools/build_landing.py --articles-preview <dir>
+                                            write the article pages of the SAMPLE article (tools/fixtures/articles/, never
+                                            published) under <dir>/articles/ for the browser gate (make qa-browser)
 
 Every local <script src> / <link rel=stylesheet> gets ?v=<content hash> (tools/asset_version.py; a build also re-stamps
 the hand-written pages). Legal pages (site/legal/*/index.html) are hand-written; their <span data-cfg="pricebook:path"> / "brand:path" values are
@@ -304,7 +309,7 @@ def landing_fonts(c):
     return f.get('landing_css') or f['google_css']
 
 
-def head(c, *, title, desc, path, canonical=None, index=True, og_image, og_title, jsonld=None):
+def head(c, *, title, desc, path, canonical=None, index=True, og_image, og_title, jsonld=None, og_type='website', meta=''):
     canon = c.site_url + (canonical or path)
     robots = 'index, follow, max-image-preview:large' if index else 'noindex, nofollow'
     ld = ''
@@ -322,10 +327,10 @@ def head(c, *, title, desc, path, canonical=None, index=True, og_image, og_title
 <title>{esc(title)}</title>
 <meta name="description" content="{esc(desc)}">
 <link rel="canonical" href="{esc(canon)}">
-<meta property="og:type" content="website"><meta property="og:locale" content="en_US"><meta property="og:site_name" content="{esc(c.brand['name'])}">
+<meta property="og:type" content="{og_type}"><meta property="og:locale" content="en_US"><meta property="og:site_name" content="{esc(c.brand['name'])}">
 <meta property="og:title" content="{esc(og_title)}"><meta property="og:description" content="{esc(desc)}"><meta property="og:url" content="{esc(canon)}">
 <meta property="og:image" content="{esc(c.site_url + og_image)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
-<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:card" content="summary_large_image">{meta}
 <link rel="icon" type="image/png" href="/assets/gem-64.png"><link rel="apple-touch-icon" href="/assets/gem-128.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="{esc(landing_fonts(c))}" media="print" onload="this.media='all'">
@@ -1403,6 +1408,9 @@ def firstring_page(c, fr, contents, year, *, path='/firstring/'):
     return '\n'.join(body)
 
 
+ARTICLES_PATH = '/articles/'   # the list of articles; each article is at /articles/<slug>/ (article_page)
+
+
 def general_public(c):
     """True only when config/brand.json general_business.page_public is true. Off (shipped): /business/ still builds (sign-up
     with niche=general works by direct link) but carries noindex, is left out of the sitemap, and no other page links to it
@@ -1413,7 +1421,10 @@ def general_public(c):
 def public_links(c, ls):
     """A link list without the general-business page while that page is dark (general_public(c) false)."""
     dark = None if general_public(c) else getattr(c, 'general_path', None)
-    return [x for x in ls if not dark or x.get('href') != dark]
+    hide = {dark} if dark else set()
+    if not getattr(c, 'articles', None):   # no article published yet: no link to a list that does not exist
+        hide.add(ARTICLES_PATH)
+    return [x for x in ls if x.get('href') not in hide]
 
 
 def setup_agent_mode(c):
@@ -1711,6 +1722,254 @@ def info_page(c, p, year):
     return '\n'.join(body)
 
 
+# ---------------------------------------------------------------- articles (2027-01)
+# One JSON file per article in site/_content/articles/<slug>.json -> /articles/<slug>/, plus the list at /articles/.
+# The format is documented in tools/README.md ("Articles"); the sample (never published) is
+# tools/fixtures/articles/sample-article.json. Every text goes through the tokens ({product}, {from_price},
+# {price:FR_PRO.monthly}, {trial_days} ...), so an article cannot state a price or a limit of its own.
+ARTICLES_DIR = os.path.join(CONTENT, 'articles')
+ARTICLES_SAMPLE_DIR = os.path.join(ROOT, 'tools', 'fixtures', 'articles')
+ARTICLE_OG = '/assets/og/firstring.png'
+SLUG_RX = re.compile(r'^[a-z0-9]+(?:-[a-z0-9]+)*$')
+DATE_RX = re.compile(r'^(\d{4})-(\d{2})-(\d{2})$')
+MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+LINK_RX = re.compile(r'\[([^\]\n]+)\]\(((?:/|https://)[^)\s]*)\)')
+ARTICLE_IDS = ('main', 'faq', 'sources', 'related')   # ids the article template uses itself
+TWO_WORD_NAME_RX = re.compile(r'\bFirst\s+Ring\b')    # the product is one word; an article that splits it does not build
+
+
+def long_date(iso):
+    y, m, d = map(int, DATE_RX.match(iso).groups())
+    return f'{MONTHS[m - 1]} {d}, {y}'
+
+
+def rich(c, s):
+    """Article prose: tokens, HTML-escaped, **bold**, and [label](href) links. href is a path on this site ("/pricing/")
+    or an https:// address (an outside link). Nothing else is markup."""
+    out = html.escape(c.t(s), quote=False)
+    out = re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', out)
+
+    def link(m):
+        href = m.group(2)
+        ext = ' rel="noopener"' if href.startswith('https://') else ''
+        return f'<a href="{html.escape(html.unescape(href), quote=True)}"{ext}>{m.group(1)}</a>'
+    return LINK_RX.sub(link, out)
+
+
+def unrich(c, s):
+    """The same text with no markup: for JSON-LD, the title tile and meta text."""
+    return LINK_RX.sub(r'\1', re.sub(r'\*\*(.+?)\*\*', r'\1', c.t(s)))
+
+
+def article_strings(x):
+    if isinstance(x, str):
+        yield x
+    elif isinstance(x, dict):
+        for k, v in x.items():
+            if k != '$comment':
+                yield from article_strings(v)
+    elif isinstance(x, list):
+        for v in x:
+            yield from article_strings(v)
+
+
+def load_articles(c, folder=None):
+    """Every <slug>.json of the folder, checked, newest first. A mistake in an article stops the build."""
+    folder = folder or ARTICLES_DIR
+    out = []
+    names = sorted(n for n in os.listdir(folder) if n.endswith('.json')) if os.path.isdir(folder) else []
+    for name in names:
+        a = c.load(os.path.join(folder, name))
+
+        def bad(msg):
+            raise SystemExit(f'build_landing: article {name}: {msg}')
+        for k in ('slug', 'seo', 'h1', 'lead', 'published', 'updated', 'sections'):
+            if not a.get(k):
+                bad(f'"{k}" is missing')
+        if a['slug'] != name[:-5] or not SLUG_RX.match(a['slug']):
+            bad('"slug" must equal the file name and be lowercase words joined by hyphens')
+        for k in ('title', 'description'):
+            if not a['seo'].get(k):
+                bad(f'"seo.{k}" is missing')
+        for k in ('published', 'updated'):
+            if not DATE_RX.match(a[k]):
+                bad(f'"{k}" must be a date, YYYY-MM-DD')
+        if a['updated'] < a['published']:
+            bad('"updated" is before "published"')
+        ids = [s_.get('id') for s_ in a['sections']]
+        if any(not i or not SLUG_RX.match(i) for i in ids) or len(set(ids)) != len(ids) or set(ids) & set(ARTICLE_IDS):
+            bad(f'every section needs its own "id" (lowercase, hyphens; not one of {", ".join(ARTICLE_IDS)})')
+        for s_ in a['sections']:
+            if not s_.get('h2') or not s_.get('blocks'):
+                bad(f'section "{s_["id"]}" needs "h2" and "blocks"')
+        for f in a.get('faq') or []:
+            if not f.get('q') or not f.get('a'):
+                bad('every FAQ entry needs "q" and "a"')
+        for src in a.get('sources') or []:
+            if not src.get('label') or not str(src.get('url', '')).startswith('https://') or not DATE_RX.match(str(src.get('read', ''))):
+                bad('every source needs "label", an https "url" and the date it was "read" (YYYY-MM-DD)')
+        for ln in a.get('links') or []:
+            if not ln.get('label') or not str(ln.get('href', '')).startswith('/'):
+                bad('every entry of "links" needs "label" and an "href" on this site (starts with /)')
+        if any(TWO_WORD_NAME_RX.search(c.t(x)) for x in article_strings(a)):
+            bad('the product name is one word; write {product}')
+        out.append(a)
+    return sorted(out, key=lambda a: (a['published'], a['slug']), reverse=True)
+
+
+def article_block(c, b, name):
+    """One block of an article section. Exactly one of: p (paragraph), list (bullets), steps (numbered list),
+    table ({caption, head: [..], rows: [[..], ..]}; the first cell of a row is its header), plans_table ("full" |
+    "short": the plans, from the price book)."""
+    if 'p' in b:
+        return f'<p>{rich(c, b["p"])}</p>'
+    if 'list' in b:
+        return '<ul>' + ''.join(f'<li>{rich(c, x)}</li>' for x in b['list']) + '</ul>'
+    if 'steps' in b:
+        return '<ol>' + ''.join(f'<li>{rich(c, x)}</li>' for x in b['steps']) + '</ol>'
+    if 'table' in b:
+        t = b['table']
+        if not t.get('caption') or not t.get('head') or not t.get('rows') or any(len(r) != len(t['head']) for r in t['rows']):
+            raise SystemExit(f'build_landing: article {name}: a table needs "caption", "head" and "rows" of the same width')
+        cap = c.t(t['caption'])
+        head_ = ''.join(f'<th scope="col">{rich(c, x)}</th>' for x in t['head'])
+        rows = ''.join(f'<tr><th scope="row">{rich(c, r[0])}</th>' + ''.join(f'<td>{rich(c, x)}</td>' for x in r[1:]) + '</tr>'
+                       for r in t['rows'])
+        return (f'<div class="tblwrap" role="region" aria-label="{esc(cap)}" tabindex="0"><table class="ptable ptable--art">'
+                f'<caption>{esc(cap)}</caption><thead><tr>{head_}</tr></thead><tbody>{rows}</tbody></table></div>')
+    if 'plans_table' in b:
+        if b['plans_table'] not in ('full', 'short'):
+            raise SystemExit(f'build_landing: article {name}: plans_table must be "full" or "short"')
+        return plans_table(c, full=b['plans_table'] == 'full', buttons=b['plans_table'] == 'full')
+    raise SystemExit(f'build_landing: article {name}: unknown block {sorted(b)}')
+
+
+def crumbs_ld(c, trail):
+    return {'@type': 'BreadcrumbList', 'itemListElement': [
+        {'@type': 'ListItem', 'position': n, 'name': name, 'item': c.site_url + path} for n, (name, path) in enumerate(trail, start=1)]}
+
+
+def article_path(a):
+    return f'{ARTICLES_PATH}{a["slug"]}/'
+
+
+def article_page(c, a, year):
+    """An article: a title tile (crumb, h1, the direct answer, dates), the sections in a reading column, the FAQ, the
+    sources, related pages and the shared closing band. JSON-LD: Organization, Article (author and publisher = the
+    Organization: no invented person), BreadcrumbList and, with a FAQ, FAQPage (the same questions the page shows)."""
+    name = a['slug'] + '.json'
+    path = article_path(a)
+    c.page = {}
+    title, desc = c.t(a['seo']['title']), c.t(a['seo']['description'])
+    h1 = unrich(c, a['h1'])
+    url = c.site_url + path
+    og_image = a.get('og_image') or ARTICLE_OG
+    org = {'@id': c.site_url + '/#org'}
+    faqs = [(c.t(f['q']), unrich(c, f['a'])) for f in a.get('faq') or []]
+    art = {'@type': 'Article', '@id': url + '#article', 'headline': h1, 'description': desc, 'url': url,
+           'mainEntityOfPage': url, 'datePublished': a['published'], 'dateModified': a['updated'], 'inLanguage': 'en-US',
+           'image': c.site_url + og_image, 'author': org, 'publisher': org}
+    if a.get('sources'):
+        art['citation'] = [{'@type': 'CreativeWork', 'name': c.t(s_['label']), 'url': s_['url']} for s_ in a['sources']]
+    graph = [org_ld(c), art, crumbs_ld(c, [('Home', '/'), ('Articles', ARTICLES_PATH), (h1, path)])]
+    if faqs:
+        graph.append(faq_ld(faqs))
+    secs = ''.join(f'<section class="art__sec" id="{esc(s_["id"])}"><h2>{rich(c, s_["h2"])}</h2>'
+                   f'{"".join(article_block(c, b, name) for b in s_["blocks"])}</section>' for s_ in a['sections'])
+    faq = ''
+    if faqs:
+        items = ''.join(f'<details><summary>{esc(q)}</summary><div><p>{esc(ans)}</p></div></details>' for q, ans in faqs)
+        faq = f'<section class="art__sec" id="faq"><h2>Questions and answers</h2><div class="faq">{items}</div></section>'
+    sources = ''
+    if a.get('sources'):
+        items = ''.join(f'<li><a href="{esc(s_["url"])}" rel="noopener">{esc(c.t(s_["label"]))}</a> '
+                        f'<span class="art__read">Read <time datetime="{esc(s_["read"])}">{esc(long_date(s_["read"]))}</time></span></li>'
+                        for s_ in a['sources'])
+        sources = f'<section class="art__sec art__sources" id="sources"><h2>Sources</h2><ol>{items}</ol></section>'
+    related = ''
+    if a.get('links'):
+        items = ''.join(f'<li><a href="{esc(x["href"])}">{esc(c.t(x["label"]))}</a></li>' for x in a['links'])
+        related = f'<section class="art__sec art__related" id="related"><h2>Related pages</h2><ul>{items}</ul></section>'
+    dates = f'Published <time datetime="{esc(a["published"])}">{esc(long_date(a["published"]))}</time>'
+    if a['updated'] != a['published']:
+        dates += f' · Updated <time datetime="{esc(a["updated"])}">{esc(long_date(a["updated"]))}</time>'
+    meta = (f'\n<meta property="article:published_time" content="{esc(a["published"])}">'
+            f'<meta property="article:modified_time" content="{esc(a["updated"])}">')
+    cta = {'label': TRIAL_CTA, 'href': PRODUCT_PATH + '#pricing'}
+    body = [
+        head(c, title=title, desc=desc, path=path, og_image=og_image, og_title=unrich(c, a['seo'].get('og_title') or a['h1']),
+             jsonld={'@context': 'https://schema.org', '@graph': graph}, og_type='article', meta=meta),
+        nav(c, path, cta),
+        '<main id="main" class="info">',
+        f"""<article class="art">
+<section class="section section--first"><div class="wrap">
+<header class="t t--blue shead info-hero art-hero"><p class="eyebrow"><a href="{ARTICLES_PATH}">Articles</a></p><h1>{esc(h1)}</h1>
+<p class="lead">{rich(c, a['lead'])}</p><p class="small info__date">{dates}</p></header>
+</div></section>
+<div class="section art__wrap"><div class="wrap"><div class="art__body">{secs}{faq}{sources}{related}</div></div></div>
+</article>""",
+        section_band(c, cta['href'], TRIAL_CTA, '/demo/'),
+        '</main>', footer(c, year), '</body>\n</html>\n']
+    return '\n'.join(body)
+
+
+def articles_index_page(c, arts, year):
+    """/articles/: every article, newest first: title, its one-line summary, the date."""
+    idx = c.shared['articles']
+    path = ARTICLES_PATH
+    c.page = {}
+    title, desc = c.t(idx['seo']['title']), c.t(idx['seo']['description'])
+    url = c.site_url + path
+    graph = [org_ld(c), {'@type': 'CollectionPage', 'name': title, 'url': url, 'description': desc,
+                         'isPartOf': {'@type': 'WebSite', 'name': c.brand['name'], 'url': c.site_url + '/'},
+                         'about': {'@id': c.site_url + '/#org'},
+                         'hasPart': [{'@id': c.site_url + article_path(a) + '#article'} for a in arts]},
+             crumbs_ld(c, [('Home', '/'), ('Articles', path)])]
+    cards = ''.join(
+        f'<li class="art-card"><h2><a href="{esc(article_path(a))}">{esc(unrich(c, a["h1"]))}</a></h2>'
+        f'<p>{esc(unrich(c, a.get("summary") or a["seo"]["description"]))}</p>'
+        f'<p class="small info__date"><time datetime="{esc(a["published"])}">{esc(long_date(a["published"]))}</time></p></li>' for a in arts)
+    cta = {'label': TRIAL_CTA, 'href': PRODUCT_PATH + '#pricing'}
+    body = [
+        head(c, title=title, desc=desc, path=path, og_image=ARTICLE_OG, og_title=c.plain(idx['seo']['og_title']),
+             jsonld={'@context': 'https://schema.org', '@graph': graph}),
+        nav(c, path, cta),
+        '<main id="main" class="info">',
+        f"""<section class="section section--first"><div class="wrap">
+<div class="t t--blue shead info-hero"><p class="eyebrow">{c.h(idx['eyebrow'])}</p><h1>{c.h(idx['title'])}</h1>
+<p class="lead">{c.h(idx['lead'])}</p></div>
+</div></section>
+<section class="section art__wrap"><div class="wrap"><ul class="art-list">{cards}</ul></div></section>""",
+        section_band(c, cta['href'], TRIAL_CTA, '/demo/'),
+        '</main>', footer(c, year), '</body>\n</html>\n']
+    return '\n'.join(body)
+
+
+def article_pages(c, year):
+    """{rel: html} of the list and every article, and their paths for the sitemap. {} and [] with no article."""
+    if not c.articles:
+        return {}, []
+    pages = {ARTICLES_PATH.strip('/') + '/index.html': articles_index_page(c, c.articles, year)}
+    for a in c.articles:
+        pages[article_path(a).strip('/') + '/index.html'] = article_page(c, a, year)
+    return pages, [ARTICLES_PATH] + [article_path(a) for a in c.articles]
+
+
+LOCAL_HREF_RX = re.compile(r'<a\b[^>]*?\bhref="(/[^"#?]*)')
+
+
+def dead_links(pages, rels):
+    """Links on the given pages to a path of this site that is neither built now nor a file in site/."""
+    out = []
+    for rel in rels:
+        for href in sorted(set(LOCAL_HREF_RX.findall(pages[rel]))):
+            target = href.strip('/')
+            target = (target + '/index.html').lstrip('/') if href.endswith('/') else target
+            if target not in pages and not os.path.isfile(os.path.join(SITE, target)):
+                out.append(f'{rel}: {href}')
+    return out
+
+
 def sitemap(c, paths):
     urls = ''.join(f'<url><loc>{esc(c.site_url + p)}</loc></url>' for p in paths)
     return f'<?xml version="1.0" encoding="UTF-8"?>\n<!-- {MARK} -->\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>\n'
@@ -1813,7 +2072,8 @@ def stamp_legal(c):
 
 
 # ---------------------------------------------------------------- main
-def build(c):
+def build(c, articles_dir=None):
+    c.articles = load_articles(c, articles_dir)   # first: the footer of every page links the list only when there is one
     contents = {k: c.load(os.path.join(CONTENT, f)) for k, f in NICHE_FILES.items()}
     c.brand_niche_label = lambda k: next((x['label'] for x in c.brand['niches'] if x['key'] == k), k)
     for k, n in contents.items():
@@ -1843,6 +2103,12 @@ def build(c):
         info = c.load(os.path.join(CONTENT, f))
         pages[info['path'].strip('/') + '/index.html'] = info_page(c, info, year)
         indexed.append(info['path'])
+    art_pages, art_paths = article_pages(c, year)
+    pages.update(art_pages)
+    indexed += art_paths
+    dead = dead_links(pages, art_pages)
+    if dead:
+        raise SystemExit('build_landing: an article links to a page that does not exist: ' + '; '.join(dead))
     pages['sitemap.xml'] = sitemap(c, indexed)
     pages['robots.txt'] = robots(c)
     og = [(contents[k]['slug'], c.t(contents[k]['seo']['og_kicker']), c.t(contents[k]['seo']['og_title']), 'PLANS') for k in NICHE_FILES]
@@ -1853,8 +2119,32 @@ def build(c):
     return pages, og
 
 
+def stale_articles(pages):
+    """Generated article pages in site/articles/ that this build no longer makes."""
+    root = os.path.join(SITE, ARTICLES_PATH.strip('/'))
+    out = []
+    for d, _, files in os.walk(root) if os.path.isdir(root) else []:
+        rel = os.path.relpath(os.path.join(d, 'index.html'), SITE).replace(os.sep, '/')
+        if 'index.html' in files and rel not in pages:
+            out.append(rel)
+    return sorted(out)
+
+
 def main(argv):
     c = Ctx()
+    if '--articles-preview' in argv:   # the sample article, for the browser gate; never into site/
+        out_dir = os.path.abspath(argv[argv.index('--articles-preview') + 1])
+        if os.path.commonpath([out_dir, SITE]) == SITE:
+            raise SystemExit('build_landing: --articles-preview never writes into site/')
+        pages, _ = build(c, ARTICLES_SAMPLE_DIR)
+        pages = asset_version.stamp_pages({rel: t for rel, t in pages.items() if rel.startswith(ARTICLES_PATH.strip('/') + '/')})
+        for rel, text in pages.items():
+            p = os.path.join(out_dir, rel)
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            with open(p, 'w', encoding='utf-8') as fh:
+                fh.write(text)
+            print(f'wrote {os.path.relpath(p, ROOT)}')
+        return 0
     pages, og = build(c)
     if '--list' in argv:
         base = argv[argv.index('--list') + 1] if len(argv) > argv.index('--list') + 1 else 'http://localhost:8787'
@@ -1891,6 +2181,9 @@ def main(argv):
             if cur != text:
                 bad += 1
                 print(f'DIFF  site/{rel}' + (' (missing)' if cur is None else ''))
+        for rel in stale_articles(pages):   # an article whose source file is gone must not stay online
+            bad += 1
+            print(f'STALE  site/{rel} (no source in site/_content/articles/: delete the page)')
         print(f'build_landing --check: {len(pages) + len(legal)} files, {bad} differ')
         return 1 if bad else 0
     for rel, text in legal.items():
