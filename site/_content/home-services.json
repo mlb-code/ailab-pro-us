@@ -439,7 +439,7 @@
     },
     {
       "q": "What about emergencies?",
-      "a": "You choose the emergency keywords (gas smell, carbon monoxide, flooding, no heat with a baby at home). If there may be danger to life, the caller is told to hang up and call 911 first. Otherwise you get an URGENT email right away. On the Business plan, we can set up urgent night calls to go through to your on-call tech, on request."
+      "a": "You choose the emergency keywords (gas smell, carbon monoxide, flooding, no heat with a baby at home). If there may be danger to life, the caller is told to hang up and call 911 first. Otherwise you get an URGENT email right away, and the call rings your on-call number if you gave one. On the Business plan, we can also set up on-call dispatch, on request: urgent after-hours calls try up to 3 techs in turn."
     },
     {
       "ref": "builtin_ai"
