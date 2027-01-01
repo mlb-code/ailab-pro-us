@@ -8,3 +8,6 @@ http://localhost:8787/demo/
 http://localhost:8787/pricing/
 http://localhost:8787/facts/
 http://localhost:8787/about/
+http://localhost:8787/articles/
+http://localhost:8787/articles/ai-receptionist-cost/
+http://localhost:8787/articles/plumbing-answering-service/

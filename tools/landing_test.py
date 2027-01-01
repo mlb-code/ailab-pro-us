@@ -506,8 +506,9 @@ _actx = bl.Ctx()
 ap = bl.build(_actx, bl.ARTICLES_SAMPLE_DIR)[0]
 _srcs = {n[:-5]: json.load(open(os.path.join(bl.ARTICLES_SAMPLE_DIR, n), encoding='utf-8')) for n in sorted(os.listdir(bl.ARTICLES_SAMPLE_DIR)) if n.endswith('.json')}
 check('sample build: one sample article, marked as not published', list(_srcs) == ['sample-article'] and 'NOT PUBLISHED' in _srcs['sample-article']['$comment'])
-check('sample build: every other page is the same but for the footer link',
-      all(ap[r].replace('<li><a href="/articles/">Articles</a></li>', '') == h for r, h in fp.items() if r.endswith('.html')))
+_nolink = lambda h: h.replace('<li><a href="/articles/">Articles</a></li>', '')
+check('sample build: every page that is not an article is the same but for the footer link',
+      all(_nolink(ap[r]) == _nolink(h) for r, h in fp.items() if r.endswith('.html') and not r.startswith('articles/')))
 check('sample build: the footer of every page links the list, in Resources, and the top nav does not',
       all('<li><a href="/facts/">Fact sheet</a></li><li><a href="/articles/">Articles</a></li>' in h
           and 'href="/articles/"' not in re.search(r'<nav class="nav__links".*?</nav>', h, re.S).group(0) for r, h in ap.items() if r.endswith('.html')))
@@ -566,10 +567,9 @@ for slug, src in _srcs.items():
           all(f'<a href="{bl.esc(s_["url"])}" rel="noopener">{bl.esc(_actx.t(s_["label"]))}</a>' in main_ and f'<time datetime="{s_["read"]}">' in main_ for s_ in src['sources'])
           and [x['url'] for x in art['citation']] == [s_['url'] for s_ in src['sources']])
     check(f'{rel}: every related page is linked', all(f'<a href="{bl.esc(x["href"])}">{bl.esc(_actx.t(x["label"]))}</a>' in main_ for x in src['links']))
-    check(f'{rel}: tables sit in a scrolling frame with a caption',
+    check(f'{rel}: tables sit in a scrolling frame and carry a name for screen readers',
           main_.count('<table class="ptable ptable--art">') == sum(1 for s_ in src['sections'] for b in s_['blocks'] if 'table' in b) >= 1
-          and all(t.startswith('<div class="tblwrap" role="region"') for t in re.findall(r'<div class="tblwrap"[^>]*><table class="ptable ptable--art">', main_))
-          and len(re.findall(r'<div class="tblwrap" role="region" aria-label="[^"]+" tabindex="0"><table class="ptable ptable--art"><caption>', main_)) == main_.count('ptable--art">'))
+          and len(re.findall(r'<div class="tblwrap" role="region" aria-label="[^"]+" tabindex="0"><table class="ptable ptable--art"><caption class="sr-only">', main_)) == main_.count('ptable--art">'))
     raw = json.dumps(src, ensure_ascii=False)
     check(f'{slug}.json: the product name and our prices are never typed (tokens only)', _prod not in raw and '$' not in raw.replace('"$comment"', ''))
     check(f'{rel}: the product name and the prices on the page are the config\'s',
@@ -606,6 +606,9 @@ check('the build refuses "updated" before "published"', _article_fails(lambda a:
 check('the build refuses two sections with one id', _article_fails(lambda a: a['sections'][1].__setitem__('id', a['sections'][0]['id'])))
 check('the build refuses a section id the template uses (faq)', _article_fails(lambda a: a['sections'][0].__setitem__('id', 'faq')))
 check('the build refuses a source without the date it was read', _article_fails(lambda a: a['sources'][0].pop('read')))
+check('the build refuses a [n] source mark with no such source', _article_fails(lambda a: a['sections'][0]['blocks'].append({'p': 'As found [9].'})))
+check('the build refuses a source with its own text that hides the url or the read date',
+      _article_fails(lambda a: a['sources'][0].__setitem__('text', 'A source, read some day.')))
 check('the build refuses a table row of the wrong width', _article_fails(lambda a: a['sections'][2]['blocks'][1]['table']['rows'][0].pop()))
 check('the build refuses an unknown block', _article_fails(lambda a: a['sections'][0]['blocks'].append({'html': '<b>x</b>'})))
 check('article text is escaped: typed HTML is shown as text, never run',
@@ -613,6 +616,50 @@ check('article text is escaped: typed HTML is shown as text, never run',
 _urls_art = [u.strip() for u in open(os.path.join(bl.ROOT, 'tools', 'urls-articles.txt'), encoding='utf-8') if u.strip()]
 check('the browser gate (tools/urls-articles.txt) covers the list and every sample article',
       sorted(_urls_art) == sorted('/__fixture__/_preview/' + r[:-len('index.html')] for r in _all_art))
+# ---- published articles: the words on the page are the approved words (tools/fixtures/articles-expected/<slug>.txt)
+_EXP = os.path.join(bl.ROOT, 'tools', 'fixtures', 'articles-expected')
+_ws = lambda x: re.sub(r'\s+', ' ', x).strip()
+
+
+def article_text(h):
+    """The words of an article page, in reading order: the <article> without what the template adds (the crumb and
+    the date line, marked data-tpl; table names for screen readers), inline tags dropped, block tags as spaces."""
+    a = re.search(r'<article class="art">(.*?)</article>', h, re.S).group(1)
+    a = re.sub(r'<p\b[^>]*\sdata-tpl>.*?</p>', ' ', a, flags=re.S)
+    a = re.sub(r'<caption class="sr-only">.*?</caption>', ' ', a, flags=re.S)
+    a = re.sub(r'</?(?:a|b|time|span)\b[^>]*>', '', a)
+    return _ws(html_mod.unescape(re.sub(r'<[^>]+>', ' ', a)))
+
+
+_live_slugs = sorted(n[:-5] for n in os.listdir(bl.ARTICLES_DIR) if n.endswith('.json')) if os.path.isdir(bl.ARTICLES_DIR) else []
+check(f'published articles: {len(_live_slugs)}, each with its approved text on file',
+      sorted(n[:-4] for n in os.listdir(_EXP) if n.endswith('.txt')) == _live_slugs)
+for slug in _live_slugs:
+    rel = f'articles/{slug}/index.html'
+    h = fp[rel]
+    exp = open(os.path.join(_EXP, slug + '.txt'), encoding='utf-8').read().split('\n')
+    check(f'{rel}: the title tag and the meta description are the approved ones',
+          exp[0].startswith('TITLE: ') and exp[1].startswith('DESCRIPTION: ') and f'<title>{bl.esc(exp[0][7:])}</title>' in h
+          and f'<meta name="description" content="{bl.esc(exp[1][13:])}">' in h)
+    want, got = _ws(' '.join(exp[2:])), article_text(h)
+    if want != got:
+        w_, g_ = want.split(' '), got.split(' ')
+        i = next((k for k in range(min(len(w_), len(g_))) if w_[k] != g_[k]), min(len(w_), len(g_)))
+        print(f'      first difference at word {i}: approved "{" ".join(w_[max(0, i - 6):i + 8])}" / page "{" ".join(g_[max(0, i - 6):i + 8])}"')
+    check(f'{rel}: the words on the page are the approved text, word for word ({len(want.split())} words)', want == got and len(want.split()) > 500)
+    check(f'{rel}: the product name on the page is the config\'s, typed nowhere in the source',
+          _prod in got and _prod not in open(os.path.join(bl.ARTICLES_DIR, slug + '.json'), encoding='utf-8').read())
+    check(f'{rel}: every [n] mark links to a source that is on the page',
+          all(f'<li id="source-{n}">' in h for n in re.findall(r'class="art__ref" href="#source-(\d+)"', h)))
+    check(f'{rel}: one h1, unique ids, FAQ data = FAQ on the page',
+          len(re.findall(r'<h1[\s>]', h)) == 1 and len(_ids(h)) == len(set(_ids(h)))
+          and [(x['name'], x['acceptedAnswer']['text']) for n in _ld(h) if n['@type'] == 'FAQPage' for x in n['mainEntity']]
+          == [(_strip(q), _strip(a_)) for q, a_ in re.findall(r'<details><summary>(.*?)</summary><div><p>(.*?)</p></div></details>', h, re.S)] != [])
+    check(f'{rel}: published {bl.long_date("2027-01-02")}, in the sitemap, linked from the list',
+          '<time datetime="2027-01-02">January 2, 2027</time>' in h and f'/articles/{slug}/</loc>' in fp['sitemap.xml'] and f'href="/articles/{slug}/"' in fp['articles/index.html'])
+if _live_slugs:
+    _off_a = pages_with_brand(lambda b: b['apple_calendar'].__setitem__('enabled', False))
+    check('Apple Calendar switch off: no article names Apple', not any(bl.apple_flag.leftovers(h) for r, h in _off_a.items() if r.startswith('articles/')))
 
 print(f'landing_test: {len(failures)} failed')
 sys.exit(1 if failures else 0)
